@@ -4,18 +4,45 @@ O Firebase registra o funil agregado do LagCheck. Ele não participa da mediçã
 
 ## Eventos
 
-| Evento | Parâmetros |
+| Evento | Quando dispara | Parâmetros |
+| --- | --- | --- |
+| `screen_view` | Ao exibir uma tela acompanhada, inclusive telas do fluxo de Check. | `screen_name` |
+| `navigation_tab_selected` | Ao selecionar uma aba de navegação. | `tab_name` |
+| `game_selected` | Ao selecionar um jogo. | `game_id` |
+| `game_search_started` | Ao iniciar uma sessão de busca por jogos. | `query_length` |
+| `favorite_changed` | Ao alterar o estado de favorito de um jogo. | `game_id`, `is_favorite` |
+| `history_filter_changed` | Ao alterar filtro do Histórico. | `filter_type`, `filter_value` |
+| `history_group_toggled` | Ao expandir ou recolher um grupo de jogo no Histórico. | `game_id`, `is_expanded` |
+| `history_check_opened` | Ao abrir um Check salvo no Histórico. | `game_id`, `game_platform`, `result_class` |
+| `history_cleared` | Ao confirmar a limpeza do Histórico. | `entry_count` |
+| `language_changed` | Ao mudar o idioma do app. | `language_code` |
+| `reference_region_changed` | Ao mudar a região de referência. | `region_id` |
+| `pre_match_reminder_changed` | Ao ativar, desativar ou mudar horário do lembrete. | `action`, `game_id` |
+| `pre_match_reminder_triggered` | Quando o lembrete local dispara. | `game_id` |
+| `review_prompt_requested` | Quando o app solicita uma avaliação da loja. | — |
+| `review_prompt_launched` | Quando o fluxo de avaliação é apresentado. | — |
+| `mobile_data_consent_shown` | Quando o Check apresenta o aviso de uso de dados móveis. | `game_id`, `game_platform` |
+| `mobile_data_consent_action` | Ao aceitar ou recusar o aviso de dados móveis. | `game_id`, `game_platform`, `action` |
+| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason` |
+| `platform_selected` | Definido no contrato do evento; não há chamada de disparo nos pontos de UI listados. | `game_platform` |
+| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `platform`, `network_type`, `region_id` |
+| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `platform`, `network_type`, `region_id`, `result_class`, `duration_seconds` |
+| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `platform`, `network_type`, `region_id`, `inconclusive_reason` |
+| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage` |
+| `result_viewed` | Ao exibir o resultado do Check. | `game_id`, `game_platform`, `result_class` |
+| `retest_started` | Ao iniciar nova tentativa a partir de um resultado. | `game_id`, `game_platform` |
+| `details_viewed` | Ao abrir os detalhes técnicos do resultado. | `game_id`, `game_platform` |
+| `recommendations_viewed` | Ao exibir recomendações disponíveis nos detalhes. | `game_id`, `game_platform`, `recommendation_count` |
+| `result_shared` | Ao acionar compartilhamento do resultado ou exportação de PDF; registra a tentativa, pois `UIActivityViewController` não confirma a conclusão externa. | `game_id`, `game_platform`, `share_channel` |
+
+Nos três eventos `lagcheck_*`, o parâmetro se chama `platform`; nos demais eventos de jogo, `game_platform`. `cancellation_stage` informa `consent`, `preread`, `rest`, `load` ou `unknown`. O evento `app_open` é declarado no contrato, mas o adaptador Firebase o descarta; não é enviado.
+
+## Propriedades de usuário
+
+| Propriedade | Valores e detecção |
 | --- | --- |
-| `game_selected` | `game_id` |
-| `lagcheck_started` | `game_id`, `game_platform`, `network_type`, `region_id` |
-| `lagcheck_completed` | os quatro acima, `result_class`, `duration_seconds` |
-| `lagcheck_inconclusive` | os quatro acima, `inconclusive_reason` |
-| `lagcheck_cancelled` | os quatro acima, `cancellation_reason`, `cancellation_stage` (`consent`, `preread`, `rest`, `load`, `unknown`) |
-| `result_viewed` | `game_id`, `game_platform`, `result_class` |
-| `details_viewed` | `game_id`, `game_platform` |
-| `recommendations_viewed` | `game_id`, `game_platform`, `recommendation_count` |
-| `result_shared` | `game_id`, `game_platform`, `share_channel` *(registra tentativa de compartilhamento ao acionar o canal ou exportação de PDF, pois `UIActivityViewController` não garante conclusão externa)* |
-| `retest_started` | `game_id`, `game_platform` |
+| `app_platform` | Valor fixo `ios`. |
+| `distribution_channel` | `testflight` quando `Bundle.main.appStoreReceiptURL` termina em `sandboxReceipt`; nos demais casos, `app_store`. |
 
 `first_open`, `session_start` e os demais eventos automáticos são do SDK. O app não duplica esses eventos. Cada sessão de diagnóstico já protege o desfecho com uma trava: concluído, inconclusivo ou cancelado sai uma única vez.
 
