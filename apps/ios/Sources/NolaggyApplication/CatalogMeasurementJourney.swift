@@ -127,6 +127,56 @@ public enum CatalogMeasurementJourney {
         return snapshot
     }
 
+    /// Constrói exclusivamente referências regionais já homologadas pelo
+    /// catálogo de medição para um jogo encontrado no IGDB. A descoberta não
+    /// fornece host, porta nem rota própria.
+    ///
+    /// A aplicação recebe os valores da classificação em vez de importar
+    /// `NolaggyInfrastructure`: Infrastructure depende de Domain, e fazer o
+    /// caminho inverso aqui criaria uma dependência circular entre módulos.
+    public static func automaticIgdbRegionalSnapshot(
+        for context: GameContext,
+        eligible: Bool,
+        candidateProfileRawValues: [String],
+        primaryProfileRawValue: String?,
+        in payload: RemoteCatalogPayload
+    ) -> RegionalSelectionSnapshot? {
+        guard eligible else { return nil }
+
+        let candidateProfiles = Set(candidateProfileRawValues.compactMap(QualityProfileID.init(rawValue:)))
+        guard !candidateProfiles.isEmpty else { return nil }
+
+        let primaryProfile = primaryProfileRawValue.flatMap(QualityProfileID.init(rawValue:))
+            ?? candidateProfileRawValues.compactMap(QualityProfileID.init(rawValue:)).first
+        guard let profileID = primaryProfile, candidateProfiles.contains(profileID) else { return nil }
+
+        let candidateProfileIds = candidateProfiles.count > 1 ? candidateProfiles : nil
+        let ruleVersion = payload.profiles.first(where: { $0.id == profileID.rawValue })?.ruleVersion
+            ?? QualityEvaluator.ruleVersion(for: profileID)
+
+        let candidates = payload.regions.compactMap { region -> RegionalSelectionCandidate? in
+            let resolved = ResolvedMeasurementContext(
+                context: context,
+                catalogVersion: payload.catalogVersion,
+                profileID: profileID,
+                candidateProfileIds: candidateProfileIds,
+                profileRuleVersion: ruleVersion,
+                regionID: region.id,
+                destination: region.probe,
+                strategy: .genericRegion,
+                confidence: .medium,
+                precisionKey: "regionalReference"
+            )
+            return try? RegionalSelectionCandidate(resolvedContext: resolved, priority: 0)
+        }
+
+        return try? RegionalSelectionSnapshot(
+            catalogVersion: payload.catalogVersion,
+            context: context,
+            candidates: candidates
+        )
+    }
+
     public static func viewSnapshot(
         from snapshot: RegionalSelectionSnapshot,
         in payload: RemoteCatalogPayload,

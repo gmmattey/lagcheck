@@ -45,6 +45,43 @@ final class GameReadinessDomainTests: XCTestCase {
         )
     }
 
+    private func completedQualityResult(_ samples: [ProbeSample]) throws -> QualityResult {
+        let evaluation = QualityEvaluator.evaluate(samples: samples, profile: .battleRoyaleCompetitive)
+        guard case let .completed(result) = evaluation else {
+            throw XCTSkip("Fixture needs enough valid UDP samples")
+        }
+        return result
+    }
+
+    func testConservativeEvaluationUsesTheMostSevereCandidateVerdict() throws {
+        let quality = try completedQualityResult(samples(count: 30, rtt: 120))
+
+        let casual = GameReadinessEvaluator.evaluate(
+            qualityResult: quality,
+            loadImpact: nil,
+            profile: .casualRealtime
+        )
+        XCTAssertNotEqual(casual.verdict, .notReady)
+
+        let conservative = GameReadinessEvaluator.evaluateConservative(
+            qualityResult: quality,
+            loadImpact: nil,
+            candidateProfiles: [.battleRoyaleCompetitive, .casualRealtime]
+        )
+        XCTAssertEqual(conservative.verdict, .notReady)
+    }
+
+    func testConservativeEvaluationWithNoCandidatesIsInconclusive() throws {
+        let quality = try completedQualityResult(samples(count: 30, rtt: 25))
+
+        let conservative = GameReadinessEvaluator.evaluateConservative(
+            qualityResult: quality,
+            loadImpact: nil,
+            candidateProfiles: []
+        )
+        XCTAssertEqual(conservative.verdict, .inconclusive)
+    }
+
     // MARK: - Ready Verdict Tests
 
     func testHealthyConnectionProducesReadyVerdict() throws {

@@ -13,6 +13,7 @@ import NolaggyDomain
 public struct CheckCompletoResultView: View {
     public let result: DeepCheckResult?
     public let profileID: QualityProfileID
+    public let candidateProfileIds: Set<QualityProfileID>?
     public let gameID: String?
     public let gameName: String
     public let platform: Platform
@@ -66,6 +67,7 @@ public struct CheckCompletoResultView: View {
     public init(
         result: DeepCheckResult?,
         profileID: QualityProfileID = .battleRoyaleCompetitive,
+        candidateProfileIds: Set<QualityProfileID>? = nil,
         gameID: String? = nil,
         gameName: String,
         platform: Platform = .iphone,
@@ -81,6 +83,7 @@ public struct CheckCompletoResultView: View {
     ) {
         self.result = result
         self.profileID = profileID
+        self.candidateProfileIds = candidateProfileIds
         self.gameID = gameID
         self.gameName = gameName
         self.platform = platform
@@ -95,9 +98,17 @@ public struct CheckCompletoResultView: View {
         self.onShareChannel = onShareChannel
     }
 
-    public var body: some View {
-        let evaluation = GameReadinessEvaluator.evaluate(deepCheckResult: result, profile: profileID)
+    private var evaluation: GameReadinessEvaluation {
+        if let candidateProfileIds {
+            return GameReadinessEvaluator.evaluateConservative(
+                deepCheckResult: result,
+                candidateProfiles: candidateProfileIds
+            )
+        }
+        return GameReadinessEvaluator.evaluate(deepCheckResult: result, profile: profileID)
+    }
 
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // Top bar: Fechar e Contexto

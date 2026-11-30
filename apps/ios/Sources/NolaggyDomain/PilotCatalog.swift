@@ -195,6 +195,9 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
     public let context: GameContext
     public let catalogVersion: String
     public let profileID: QualityProfileID
+    /// Perfis concorrentes devolvidos pela classificação automática. Quando
+    /// existe, o veredito precisa usar o pior resultado entre eles.
+    public let candidateProfileIds: Set<QualityProfileID>?
     public let profileRuleVersion: String
     public let regionID: String
     public let destination: ProbeDestination
@@ -223,6 +226,7 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
         context: GameContext,
         catalogVersion: String,
         profileID: QualityProfileID,
+        candidateProfileIds: Set<QualityProfileID>? = nil,
         profileRuleVersion: String? = nil,
         regionID: String,
         destination: ProbeDestination,
@@ -238,6 +242,7 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
         self.context = context
         self.catalogVersion = catalogVersion
         self.profileID = profileID
+        self.candidateProfileIds = candidateProfileIds
         self.profileRuleVersion = profileRuleVersion ?? catalogVersion
         self.regionID = regionID
         self.destination = destination
@@ -257,6 +262,7 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
             context: context,
             catalogVersion: catalogVersion,
             profileID: profileID,
+            candidateProfileIds: candidateProfileIds,
             profileRuleVersion: profileRuleVersion,
             regionID: regionID,
             destination: destination,

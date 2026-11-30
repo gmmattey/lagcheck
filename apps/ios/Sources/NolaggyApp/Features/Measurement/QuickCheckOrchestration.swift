@@ -35,7 +35,11 @@ extension QuickCheckFeatureView {
         }
     }
 
-    func performRegionalPreRead(snapshot: RegionalSelectionSnapshot, manualRegionID: String? = nil) async {
+    func performRegionalPreRead(
+        snapshot: RegionalSelectionSnapshot,
+        manualRegionID: String? = nil,
+        selectedGameName: String? = nil
+    ) async {
         await VerifiedRemoteArtworkLoader.shared.setDownloadsEnabled(false)
         let decision: RegionalSelectionDecision
         do {
@@ -55,7 +59,12 @@ extension QuickCheckFeatureView {
         case let .selected(selection):
             let resolved = selection.selected.resolvedContext
             routeMap.selectRegion(resolved.regionID)
-            openDeepCheck(resolvedContext: resolved, routeMap: routeMap, runsRegionalPreRead: false)
+            openDeepCheck(
+                resolvedContext: resolved,
+                selectedGameName: selectedGameName,
+                routeMap: routeMap,
+                runsRegionalPreRead: false
+            )
         case .inconclusive: regionalPresentation = .noViableCandidate
         }
     }
@@ -132,6 +141,7 @@ extension QuickCheckFeatureView {
 
     func openDeepCheck(
         resolvedContext: ResolvedMeasurementContext? = nil,
+        selectedGameName: String? = nil,
         platform: Platform? = nil,
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
@@ -167,7 +177,7 @@ extension QuickCheckFeatureView {
         selectedRegionalContext = context
         deepCheckDestination = DeepCheckDestination(
             resolvedContext: context,
-            gameName: gameName(forGameID: context.context.gameID),
+            gameName: selectedGameName ?? gameName(forGameID: context.context.gameID),
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,

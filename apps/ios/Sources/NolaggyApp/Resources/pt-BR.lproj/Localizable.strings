@@ -684,6 +684,7 @@
 "games.recent" = "Recentes";
 "games.all.title" = "Todos os jogos A–Z";
 "games.results" = "Resultados (%d)";
+"games.igdb_searching" = "Procurando no catálogo online...";
 "games.empty.cta" = "Fazer Check Geral";
 "games.favorite.add" = "Favoritar";
 "games.favorite.remove" = "Remover dos favoritos";

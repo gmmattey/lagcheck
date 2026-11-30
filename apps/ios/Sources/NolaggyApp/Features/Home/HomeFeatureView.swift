@@ -486,6 +486,8 @@ extension QuickCheckFeatureView {
             isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
+            igdbResults: igdbSearchResults,
+            igdbSearchInFlight: igdbSearchInFlight,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
             },
@@ -498,7 +500,14 @@ extension QuickCheckFeatureView {
             onSelectGenericGaming: {
                 startGeneralGamingCheckFromGames()
             },
+            onIgdbSearch: searchIgdb,
             select: { game in
+                if game.id.hasPrefix("igdb-"),
+                   let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == game.id }),
+                   let classification = igdbClassifications[game.id] {
+                    startCheckDirectlyIgdb(for: entry, classification: classification)
+                    return
+                }
                 selectedGameID = game.id
                 startCatalogCheckDirectly(for: game)
             },

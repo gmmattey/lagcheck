@@ -171,10 +171,7 @@ struct DeepCheckFeatureView: View {
         }
         .sheet(isPresented: $showingDetails) {
             if case let .result(result, _) = presentation {
-                let evaluation = GameReadinessEvaluator.evaluate(
-                    deepCheckResult: result,
-                    profile: activeContext.profileID
-                )
+                let evaluation = readinessEvaluation(for: result)
                 TechnicalDetailsView(
                     result: result,
                     evaluation: evaluation,
@@ -450,6 +447,7 @@ struct DeepCheckFeatureView: View {
         CheckCompletoResultView(
             result: result,
             profileID: activeContext.profileID,
+            candidateProfileIds: activeContext.candidateProfileIds,
             gameID: activeContext.context.gameID,
             gameName: gameName,
             platform: .iphone,
@@ -458,10 +456,7 @@ struct DeepCheckFeatureView: View {
             destinationKind: destinationKind,
             isWiFi: activeContext.observedPhoneNetwork == .wifi,
             showDetails: {
-                let evaluation = GameReadinessEvaluator.evaluate(
-                    deepCheckResult: result,
-                    profile: activeContext.profileID
-                )
+                let evaluation = readinessEvaluation(for: result)
                 analyticsTracker.track(.detailsViewed(
                     gameID: activeContext.context.gameID,
                     platform: Platform.iphone.rawValue
@@ -487,10 +482,7 @@ struct DeepCheckFeatureView: View {
             }
         )
         .onAppear {
-            let evaluation = GameReadinessEvaluator.evaluate(
-                deepCheckResult: result,
-                profile: activeContext.profileID
-            )
+            let evaluation = readinessEvaluation(for: result)
             analyticsTracker.track(.resultViewed(
                 gameID: activeContext.context.gameID,
                 platform: Platform.iphone.rawValue,
@@ -499,10 +491,26 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    private func readinessEvaluation(for result: DeepCheckResult?) -> GameReadinessEvaluation {
+        if let candidateProfileIds = activeContext.candidateProfileIds {
+            return GameReadinessEvaluator.evaluateConservative(
+                deepCheckResult: result,
+                candidateProfiles: candidateProfileIds,
+                confidence: activeContext.confidence
+            )
+        }
+        return GameReadinessEvaluator.evaluate(
+            deepCheckResult: result,
+            profile: activeContext.profileID,
+            confidence: activeContext.confidence
+        )
+    }
+
     private var inconclusiveResultView: some View {
         CheckCompletoResultView(
             result: nil,
             profileID: activeContext.profileID,
+            candidateProfileIds: activeContext.candidateProfileIds,
             gameID: activeContext.context.gameID,
             gameName: gameName,
             platform: .iphone,

@@ -68,6 +68,10 @@ struct QuickCheckFeatureView: View {
     @ObservedObject var favoritesStore = FavoriteGamesStore.shared
     @State private var hasTrackedAppOpen = false
     @State private var artworkLoaderReady = false
+    @State var igdbSearchResults: [IgdbCatalogEntry] = []
+    @State var igdbSearchInFlight = false
+    @State var igdbSearchTask: Task<Void, Never>?
+    @State var igdbClassifications: [String: IgdbProfileClassification] = [:]
 
     let historyRepository: any MeasurementHistoryRepository
     let regionalPreferenceRepository: any RegionalPreferenceRepository
@@ -705,6 +709,73 @@ struct QuickCheckFeatureView: View {
             openDeepCheck(resolvedContext: resolved)
         } else {
             startGeneralGamingCheckDirectly()
+        }
+    }
+
+    /// A descoberta IGDB só libera o Check após o classificador automático
+    /// declarar o jogo elegível. A medição continua usando exclusivamente as
+    /// referências regionais homologadas no catálogo local.
+    func startCheckDirectlyIgdb(for entry: IgdbCatalogEntry, classification: IgdbProfileClassification) {
+        guard classification.eligible,
+              let remoteCatalog else { return }
+
+        let context = GameContext(
+            gameID: "igdb-\(entry.igdbId)",
+            market: CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog),
+            platform: .iphone
+        )
+        guard let snapshot = CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
+            for: context,
+            eligible: classification.eligible,
+            candidateProfileRawValues: classification.candidateProfiles,
+            primaryProfileRawValue: classification.primaryProfile,
+            in: remoteCatalog
+        ) else { return }
+
+        analyticsTracker.track(.gameSelected(gameID: context.gameID))
+        selectedGameID = context.gameID
+        regionalPresentation = .confirming
+        RouteMapPresentation.beginSession(routeMap)
+        showingRegionalSelection = true
+        Task { @MainActor in
+            let manualRegionID = await regionalPreferenceRepository.manualRegionID()
+            await performRegionalPreRead(
+                snapshot: snapshot,
+                manualRegionID: manualRegionID,
+                selectedGameName: entry.name
+            )
+        }
+    }
+
+    func searchIgdb(_ query: String) {
+        igdbSearchTask?.cancel()
+
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuery.isEmpty else {
+            igdbSearchResults = []
+            igdbClassifications = [:]
+            igdbSearchInFlight = false
+            igdbSearchTask = nil
+            return
+        }
+
+        igdbSearchResults = []
+        igdbClassifications = [:]
+        igdbSearchInFlight = true
+        igdbSearchTask = Task {
+            let entries = await IgdbCatalogClient().search(query: trimmedQuery)
+            guard !Task.isCancelled else { return }
+
+            let eligibleEntries = entries.filter { $0.profileClassification.eligible }
+            guard !Task.isCancelled else { return }
+
+            igdbSearchResults = eligibleEntries
+            igdbClassifications = Dictionary(
+                uniqueKeysWithValues: eligibleEntries.map { entry in
+                    ("igdb-\(entry.igdbId)", entry.profileClassification)
+                }
+            )
+            igdbSearchInFlight = false
         }
     }
 

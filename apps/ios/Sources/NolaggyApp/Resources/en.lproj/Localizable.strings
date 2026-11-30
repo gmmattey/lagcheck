@@ -673,6 +673,7 @@
 "games.recent" = "Recent";
 "games.all.title" = "All games A–Z";
 "games.results" = "Results (%d)";
+"games.igdb_searching" = "Searching the online catalog...";
 "games.empty.cta" = "Run General Check";
 "games.favorite.add" = "Add to favorites";
 "games.favorite.remove" = "Remove from favorites";

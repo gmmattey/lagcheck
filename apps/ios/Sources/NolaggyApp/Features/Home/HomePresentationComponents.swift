@@ -2,6 +2,7 @@ import SwiftUI
 import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
+import NolaggyInfrastructure
 
 // MARK: - Home header and status
 
@@ -1008,11 +1009,14 @@ struct HomeCatalogView: View {
     let isActive: Bool
     @Binding var query: String
     let allGames: [CatalogMeasurementJourney.Game]
+    let igdbResults: [IgdbCatalogEntry]
+    let igdbSearchInFlight: Bool
     let recentItems: [HomeRecentTestsSection.RecentItem]
     let searchPlaceholder: String
     let clearSearchAccessibilityLabel: String
     let onReturnToHome: (() -> Void)?
     let onSelectGenericGaming: (() -> Void)?
+    let onIgdbSearch: (String) -> Void
     let select: (CatalogMeasurementJourney.Game) -> Void
     let onGameSearchStarted: (Int) -> Void
     let onFavoriteChanged: (CatalogMeasurementJourney.Game, Bool) -> Void
@@ -1035,6 +1039,24 @@ struct HomeCatalogView: View {
 
     private var searchResults: [CatalogMeasurementJourney.Game] {
         allGamesAlphabetically.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
+    }
+
+    /// A arte permanece neutra: a descoberta IGDB não leva imagens para esta
+    /// lista enquanto a camada de catálogo não disponibilizar uma referência
+    /// verificada para elas.
+    private var igdbSearchResults: [CatalogMeasurementJourney.Game] {
+        igdbResults.compactMap { entry in
+            let classification = entry.profileClassification
+            let profileID = classification.primaryProfile.flatMap(QualityProfileID.init(rawValue:))
+                ?? classification.candidateProfiles.compactMap(QualityProfileID.init(rawValue:)).first
+            guard classification.eligible, let profileID else { return nil }
+            return CatalogMeasurementJourney.Game(
+                id: "igdb-\(entry.igdbId)",
+                name: entry.name,
+                context: GameContext(gameID: "igdb-\(entry.igdbId)", market: "BR", platform: .iphone),
+                profileID: profileID
+            )
+        }
     }
 
     var body: some View {
@@ -1076,6 +1098,13 @@ struct HomeCatalogView: View {
         .onChange(of: isSearching) { _, isSearching in
             if isSearching {
                 onGameSearchStarted(trimmedQuery.count)
+            }
+        }
+        .task(id: trimmedQuery) {
+            if isSearching, searchResults.isEmpty {
+                onIgdbSearch(trimmedQuery)
+            } else {
+                onIgdbSearch("")
             }
         }
         .onChange(of: isActive) { _, isActive in
@@ -1133,15 +1162,28 @@ struct HomeCatalogView: View {
     }
 
     @ViewBuilder private var searchContent: some View {
-        if searchResults.isEmpty {
-            emptySearch
-        } else {
+        if !searchResults.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 railTitle(String(format: AppLocalization.string("games.results", comment: ""), searchResults.count))
                 ForEach(searchResults) { game in
                     gameRow(game)
                 }
             }
+        } else if igdbSearchInFlight {
+            Text(LocalizedStringKey("games.igdb_searching"))
+                .font(NLTypography.body)
+                .foregroundStyle(NLColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, NLSpacing.lg)
+        } else if !igdbSearchResults.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                railTitle(String(format: AppLocalization.string("games.results", comment: ""), igdbSearchResults.count))
+                ForEach(igdbSearchResults) { game in
+                    gameRow(game)
+                }
+            }
+        } else {
+            emptySearch
         }
     }
 
