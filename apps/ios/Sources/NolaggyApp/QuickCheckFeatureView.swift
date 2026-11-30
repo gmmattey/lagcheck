@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreSpotlight
 import Network
+import UIKit
 import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
@@ -295,9 +296,12 @@ struct QuickCheckFeatureView: View {
                 MeasurementHaptics.stop()
             }
         }
-        .onChange(of: selectedTab, initial: false) { _, tab in
+        .onChange(of: selectedTab, initial: false) { previousTab, tab in
             analyticsTracker.track(.navigationTabSelected(tabName: tab.rawValue))
             analyticsTracker.track(.screenViewed(screenName: tab.rawValue))
+            if previousTab == .games, tab != .games {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
             // Ao sair da aba, uma entrada seguinte pela tab bar volta a ser um
             // destino de nível superior — portanto não herda um "Voltar" de
             // uma abertura anterior feita pela Home.

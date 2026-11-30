@@ -1005,6 +1005,7 @@ struct HomeGamesListSection: View {
 
 struct HomeCatalogView: View {
     let title: String
+    let isActive: Bool
     @Binding var query: String
     let allGames: [CatalogMeasurementJourney.Game]
     let recentItems: [HomeRecentTestsSection.RecentItem]
@@ -1075,6 +1076,11 @@ struct HomeCatalogView: View {
         .onChange(of: isSearching) { _, isSearching in
             if isSearching {
                 onGameSearchStarted(trimmedQuery.count)
+            }
+        }
+        .onChange(of: isActive) { _, isActive in
+            if !isActive {
+                isSearchFocused = false
             }
         }
     }

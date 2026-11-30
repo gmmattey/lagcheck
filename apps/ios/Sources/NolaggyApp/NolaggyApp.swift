@@ -84,7 +84,10 @@ struct NolaggyApp: App {
             }
             .task { IOSAdConsent.shared.updateForLaunchOrForeground() }
             .onChange(of: scenePhase, initial: false) { _, phase in
-                if phase == .active { IOSAdConsent.shared.updateForLaunchOrForeground() }
+                if phase == .active {
+                    IOSAdConsent.shared.updateForLaunchOrForeground()
+                    Task { await loadCatalogForHome() }
+                }
             }
             .task {
                 // A fixture mantém o mesmo catálogo assinado e a mesma jornada da

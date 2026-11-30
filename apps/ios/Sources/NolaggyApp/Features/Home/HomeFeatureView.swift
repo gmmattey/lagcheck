@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
@@ -482,6 +483,7 @@ extension QuickCheckFeatureView {
     var gamesCatalogView: some View {
         HomeCatalogView(
             title: localizedString("navigation.games"),
+            isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
             recentItems: recentTestedItems.filter { recent in
@@ -490,6 +492,7 @@ extension QuickCheckFeatureView {
             searchPlaceholder: localizedString("catalog.search.placeholder"),
             clearSearchAccessibilityLabel: localizedString("catalog.search.close"),
             onReturnToHome: gamesReturnToHome ? {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 selectedTab = .home
             } : nil,
             onSelectGenericGaming: {
