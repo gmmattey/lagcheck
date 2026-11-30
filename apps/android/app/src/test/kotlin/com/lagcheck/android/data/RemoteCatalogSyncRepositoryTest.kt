@@ -55,6 +55,65 @@ class RemoteCatalogSyncRepositoryTest {
         }
     }
 
+    // Decisão 159 (só Android e iOS): o catálogo vivo nunca pode disparar uma
+    // requisição a cada abertura do app — só fora da janela de TTL.
+    @Test
+    fun syncIfNeededRespectsTtlAndNeverCallsTransportWithinWindow() {
+        val baseBytes = File("src/main/assets/catalog-base.json").readBytes()
+        val tempDir = Files.createTempDirectory("catalog-sync-ttl-test").toFile()
+        try {
+            val cacheFile = File(tempDir, "catalog-v3.json")
+            val prefs = InMemorySharedPreferences()
+            val transport = CountingCatalogTransport()
+            val repo = RemoteCatalogSyncRepository(
+                bundledEnvelope = baseBytes,
+                cacheFile = cacheFile,
+                prefs = prefs,
+                transport = transport,
+                refreshIntervalMs = 6L * 60L * 60L * 1000L
+            )
+
+            val firstCheckAt = 1_000_000L
+            repo.syncIfNeeded(nowMs = firstCheckAt)
+            assertEquals(1, transport.callCount)
+
+            // Dentro da janela de TTL (poucos segundos depois): nenhuma nova chamada de rede.
+            repo.syncIfNeeded(nowMs = firstCheckAt + 5_000L)
+            assertEquals(1, transport.callCount)
+
+            // Fora da janela de TTL: volta a sincronizar.
+            repo.syncIfNeeded(nowMs = firstCheckAt + 7L * 60L * 60L * 1000L)
+            assertEquals(2, transport.callCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // Decisão 159 (só Android e iOS): falha total de rede nunca deixa o app sem catálogo —
+    // `loadLocal()` sempre tem o envelope embutido no build como piso garantido.
+    @Test
+    fun loadLocalFallsBackToBundledEnvelopeWhenNetworkAlwaysFails() {
+        val baseBytes = File("src/main/assets/catalog-base.json").readBytes()
+        val tempDir = Files.createTempDirectory("catalog-sync-offline-test").toFile()
+        try {
+            val cacheFile = File(tempDir, "catalog-v3.json")
+            val prefs = InMemorySharedPreferences()
+            val repo = RemoteCatalogSyncRepository(
+                bundledEnvelope = baseBytes,
+                cacheFile = cacheFile,
+                prefs = prefs,
+                transport = ThrowingCatalogTransport(),
+                refreshIntervalMs = 0L
+            )
+
+            assertNull(repo.syncIfNeeded(force = true))
+            val fallback = requireNotNull(repo.loadLocal()) { "loadLocal nunca pode ficar vazio, mesmo sob falha total de rede" }
+            assert(fallback.games.isNotEmpty()) { "catálogo embutido no build deve continuar utilizável" }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun makeEnvelope(baseBytes: ByteArray, baseVersion: String, version: String, maxRegions: Int?): ByteArray {
         val envText = String(baseBytes, Charsets.UTF_8)
         val b64Match = Regex(""""payloadBase64"\s*:\s*"([^"]+)"""").find(envText)
@@ -83,6 +142,22 @@ private class FakeCatalogTransport(
         val current = responses[minOf(idx, responses.lastIndex)]
         idx += 1
         return current
+    }
+}
+
+/** Conta chamadas sem bater rede de fato — usada para provar a janela de TTL. */
+private class CountingCatalogTransport : CatalogHttpTransport {
+    var callCount = 0
+    override fun fetch(url: String, etag: String?): CatalogHttpTransport.Response {
+        callCount += 1
+        return CatalogHttpTransport.Response(304, ByteArray(0), null)
+    }
+}
+
+/** Simula falha total de rede (sem conectividade) para provar o fallback offline. */
+private class ThrowingCatalogTransport : CatalogHttpTransport {
+    override fun fetch(url: String, etag: String?): CatalogHttpTransport.Response {
+        throw java.io.IOException("sem conectividade (teste)")
     }
 }
 

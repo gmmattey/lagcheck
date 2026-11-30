@@ -143,6 +143,7 @@ object UiStrings {
         t("RECENTES", "RECENT", "RECIENTES")
         t("TODOS OS JOGOS A–Z", "ALL GAMES A–Z", "TODOS LOS JUEGOS A–Z")
         t("Nenhum jogo encontrado", "No games found", "No se encontraron juegos")
+        t("Procurando no catálogo online...", "Searching the online catalog...", "Buscando en el catálogo en línea...")
         t("Fazer Check de %s", "Run Check for %s", "Hacer Check de %s")
         t("Fechar busca", "Close search", "Cerrar búsqueda")
         // endregion

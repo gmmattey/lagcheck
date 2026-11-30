@@ -95,25 +95,71 @@ public struct RemoteCatalogDestinationEvidence: Codable, Equatable, Sendable {
     }
 }
 
+/// Decisão 159 (só Android e iOS): um candidato de arte oficial resolvido pelo
+/// Worker `nolaggy-deep-check` (rota `/v1/catalog/igdb`), na ordem IGDB →
+/// Steam → Apple. A UI tenta cada `url`, nessa ordem, até a arte autoral do LagCheck.
+public struct RemoteCatalogArtworkCandidate: Codable, Equatable, Sendable {
+    public let source: String
+    public let url: String
+
+    public init(source: String, url: String) {
+        self.source = source
+        self.url = url
+    }
+}
+
+/// Decisão 159 (só Android e iOS): metadados IGDB opcionais e só informativos
+/// — nunca decidem `profileID`/score, só categoria de descoberta, elegibilidade
+/// de catálogo (jogo base + multiplayer em rede) e arte oficial com fallback.
+/// Ausente em qualquer catálogo legado; a ausência nunca invalida o jogo.
+public struct RemoteCatalogIgdbMetadata: Codable, Equatable, Sendable {
+    public let igdbId: Int?
+    public let slug: String?
+    public let category: String?
+    public let isBaseGame: Bool?
+    public let networkMultiplayer: Bool?
+    public let artworkCandidates: [RemoteCatalogArtworkCandidate]
+
+    public init(
+        igdbId: Int? = nil,
+        slug: String? = nil,
+        category: String? = nil,
+        isBaseGame: Bool? = nil,
+        networkMultiplayer: Bool? = nil,
+        artworkCandidates: [RemoteCatalogArtworkCandidate] = []
+    ) {
+        self.igdbId = igdbId
+        self.slug = slug
+        self.category = category
+        self.isBaseGame = isBaseGame
+        self.networkMultiplayer = networkMultiplayer
+        self.artworkCandidates = artworkCandidates
+    }
+}
+
 public struct RemoteCatalogGame: Codable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let contexts: [RemoteCatalogGameContext]
     public let artwork: RemoteCatalogArtwork?
     public let rating: RemoteCatalogRating?
+    /// Decisão 159: opcional e retrocompatível — `nil` em qualquer catálogo que não o publique.
+    public let igdb: RemoteCatalogIgdbMetadata?
 
     public init(
         id: String,
         name: String,
         contexts: [RemoteCatalogGameContext],
         artwork: RemoteCatalogArtwork? = nil,
-        rating: RemoteCatalogRating? = nil
+        rating: RemoteCatalogRating? = nil,
+        igdb: RemoteCatalogIgdbMetadata? = nil
     ) {
         self.id = id
         self.name = name
         self.contexts = contexts
         self.artwork = artwork
         self.rating = rating
+        self.igdb = igdb
     }
 
     /// Contextos que ficaram sem nenhuma plataforma conhecida no iOS saem do jogo.
@@ -124,6 +170,9 @@ public struct RemoteCatalogGame: Codable, Equatable, Sendable {
         contexts = try values.decode([RemoteCatalogGameContext].self, forKey: .contexts).filter { !$0.platforms.isEmpty }
         artwork = try values.decodeIfPresent(RemoteCatalogArtwork.self, forKey: .artwork)
         rating = try values.decodeIfPresent(RemoteCatalogRating.self, forKey: .rating)
+        // Decisão 159: campo opcional e só informativo. Malformado nunca falha o
+        // jogo inteiro — `try?` degrada silenciosamente para `nil`.
+        igdb = try? values.decodeIfPresent(RemoteCatalogIgdbMetadata.self, forKey: .igdb)
     }
 }
 

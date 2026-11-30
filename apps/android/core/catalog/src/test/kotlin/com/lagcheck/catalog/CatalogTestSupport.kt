@@ -71,6 +71,8 @@ internal object CatalogTestSupport {
     fun defaultGame(
         id: String = "g", name: String = "G", contexts: String = context(),
         artwork: String = """{"path":"artwork/games/g.jpg","sha256":"${"a".repeat(64)}"}""",
-        rating: String = """{"status":"pendingVerification","sourceName":"pendente"}"""
-    ) = """{"id":"$id","name":"$name","artwork":$artwork,"rating":$rating,"contexts":[$contexts]}"""
+        rating: String = """{"status":"pendingVerification","sourceName":"pendente"}""",
+        /** Decisão 159: opcional. `null` reproduz exatamente o catálogo legado (sem a chave "igdb" no JSON). */
+        igdb: String? = null
+    ) = """{"id":"$id","name":"$name","artwork":$artwork,"rating":$rating,"contexts":[$contexts]${if (igdb != null) ""","igdb":$igdb""" else ""}}"""
 }

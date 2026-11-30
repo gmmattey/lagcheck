@@ -292,6 +292,8 @@ A informação de NAT (Aberto, Moderado, Restrito ou CGNAT) obtida via STUN leve
 
 ## 10. Catálogo de jogos e regiões
 
+> **Decisão 159 (só Android e iOS):** nesses dois apps, a expansão do catálogo passa a usar metadados do IGDB (gênero, modos de jogo, plataformas) para classificar jogos dentro das categorias já existentes e filtrar apenas títulos com multiplayer em rede — nunca um catálogo genérico de jogos. A arte pode ser a capa oficial (IGDB → Steam → Apple), com atualização viva em segundo plano e cache local obrigatório. O `profileID`/perfil de rede que decide os guardrails de score continua sendo decisão curada por pessoa, nunca atribuído automaticamente pelo IGDB. Site e Windows não são afetados.
+
 O catálogo remoto define, por jogo e mercado:
 
 - identificador, nome e arte do jogo;

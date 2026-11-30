@@ -27,6 +27,56 @@ import com.lagcheck.domain.util.formatString
 object GameReadinessEvaluator {
     const val VERSION = "readiness-v3.0"
 
+    /**
+     * Decisão 160, item 2 (regra de segurança): quando o `AutomaticProfileClassifier v1`
+     * não resolve um perfil único (candidatos ambíguos), o Check é avaliado contra TODOS
+     * os perfis candidatos e vale o resultado mais rigoroso — nunca o mais leniente.
+     * `NOT_READY` > `CAUTION` > `READY`; se qualquer perfil der `INCONCLUSIVE`, todos dão
+     * (o corte de amostras mínimas não depende do perfil), então o resultado é o mesmo.
+     * `candidateProfiles` vazio nunca pode acontecer aqui (jogo inelegível não chega a
+     * medir) — se acontecer mesmo assim, cai em `INCONCLUSIVE` por segurança.
+     *
+     * Recebe as amostras BRUTAS, não um `QualityResult` já calculado: `resultClass` e as
+     * demais métricas dependem do perfil (ver `QualityEvaluator.ProfileRule`), então cada
+     * perfil candidato precisa recalcular tudo do zero via `DeepCheckEvaluator` — reusar um
+     * `QualityResult` calculado para um perfil e aplicar o guardrail de outro produziria um
+     * veredito inconsistente (resultClass de um perfil, guardrail de outro).
+     */
+    fun evaluateConservative(
+        restSamples: List<ProbeSample>,
+        loadSamples: List<ProbeSample>?,
+        candidateProfiles: Set<QualityProfileId>,
+        confidence: MeasurementConfidence = MeasurementConfidence.HIGH,
+        gatewayOutcome: GatewayProbeOutcome = GatewayProbeOutcome.Unobservable,
+        serverArchitecture: GameServerArchitecture = GameServerArchitecture.DEDICATED_SERVER,
+        natSnapshot: NatTopologySnapshot? = null,
+        wifiBand: WiFiBandDiagnosticResult? = null,
+        source: MeasurementSource = MeasurementSource.APP_UDP
+    ): GameReadinessAssessment {
+        if (candidateProfiles.isEmpty()) return GameReadinessAssessment.INCONCLUSIVE
+        val assessments = candidateProfiles.map { profile ->
+            evaluate(
+                restSamples = restSamples,
+                loadSamples = loadSamples,
+                profile = profile,
+                confidence = confidence,
+                gatewayOutcome = gatewayOutcome,
+                serverArchitecture = serverArchitecture,
+                natSnapshot = natSnapshot,
+                wifiBand = wifiBand,
+                source = source
+            )
+        }
+        return assessments.maxByOrNull { verdictSeverityRank(it.verdict) }!!
+    }
+
+    private fun verdictSeverityRank(verdict: GameReadinessVerdict): Int = when (verdict) {
+        GameReadinessVerdict.INCONCLUSIVE -> 3
+        GameReadinessVerdict.NOT_READY -> 2
+        GameReadinessVerdict.CAUTION -> 1
+        GameReadinessVerdict.READY -> 0
+    }
+
     /** Pipeline completo: repouso + carga opcional → avaliação. */
     fun evaluate(
         restSamples: List<ProbeSample>,

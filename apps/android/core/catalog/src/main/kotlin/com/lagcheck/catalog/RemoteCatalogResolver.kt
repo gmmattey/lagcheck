@@ -1,5 +1,6 @@
 package com.lagcheck.catalog
 
+import com.lagcheck.domain.model.AutomaticProfileClassification
 import com.lagcheck.domain.model.MeasurementConfidence
 import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.rules.QualityEvaluator
@@ -116,6 +117,68 @@ object RemoteCatalogResolver {
                 precisionKey = route.precisionKey,
                 routeId = route.id,
                 routeKind = route.kind
+            )
+        }
+    }
+
+    /**
+     * Decisão 160 (corrigida em 29/11/2026): resolve um jogo achado via busca IGDB e já
+     * classificado pelo `AutomaticProfileClassifier v1`, sem passar pelo catálogo curado
+     * (`catalog-v3`) e sem nenhuma fila de aprovação humana — jogo elegível é medível na
+     * hora. Usa a mesma referência regional genérica do item 5 da decisão (o IGDB nunca dá
+     * host/porta de servidor real), nunca uma rota específica do jogo.
+     *
+     * `candidateProfiles` nunca pode ser vazio aqui — quem chama já filtrou por
+     * `AutomaticProfileClassification.eligible == true`, que garante candidatos não vazios.
+     */
+    fun resolveAutomatic(
+        context: GameContext,
+        classification: AutomaticProfileClassification,
+        payload: CatalogPayload
+    ): RemoteCatalogResolution {
+        val preferred = when (context.market) { "US" -> "us-east-1"; else -> "sa-east-1" }
+        val contexts = automaticResolvedContexts(context, classification, payload)
+        val region = contexts.firstOrNull { it.regionId == preferred } ?: contexts.firstOrNull()
+            ?: throw CatalogResolutionException("unknownRegion")
+        return RemoteCatalogResolution.Available(region)
+    }
+
+    /**
+     * Mesmo jogo automático do método acima, mas devolve TODAS as regiões assinadas, não
+     * só a preferida — é o formato que `MeasurementPlanner.planRegional`-style (pré-leitura
+     * de todas as regiões para escolher a de menor RTT real) precisa, o mesmo caminho que
+     * o Check Geral (`isGenericGaming`) já usa em produção.
+     */
+    fun resolveAutomaticCandidates(
+        context: GameContext,
+        classification: AutomaticProfileClassification,
+        payload: CatalogPayload
+    ): List<ResolvedMeasurementContext> = automaticResolvedContexts(context, classification, payload)
+
+    private fun automaticResolvedContexts(
+        context: GameContext,
+        classification: AutomaticProfileClassification,
+        payload: CatalogPayload
+    ): List<ResolvedMeasurementContext> {
+        validateStructure(context)
+        val candidateProfiles = classification.candidateProfiles
+        require(candidateProfiles.isNotEmpty()) { "candidateProfiles não pode ser vazio para um jogo elegível" }
+        val primaryProfileId = classification.primaryProfile ?: candidateProfiles.first()
+        val ruleVersion = payload.profiles.firstOrNull { it.id == primaryProfileId.rawValue }?.ruleVersion
+            ?: QualityEvaluator.ruleVersion(primaryProfileId)
+        val candidateProfileIds = candidateProfiles.takeIf { it.size > 1 }
+        return payload.regions.map { region ->
+            ResolvedMeasurementContext(
+                context = context,
+                catalogVersion = payload.catalogVersion,
+                profileId = primaryProfileId,
+                profileRuleVersion = ruleVersion,
+                regionId = region.id,
+                destination = region.probe,
+                strategy = MeasurementStrategy.GENERIC_REGION,
+                confidence = MeasurementConfidence.MEDIUM,
+                precisionKey = "regionalReference",
+                candidateProfileIds = candidateProfileIds
             )
         }
     }

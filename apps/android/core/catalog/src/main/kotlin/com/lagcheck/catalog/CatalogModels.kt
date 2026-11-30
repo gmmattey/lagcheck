@@ -88,12 +88,36 @@ data class CatalogRating(
     val updatedAt: String?
 )
 
+/**
+ * Decisão 159 (só Android e iOS): um candidato de arte oficial resolvido pelo
+ * Worker `nolaggy-deep-check` (rota `/v1/catalog/igdb`), na ordem IGDB → Steam
+ * → Apple. A UI tenta cada `url`, nessa ordem, até a arte autoral do LagCheck.
+ */
+data class CatalogArtworkCandidate(val source: String, val url: String)
+
+/**
+ * Decisão 159 (só Android e iOS): metadados IGDB opcionais e só informativos —
+ * nunca decidem `profileID`/score, só categoria de descoberta, elegibilidade de
+ * catálogo (jogo base + multiplayer em rede) e arte oficial com fallback.
+ * Ausente em qualquer catálogo legado; a ausência nunca invalida o jogo.
+ */
+data class IgdbCatalogMetadata(
+    val igdbId: Int?,
+    val slug: String?,
+    val category: String?,
+    val isBaseGame: Boolean?,
+    val networkMultiplayer: Boolean?,
+    val artworkCandidates: List<CatalogArtworkCandidate>
+)
+
 data class CatalogGame(
     val id: String,
     val name: String,
     val artwork: CatalogArtwork?,
     val rating: CatalogRating?,
-    val contexts: List<CatalogGameContext>
+    val contexts: List<CatalogGameContext>,
+    /** Decisão 159: opcional e retrocompatível — `null` em qualquer catálogo que não o publique. */
+    val igdb: IgdbCatalogMetadata? = null
 )
 
 data class CatalogProfile(val id: String, val ruleVersion: String)
@@ -130,7 +154,16 @@ data class ResolvedMeasurementContext(
     val confidence: MeasurementConfidence,
     val precisionKey: String,
     val routeId: String? = null,
-    val routeKind: RouteKind? = null
+    val routeKind: RouteKind? = null,
+    /**
+     * Decisão 160: só preenchido quando o jogo veio do `AutomaticProfileClassifier v1`
+     * (busca IGDB, sem curadoria humana) e a classificação ficou ambígua — nesse caso
+     * `profileId` sozinho (acima) não decide o veredito; quem roda o Check precisa avaliar
+     * TODOS estes perfis e usar o mais rigoroso (`GameReadinessEvaluator.evaluateConservative`).
+     * `null` em todo jogo do catálogo curado (`catalog-v3`) e no Check Geral — nesses dois
+     * casos `profileId` sozinho sempre foi e continua sendo suficiente.
+     */
+    val candidateProfileIds: Set<QualityProfileId>? = null
 )
 
 sealed class RemoteCatalogResolution {

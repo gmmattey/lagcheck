@@ -169,4 +169,23 @@ class CheckOrchestratorTest {
         assertThat(CheckOrchestrator(script(good(120.0), good(120.0)), { LoadOutcome.Completed(1) }).run(casual).assessment.verdict)
             .isEqualTo(GameReadinessVerdict.READY)
     }
+
+    // Decisão 160: jogo achado via IGDB com classificação ambígua (candidateProfileIds
+    // preenchido) usa o resultado mais rigoroso entre os perfis candidatos, não só o
+    // profileId "principal" do contexto.
+    @Test fun orchestratorUsesTheMostRigorousVerdictWhenContextHasCandidateProfileIds() = runBlocking {
+        // 120 ms: NOT_READY pro competitivo (guardrail 100), READY/CAUTION pro casual (guardrail 180).
+        val ambiguous = ctx.copy(
+            profileId = QualityProfileId.CASUAL_REALTIME,
+            candidateProfileIds = setOf(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.CASUAL_REALTIME)
+        )
+        val r = CheckOrchestrator(script(good(120.0), good(120.0)), { LoadOutcome.Completed(1) }).run(ambiguous)
+        assertThat(r.assessment.verdict).isEqualTo(GameReadinessVerdict.NOT_READY)
+    }
+
+    @Test fun orchestratorIgnoresCandidateProfileIdsWhenNull() = runBlocking {
+        assertThat(ctx.candidateProfileIds).isNull()
+        val r = CheckOrchestrator(script(good(25.0), good(25.0)), { LoadOutcome.Completed(1) }).run(ctx)
+        assertThat(r.assessment.verdict).isEqualTo(GameReadinessVerdict.READY)
+    }
 }

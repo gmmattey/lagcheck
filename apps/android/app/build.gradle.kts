@@ -126,6 +126,10 @@ dependencies {
     implementation(project(":core:session"))
     implementation(project(":core:telemetry-radio"))
     implementation(project(":core:designsystem"))
+    // Decisão 159: parsing da resposta JSON do Worker lagcheck-site (rota /v1/catalog/igdb).
+    // `org.json` do android.jar é stub em testes puros de JVM; kotlinx.serialization já é
+    // usado em :core:catalog e roda igual em teste e em runtime real.
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

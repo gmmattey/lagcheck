@@ -11,6 +11,8 @@ import com.lagcheck.domain.model.ProbeSample
 import com.lagcheck.domain.model.QualityMetrics
 import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.model.WiFiLocalTelemetry
+import com.lagcheck.domain.model.IgdbClassificationSignals
+import com.lagcheck.domain.rules.AutomaticProfileClassifier
 import com.lagcheck.domain.rules.DeepCheckEvaluation
 import com.lagcheck.domain.rules.DeepCheckEvaluator
 import com.lagcheck.domain.rules.DeepCheckLoadImpactRuleV4
@@ -146,6 +148,17 @@ object LagCheckEngine {
         json.encodeToString(result.toDto())
     }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
 
+    /**
+     * Decisão 160 (só Android e iOS): classifica sinais do IGDB em perfil(is)
+     * candidato(s) via `AutomaticProfileClassifier v1`. Usado pelo cliente
+     * Swift via esta ponte JSON — o cliente Kotlin (Android) chama o
+     * classificador direto, sem precisar desta função.
+     */
+    fun classifyIgdbSignals(signalsJson: String): String = runCatching {
+        val dto = json.decodeFromString<IgdbSignalsDto>(signalsJson)
+        json.encodeToString(ClassificationDto.from(AutomaticProfileClassifier.classify(dto.toDomain())))
+    }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
+
     fun policy(): String = json.encodeToString(EnginePolicy(
         plannedProbeCount = com.lagcheck.domain.model.ProbeAcceptancePolicy.PLANNED_PROBE_COUNT,
         sendIntervalMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.SEND_INTERVAL_MILLIS,
@@ -256,6 +269,47 @@ private fun UseCaseEvaluator.Evaluation.toDto() = UseCasesDto(overallTone.name, 
 }
 @Serializable private data class RootCauseRequest(val gateway: GatewayOutcomeDto, val wanP50Ms: Double? = null, val wanJitterMs: Double? = null, val wanLossPercentage: Double, val platformDegraded: Boolean = false, val platformServiceName: String? = null)
 @Serializable private data class RootCauseResponse(val culprit: String, val ruleVersion: String)
+
+@Serializable
+private data class IgdbSignalsDto(
+    val genres: List<String> = emptyList(),
+    val themes: List<String> = emptyList(),
+    val keywords: List<String> = emptyList(),
+    val gameModes: List<String> = emptyList(),
+    val playerPerspectives: List<String> = emptyList(),
+    val platforms: List<String> = emptyList(),
+    val franchises: List<String> = emptyList(),
+    val isBaseGame: Boolean,
+    val onlineMax: Int? = null,
+    val onlineCoop: Boolean? = null
+) {
+    fun toDomain() = IgdbClassificationSignals(
+        genres = genres, themes = themes, keywords = keywords, gameModes = gameModes,
+        playerPerspectives = playerPerspectives, platforms = platforms, franchises = franchises,
+        isBaseGame = isBaseGame, onlineMax = onlineMax, onlineCoop = onlineCoop
+    )
+}
+
+@Serializable
+private data class ClassificationDto(
+    val eligible: Boolean,
+    val candidateProfiles: List<String>,
+    val primaryProfile: String? = null,
+    val confidence: Int,
+    val classifierVersion: String,
+    val evidenceDigest: String
+) {
+    companion object {
+        fun from(c: com.lagcheck.domain.model.AutomaticProfileClassification) = ClassificationDto(
+            eligible = c.eligible,
+            candidateProfiles = c.candidateProfiles.map { it.name },
+            primaryProfile = c.primaryProfile?.name,
+            confidence = c.confidence,
+            classifierVersion = c.classifierVersion,
+            evidenceDigest = c.evidenceDigest
+        )
+    }
+}
 
 @Serializable
 private data class StabilityEntryDto(

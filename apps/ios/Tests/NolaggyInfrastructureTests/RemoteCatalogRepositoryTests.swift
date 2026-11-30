@@ -90,6 +90,71 @@ final class RemoteCatalogRepositoryTests: XCTestCase {
         XCTAssertEqual(afterReject.catalogVersion, "v1-remote-test")
     }
 
+    /// Decisão 159 (só Android e iOS): o catálogo vivo nunca pode disparar uma
+    /// requisição a cada abertura do app — só fora da janela de TTL.
+    func testSyncIfNeededRespectsTtlAndNeverCallsTransportWithinWindow() async throws {
+        let baseData = try XCTUnwrap(DebugCatalogBase.envelopeData())
+        let bundled = BundledCatalogRepository(envelopeData: baseData)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let suiteName = "RemoteSyncedCatalogTtlTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let transport = CountingCatalogHTTPTransport()
+        let repo = RemoteSyncedCatalogRepository(
+            bundled: bundled,
+            cacheURL: dir.appendingPathComponent("catalog-v3.json"),
+            transport: transport,
+            defaultsSuiteName: suiteName,
+            refreshInterval: 6 * 60 * 60
+        )
+
+        let firstCheckAt = Date(timeIntervalSince1970: 1_000_000)
+        _ = await repo.syncIfNeeded(now: firstCheckAt)
+        let countAfterFirstCheck = await transport.callCount
+        XCTAssertEqual(countAfterFirstCheck, 1)
+
+        // Dentro da janela de TTL (poucos segundos depois): nenhuma nova chamada de rede.
+        _ = await repo.syncIfNeeded(now: firstCheckAt.addingTimeInterval(5))
+        let countWithinTtlWindow = await transport.callCount
+        XCTAssertEqual(countWithinTtlWindow, 1)
+
+        // Fora da janela de TTL: volta a sincronizar.
+        _ = await repo.syncIfNeeded(now: firstCheckAt.addingTimeInterval(7 * 60 * 60))
+        let countAfterTtlExpired = await transport.callCount
+        XCTAssertEqual(countAfterTtlExpired, 2)
+    }
+
+    /// Decisão 159 (só Android e iOS): falha total de rede nunca deixa o app sem
+    /// catálogo — `loadLocal()` sempre tem o envelope embutido no build como piso garantido.
+    func testLoadLocalFallsBackToBundledEnvelopeWhenNetworkAlwaysFails() async throws {
+        let baseData = try XCTUnwrap(DebugCatalogBase.envelopeData())
+        let bundled = BundledCatalogRepository(envelopeData: baseData)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let suiteName = "RemoteSyncedCatalogOfflineTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let repo = RemoteSyncedCatalogRepository(
+            bundled: bundled,
+            cacheURL: dir.appendingPathComponent("catalog-v3.json"),
+            transport: ThrowingCatalogHTTPTransport(),
+            defaultsSuiteName: suiteName,
+            refreshInterval: 0
+        )
+
+        let synced = await repo.syncIfNeeded(force: true)
+        XCTAssertNil(synced)
+        let fallback = try await repo.loadLocal()
+        XCTAssertFalse(fallback.games.isEmpty, "catálogo embutido no build deve continuar utilizável")
+    }
+
     private func makeEnvelope(from baseData: Data, version: String, regionCount: Int?) throws -> Data {
         let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: baseData) as? [String: Any])
         var payload: [String: Any]
@@ -118,5 +183,22 @@ private actor MockCatalogHTTPTransport: CatalogHTTPTransport {
         let current = responses[min(index, responses.count - 1)]
         index += 1
         return current
+    }
+}
+
+/// Conta chamadas sem bater rede de fato — usada para provar a janela de TTL.
+private actor CountingCatalogHTTPTransport: CatalogHTTPTransport {
+    private(set) var callCount = 0
+
+    func fetch(url: URL, etag: String?) async throws -> (statusCode: Int, data: Data, etag: String?) {
+        callCount += 1
+        return (304, Data(), nil)
+    }
+}
+
+/// Simula falha total de rede (sem conectividade) para provar o fallback offline.
+private actor ThrowingCatalogHTTPTransport: CatalogHTTPTransport {
+    func fetch(url: URL, etag: String?) async throws -> (statusCode: Int, data: Data, etag: String?) {
+        throw URLError(.notConnectedToInternet)
     }
 }

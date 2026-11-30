@@ -204,6 +204,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val games: StateFlow<List<CatalogGame>> = _catalogPayload.map { payload ->
         payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Decisão 160 (corrigida em 29/11/2026): busca que não achou nada no catálogo local
+    // consulta o IGDB ao vivo. Jogo elegível (`AutomaticProfileClassifier v1`) é medível
+    // na hora — sem curadoria humana, sem fila. A classificação fica guardada por id até
+    // a próxima busca, pra `startCheck` achar na hora de montar a rota de medição.
+    private val igdbCatalogClient = com.lagcheck.android.data.IgdbCatalogClient()
+    private val igdbClassifications = java.util.concurrent.ConcurrentHashMap<String, com.lagcheck.domain.model.AutomaticProfileClassification>()
+    private val _igdbSearchResults = MutableStateFlow<List<CatalogGame>>(emptyList())
+    val igdbSearchResults: StateFlow<List<CatalogGame>> = _igdbSearchResults.asStateFlow()
+    private val _igdbSearchInFlight = MutableStateFlow(false)
+    val igdbSearchInFlight: StateFlow<Boolean> = _igdbSearchInFlight.asStateFlow()
+    private var igdbSearchJob: Job? = null
+    /**
+     * Guarda de corrida (achado do Camillo/Renan, 2a rodada): `IgdbCatalogClient.search` é
+     * uma chamada bloqueante (`HttpURLConnection`), que não é interrompida só por cancelar a
+     * coroutine. A 1a correção checava a geração antes de aplicar o resultado, mas a checagem
+     * e a aplicação (cache + lista + flag) eram passos separados — uma busca nova podia
+     * invalidar a geração exatamente entre a checagem e a gravação da busca antiga, que
+     * gravaria mesmo assim. Agora a checagem e a aplicação inteira (cache, lista, flag) são
+     * uma única seção crítica em `igdbSearchLock`, e o incremento de geração em `searchIgdb`/
+     * `clearIgdbSearch` usa o mesmo lock — não existe mais janela entre os dois.
+     */
+    private val igdbSearchGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private val igdbSearchLock = Any()
+
+    /**
+     * Chamado quando a busca local não achou nada. Falha de rede ou nenhum resultado
+     * elegível nunca aparece como erro — só fica sem resultado, como hoje.
+     */
+    fun searchIgdb(query: String) {
+        igdbSearchJob?.cancel()
+        val trimmed = query.trim()
+        // Achado do Renan (4a rodada): o caminho de texto vazio também grava estado
+        // (resultados, carregando) — precisa da MESMA seção crítica que o incremento de
+        // geração, senão uma busca vazia que resume depois de uma busca nova (ou outra busca
+        // vazia) pode desligar o carregando ou limpar a lista da geração atual.
+        val generation = synchronized(igdbSearchLock) {
+            val gen = igdbSearchGeneration.incrementAndGet()
+            if (trimmed.isEmpty()) {
+                _igdbSearchResults.value = emptyList()
+                _igdbSearchInFlight.value = false
+            }
+            gen
+        }
+        if (trimmed.isEmpty()) return
+        igdbSearchJob = viewModelScope.launch(Dispatchers.IO) {
+            // Achado do Renan (3a rodada): o próprio "ligar o carregando" precisa pertencer
+            // à geração — senão uma busca já invalidada pode religar o carregando DEPOIS de
+            // um clearIgdbSearch() já ter desligado, deixando a tela presa em "procurando".
+            val shouldProceed = synchronized(igdbSearchLock) {
+                if (igdbSearchGeneration.get() != generation) false
+                else { _igdbSearchInFlight.value = true; true }
+            }
+            if (!shouldProceed) return@launch
+            val entries = igdbCatalogClient.search(trimmed).filter { it.classification.eligible }
+            synchronized(igdbSearchLock) {
+                // Resultado de uma busca já substituída por outra mais nova (ou por um
+                // clearIgdbSearch) nunca é aplicado — checagem e gravação são atômicas.
+                if (igdbSearchGeneration.get() != generation) return@launch
+                entries.forEach { igdbClassifications[igdbGameId(it)] = it.classification }
+                _igdbSearchResults.value = entries.map(::toCatalogGame)
+                _igdbSearchInFlight.value = false
+            }
+        }
+    }
+
+    fun clearIgdbSearch() {
+        igdbSearchJob?.cancel()
+        synchronized(igdbSearchLock) {
+            igdbSearchGeneration.incrementAndGet()
+            _igdbSearchResults.value = emptyList()
+            _igdbSearchInFlight.value = false
+            // Classificação de uma busca encerrada não serve mais pra decidir rota de
+            // medição; o jogo precisa ser achado de novo pra entrar no fluxo automático outra vez.
+            igdbClassifications.clear()
+        }
+    }
+
+    /**
+     * Sempre prefixado com "igdb-" (achado do Camillo/Renan): um jogo achado via busca
+     * nunca pode ter o mesmo id de um jogo curado do catálogo (`OfficialGameCatalog`,
+     * ex.: "fortnite", "valorant", "cs2"). Sem esse prefixo, buscar por um desses nomes
+     * faria `startCheck` tratar o jogo curado como automático e perder a rota própria
+     * (Steam A2S) dele.
+     */
+    private fun igdbGameId(entry: com.lagcheck.android.data.IgdbCatalogEntry): String =
+        "igdb-" + (entry.slug ?: entry.igdbId.toString())
+
+    private fun igdbPlatformLabels(raw: List<String>): List<String> {
+        val labels = mutableSetOf<String>()
+        raw.forEach { p ->
+            val l = p.lowercase()
+            when {
+                "playstation" in l -> labels += "PlayStation"
+                "xbox" in l -> labels += "Xbox"
+                "nintendo" in l || "switch" in l -> labels += "Nintendo"
+                "pc" in l || "windows" in l || "mac" in l || "linux" in l -> labels += "PC"
+                "android" in l || "ios" in l || "iphone" in l -> labels += "Mobile"
+            }
+        }
+        return labels.toList().ifEmpty { listOf("Mobile") }
+    }
+
+    private fun toCatalogGame(entry: com.lagcheck.android.data.IgdbCatalogEntry): CatalogGame = CatalogGame(
+        id = igdbGameId(entry),
+        name = entry.name,
+        category = entry.category,
+        platforms = igdbPlatformLabels(entry.platforms),
+        drawableResName = "",
+        artworkUrl = entry.artworkCandidates.firstOrNull()?.url,
+        artworkRevision = entry.igdbId.toString()
+    )
+
     private val historyRepository = HistoryRepository(application)
     private val preferencesRepository = PreferencesRepository(application)
     private val preMatchReminder = com.lagcheck.android.data.PreMatchReminder(application)
@@ -613,9 +726,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            // Rota própria (Steam A2S) só entra após pré-validação completa de identidade; sem ela, vale a AWS assinada.
-            val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
-            val regionalSnapshot = regionalPlan?.snapshot
+            // Decisão 160: jogo achado via busca IGDB (nunca no catálogo curado) usa a
+            // classificação automática e a referência regional genérica — nunca a rota
+            // própria por Steam A2S, que é exclusiva dos jogos curados do catálogo v3.
+            val igdbClassification = igdbClassifications[targetGame.id]
+            val isGameOwnedRoute: Boolean
+            val regionalSnapshot = if (igdbClassification != null) {
+                isGameOwnedRoute = false
+                MeasurementPlanner.planRegionalAutomaticIgdb(payload, targetGame.id, igdbClassification, platform)
+            } else {
+                // Rota própria (Steam A2S) só entra após pré-validação completa de identidade; sem ela, vale a AWS assinada.
+                val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
+                isGameOwnedRoute = regionalPlan?.isGameOwned == true
+                regionalPlan?.snapshot
+            }
             if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
                 _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
                 return@launch
@@ -648,7 +772,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } }
             val prefRegion = preferencesRepository.manualRegionId.value
-                ?.takeIf { id -> regionalPlan?.isGameOwned != true && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
+                ?.takeIf { id -> !isGameOwnedRoute && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
             val decision = try {
                 regionalPreReadCoordinator.select(regionalSnapshot, prefRegion)
             } catch (e: Exception) {
@@ -734,10 +858,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
+                // Decisão 160 (achado do Camillo/Renan): quando o jogo é ambíguo, o veredito
+                // já saiu da régua mais rigorosa (evaluateConservative, no CheckOrchestrator).
+                // As métricas de detalhe/histórico precisam vir da MESMA régua, não sempre do
+                // perfil "principal" — senão a manchete é conservadora mas o número técnico
+                // salvo no histórico conta a história do perfil mais leniente.
+                val metricsProfileId = selectedContext.candidateProfileIds
+                    ?.firstOrNull { candidate ->
+                        com.lagcheck.domain.rules.GameReadinessEvaluator.evaluate(
+                            result.restSamples, result.loadSamples, candidate
+                        ).verdict == result.assessment.verdict
+                    }
+                    ?: selectedContext.profileId
                 val deepCheckResult = com.lagcheck.domain.rules.DeepCheckEvaluator.evaluate(
                     restSamples = result.restSamples,
                     loadSamples = result.loadSamples,
-                    profile = selectedContext.profileId
+                    profile = metricsProfileId
                 )
                 val completedDeepCheck = deepCheckResult as? com.lagcheck.domain.rules.DeepCheckEvaluation.Completed
                 val metrics = completedDeepCheck?.result?.metrics

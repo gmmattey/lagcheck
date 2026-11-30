@@ -161,4 +161,55 @@ class GameReadinessEvaluatorTest {
         assertThat(r.subtitleKey).isEqualTo("game_readiness.verdict.caution.out_of_order")
         assertThat(r.finding(NetworkFinding.Kind.OUT_OF_ORDER_PACKETS)).isNotNull()
     }
+
+    // Decisão 160, item 2: ambiguidade de perfil nunca pode liberar um veredito mais leniente
+    // do que o pior entre os perfis candidatos.
+    @Test fun evaluateConservativePicksTheMostRigorousVerdictAmongCandidates() {
+        // RTT 120ms: NOT_READY pelo guardrail de latência do BR (100ms), mas abaixo do
+        // guardrail do CASUAL (180ms) — ambíguo, e o resultado precisa ser o pior dos dois.
+        val samples = samples(30, 120.0)
+        val casualAlone = GameReadinessEvaluator.evaluate(samples, null, QualityProfileId.CASUAL_REALTIME)
+        assertThat(casualAlone.verdict).isNotEqualTo(GameReadinessVerdict.NOT_READY)
+
+        val conservative = GameReadinessEvaluator.evaluateConservative(
+            restSamples = samples, loadSamples = null,
+            candidateProfiles = setOf(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.CASUAL_REALTIME)
+        )
+        assertThat(conservative.verdict).isEqualTo(GameReadinessVerdict.NOT_READY)
+    }
+
+    @Test fun evaluateConservativeWithASingleCandidateMatchesEvaluateDirectly() {
+        val samples = samples(30, 25.0)
+        val direct = GameReadinessEvaluator.evaluate(samples, null, br)
+        val conservative = GameReadinessEvaluator.evaluateConservative(
+            restSamples = samples, loadSamples = null, candidateProfiles = setOf(br)
+        )
+        assertThat(conservative.verdict).isEqualTo(direct.verdict)
+    }
+
+    @Test fun evaluateConservativeWithAllProfilesReadyStaysReady() {
+        val samples = samples(30, 25.0)
+        val conservative = GameReadinessEvaluator.evaluateConservative(
+            restSamples = samples, loadSamples = null,
+            candidateProfiles = setOf(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME)
+        )
+        assertThat(conservative.verdict).isEqualTo(GameReadinessVerdict.READY)
+    }
+
+    @Test fun evaluateConservativeWithEmptyCandidatesIsInconclusive() {
+        val samples = samples(30, 25.0)
+        val conservative = GameReadinessEvaluator.evaluateConservative(
+            restSamples = samples, loadSamples = null, candidateProfiles = emptySet()
+        )
+        assertThat(conservative.verdict).isEqualTo(GameReadinessVerdict.INCONCLUSIVE)
+    }
+
+    @Test fun evaluateConservativeWithInsufficientSamplesIsInconclusiveRegardlessOfProfile() {
+        val tooFew = samples(5, 25.0)
+        val conservative = GameReadinessEvaluator.evaluateConservative(
+            restSamples = tooFew, loadSamples = null,
+            candidateProfiles = setOf(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.CASUAL_REALTIME)
+        )
+        assertThat(conservative.verdict).isEqualTo(GameReadinessVerdict.INCONCLUSIVE)
+    }
 }

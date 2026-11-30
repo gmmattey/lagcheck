@@ -116,4 +116,60 @@ class RemoteCatalogResolverTest {
         assertThat(RemoteCatalogResolver.resolve(GameContext("fortnite", "BR", Platform.MOBILE), expired, Instant.parse("2026-09-30T00:00:00Z")))
             .isInstanceOf(RemoteCatalogResolution.Available::class.java)
     }
+
+    // Decisão 160 (corrigida em 29/11/2026): jogo achado via IGDB e classificado — nunca passa
+    // pelo catálogo curado, usa a referência regional genérica igual ao Check Geral.
+    private fun classification(
+        vararg candidates: QualityProfileId,
+        primary: QualityProfileId? = null
+    ) = com.lagcheck.domain.model.AutomaticProfileClassification(
+        eligible = true, candidateProfiles = candidates.toSet(), primaryProfile = primary,
+        confidence = 80, classifierVersion = "igdb-auto-classifier-v1", evidenceDigest = "abc123"
+    )
+
+    @Test fun resolveAutomaticWithASingleConfidentProfileNeverExposesCandidateProfileIds() {
+        val r = (RemoteCatalogResolver.resolveAutomatic(
+            GameContext("some-new-igdb-game", "BR", Platform.MOBILE),
+            classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
+            payload
+        ) as RemoteCatalogResolution.Available).context
+        assertThat(r.profileId).isEqualTo(QualityProfileId.BATTLE_ROYALE_COMPETITIVE)
+        assertThat(r.candidateProfileIds).isNull()
+        assertThat(r.strategy).isEqualTo(MeasurementStrategy.GENERIC_REGION)
+        assertThat(r.confidence).isEqualTo(MeasurementConfidence.MEDIUM)
+        assertThat(r.regionId).isEqualTo("sa-east-1")
+    }
+
+    @Test fun resolveAutomaticWithAmbiguousClassificationCarriesAllCandidateProfileIds() {
+        val r = (RemoteCatalogResolver.resolveAutomatic(
+            GameContext("some-ambiguous-igdb-game", "BR", Platform.MOBILE),
+            classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME),
+            payload
+        ) as RemoteCatalogResolution.Available).context
+        assertThat(r.candidateProfileIds).containsExactly(
+            QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME
+        )
+    }
+
+    @Test fun resolveAutomaticRejectsEmptyCandidateProfiles() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteCatalogResolver.resolveAutomatic(
+                GameContext("x", "BR", Platform.MOBILE),
+                classification(),
+                payload
+            )
+        }
+    }
+
+    @Test fun resolveAutomaticNeverLooksAtTheCuratedCatalogGamesList() {
+        // "fortnite" existe no catálogo curado, mas resolveAutomatic nunca consulta `payload.games`.
+        val r = (RemoteCatalogResolver.resolveAutomatic(
+            GameContext("fortnite", "BR", Platform.MOBILE),
+            classification(QualityProfileId.CASUAL_REALTIME, primary = QualityProfileId.CASUAL_REALTIME),
+            payload
+        ) as RemoteCatalogResolution.Available).context
+        assertThat(r.profileId).isEqualTo(QualityProfileId.CASUAL_REALTIME)
+        assertThat(r.routeKind).isNull()
+        assertThat(r.routeId).isNull()
+    }
 }

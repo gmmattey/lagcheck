@@ -64,6 +64,10 @@ fun GameSelectionScreen(
     favorites: FavoriteGames = FavoriteGames.EMPTY,
     onToggleFavorite: (CatalogGame) -> Unit = {},
     showNativeAd: Boolean = false,
+    /** Decisão 160: busca sem resultado local consulta o IGDB ao vivo (sem curadoria humana). */
+    igdbResults: List<CatalogGame> = emptyList(),
+    igdbSearchInFlight: Boolean = false,
+    onIgdbSearch: (query: String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val nativeAd = if (showNativeAd) {
@@ -74,6 +78,11 @@ fun GameSelectionScreen(
         gameSelectionContent(allGames, recentChecks, favorites, searchQuery)
     }
     val hasSearchText = searchQuery.isNotBlank()
+    // Só consulta o IGDB quando a busca local já veio vazia — nunca duplica uma busca que
+    // o catálogo local já respondeu.
+    androidx.compose.runtime.LaunchedEffect(searchQuery, content.searchResults.isEmpty()) {
+        if (hasSearchText && content.searchResults.isEmpty()) onIgdbSearch(searchQuery) else onIgdbSearch("")
+    }
     val listState = rememberLazyListState()
     val isHeaderCollapsed by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24 }
@@ -99,14 +108,22 @@ fun GameSelectionScreen(
             }
 
         if (hasSearchText) {
-            if (content.searchResults.isEmpty()) {
-                item { EmptySearch(onStartGeneralCheck) }
-            } else {
+            if (content.searchResults.isNotEmpty()) {
                 item { RailTitle(trf("RESULTADOS (%d)", content.searchResults.size)) }
                 items(content.searchResults, key = { "result-${it.id}" }) { game ->
                     GameRow(game, game.id in favorites, onToggleFavorite, onGameSelected)
                 }
                 item { Spacer(Modifier.height(LagCheckSpacing.space10)) }
+            } else if (igdbSearchInFlight) {
+                item { SearchingOnline() }
+            } else if (igdbResults.isNotEmpty()) {
+                item { RailTitle(trf("RESULTADOS (%d)", igdbResults.size)) }
+                items(igdbResults, key = { "igdb-result-${it.id}" }) { game ->
+                    GameRow(game, game.id in favorites, onToggleFavorite, onGameSelected)
+                }
+                item { Spacer(Modifier.height(LagCheckSpacing.space10)) }
+            } else {
+                item { EmptySearch(onStartGeneralCheck) }
             }
         } else {
             if (content.recentGames.isNotEmpty()) {
@@ -293,6 +310,13 @@ private fun GameRow(
             )
         }
         FavoriteToggle(game, isFavorite, onToggleFavorite)
+    }
+}
+
+@Composable
+private fun SearchingOnline() {
+    Column(Modifier.fillMaxWidth().padding(vertical = LagCheckSpacing.space6), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(tr("Procurando no catálogo online..."), style = LagCheckTypography.BodyMedium, color = LagCheckColors.TextMuted)
     }
 }
 

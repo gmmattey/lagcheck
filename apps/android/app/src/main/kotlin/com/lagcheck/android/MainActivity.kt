@@ -128,6 +128,8 @@ class MainActivity : ComponentActivity() {
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
             val catalogGames by viewModel.games.collectAsState()
+            val igdbSearchResults by viewModel.igdbSearchResults.collectAsState()
+            val igdbSearchInFlight by viewModel.igdbSearchInFlight.collectAsState()
             val selectedPlatform by viewModel.selectedPlatform.collectAsState()
             val selectedConnectionType by viewModel.selectedConnectionType.collectAsState()
             val historyItems by viewModel.historyItems.collectAsState()
@@ -386,7 +388,10 @@ class MainActivity : ComponentActivity() {
                                 gamesOpenedFromHome = false
                                 viewModel.startGeneralCheck()
                             },
-                            showNativeAd = showNativeAd
+                            showNativeAd = showNativeAd,
+                            igdbResults = igdbSearchResults,
+                            igdbSearchInFlight = igdbSearchInFlight,
+                            onIgdbSearch = { query -> viewModel.searchIgdb(query) }
                         )
                     }
 

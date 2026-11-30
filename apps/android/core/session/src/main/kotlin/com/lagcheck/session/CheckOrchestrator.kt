@@ -150,16 +150,34 @@ class CheckOrchestrator(
 
         // Uma resposta DNS do gateway pode ser encaminhada; ela fica na telemetria factual e não atribui causa,
         // rebaixa o veredito ou recomenda aproximar-se do roteador.
-        val assessment = GameReadinessEvaluator.evaluate(
-            restSamples = rest.samples,
-            loadSamples = usableLoad,
-            profile = context.profileId,
-            confidence = MeasurementConfidence.HIGH,
-            gatewayOutcome = GatewayProbeOutcome.Unobservable,
-            serverArchitecture = architecture,
-            natSnapshot = null,
-            wifiBand = wifiBand
-        )
+        // Decisão 160: jogo achado via IGDB com classificação ambígua carrega mais de um
+        // perfil candidato — o Check roda contra todos e vale o mais rigoroso. Jogo do
+        // catálogo curado ou Check Geral (`candidateProfileIds == null`) continua no
+        // caminho de sempre, perfil único.
+        val candidateProfileIds = context.candidateProfileIds
+        val assessment = if (candidateProfileIds != null) {
+            GameReadinessEvaluator.evaluateConservative(
+                restSamples = rest.samples,
+                loadSamples = usableLoad,
+                candidateProfiles = candidateProfileIds,
+                confidence = MeasurementConfidence.HIGH,
+                gatewayOutcome = GatewayProbeOutcome.Unobservable,
+                serverArchitecture = architecture,
+                natSnapshot = null,
+                wifiBand = wifiBand
+            )
+        } else {
+            GameReadinessEvaluator.evaluate(
+                restSamples = rest.samples,
+                loadSamples = usableLoad,
+                profile = context.profileId,
+                confidence = MeasurementConfidence.HIGH,
+                gatewayOutcome = GatewayProbeOutcome.Unobservable,
+                serverArchitecture = architecture,
+                natSnapshot = null,
+                wifiBand = wifiBand
+            )
+        }
         return CheckResult(context, assessment, rest.samples, usableLoad, null, gatewayTelemetry, wifiBand, null)
     }
 
