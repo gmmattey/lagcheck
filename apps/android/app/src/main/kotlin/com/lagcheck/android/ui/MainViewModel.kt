@@ -60,6 +60,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Por que um check foi cancelado. A tela diz a verdade sobre o motivo em vez de sempre dizer "a conexão mudou". */
 enum class CancelReason { NETWORK_CHANGED, BACKGROUND, POOR_QUALITY, UNAVAILABLE }
@@ -200,6 +202,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     @Volatile
     private var catalog: Deferred<CatalogPayload?> = viewModelScope.async(Dispatchers.IO) { loadCatalog() }
+    private val catalogSyncMutex = Mutex()
     private val _catalogPayload = MutableStateFlow<CatalogPayload?>(null)
     val games: StateFlow<List<CatalogGame>> = _catalogPayload.map { payload ->
         payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
@@ -520,15 +523,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateCoordinator.checkForUpdates(manual = false)
         // Valida o cache/bundle local fora da thread principal e sincroniza o catálogo remoto em seguida.
         viewModelScope.launch(Dispatchers.IO) {
-            val initial = currentCatalog()
-            publishCatalog(initial)
-            val savedRegion = preferencesRepository.manualRegionId.value
-            if (savedRegion != null && savedRegion != "automatic" &&
-                _catalogPayload.value?.regions?.none { it.id == savedRegion } == true) {
-                preferencesRepository.setManualRegionId(null)
+            synchronizeCatalogIfNeeded(publishLocalCatalog = true)
+        }
+    }
+
+    /** Reavalia o catálogo ao voltar ao app; o repositório mantém o intervalo de seis horas. */
+    fun resyncCatalogIfNeeded() {
+        viewModelScope.launch(Dispatchers.IO) {
+            synchronizeCatalogIfNeeded()
+        }
+    }
+
+    private suspend fun synchronizeCatalogIfNeeded(publishLocalCatalog: Boolean = false) {
+        catalogSyncMutex.withLock {
+            val current = currentCatalog()
+            if (publishLocalCatalog) {
+                publishCatalog(current)
+                val savedRegion = preferencesRepository.manualRegionId.value
+                if (savedRegion != null && savedRegion != "automatic" &&
+                    _catalogPayload.value?.regions?.none { it.id == savedRegion } == true) {
+                    preferencesRepository.setManualRegionId(null)
+                }
             }
             val synced = remoteCatalogSyncDeferred.await().syncIfNeeded()
-            if (synced != null && synced.catalogVersion != initial?.catalogVersion) {
+            if (synced != null && synced.catalogVersion != current?.catalogVersion) {
                 catalog = kotlinx.coroutines.CompletableDeferred(synced)
                 publishCatalog(synced)
             }
