@@ -1104,6 +1104,9 @@ struct HomeCatalogView: View {
             .tint(NLColor.accentPrimary)
             .focused($isSearchFocused)
             .submitLabel(.search)
+            .onSubmit {
+                isSearchFocused = false
+            }
             .accessibilityIdentifier("catalog-search-input")
 
             if !query.isEmpty {

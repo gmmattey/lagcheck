@@ -340,6 +340,7 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
                         .padding(.horizontal, horizontalContentPadding)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .coordinateSpace(name: "nolaggyNamedScroll")
             .onPreferenceChange(NamedScrollOffsetPreferenceKey.self) { value in
                 scrollOffset = value
