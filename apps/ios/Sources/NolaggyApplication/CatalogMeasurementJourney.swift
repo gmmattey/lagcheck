@@ -13,6 +13,10 @@ public enum CatalogMeasurementJourney {
         /// diretamente em URL nem renderiza bytes antes da conferência do hash.
         public let artwork: RemoteCatalogArtwork?
         public let assetBaseURL: String?
+        /// Decisão 159 (só Android e iOS): capa oficial em cascata (IGDB → Steam →
+        /// Apple), sem verificação de hash — exclusiva de jogos achados via busca
+        /// IGDB ao vivo (Decisão 160). Vazio para jogos do catálogo curado.
+        public let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
 
         public init(
             id: String,
@@ -20,7 +24,8 @@ public enum CatalogMeasurementJourney {
             context: GameContext,
             profileID: QualityProfileID,
             artwork: RemoteCatalogArtwork? = nil,
-            assetBaseURL: String? = nil
+            assetBaseURL: String? = nil,
+            igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = []
         ) {
             self.id = id
             self.name = name
@@ -28,6 +33,7 @@ public enum CatalogMeasurementJourney {
             self.profileID = profileID
             self.artwork = artwork
             self.assetBaseURL = assetBaseURL
+            self.igdbArtworkCandidates = igdbArtworkCandidates
         }
     }
 

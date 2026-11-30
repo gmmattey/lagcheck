@@ -98,7 +98,7 @@ public struct RemoteCatalogDestinationEvidence: Codable, Equatable, Sendable {
 /// Decisão 159 (só Android e iOS): um candidato de arte oficial resolvido pelo
 /// Worker `nolaggy-deep-check` (rota `/v1/catalog/igdb`), na ordem IGDB →
 /// Steam → Apple. A UI tenta cada `url`, nessa ordem, até a arte autoral do LagCheck.
-public struct RemoteCatalogArtworkCandidate: Codable, Equatable, Sendable {
+public struct RemoteCatalogArtworkCandidate: Codable, Equatable, Hashable, Sendable {
     public let source: String
     public let url: String
 

@@ -1041,9 +1041,8 @@ struct HomeCatalogView: View {
         allGamesAlphabetically.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
     }
 
-    /// A arte permanece neutra: a descoberta IGDB não leva imagens para esta
-    /// lista enquanto a camada de catálogo não disponibilizar uma referência
-    /// verificada para elas.
+    /// Decisão 159: capa oficial em cascata IGDB → Steam → Apple, sem
+    /// verificação de hash (exclusiva da descoberta ao vivo, Decisão 160).
     private var igdbSearchResults: [CatalogMeasurementJourney.Game] {
         igdbResults.compactMap { entry in
             let classification = entry.profileClassification
@@ -1054,7 +1053,10 @@ struct HomeCatalogView: View {
                 id: "igdb-\(entry.igdbId)",
                 name: entry.name,
                 context: GameContext(gameID: "igdb-\(entry.igdbId)", market: "BR", platform: .iphone),
-                profileID: profileID
+                profileID: profileID,
+                igdbArtworkCandidates: entry.artworkCandidates.map {
+                    RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
+                }
             )
         }
     }
@@ -1322,9 +1324,17 @@ struct HomeCatalogView: View {
         HStack(spacing: 0) {
             Button { select(game) } label: {
                 HStack(spacing: 12) {
-                    VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
-                        .frame(width: 80, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Group {
+                        if game.igdbArtworkCandidates.isEmpty {
+                            VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
+                        } else {
+                            CascadingCatalogArtworkView(candidates: game.igdbArtworkCandidates) {
+                                GameArtwork(title: game.name, aspectRatio: 4 / 3)
+                            }
+                        }
+                    }
+                    .frame(width: 80, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(game.name)
                         .font(NLTypography.bodyEmphasis)
                         .foregroundStyle(NLColor.textPrimary)
