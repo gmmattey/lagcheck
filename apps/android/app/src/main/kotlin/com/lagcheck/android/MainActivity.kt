@@ -146,11 +146,17 @@ class MainActivity : ComponentActivity() {
             val lastDuelResolution by viewModel.lastDuelResolution.collectAsState()
             val updateState by viewModel.updateUiState.collectAsState()
 
+            // Firebase não enxerga transições internas de uma Activity única em Compose.
+            androidx.compose.runtime.LaunchedEffect(currentScreen::class) {
+                viewModel.onScreenViewed(currentScreen)
+            }
+
             // Decisão 77: Sistema Unificado de Avaliação In-App (Google Play In-App Review)
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 viewModel.reviewPromptTrigger.collect {
                     // Proteção de contexto: só dispara se a tela atual ainda for o resultado (Screen.Verdict)
                     if (viewModel.currentScreen.value is Screen.Verdict) {
+                        viewModel.onReviewPromptRequested()
                         launchPlayReviewFlow()
                     }
                 }
@@ -271,17 +277,17 @@ class MainActivity : ComponentActivity() {
                             currentScreen = currentScreen,
                             onSelectHome = {
                                 gamesOpenedFromHome = false
-                                viewModel.navigateTo(Screen.Home)
+                                viewModel.selectNavigationTab("home", Screen.Home)
                             },
                             onSelectGames = {
                                 gamesOpenedFromHome = false
-                                viewModel.navigateTo(Screen.GameSelection)
+                                viewModel.selectNavigationTab("games", Screen.GameSelection)
                             },
                             onSelectHistory = {
-                                viewModel.navigateTo(Screen.History)
+                                viewModel.selectNavigationTab("history", Screen.History)
                             },
                             onSelectSettings = {
-                                viewModel.navigateTo(Screen.Settings)
+                                viewModel.selectNavigationTab("settings", Screen.Settings)
                             }
                         )
                     }
@@ -391,7 +397,8 @@ class MainActivity : ComponentActivity() {
                             showNativeAd = showNativeAd,
                             igdbResults = igdbSearchResults,
                             igdbSearchInFlight = igdbSearchInFlight,
-                            onIgdbSearch = { query -> viewModel.searchIgdb(query) }
+                            onIgdbSearch = { query -> viewModel.searchIgdb(query) },
+                            onGameSearchStarted = viewModel::onGameSearchStarted
                         )
                     }
 
@@ -526,6 +533,8 @@ class MainActivity : ComponentActivity() {
                             onClearHistory = {
                                 viewModel.clearHistory()
                             },
+                            onHistoryFilterChanged = viewModel::onHistoryFilterChanged,
+                            onHistoryGroupToggled = viewModel::onHistoryGroupToggled,
                             onGoToHome = {
                                 viewModel.navigateTo(Screen.Home)
                             },
@@ -585,6 +594,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consumeWidgetCheck(intent: android.content.Intent) {
+        if (intent.action == "com.lagcheck.app.WIDGET_CHECK") viewModel.onWidgetOpened()
         val gameId = intent.getStringExtra(EXTRA_WIDGET_GAME_ID) ?: return
         val platform = intent.getStringExtra(EXTRA_WIDGET_PLATFORM) ?: return
         viewModel.startCheckFromWidget(gameId, platform, intent.getStringExtra(EXTRA_WIDGET_EXTERNAL_LINK))
@@ -607,6 +617,7 @@ class MainActivity : ComponentActivity() {
                 if (task.isSuccessful) {
                     val reviewInfo = task.result
                     manager.launchReviewFlow(this, reviewInfo)
+                    viewModel.onReviewPromptLaunched()
                 }
             }
         } catch (_: Exception) {

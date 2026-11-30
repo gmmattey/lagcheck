@@ -7,7 +7,26 @@ class ProductAnalyticsEventTest {
     @Test
     fun `maps the canonical events without network identifiers`() {
         val events = listOf(
+            ProductAnalyticsEvent.ScreenViewed("home"),
+            ProductAnalyticsEvent.NavigationTabSelected("games"),
             ProductAnalyticsEvent.GameSelected("fortnite"),
+            ProductAnalyticsEvent.GameSearchStarted(8),
+            ProductAnalyticsEvent.FavoriteChanged("fortnite", true),
+            ProductAnalyticsEvent.HistoryFilterChanged("period_days", "14"),
+            ProductAnalyticsEvent.HistoryGroupToggled("fortnite", true),
+            ProductAnalyticsEvent.HistoryCheckOpened("fortnite", "mobile", "ready"),
+            ProductAnalyticsEvent.HistoryCleared(4),
+            ProductAnalyticsEvent.LanguageChanged("pt_br"),
+            ProductAnalyticsEvent.ReferenceRegionChanged("automatic"),
+            ProductAnalyticsEvent.PreMatchReminderChanged("enabled", "fortnite"),
+            ProductAnalyticsEvent.PreMatchReminderTriggered("fortnite"),
+            ProductAnalyticsEvent.ReviewPromptRequested,
+            ProductAnalyticsEvent.ReviewPromptLaunched,
+            ProductAnalyticsEvent.WidgetOpened,
+            ProductAnalyticsEvent.WidgetCheckStarted("fortnite", "mobile"),
+            ProductAnalyticsEvent.MobileDataConsentShown("fortnite", "mobile"),
+            ProductAnalyticsEvent.MobileDataConsentAction("fortnite", "mobile", "accepted"),
+            ProductAnalyticsEvent.CheckSetupInconclusive("fortnite", "mobile", "catalog_unavailable"),
             ProductAnalyticsEvent.LagcheckStarted("fortnite", "mobile", "wifi", "sa-east-1"),
             ProductAnalyticsEvent.LagcheckCompleted("fortnite", "mobile", "wifi", "sa-east-1", "great", 12),
             ProductAnalyticsEvent.LagcheckInconclusive("fortnite", "mobile", "wifi", "sa-east-1", "insufficient_samples"),
@@ -20,7 +39,26 @@ class ProductAnalyticsEventTest {
         ).map { it.toFirebasePayload() }
 
         assertThat(events.map { it.name }).containsExactly(
+            "screen_view",
+            "navigation_tab_selected",
             "game_selected",
+            "game_search_started",
+            "favorite_changed",
+            "history_filter_changed",
+            "history_group_toggled",
+            "history_check_opened",
+            "history_cleared",
+            "language_changed",
+            "reference_region_changed",
+            "pre_match_reminder_changed",
+            "pre_match_reminder_triggered",
+            "review_prompt_requested",
+            "review_prompt_launched",
+            "widget_opened",
+            "widget_check_started",
+            "mobile_data_consent_shown",
+            "mobile_data_consent_action",
+            "check_setup_inconclusive",
             "lagcheck_started",
             "lagcheck_completed",
             "lagcheck_inconclusive",
@@ -33,10 +71,13 @@ class ProductAnalyticsEventTest {
         ).inOrder()
         assertThat(events.flatMap { it.parameters.keys })
             .containsNoneOf("ip", "ssid", "bssid", "mac", "server_address", "raw_samples")
-        assertThat(events[2].parameters["duration_seconds"]).isEqualTo(12L)
-        assertThat(events[4].parameters["cancellation_stage"]).isEqualTo("rest")
-        assertThat(events[7].parameters["recommendation_count"]).isEqualTo(2L)
-        assertThat(events[8].parameters["share_channel"]).isEqualTo("discord")
+        assertThat(events[3].parameters["query_length"]).isEqualTo(8L)
+        assertThat(events[4].parameters["is_favorite"]).isEqualTo("true")
+        assertThat(events[8].parameters["entry_count"]).isEqualTo(4L)
+        assertThat(events[21].parameters["duration_seconds"]).isEqualTo(12L)
+        assertThat(events[23].parameters["cancellation_stage"]).isEqualTo("rest")
+        assertThat(events[26].parameters["recommendation_count"]).isEqualTo(2L)
+        assertThat(events[27].parameters["share_channel"]).isEqualTo("discord")
     }
 
     @Test
@@ -59,5 +100,12 @@ class ProductAnalyticsEventTest {
         assertThat(analyticsGamePlatform("Xbox")).isEqualTo("xbox")
         assertThat(analyticsGamePlatform("PC")).isEqualTo("pc")
         assertThat(analyticsGamePlatform("Switch")).isEqualTo("nintendo")
+    }
+
+    @Test
+    fun `classifies Play installer separately from direct APK`() {
+        assertThat(classifyInstallSource("com.android.vending")).isEqualTo("google_play")
+        assertThat(classifyInstallSource(null)).isEqualTo("direct_apk")
+        assertThat(classifyInstallSource("com.example.installer")).isEqualTo("direct_apk")
     }
 }

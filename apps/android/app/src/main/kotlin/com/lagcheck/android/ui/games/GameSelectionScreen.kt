@@ -68,12 +68,14 @@ fun GameSelectionScreen(
     igdbResults: List<CatalogGame> = emptyList(),
     igdbSearchInFlight: Boolean = false,
     onIgdbSearch: (query: String) -> Unit = {},
+    onGameSearchStarted: (queryLength: Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val nativeAd = if (showNativeAd) {
         com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.GAMES)
     } else null
     var searchQuery by remember { mutableStateOf("") }
+    var hasTrackedSearchSession by remember { mutableStateOf(false) }
     val content = remember(allGames, recentChecks, favorites, searchQuery) {
         gameSelectionContent(allGames, recentChecks, favorites, searchQuery)
     }
@@ -82,6 +84,14 @@ fun GameSelectionScreen(
     // o catálogo local já respondeu.
     androidx.compose.runtime.LaunchedEffect(searchQuery, content.searchResults.isEmpty()) {
         if (hasSearchText && content.searchResults.isEmpty()) onIgdbSearch(searchQuery) else onIgdbSearch("")
+    }
+    androidx.compose.runtime.LaunchedEffect(hasSearchText) {
+        if (hasSearchText && !hasTrackedSearchSession) {
+            onGameSearchStarted(searchQuery.trim().length)
+            hasTrackedSearchSession = true
+        } else if (!hasSearchText) {
+            hasTrackedSearchSession = false
+        }
     }
     val listState = rememberLazyListState()
     val isHeaderCollapsed by remember {

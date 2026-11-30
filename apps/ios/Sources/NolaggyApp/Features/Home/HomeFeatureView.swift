@@ -498,6 +498,12 @@ extension QuickCheckFeatureView {
             select: { game in
                 selectedGameID = game.id
                 startCatalogCheckDirectly(for: game)
+            },
+            onGameSearchStarted: { queryLength in
+                analyticsTracker.track(.gameSearchStarted(queryLength: queryLength))
+            },
+            onFavoriteChanged: { game, isFavorite in
+                analyticsTracker.track(.favoriteChanged(gameID: game.id, isFavorite: isFavorite))
             }
         )
     }

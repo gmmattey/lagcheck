@@ -19,6 +19,7 @@ enum FirebaseAnalyticsRuntime {
     static func configure(collectionEnabled: Bool) {
         guard FirebaseApp.app() == nil else {
             Analytics.setAnalyticsCollectionEnabled(collectionEnabled)
+            if collectionEnabled { setLagCheckUserProperties() }
             return
         }
 
@@ -29,11 +30,22 @@ enum FirebaseAnalyticsRuntime {
 
         FirebaseApp.configure()
         Analytics.setAnalyticsCollectionEnabled(collectionEnabled)
+        if collectionEnabled { setLagCheckUserProperties() }
     }
 
     static func setCollectionEnabled(_ enabled: Bool) {
         guard FirebaseApp.app() != nil else { return }
         Analytics.setAnalyticsCollectionEnabled(enabled)
+        if enabled { setLagCheckUserProperties() }
+    }
+
+    private static func setLagCheckUserProperties() {
+        Analytics.setUserProperty("ios", forName: "app_platform")
+        Analytics.setUserProperty(distributionChannel(), forName: "distribution_channel")
+    }
+
+    private static func distributionChannel(receiptURL: URL? = Bundle.main.appStoreReceiptURL) -> String {
+        receiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "app_store"
     }
 }
 
@@ -43,9 +55,67 @@ private struct FirebaseAnalyticsPayload {
 
     init?(event: AnalyticsEvent) {
         switch event {
+        case let .screenViewed(screenName):
+            name = "screen_view"
+            parameters = ["screen_name": screenName]
+        case let .navigationTabSelected(tabName):
+            name = "navigation_tab_selected"
+            parameters = ["tab_name": tabName]
         case let .gameSelected(gameID):
             name = "game_selected"
             parameters = ["game_id": gameID]
+        case let .gameSearchStarted(queryLength):
+            name = "game_search_started"
+            parameters = ["query_length": max(0, queryLength)]
+        case let .favoriteChanged(gameID, isFavorite):
+            name = "favorite_changed"
+            parameters = ["game_id": gameID, "is_favorite": String(isFavorite)]
+        case let .historyFilterChanged(filterType, filterValue):
+            name = "history_filter_changed"
+            parameters = ["filter_type": filterType, "filter_value": filterValue]
+        case let .historyGroupToggled(gameID, isExpanded):
+            name = "history_group_toggled"
+            parameters = ["game_id": gameID, "is_expanded": String(isExpanded)]
+        case let .historyCheckOpened(gameID, platform, resultClass):
+            name = "history_check_opened"
+            parameters = [
+                "game_id": gameID,
+                "game_platform": Self.gamePlatform(platform),
+                "result_class": resultClass
+            ]
+        case let .historyCleared(entryCount):
+            name = "history_cleared"
+            parameters = ["entry_count": max(0, entryCount)]
+        case let .languageChanged(languageCode):
+            name = "language_changed"
+            parameters = ["language_code": languageCode]
+        case let .referenceRegionChanged(regionID):
+            name = "reference_region_changed"
+            parameters = ["region_id": regionID]
+        case let .preMatchReminderChanged(action, gameID):
+            name = "pre_match_reminder_changed"
+            parameters = ["action": action, "game_id": gameID]
+        case let .preMatchReminderTriggered(gameID):
+            name = "pre_match_reminder_triggered"
+            parameters = ["game_id": gameID]
+        case .reviewPromptRequested:
+            name = "review_prompt_requested"
+            parameters = [:]
+        case .reviewPromptLaunched:
+            name = "review_prompt_launched"
+            parameters = [:]
+        case let .mobileDataConsentShown(gameID, platform):
+            name = "mobile_data_consent_shown"
+            parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform)]
+        case let .mobileDataConsentAction(gameID, platform, action):
+            name = "mobile_data_consent_action"
+            parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform), "action": action]
+        case let .checkSetupInconclusive(gameID, platform, reason):
+            name = "check_setup_inconclusive"
+            parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform), "reason": reason]
+        case let .platformSelected(platform):
+            name = "platform_selected"
+            parameters = ["game_platform": Self.gamePlatform(platform)]
         case let .lagcheckStarted(gameID, platform, networkType, regionID):
             name = "lagcheck_started"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
@@ -71,36 +141,36 @@ private struct FirebaseAnalyticsPayload {
             name = "result_viewed"
             parameters = [
                 "game_id": gameID,
-                "game_platform": platform,
+                "game_platform": Self.gamePlatform(platform),
                 "result_class": resultClass
             ]
         case let .retestStarted(gameID, platform):
             name = "retest_started"
             parameters = [
                 "game_id": gameID,
-                "game_platform": platform
+                "game_platform": Self.gamePlatform(platform)
             ]
         case let .detailsViewed(gameID, platform):
             name = "details_viewed"
             parameters = [
                 "game_id": gameID,
-                "game_platform": platform
+                "game_platform": Self.gamePlatform(platform)
             ]
         case let .recommendationsViewed(gameID, platform, count):
             name = "recommendations_viewed"
             parameters = [
                 "game_id": gameID,
-                "game_platform": platform,
+                "game_platform": Self.gamePlatform(platform),
                 "recommendation_count": count
             ]
         case let .resultShared(gameID, platform, channel):
             name = "result_shared"
             parameters = [
                 "game_id": gameID,
-                "game_platform": platform,
+                "game_platform": Self.gamePlatform(platform),
                 "share_channel": channel
             ]
-        case .appOpen, .platformSelected:
+        case .appOpen:
             return nil
         }
     }
@@ -108,9 +178,20 @@ private struct FirebaseAnalyticsPayload {
     private static func contextParameters(gameID: String, platform: String, networkType: String, regionID: String) -> [String: Any] {
         [
             "game_id": gameID,
-            "game_platform": platform,
+            "game_platform": gamePlatform(platform),
             "network_type": networkType,
             "region_id": regionID
         ]
+    }
+
+    private static func gamePlatform(_ platform: String) -> String {
+        switch platform.lowercased() {
+        case "iphone", "android", "mobile": "mobile"
+        case "playstation": "playstation"
+        case "xbox": "xbox"
+        case "pc": "pc"
+        case "nintendo", "switch": "nintendo"
+        default: platform.lowercased()
+        }
     }
 }

@@ -5,7 +5,24 @@ import Foundation
 /// sem qualquer coleta de PII, IP, SSID, BSSID, informações de roteador ou amostras brutas de rede.
 public enum AnalyticsEvent: Equatable, Sendable {
     case appOpen
+    case screenViewed(screenName: String)
+    case navigationTabSelected(tabName: String)
     case gameSelected(gameID: String)
+    case gameSearchStarted(queryLength: Int)
+    case favoriteChanged(gameID: String, isFavorite: Bool)
+    case historyFilterChanged(filterType: String, filterValue: String)
+    case historyGroupToggled(gameID: String, isExpanded: Bool)
+    case historyCheckOpened(gameID: String, platform: String, resultClass: String)
+    case historyCleared(entryCount: Int)
+    case languageChanged(languageCode: String)
+    case referenceRegionChanged(regionID: String)
+    case preMatchReminderChanged(action: String, gameID: String)
+    case preMatchReminderTriggered(gameID: String)
+    case reviewPromptRequested
+    case reviewPromptLaunched
+    case mobileDataConsentShown(gameID: String, platform: String)
+    case mobileDataConsentAction(gameID: String, platform: String, action: String)
+    case checkSetupInconclusive(gameID: String, platform: String, reason: String)
     case platformSelected(platform: String)
     case lagcheckStarted(gameID: String, platform: String, networkType: String, regionID: String)
     case lagcheckCompleted(gameID: String, platform: String, networkType: String, regionID: String, resultClass: String, durationSeconds: Double)
@@ -20,7 +37,24 @@ public enum AnalyticsEvent: Equatable, Sendable {
     public var name: String {
         switch self {
         case .appOpen: "app_open"
+        case .screenViewed: "screen_view"
+        case .navigationTabSelected: "navigation_tab_selected"
         case .gameSelected: "game_selected"
+        case .gameSearchStarted: "game_search_started"
+        case .favoriteChanged: "favorite_changed"
+        case .historyFilterChanged: "history_filter_changed"
+        case .historyGroupToggled: "history_group_toggled"
+        case .historyCheckOpened: "history_check_opened"
+        case .historyCleared: "history_cleared"
+        case .languageChanged: "language_changed"
+        case .referenceRegionChanged: "reference_region_changed"
+        case .preMatchReminderChanged: "pre_match_reminder_changed"
+        case .preMatchReminderTriggered: "pre_match_reminder_triggered"
+        case .reviewPromptRequested: "review_prompt_requested"
+        case .reviewPromptLaunched: "review_prompt_launched"
+        case .mobileDataConsentShown: "mobile_data_consent_shown"
+        case .mobileDataConsentAction: "mobile_data_consent_action"
+        case .checkSetupInconclusive: "check_setup_inconclusive"
         case .platformSelected: "platform_selected"
         case .lagcheckStarted: "lagcheck_started"
         case .lagcheckCompleted: "lagcheck_completed"
@@ -38,8 +72,40 @@ public enum AnalyticsEvent: Equatable, Sendable {
         switch self {
         case .appOpen:
             return [:]
+        case let .screenViewed(screenName):
+            return ["screen_name": screenName]
+        case let .navigationTabSelected(tabName):
+            return ["tab_name": tabName]
         case let .gameSelected(gameID):
             return ["game_id": gameID]
+        case let .gameSearchStarted(queryLength):
+            return ["query_length": String(max(0, queryLength))]
+        case let .favoriteChanged(gameID, isFavorite):
+            return ["game_id": gameID, "is_favorite": String(isFavorite)]
+        case let .historyFilterChanged(filterType, filterValue):
+            return ["filter_type": filterType, "filter_value": filterValue]
+        case let .historyGroupToggled(gameID, isExpanded):
+            return ["game_id": gameID, "is_expanded": String(isExpanded)]
+        case let .historyCheckOpened(gameID, platform, resultClass):
+            return ["game_id": gameID, "game_platform": platform, "result_class": resultClass]
+        case let .historyCleared(entryCount):
+            return ["entry_count": String(max(0, entryCount))]
+        case let .languageChanged(languageCode):
+            return ["language_code": languageCode]
+        case let .referenceRegionChanged(regionID):
+            return ["region_id": regionID]
+        case let .preMatchReminderChanged(action, gameID):
+            return ["action": action, "game_id": gameID]
+        case let .preMatchReminderTriggered(gameID):
+            return ["game_id": gameID]
+        case .reviewPromptRequested, .reviewPromptLaunched:
+            return [:]
+        case let .mobileDataConsentShown(gameID, platform):
+            return ["game_id": gameID, "game_platform": platform]
+        case let .mobileDataConsentAction(gameID, platform, action):
+            return ["game_id": gameID, "game_platform": platform, "action": action]
+        case let .checkSetupInconclusive(gameID, platform, reason):
+            return ["game_id": gameID, "game_platform": platform, "reason": reason]
         case let .platformSelected(platform):
             return ["platform": platform]
         case let .lagcheckStarted(gameID, platform, networkType, regionID):

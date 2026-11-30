@@ -410,7 +410,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!analyticsCollectionAvailable) return
         analyticsCollectionPreference.setOwnerExcluded(!enabled)
         _analyticsCollectionEnabled.value = analyticsCollectionPreference.isCollectionEnabled
-        FirebaseAnalyticsRuntime.setCollectionEnabled(getApplication(), _analyticsCollectionEnabled.value)
+        FirebaseAnalyticsRuntime.setCollectionEnabled(
+            getApplication(),
+            _analyticsCollectionEnabled.value,
+            BuildConfig.ANALYTICS_ENVIRONMENT
+        )
     }
 
 
@@ -433,10 +437,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setManualRegionId(regionId: String?) {
         preferencesRepository.setManualRegionId(regionId)
+        productAnalytics.track(ProductAnalyticsEvent.ReferenceRegionChanged(regionId ?: "automatic"))
     }
 
     val favorites: StateFlow<FavoriteGames> = preferencesRepository.favorites
-    fun toggleFavorite(gameId: String) = preferencesRepository.toggleFavorite(gameId)
+    fun toggleFavorite(gameId: String) {
+        val isFavorite = gameId !in favorites.value
+        preferencesRepository.toggleFavorite(gameId)
+        productAnalytics.track(ProductAnalyticsEvent.FavoriteChanged(gameId, isFavorite))
+    }
 
     // Status público da rede do console escolhido (PSN/Xbox/Nintendo). Nulo = nada a avisar (inclui falha de leitura).
     private val platformHealthClient = PlatformHealthClient()
@@ -559,6 +568,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _currentScreen.value = screen
     }
 
+    /** Compose roda numa Activity única; as telas internas precisam ser registradas manualmente. */
+    fun onScreenViewed(screen: Screen) {
+        val screenName = when (screen) {
+            is Screen.Home -> "home"
+            is Screen.GameSelection -> "games"
+            is Screen.History -> "history"
+            is Screen.Settings -> "settings"
+            is Screen.ConnectionRequired -> "connection_required"
+            is Screen.RegionalSelection -> "regional_selection"
+            is Screen.Measurement -> if (screen.showMobileDataConsent) "mobile_data_consent" else "measurement"
+            is Screen.Verdict -> "verdict"
+            is Screen.TechnicalDetails -> "technical_details"
+            is Screen.HistoryDetails -> "history_details"
+            is Screen.HostDuelVersus -> "duel_versus"
+        }
+        productAnalytics.track(ProductAnalyticsEvent.ScreenViewed(screenName))
+    }
+
+    fun selectNavigationTab(tabName: String, screen: Screen) {
+        productAnalytics.track(ProductAnalyticsEvent.NavigationTabSelected(tabName))
+        navigateTo(screen)
+    }
+
+    fun onGameSearchStarted(queryLength: Int) {
+        productAnalytics.track(ProductAnalyticsEvent.GameSearchStarted(queryLength))
+    }
+
+    fun onHistoryFilterChanged(filterType: String, filterValue: String) {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryFilterChanged(filterType, filterValue))
+    }
+
+    fun onHistoryGroupToggled(gameId: String, isExpanded: Boolean) {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryGroupToggled(gameId, isExpanded))
+    }
+
     /** O que o aparelho sabe do ambiente local agora, vindo só do sistema operacional. */
     private fun environmentOf(radio: RadioTelemetrySnapshot?) = CheckEnvironment(
         isWiFi = radio?.transportType == RadioTelemetrySnapshot.TransportType.WIFI,
@@ -592,16 +636,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setLanguage(lang: String) {
+        if (language.value != lang) {
+            productAnalytics.track(ProductAnalyticsEvent.LanguageChanged(languageCodeForAnalytics(lang)))
+        }
         preferencesRepository.setLanguage(lang)
         if (preMatchReminder.enabled) preMatchReminder.gameId?.let { preMatchReminder.schedule(it, preMatchReminder.hour, preMatchReminder.minute) }
     }
 
     fun reminderHour(): Int = preMatchReminder.hour
     fun reminderMinute(): Int = preMatchReminder.minute
-    fun enableReminder() { preMatchReminder.markPermissionGranted(); preMatchReminder.schedule(_selectedGame.value.id); _reminderEnabled.value = true; _reminderPermissionDenied.value = false }
-    fun changeReminderTime(hour: Int, minute: Int) { preMatchReminder.gameId?.let { preMatchReminder.schedule(it, hour, minute) } }
-    fun disableReminder() { preMatchReminder.cancel(); _reminderEnabled.value = false }
-    fun reminderPermissionDenied() { preMatchReminder.markPermissionDenied(); _reminderEnabled.value = false; _reminderPermissionDenied.value = true }
+    fun enableReminder() {
+        preMatchReminder.markPermissionGranted()
+        preMatchReminder.schedule(_selectedGame.value.id)
+        _reminderEnabled.value = true
+        _reminderPermissionDenied.value = false
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("enabled", _selectedGame.value.id))
+    }
+    fun changeReminderTime(hour: Int, minute: Int) {
+        preMatchReminder.gameId?.let {
+            preMatchReminder.schedule(it, hour, minute)
+            productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("time_changed", it))
+        }
+    }
+    fun disableReminder() {
+        val gameId = preMatchReminder.gameId ?: _selectedGame.value.id
+        preMatchReminder.cancel()
+        _reminderEnabled.value = false
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("disabled", gameId))
+    }
+    fun reminderPermissionDenied() {
+        val gameId = preMatchReminder.gameId ?: _selectedGame.value.id
+        preMatchReminder.markPermissionDenied()
+        _reminderEnabled.value = false
+        _reminderPermissionDenied.value = true
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("permission_denied", gameId))
+    }
     fun refreshReminderPermission(granted: Boolean) {
         if (granted) { preMatchReminder.markPermissionGranted(); _reminderPermissionDenied.value = false }
         else if (preMatchReminder.enabled || preMatchReminder.permissionDenied) reminderPermissionDenied()
@@ -620,11 +689,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val link = declaredExternalLink?.let {
                 runCatching { com.lagcheck.domain.model.ExternalEquipmentLink.valueOf(it) }.getOrNull()
             }
+            productAnalytics.track(ProductAnalyticsEvent.WidgetCheckStarted(game.id, analyticsPlatform(platform)))
             startCheck(game, platform, _selectedConnectionType.value, link)
         }
     }
 
+    fun onWidgetOpened() {
+        productAnalytics.track(ProductAnalyticsEvent.WidgetOpened)
+    }
+
     fun clearHistory() {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryCleared(historyItems.value.size))
         historyRepository.clearAll()
     }
 
@@ -671,12 +746,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val isMobile = radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.CELLULAR
 
         if (radioSnapshot?.transportType != RadioTelemetrySnapshot.TransportType.WIFI && !isMobile) {
+            trackCheckSetupInconclusive(targetGame, resolvedPlatform, "connection_required")
             _currentScreen.value = Screen.ConnectionRequired(targetGame)
             return
         }
 
         // Se for conexão móvel e ainda não confirmou consentimento de dados, exibe sheet
         if (isMobile && !hasConsentedMobileData) {
+            productAnalytics.track(ProductAnalyticsEvent.MobileDataConsentShown(targetGame.id, analyticsPlatform(resolvedPlatform)))
             _currentScreen.value = Screen.Measurement(
                 game = targetGame,
                 platform = resolvedPlatform,
@@ -691,9 +768,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmMobileDataAndStart() {
         hasConsentedMobileData = true
+        productAnalytics.track(
+            ProductAnalyticsEvent.MobileDataConsentAction(
+                _selectedGame.value.id,
+                analyticsPlatform(_selectedPlatform.value),
+                "accepted"
+            )
+        )
         refreshRadioTelemetry()
         val observed = _liveRadioTelemetry.value?.transportType
         if (observed != RadioTelemetrySnapshot.TransportType.WIFI && observed != RadioTelemetrySnapshot.TransportType.CELLULAR) {
+            trackCheckSetupInconclusive(_selectedGame.value, _selectedPlatform.value, "connection_required")
             _currentScreen.value = Screen.ConnectionRequired(_selectedGame.value)
             return
         }
@@ -722,6 +807,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         measurementJob = viewModelScope.launch {
             val payload = currentCatalog()
             if (payload == null) {
+                trackCheckSetupInconclusive(targetGame, platform, "catalog_unavailable")
                 _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
                 return@launch
             }
@@ -741,6 +827,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 regionalPlan?.snapshot
             }
             if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
+                trackCheckSetupInconclusive(targetGame, platform, "no_regional_candidates")
                 _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
                 return@launch
             }
@@ -782,6 +869,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (decision is com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive) {
                 pathWatcher.stop()
+                trackCheckSetupInconclusive(targetGame, platform, "regional_selection_inconclusive")
                 _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
                 return@launch
             }
@@ -1007,6 +1095,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cancelCheck() {
+        val screen = _currentScreen.value
+        if (screen is Screen.Measurement && screen.showMobileDataConsent) {
+            productAnalytics.track(
+                ProductAnalyticsEvent.MobileDataConsentAction(
+                    screen.game.id,
+                    analyticsPlatform(screen.platform),
+                    "declined"
+                )
+            )
+        }
         trackCancellation("user_cancelled")
         measurementJob?.cancel()
         pathWatcher.stop()
@@ -1065,6 +1163,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ))
     }
 
+    private fun trackCheckSetupInconclusive(game: CatalogGame, platform: String, reason: String) {
+        productAnalytics.track(
+            ProductAnalyticsEvent.CheckSetupInconclusive(game.id, analyticsPlatform(platform), reason)
+        )
+    }
+
     private fun currentCancellationStage(): String = when (val s = _currentScreen.value) {
         is Screen.RegionalSelection -> "preread"
         is Screen.Measurement -> when {
@@ -1101,6 +1205,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun onReviewPromptRequested() {
+        productAnalytics.track(ProductAnalyticsEvent.ReviewPromptRequested)
+    }
+
+    fun onReviewPromptLaunched() {
+        productAnalytics.track(ProductAnalyticsEvent.ReviewPromptLaunched)
+    }
+
     private fun analyticsNetworkType(radio: RadioTelemetrySnapshot?): String = when (radio?.transportType) {
         RadioTelemetrySnapshot.TransportType.WIFI -> "wifi"
         RadioTelemetrySnapshot.TransportType.CELLULAR -> "cellular"
@@ -1110,6 +1222,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun analyticsPlatform(platform: String): String =
         com.lagcheck.android.analytics.analyticsGamePlatform(platform)
+
+    private fun languageCodeForAnalytics(language: String): String = when (language.toAppLanguage()) {
+        ReadinessLanguage.PT_BR -> "pt_br"
+        ReadinessLanguage.EN -> "en"
+        ReadinessLanguage.ES -> "es"
+    }
 
     private fun com.lagcheck.domain.model.ResultClass.analyticsValue(): String = when (this) {
         com.lagcheck.domain.model.ResultClass.EXCELLENT -> "excellent"
@@ -1125,10 +1243,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openLatestResult() {
         val check = latestCheck.value ?: return
+        productAnalytics.track(
+            ProductAnalyticsEvent.HistoryCheckOpened(
+                check.gameId,
+                analyticsPlatform(check.platform),
+                check.verdict.name.lowercase()
+            )
+        )
         _currentScreen.value = Screen.HistoryDetails(check, fromHome = true)
     }
 
     fun openCheckDetails(check: CheckHistoryItem) {
+        productAnalytics.track(
+            ProductAnalyticsEvent.HistoryCheckOpened(
+                check.gameId,
+                analyticsPlatform(check.platform),
+                check.verdict.name.lowercase()
+            )
+        )
         _currentScreen.value = Screen.HistoryDetails(check)
     }
 }

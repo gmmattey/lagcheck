@@ -21,6 +21,7 @@ struct HistoryView: View {
     let returnToHome: () -> Void
     var showsBackHeader: Bool = true
     var deleteHistory: (() async throws -> Void)? = nil
+    var analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()
 
     @State private var showingClearConfirmation: Bool = false
     @State private var selectedEntryForDetails: MeasurementHistoryEntry? = nil
@@ -115,6 +116,10 @@ struct HistoryView: View {
                                     onSelected: { newGameID in
                                         selectedGameID = newGameID
                                         selectedNetworkFilter = nil
+                                        analyticsTracker.track(.historyFilterChanged(
+                                            filterType: "scope",
+                                            filterValue: newGameID ?? "all_games"
+                                        ))
                                     }
                                 )
                             }
@@ -125,6 +130,10 @@ struct HistoryView: View {
                                 onSelected: { key in
                                     if let key, let days = Int(key) {
                                         selectedWindowDays = days
+                                        analyticsTracker.track(.historyFilterChanged(
+                                            filterType: "period_days",
+                                            filterValue: key
+                                        ))
                                     }
                                 }
                             )
@@ -138,7 +147,13 @@ struct HistoryView: View {
                                 historyFilterMenu(
                                     options: networkOptions,
                                     selectedKey: selectedNetworkFilter,
-                                    onSelected: { selectedNetworkFilter = $0 }
+                                    onSelected: {
+                                        selectedNetworkFilter = $0
+                                        analyticsTracker.track(.historyFilterChanged(
+                                            filterType: "network",
+                                            filterValue: $0 ?? "all_networks"
+                                        ))
+                                    }
                                 )
                             }
                         }
@@ -284,6 +299,10 @@ struct HistoryView: View {
                 } else {
                     expandedGameIDs.insert(group.gameID)
                 }
+                analyticsTracker.track(.historyGroupToggled(
+                    gameID: group.gameID,
+                    isExpanded: !isExpanded
+                ))
             }
 
             // Lista de Medições do Jogo
@@ -305,6 +324,12 @@ struct HistoryView: View {
     private func historyItemRow(entry: MeasurementHistoryEntry, hasSeparator: Bool) -> some View {
         Button(action: {
             selectedEntryForDetails = entry
+            analyticsTracker.track(.historyCheckOpened(
+                gameID: entry.resolvedContext.context.gameID,
+                platform: entry.resolvedContext.context.platform.rawValue,
+                resultClass: analyticsResultClass(for: entry)
+            ))
+            analyticsTracker.track(.screenViewed(screenName: "history_details"))
         }) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -423,7 +448,13 @@ struct HistoryView: View {
                 Button(action: {
                     showingClearConfirmation = false
                     Task {
-                        try? await deleteHistory?()
+                        guard let deleteHistory else { return }
+                        do {
+                            try await deleteHistory()
+                            analyticsTracker.track(.historyCleared(entryCount: entries.count))
+                        } catch {
+                            return
+                        }
                     }
                 }) {
                     Text(LocalizedStringKey("history.sheet.delete_confirm"))
@@ -497,6 +528,10 @@ struct HistoryView: View {
     private func formatPing(_ entry: MeasurementHistoryEntry) -> String {
         guard let p50 = entry.metrics?.p50Milliseconds else { return "—" }
         return "\(Int(p50.rounded()))"
+    }
+
+    private func analyticsResultClass(for entry: MeasurementHistoryEntry) -> String {
+        entry.result?.resultClass.rawValue ?? "inconclusive"
     }
 
     private func formatJitter(_ entry: MeasurementHistoryEntry) -> String {

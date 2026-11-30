@@ -1013,6 +1013,8 @@ struct HomeCatalogView: View {
     let onReturnToHome: (() -> Void)?
     let onSelectGenericGaming: (() -> Void)?
     let select: (CatalogMeasurementJourney.Game) -> Void
+    let onGameSearchStarted: (Int) -> Void
+    let onFavoriteChanged: (CatalogMeasurementJourney.Game, Bool) -> Void
 
     @ObservedObject private var favoritesStore = FavoriteGamesStore.shared
     @FocusState private var isSearchFocused: Bool
@@ -1070,6 +1072,11 @@ struct HomeCatalogView: View {
         .safeAreaPadding(.bottom, NLSizing.touchTarget * 2)
         .navigationBarBackButtonHidden(true)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onChange(of: isSearching) { _, isSearching in
+            if isSearching {
+                onGameSearchStarted(trimmedQuery.count)
+            }
+        }
     }
 
     /// Barra de busca padronizada com a Home: 12pt de canto, superfície #15181E sem contorno.
@@ -1207,7 +1214,9 @@ struct HomeCatalogView: View {
     private func favoriteToggle(_ game: CatalogMeasurementJourney.Game) -> some View {
         let isFavorite = favoritesStore.isFavorite(gameID: game.id)
         return Button {
+            let nextValue = !isFavorite
             favoritesStore.toggleFavorite(gameID: game.id)
+            onFavoriteChanged(game, nextValue)
         } label: {
             Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.system(size: 15, weight: .semibold))

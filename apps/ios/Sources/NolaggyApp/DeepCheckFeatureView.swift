@@ -26,6 +26,7 @@ struct DeepCheckFeatureView: View {
     @State private var coordinator: DeepCheckSessionCoordinator
     @State private var showingDetails = false
     @State private var hasCellularConsent = false
+    @State private var hasTrackedCellularConsentShown = false
     @State private var measurementStartTime: Date?
     @State private var hasTrackedTerminalEvent = false
     @State private var reviewPromptTask: Task<Void, Never>?
@@ -102,8 +103,10 @@ struct DeepCheckFeatureView: View {
         .onChange(of: navigationScreen, initial: false) { _, screen in
             switch screen {
             case .measurement:
+                analyticsTracker.track(.screenViewed(screenName: "measurement"))
                 navigationPath = [.measurement]
             case .terminal:
+                analyticsTracker.track(.screenViewed(screenName: terminalScreenName))
                 // Resultado é uma próxima tela real: o iOS faz o avanço
                 // padrão a partir da medição em vez de trocar o conteúdo
                 // dentro da mesma tela.
@@ -124,6 +127,7 @@ struct DeepCheckFeatureView: View {
             if path.last != expected { cancelOrDismiss() }
         }
         .onAppear {
+            trackNavigationScreen(navigationScreen)
             if autoStart && !usesFixture {
                 start()
             }
@@ -278,11 +282,21 @@ struct DeepCheckFeatureView: View {
     private var cellularConsentView: some View {
         CellularDataConsentSheet(
             onConfirm: {
+                analyticsTracker.track(.mobileDataConsentAction(
+                    gameID: activeContext.context.gameID,
+                    platform: activeContext.context.platform.rawValue,
+                    action: "accepted"
+                ))
                 hasCellularConsent = true
                 presentation = .measuring(.rest)
                 start(withConsent: true)
             },
             onCancel: {
+                analyticsTracker.track(.mobileDataConsentAction(
+                    gameID: activeContext.context.gameID,
+                    platform: activeContext.context.platform.rawValue,
+                    action: "declined"
+                ))
                 dismiss()
             }
         )
@@ -609,9 +623,9 @@ struct DeepCheckFeatureView: View {
                 await refreshState()
                 await waitForTerminalState()
             } catch DeepCheckSessionError.requiresCellularConsent {
-                presentation = .cellularConsent
+                presentCellularConsent()
             } catch DeepCheckSessionError.requiresWiFi {
-                presentation = .requiresWiFi
+                presentRequiresWiFi()
             } catch {
                 presentation = .cancelled
                 if !hasTrackedTerminalEvent {
@@ -633,6 +647,7 @@ struct DeepCheckFeatureView: View {
     /// pela menor latência UDP. Cada sonda real aparece na varredura do mapa.
     private func beginRegionalSelection(_ provider: @escaping RegionalSnapshotProvider, withConsent: Bool) {
         presentation = .selectingRegion
+        analyticsTracker.track(.screenViewed(screenName: "regional_selection"))
         RouteMapPresentation.beginSession(routeMap)
         preReadTask?.cancel()
         preReadTask = Task { @MainActor in
@@ -653,6 +668,7 @@ struct DeepCheckFeatureView: View {
                 presentation = .measuring(.rest)
                 start(withConsent: withConsent)
             case .noViable:
+                presentSetupInconclusive(reason: "regional_selection_inconclusive")
                 presentation = .noViableRegion
             case .interrupted:
                 presentation = .cancelled
@@ -754,8 +770,8 @@ struct DeepCheckFeatureView: View {
     private func refreshState() async {
         switch await coordinator.sessionState() {
         case .idle: break
-        case .requiresWiFi: presentation = .requiresWiFi
-        case .requiresCellularConsent: presentation = .cellularConsent
+        case .requiresWiFi: presentRequiresWiFi()
+        case .requiresCellularConsent: presentCellularConsent()
         case let .measuring(_, phase): presentation = .measuring(phase)
         case let .completed(_, .completed(result), availability):
             presentation = .result(result, availability)
@@ -799,10 +815,12 @@ struct DeepCheckFeatureView: View {
                 // apenas em veredito .ready, 3 checks acumulados e cancelável se a tela for fechada ou entrar em background
                 if let verdict = entry.readinessVerdict, verdict == .ready {
                     if reviewPromptCoordinator.recordMeasurementCompleted(verdict: verdict) {
+                        analyticsTracker.track(.reviewPromptRequested)
                         reviewPromptTask = Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(1500))
                             guard !Task.isCancelled, scenePhase == .active else { return }
                             reviewPromptCoordinator.recordPromptPresented()
+                            analyticsTracker.track(.reviewPromptLaunched)
                             requestReview()
                         }
                     }
@@ -869,6 +887,7 @@ struct DeepCheckFeatureView: View {
         samples = []
         restSamples = []
         hasTrackedTerminalEvent = false
+        hasTrackedCellularConsentShown = false
         // Como no Android: tentar de novo refaz a escolha do servidor.
         hasSelectedRegion = false
         cancelRegionalSelection()
@@ -885,6 +904,55 @@ struct DeepCheckFeatureView: View {
         Task { @MainActor in
             if let session = await coordinator.currentSession() { await coordinator.cancel(id: session.id) }
             dismiss()
+        }
+    }
+
+    private func presentCellularConsent() {
+        presentation = .cellularConsent
+        guard !hasTrackedCellularConsentShown else { return }
+        hasTrackedCellularConsentShown = true
+        analyticsTracker.track(.screenViewed(screenName: "mobile_data_consent"))
+        analyticsTracker.track(.mobileDataConsentShown(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue
+        ))
+    }
+
+    private func presentRequiresWiFi() {
+        presentation = .requiresWiFi
+        analyticsTracker.track(.screenViewed(screenName: "connection_required"))
+        presentSetupInconclusive(reason: "connection_required")
+    }
+
+    private func presentSetupInconclusive(reason: String) {
+        analyticsTracker.track(.checkSetupInconclusive(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue,
+            reason: reason
+        ))
+    }
+
+    private func trackNavigationScreen(_ screen: NavigationScreen?) {
+        switch screen {
+        case .measurement:
+            analyticsTracker.track(.screenViewed(screenName: "measurement"))
+        case .terminal:
+            analyticsTracker.track(.screenViewed(screenName: terminalScreenName))
+        case nil:
+            break
+        }
+    }
+
+    private var terminalScreenName: String {
+        switch presentation {
+        case .result, .inconclusive:
+            "verdict"
+        case .noViableRegion:
+            "check_setup_inconclusive"
+        case .cancelled:
+            "check_cancelled"
+        case .intro, .requiresWiFi, .cellularConsent, .selectingRegion, .measuring:
+            "verdict"
         }
     }
 

@@ -7,7 +7,26 @@ import com.google.firebase.analytics.FirebaseAnalytics
 
 /** Eventos comerciais canônicos. Não carregam dado de rede identificável. */
 sealed interface ProductAnalyticsEvent {
+    data class ScreenViewed(val screenName: String) : ProductAnalyticsEvent
+    data class NavigationTabSelected(val tabName: String) : ProductAnalyticsEvent
     data class GameSelected(val gameId: String) : ProductAnalyticsEvent
+    data class GameSearchStarted(val queryLength: Int) : ProductAnalyticsEvent
+    data class FavoriteChanged(val gameId: String, val isFavorite: Boolean) : ProductAnalyticsEvent
+    data class HistoryFilterChanged(val filterType: String, val filterValue: String) : ProductAnalyticsEvent
+    data class HistoryGroupToggled(val gameId: String, val isExpanded: Boolean) : ProductAnalyticsEvent
+    data class HistoryCheckOpened(val gameId: String, val gamePlatform: String, val resultClass: String) : ProductAnalyticsEvent
+    data class HistoryCleared(val entryCount: Int) : ProductAnalyticsEvent
+    data class LanguageChanged(val languageCode: String) : ProductAnalyticsEvent
+    data class ReferenceRegionChanged(val regionId: String) : ProductAnalyticsEvent
+    data class PreMatchReminderChanged(val action: String, val gameId: String) : ProductAnalyticsEvent
+    data class PreMatchReminderTriggered(val gameId: String) : ProductAnalyticsEvent
+    data object ReviewPromptRequested : ProductAnalyticsEvent
+    data object ReviewPromptLaunched : ProductAnalyticsEvent
+    data object WidgetOpened : ProductAnalyticsEvent
+    data class WidgetCheckStarted(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
+    data class MobileDataConsentShown(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
+    data class MobileDataConsentAction(val gameId: String, val gamePlatform: String, val action: String) : ProductAnalyticsEvent
+    data class CheckSetupInconclusive(val gameId: String, val gamePlatform: String, val reason: String) : ProductAnalyticsEvent
     data class LagcheckStarted(
         val gameId: String,
         val gamePlatform: String,
@@ -118,7 +137,60 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
     )
 
     return when (this) {
+        is ProductAnalyticsEvent.ScreenViewed -> FirebaseAnalyticsPayload("screen_view", mapOf("screen_name" to screenName))
+        is ProductAnalyticsEvent.NavigationTabSelected -> FirebaseAnalyticsPayload("navigation_tab_selected", mapOf("tab_name" to tabName))
         is ProductAnalyticsEvent.GameSelected -> FirebaseAnalyticsPayload("game_selected", mapOf("game_id" to gameId))
+        is ProductAnalyticsEvent.GameSearchStarted -> FirebaseAnalyticsPayload("game_search_started", mapOf(
+            "query_length" to queryLength.coerceAtLeast(0).toLong()
+        ))
+        is ProductAnalyticsEvent.FavoriteChanged -> FirebaseAnalyticsPayload("favorite_changed", mapOf(
+            "game_id" to gameId,
+            "is_favorite" to isFavorite.toString()
+        ))
+        is ProductAnalyticsEvent.HistoryFilterChanged -> FirebaseAnalyticsPayload("history_filter_changed", mapOf(
+            "filter_type" to filterType,
+            "filter_value" to filterValue
+        ))
+        is ProductAnalyticsEvent.HistoryGroupToggled -> FirebaseAnalyticsPayload("history_group_toggled", mapOf(
+            "game_id" to gameId,
+            "is_expanded" to isExpanded.toString()
+        ))
+        is ProductAnalyticsEvent.HistoryCheckOpened -> FirebaseAnalyticsPayload("history_check_opened", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform,
+            "result_class" to resultClass
+        ))
+        is ProductAnalyticsEvent.HistoryCleared -> FirebaseAnalyticsPayload("history_cleared", mapOf(
+            "entry_count" to entryCount.coerceAtLeast(0).toLong()
+        ))
+        is ProductAnalyticsEvent.LanguageChanged -> FirebaseAnalyticsPayload("language_changed", mapOf("language_code" to languageCode))
+        is ProductAnalyticsEvent.ReferenceRegionChanged -> FirebaseAnalyticsPayload("reference_region_changed", mapOf("region_id" to regionId))
+        is ProductAnalyticsEvent.PreMatchReminderChanged -> FirebaseAnalyticsPayload("pre_match_reminder_changed", mapOf(
+            "action" to action,
+            "game_id" to gameId
+        ))
+        is ProductAnalyticsEvent.PreMatchReminderTriggered -> FirebaseAnalyticsPayload("pre_match_reminder_triggered", mapOf("game_id" to gameId))
+        ProductAnalyticsEvent.ReviewPromptRequested -> FirebaseAnalyticsPayload("review_prompt_requested", emptyMap())
+        ProductAnalyticsEvent.ReviewPromptLaunched -> FirebaseAnalyticsPayload("review_prompt_launched", emptyMap())
+        ProductAnalyticsEvent.WidgetOpened -> FirebaseAnalyticsPayload("widget_opened", emptyMap())
+        is ProductAnalyticsEvent.WidgetCheckStarted -> FirebaseAnalyticsPayload("widget_check_started", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform
+        ))
+        is ProductAnalyticsEvent.MobileDataConsentShown -> FirebaseAnalyticsPayload("mobile_data_consent_shown", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform
+        ))
+        is ProductAnalyticsEvent.MobileDataConsentAction -> FirebaseAnalyticsPayload("mobile_data_consent_action", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform,
+            "action" to action
+        ))
+        is ProductAnalyticsEvent.CheckSetupInconclusive -> FirebaseAnalyticsPayload("check_setup_inconclusive", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform,
+            "reason" to reason
+        ))
         is ProductAnalyticsEvent.LagcheckStarted -> FirebaseAnalyticsPayload("lagcheck_started", context(gameId, gamePlatform, networkType, regionId))
         is ProductAnalyticsEvent.LagcheckCompleted -> FirebaseAnalyticsPayload("lagcheck_completed", context(gameId, gamePlatform, networkType, regionId) + mapOf(
             "result_class" to resultClass,
@@ -174,13 +246,53 @@ object FirebaseAnalyticsRuntime {
     fun configure(context: Context, enabled: Boolean, environment: String): FirebaseAnalytics {
         return FirebaseAnalytics.getInstance(context).also {
             it.setAnalyticsCollectionEnabled(enabled)
-            // O variant debug não inicializa este runtime. A origem é definida no
-            // AAB (testing ou production), nunca inferida pelo Play ou pelo painel.
-            it.setUserProperty("environment", environment)
+            if (enabled) it.setLagCheckUserProperties(context, environment)
         }
     }
 
-    fun setCollectionEnabled(context: Context, enabled: Boolean) {
-        FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(enabled)
+    fun setCollectionEnabled(context: Context, enabled: Boolean, environment: String) {
+        FirebaseAnalytics.getInstance(context).also {
+            it.setAnalyticsCollectionEnabled(enabled)
+            if (enabled) it.setLagCheckUserProperties(context, environment)
+        }
     }
+
+    /** Entry point para processos Android sem ViewModel, como o receiver do lembrete. */
+    fun track(
+        context: Context,
+        buildAllowsCollection: Boolean,
+        environment: String,
+        event: ProductAnalyticsEvent
+    ) {
+        if (!buildAllowsCollection) return
+        val preference = AnalyticsCollectionPreference.from(context, buildAllowsCollection)
+        val firebase = configure(context, preference.isCollectionEnabled, environment)
+        CollectionGatedProductAnalyticsTracker(preference, FirebaseProductAnalyticsTracker(firebase)).track(event)
+    }
+}
+
+internal fun classifyInstallSource(installerPackage: String?): String = when (installerPackage) {
+    "com.android.vending" -> "google_play"
+    null -> "direct_apk"
+    else -> "direct_apk"
+}
+
+private fun FirebaseAnalytics.setLagCheckUserProperties(context: Context, environment: String) {
+    // O variant identifica o artefato; a origem vem do PackageManager em cada abertura
+    // e separa Play de APK direto mesmo quando ambos usam o variant production.
+    setUserProperty("environment", environment)
+    setUserProperty("app_platform", "android")
+    setUserProperty("install_source", detectInstallSource(context))
+}
+
+private fun detectInstallSource(context: Context): String = try {
+    val installer = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getInstallerPackageName(context.packageName)
+    }
+    classifyInstallSource(installer)
+} catch (_: Exception) {
+    "unknown"
 }

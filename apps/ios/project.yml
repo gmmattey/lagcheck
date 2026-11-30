@@ -182,6 +182,9 @@ targets:
         # A coleta começa desligada no bundle. Depois de ler a preferência
         # local, o app a habilita somente para instalações Release elegíveis.
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+        # A navegação é SwiftUI em uma casca única; telas canônicas são
+        # registradas manualmente pelo tracker consentido.
+        FirebaseAutomaticScreenReportingEnabled: false
         # Não há IDFV, personalização de anúncio nem cruzamento entre apps.
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
         SKAdNetworkItems:

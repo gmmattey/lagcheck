@@ -78,6 +78,8 @@ fun HistoryScreen(
     onSelectCheck: (CheckHistoryItem) -> Unit,
     onClearHistory: () -> Unit,
     onGoToHome: () -> Unit,
+    onHistoryFilterChanged: (filterType: String, filterValue: String) -> Unit = { _, _ -> },
+    onHistoryGroupToggled: (gameId: String, isExpanded: Boolean) -> Unit = { _, _ -> },
     showNativeAd: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -247,6 +249,7 @@ fun HistoryScreen(
                                     selectedGameId = it
                                     selectedNetworkFilter = null
                                     expandedFilter = null
+                                    onHistoryFilterChanged("scope", it ?: "all_games")
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -262,7 +265,10 @@ fun HistoryScreen(
                             expanded = expandedFilter == HistoryFilter.WINDOW,
                             onExpandedChange = { expandedFilter = if (it) HistoryFilter.WINDOW else null },
                             onSelected = { key ->
-                                key?.toIntOrNull()?.let { selectedRitualWindow = it }
+                                key?.toIntOrNull()?.let {
+                                    selectedRitualWindow = it
+                                    onHistoryFilterChanged("period_days", it.toString())
+                                }
                                 expandedFilter = null
                             },
                             modifier = Modifier.weight(1f)
@@ -278,6 +284,7 @@ fun HistoryScreen(
                                 onSelected = {
                                     selectedNetworkFilter = it
                                     expandedFilter = null
+                                    onHistoryFilterChanged("network", it ?: "all_networks")
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -327,7 +334,10 @@ fun HistoryScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { isExpanded = !isExpanded }
+                                    .clickable {
+                                        isExpanded = !isExpanded
+                                        onHistoryGroupToggled(gameId, isExpanded)
+                                    }
                                     .padding(top = LagCheckSpacing.space3, bottom = LagCheckSpacing.space2_5),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

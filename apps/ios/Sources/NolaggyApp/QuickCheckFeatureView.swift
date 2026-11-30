@@ -177,6 +177,9 @@ struct QuickCheckFeatureView: View {
                             onRetry: retryRegionalPreRead,
                             onBackOrCancel: cancelRegionalSelection
                         )
+                        .onAppear {
+                            analyticsTracker.track(.screenViewed(screenName: "regional_selection"))
+                        }
                         .toolbar(.hidden, for: .tabBar)
                     }
                     .navigationDestination(item: $selectedGameForDetails) { game in
@@ -192,7 +195,8 @@ struct QuickCheckFeatureView: View {
                             onOpenHistory: {
                                 selectedGameForDetails = nil
                                 selectedTab = .history
-                            }
+                            },
+                            analyticsTracker: analyticsTracker
                         )
                     }
             }
@@ -220,7 +224,8 @@ struct QuickCheckFeatureView: View {
                             onOpenHistory: {
                                 selectedGameForDetails = nil
                                 selectedTab = .history
-                            }
+                            },
+                            analyticsTracker: analyticsTracker
                         )
                     }
             }
@@ -241,7 +246,8 @@ struct QuickCheckFeatureView: View {
                     retry: retryFromHistory,
                     returnToHome: { selectedTab = .home },
                     showsBackHeader: false,
-                    deleteHistory: deleteHistory
+                    deleteHistory: deleteHistory,
+                    analyticsTracker: analyticsTracker
                 )
                 .background(NolaggyScreenBackground())
                 .toolbarBackground(.hidden, for: .navigationBar)
@@ -259,11 +265,16 @@ struct QuickCheckFeatureView: View {
                     configuration: appConfiguration,
                     regionCandidates: regionCandidates,
                     manualRegionID: manualRegionID,
-                    onSelectRegion: selectRegionPreference,
+                    onSelectRegion: { candidate in
+                        selectRegionPreference(candidate)
+                        analyticsTracker.track(.referenceRegionChanged(regionID: candidate.id))
+                    },
                     deleteHistory: deleteHistory,
+                    historyEntryCount: history.count,
                     selectedGameID: selectedGameID,
                     selectedGameName: selectedGameID.flatMap { id in availableGames.first(where: { $0.id == id })?.name },
-                    showsBackHeader: false
+                    showsBackHeader: false,
+                    analyticsTracker: analyticsTracker
                 )
                 .background(NolaggyScreenBackground())
                 .toolbarBackground(.hidden, for: .navigationBar)
@@ -285,6 +296,8 @@ struct QuickCheckFeatureView: View {
             }
         }
         .onChange(of: selectedTab, initial: false) { _, tab in
+            analyticsTracker.track(.navigationTabSelected(tabName: tab.rawValue))
+            analyticsTracker.track(.screenViewed(screenName: tab.rawValue))
             // Ao sair da aba, uma entrada seguinte pela tab bar volta a ser um
             // destino de nível superior — portanto não herda um "Voltar" de
             // uma abertura anterior feita pela Home.
@@ -317,6 +330,7 @@ struct QuickCheckFeatureView: View {
             if !hasTrackedAppOpen {
                 hasTrackedAppOpen = true
                 analyticsTracker.track(.appOpen)
+                analyticsTracker.track(.screenViewed(screenName: selectedTab.rawValue))
             }
         }
         .environment(\.artworkDownloadsAllowed, artworkLoaderReady && !showingRegionalSelection && deepCheckDestination == nil && presentation != .measuring && scenePhase == .active)
@@ -357,6 +371,9 @@ struct QuickCheckFeatureView: View {
             if let completedEntry {
                 NavigationStack {
                     MeasurementDetailsView(entry: completedEntry, samples: partialSamples)
+                        .onAppear {
+                            analyticsTracker.track(.screenViewed(screenName: "technical_details"))
+                        }
                 }
             }
         }
@@ -379,6 +396,9 @@ struct QuickCheckFeatureView: View {
         }
         .sheet(isPresented: $showingCockpit) {
             NetworkCockpitView()
+                .onAppear {
+                    analyticsTracker.track(.screenViewed(screenName: "network_cockpit"))
+                }
         }
         .sheet(isPresented: $showingDuelInvitation) {
             if let duel = pendingIncomingDuel {
@@ -406,6 +426,8 @@ struct QuickCheckFeatureView: View {
         .onReceive(NotificationCenter.default.publisher(for: .lagCheckReminderOpened)) { note in
             guard let gameID = note.userInfo?["gameID"] as? String,
                   let game = availableGames.first(where: { $0.id == gameID }) else { return }
+            UserDefaults.standard.removeObject(forKey: "pendingPreMatchReminderGameID")
+            analyticsTracker.track(.preMatchReminderTriggered(gameID: gameID))
             selectedTab = .home
             selectedGameID = game.id
             presentation = .context
@@ -482,6 +504,7 @@ struct QuickCheckFeatureView: View {
         guard let gameID = UserDefaults.standard.string(forKey: "pendingPreMatchReminderGameID"),
               let game = availableGames.first(where: { $0.id == gameID }) else { return }
         UserDefaults.standard.removeObject(forKey: "pendingPreMatchReminderGameID")
+        analyticsTracker.track(.preMatchReminderTriggered(gameID: gameID))
         selectedTab = .home; selectedGameID = game.id; presentation = .context
     }
 

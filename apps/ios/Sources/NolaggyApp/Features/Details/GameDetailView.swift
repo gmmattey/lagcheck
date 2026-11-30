@@ -14,6 +14,7 @@ struct GameDetailView: View {
     var gameHistory: [MeasurementHistoryEntry] = []
     let onStartDeepCheck: () -> Void
     let onOpenHistory: () -> Void
+    var analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()
 
     var body: some View {
         ScrollView {
@@ -49,6 +50,9 @@ struct GameDetailView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .preferredColorScheme(.dark)
+        .onAppear {
+            analyticsTracker.track(.screenViewed(screenName: "game_details"))
+        }
     }
 
     private var observedMetrics: QualityMetrics? {
