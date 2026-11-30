@@ -30,8 +30,12 @@ struct HistoryView: View {
     @State private var selectedNetworkFilter: String? = nil
     @State private var expandedGameIDs: Set<String> = []
 
-    private var groupedGames: [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
-        let grouped = Dictionary(grouping: entries, by: { $0.resolvedContext.context.gameID })
+    private var allGroupedGames: [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
+        groupedGames(from: entries)
+    }
+
+    private func groupedGames(from historyEntries: [MeasurementHistoryEntry]) -> [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
+        let grouped = Dictionary(grouping: historyEntries, by: { $0.resolvedContext.context.gameID })
         return grouped.compactMap { gameID, items in
             guard let latest = items.max(by: { $0.completedAt < $1.completedAt }) else { return nil }
             let sortedItems = items.sorted(by: { $0.completedAt > $1.completedAt })
@@ -42,18 +46,19 @@ struct HistoryView: View {
 
     private var effectiveGameID: String? {
         guard let selectedGameID,
-              groupedGames.contains(where: { $0.gameID == selectedGameID }) else {
+              allGroupedGames.contains(where: { $0.gameID == selectedGameID }) else {
             return nil
         }
         return selectedGameID
     }
 
-    private var stabilitySummary: StabilitySummaryResponseDTO {
+    private func stabilitySummary(asOf now: Date) -> StabilitySummaryResponseDTO {
         StabilityHistoryAdapter.evaluate(
             entries: entries,
             windowDays: selectedWindowDays,
             gameIdFilter: effectiveGameID,
             networkFilter: selectedNetworkFilter,
+            now: now,
             maxPoints: 30,
             gameName: gameName
         )
@@ -61,7 +66,7 @@ struct HistoryView: View {
 
     private var scopeOptions: [HistoryFilterOption] {
         [HistoryFilterOption(key: nil, label: AppLocalization.string("history.scope.overview", comment: ""))]
-            + groupedGames.map { HistoryFilterOption(key: $0.gameID, label: $0.name) }
+            + allGroupedGames.map { HistoryFilterOption(key: $0.gameID, label: $0.name) }
     }
 
     private var windowOptions: [HistoryFilterOption] {
@@ -72,11 +77,14 @@ struct HistoryView: View {
         ]
     }
 
-    private var visibleGroups: [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
-        if let effectiveGameID {
-            return groupedGames.filter { $0.gameID == effectiveGameID }
+    private func filteredEntries(asOf now: Date) -> [MeasurementHistoryEntry] {
+        let cutoff = now.addingTimeInterval(-Double(selectedWindowDays) * 86_400)
+        return entries.filter { entry in
+            guard entry.completedAt >= cutoff, entry.completedAt <= now else { return false }
+            guard effectiveGameID == nil || entry.resolvedContext.context.gameID == effectiveGameID else { return false }
+            guard let selectedNetworkFilter else { return true }
+            return entry.resolvedContext.observedPhoneNetwork?.rawValue.uppercased() == selectedNetworkFilter
         }
-        return groupedGames
     }
 
     var body: some View {
@@ -105,7 +113,10 @@ struct HistoryView: View {
                     NativeAdSlot(placement: .history)
                         .padding(.horizontal, NLSpacing.md)
                 } else {
-                    let summary = stabilitySummary
+                    let now = Date()
+                    let summary = stabilitySummary(asOf: now)
+                    let visibleGroups = groupedGames(from: filteredEntries(asOf: now))
+                    let networkOptions = summary.availableNetworks
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: NLSpacing.space2) {
@@ -138,14 +149,14 @@ struct HistoryView: View {
                                 }
                             )
 
-                            if summary.availableNetworks.count > 1 {
-                                let networkOptions = [
+                            if networkOptions.count > 1 {
+                                let options = [
                                     HistoryFilterOption(key: nil, label: AppLocalization.string("history.network.all", comment: ""))
-                                ] + summary.availableNetworks.map { net in
+                                ] + networkOptions.map { net in
                                     HistoryFilterOption(key: net, label: localizedNetworkLabel(net))
                                 }
                                 historyFilterMenu(
-                                    options: networkOptions,
+                                    options: options,
                                     selectedKey: selectedNetworkFilter,
                                     onSelected: {
                                         selectedNetworkFilter = $0
@@ -263,7 +274,7 @@ struct HistoryView: View {
                         .lineLimit(1)
 
                     HStack(spacing: 5) {
-                        Image(systemName: iconName(for: group.latest.resolvedContext.context.platform))
+                        Image(systemName: networkSymbol(for: group.latest))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(NLColor.textSecondary)
 
@@ -477,13 +488,11 @@ struct HistoryView: View {
     }
 
     // MARK: - Helpers
-    private func iconName(for platform: Platform) -> String {
-        switch platform {
-        case .iphone: return "iphone"
-        case .playstation: return "playstation.logo"
-        case .xbox: return "xbox.logo"
-        case .pc: return "display"
-        case .nintendo: return "gamecontroller.fill"
+    private func networkSymbol(for entry: MeasurementHistoryEntry) -> String {
+        switch entry.resolvedContext.observedPhoneNetwork {
+        case .wifi: return "wifi"
+        case .cellular: return "antenna.radiowaves.left.and.right"
+        case .other, .none: return "network"
         }
     }
 

@@ -618,16 +618,23 @@ struct DeepCheckFeatureView: View {
     }
 
     private func start(withConsent: Bool = false) {
-        if activeContext.observedPhoneNetwork == .wifi, !hasCompletedGatewayProbe {
-            presentation = .measuringGateway
-            startGatewayMeasurement(withConsent: withConsent)
-            return
-        }
-        if let regionalSnapshotProvider, !hasSelectedRegion {
-            beginRegionalSelection(regionalSnapshotProvider, withConsent: withConsent)
-            return
-        }
         Task { @MainActor in
+            // A sessão ainda não existe neste ponto, então o contexto não tem a
+            // interface observada. A cena local decide pelo estado atual da
+            // interface, da mesma forma que a Home, antes de iniciar o Check.
+            let interface = await NWPathWiFiAvailability().currentInterface()
+            guard !Task.isCancelled else { return }
+
+            if interface == .wifi, !hasCompletedGatewayProbe {
+                transitionToMeasurementScene(.measuringGateway)
+                startGatewayMeasurement(withConsent: withConsent)
+                return
+            }
+            if let regionalSnapshotProvider, !hasSelectedRegion {
+                beginRegionalSelection(regionalSnapshotProvider, withConsent: withConsent)
+                return
+            }
+
             RouteMapPresentation.ensureUser(routeMap)
             routeMap.selectRegion(activeContext.regionID)
             let probePlan = QuickCheckPlan(endpoint: MeasurementEndpoint(
@@ -680,7 +687,7 @@ struct DeepCheckFeatureView: View {
     /// Pré-leitura regional (Decisão 90): mede os servidores candidatos e escolhe
     /// pela menor latência UDP. Cada sonda real aparece na varredura do mapa.
     private func beginRegionalSelection(_ provider: @escaping RegionalSnapshotProvider, withConsent: Bool) {
-        presentation = .selectingRegion
+        transitionToMeasurementScene(.selectingRegion)
         analyticsTracker.track(.screenViewed(screenName: "regional_selection"))
         RouteMapPresentation.beginSession(routeMap)
         preReadTask?.cancel()
@@ -699,7 +706,7 @@ struct DeepCheckFeatureView: View {
                 activeContext = resolved
                 hasSelectedRegion = true
                 routeMap.selectRegion(resolved.regionID)
-                presentation = .measuring(.rest)
+                transitionToMeasurementScene(.measuring(.rest))
                 start(withConsent: withConsent)
             case .noViable:
                 presentSetupInconclusive(reason: "regional_selection_inconclusive")
@@ -840,7 +847,7 @@ struct DeepCheckFeatureView: View {
         case .idle: break
         case .requiresWiFi: presentRequiresWiFi()
         case .requiresCellularConsent: presentCellularConsent()
-        case let .measuring(_, phase): presentation = .measuring(phase)
+        case let .measuring(_, phase): transitionToMeasurementScene(.measuring(phase))
         case let .completed(_, .completed(result), availability):
             presentation = .result(result, availability)
             let entry = MeasurementHistoryEntry.completedDeepCheck(resolvedContext: activeContext, result: result)
@@ -1045,7 +1052,16 @@ struct DeepCheckFeatureView: View {
     }
 
     private var measurementSceneTransition: AnyTransition {
-        .opacity.combined(with: .move(edge: .trailing))
+        .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: .trailing)),
+            removal: .opacity.combined(with: .move(edge: .leading))
+        )
+    }
+
+    private func transitionToMeasurementScene(_ nextPresentation: Presentation) {
+        withAnimation(.easeInOut(duration: 0.32)) {
+            presentation = nextPresentation
+        }
     }
 
     private enum Presentation {

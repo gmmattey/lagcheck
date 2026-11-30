@@ -1,5 +1,6 @@
 package com.lagcheck.android.ui.history
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -364,9 +371,7 @@ fun HistoryScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
                                     ) {
-                                        com.lagcheck.core.designsystem.components.PlatformGlyph(
-                                            platform = checks.maxByOrNull { it.timestamp }?.platform ?: "Mobile"
-                                        )
+                                        HistoryNetworkGlyph(latestCheck)
                                         Text(
                                             text = if (checks.size == 1) tr("1 check") else trf("%d checks", checks.size),
                                             fontSize = 12.sp,
@@ -495,6 +500,47 @@ fun HistoryScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+private enum class HistoryNetworkKind { WIFI, CELLULAR, UNKNOWN }
+
+private fun CheckHistoryItem?.historyNetworkKind(): HistoryNetworkKind {
+    val network = this?.observedNetwork?.takeUnless { it.isBlank() } ?: this?.connectionType
+    return when (network?.trim()?.uppercase(java.util.Locale.ROOT)) {
+        "WIFI", "WI-FI", "WI_FI" -> HistoryNetworkKind.WIFI
+        "CELLULAR", "CELL", "MOBILE", "MOBILE_DATA", "MOBILE DATA", "DADOS MÓVEIS" -> HistoryNetworkKind.CELLULAR
+        else -> HistoryNetworkKind.UNKNOWN
+    }
+}
+
+@Composable
+private fun HistoryNetworkGlyph(latestCheck: CheckHistoryItem?) {
+    val networkKind = latestCheck.historyNetworkKind()
+    Canvas(modifier = Modifier.size(16.dp)) {
+        scale(scale = size.minDimension / 24f, pivot = Offset.Zero) {
+            val color = LagCheckColors.TextMuted
+            val stroke = Stroke(width = 1.7f, cap = StrokeCap.Round)
+            when (networkKind) {
+                HistoryNetworkKind.WIFI -> {
+                    drawArc(color, 222f, 96f, false, Offset(2f, 2f), Size(20f, 20f), style = stroke)
+                    drawArc(color, 222f, 96f, false, Offset(6f, 6f), Size(12f, 12f), style = stroke)
+                    drawCircle(color, radius = 1.35f, center = Offset(12f, 17.5f))
+                }
+                HistoryNetworkKind.CELLULAR -> {
+                    drawRoundRect(color, Offset(3f, 15f), Size(3f, 6f), CornerRadius(0.8f))
+                    drawRoundRect(color, Offset(8f, 11f), Size(3f, 10f), CornerRadius(0.8f))
+                    drawRoundRect(color, Offset(13f, 7f), Size(3f, 14f), CornerRadius(0.8f))
+                    drawRoundRect(color, Offset(18f, 3f), Size(3f, 18f), CornerRadius(0.8f))
+                }
+                HistoryNetworkKind.UNKNOWN -> {
+                    drawCircle(color, radius = 9f, center = Offset(12f, 12f), style = stroke)
+                    drawLine(color, Offset(3f, 12f), Offset(21f, 12f), stroke.width, StrokeCap.Round)
+                    drawArc(color, 90f, 180f, false, Offset(7f, 3f), Size(10f, 18f), style = stroke)
+                    drawArc(color, 270f, 180f, false, Offset(7f, 3f), Size(10f, 18f), style = stroke)
                 }
             }
         }
