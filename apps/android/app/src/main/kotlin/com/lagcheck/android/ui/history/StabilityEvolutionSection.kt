@@ -4,21 +4,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -64,46 +61,6 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/**
- * Chips sem contorno e com cantos contidos (8 dp), diferenciados por profundidade de superfície.
- */
-@Composable
-internal fun StabilityChipRow(
-    options: List<Pair<String?, String>>,
-    selectedKey: String?,
-    onSelected: (String?) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
-    ) {
-        options.forEach { (key, label) ->
-            val selected = key == selectedKey
-            val shape = RoundedCornerShape(LagCheckRadius.sm)
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 44.dp)
-                    .shadow(elevation = if (selected) 4.dp else 1.dp, shape = shape)
-                    .clip(shape)
-                    .background(if (selected) LagCheckColors.Panel else LagCheckColors.Surface)
-                    .clickable { onSelected(key) }
-                    .padding(horizontal = LagCheckSpacing.space3_5, vertical = LagCheckSpacing.space2_5),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = LagCheckTypography.MonoSmall,
-                    color = if (selected) LagCheckColors.TextPrimary else LagCheckColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
 
 /**
  * Bloco único de estabilidade (sem bordas, sem card dentro de card e sem #7C3AED):

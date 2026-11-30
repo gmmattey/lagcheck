@@ -154,6 +154,8 @@ Anatomia completa, variantes, estados e mapa por plataforma estão em [`shared/d
 | `RouteTrailSummaryCard` | **Atestado da Rota (Decisão 35):** síntese visual dos 3 nós pós-teste com selos semânticos de integridade (`checkmark.circle.fill` / alertas), integrando o resultado final. |
 | `VerdictIndicatorBadge` | Indicador tático de veredito semântico com forma, cor e texto (`PRONTO PARA RANKED`, `CONDIÇÕES INSTÁVEIS`, `EU EVITARIA RANKED AGORA`, `INCONCLUSIVO`). |
 | `StabilityEvolutionSection` | **Evolução no Histórico (Decisão 143):** curva de ping por segmento de rede/região (`>= 3` checks válidos) e 4 anéis médios (`Ping méd`, `Jitter`, `Perda`, `Sob carga`), em bloco único sem contorno. |
+| `HistoryFilterMenu` | Filtros do Histórico em linha única: até 3 botões compactos mostram a seleção e abrem menu nativo ancorado, sem pílulas ou sheet. |
+| `HistoryGameGroup` | Card de jogo recolhível: fechado mostra cabeçalho, último veredito como ponto + texto sem cápsula e chevron; expandido revela as medições. |
 | `MetricCard` / `MetricBox` | Blocos compactos para Ping, Jitter, Perda de Pacotes e Sob Carga em `Chakra Petch` tabular. |
 | `CatalogSearchField` | Barra de busca unificada em **Início**, **Jogos** e seleção de favoritos (`#15181E`, `12 px`, altura mínima `46`, sem borda ou sombra — Decisão 145). |
 | `PrimaryButton` | Ação principal da tela (Roxo Gamer `#7C3AED`, cantos `12 px`, altura `58` ou `46` no Hero da Home, sem halo externo duplo — Decisões 126 e 144). |

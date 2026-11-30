@@ -2,52 +2,6 @@ import SwiftUI
 import NolaggyDesign
 import NolaggyDomain
 
-struct StabilityChipOption: Identifiable, Equatable {
-    let key: String?
-    let label: String
-
-    var id: String { key ?? "__all__" }
-}
-
-/// Linha de filtros sem contorno e com cantos contidos (8 pt), usando apenas profundidade.
-struct StabilityChipRow: View {
-    let options: [StabilityChipOption]
-    let selectedKey: String?
-    let onSelected: (String?) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: NLSpacing.space2) {
-                ForEach(options) { option in
-                    let isSelected = option.key == selectedKey
-                    Button {
-                        onSelected(option.key)
-                    } label: {
-                        Text(option.label)
-                            .font(NLTypography.captionStrong)
-                            .foregroundStyle(isSelected ? NLColor.textPrimary : NLColor.textSecondary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(
-                                RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous)
-                                    .fill(isSelected ? NLColor.panel : NLColor.surface)
-                            )
-                            .shadow(
-                                color: NLShadow.cardColor,
-                                radius: isSelected ? 6 : 2,
-                                x: 0,
-                                y: isSelected ? 3 : 1
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-        }
-    }
-}
-
 /// Bloco único de estabilidade de rede no Histórico (Decisão 143 / Dark Competitive UI).
 /// Mantém um único container de superfície sem bordas nem cards aninhados.
 struct StabilityEvolutionBlock: View {

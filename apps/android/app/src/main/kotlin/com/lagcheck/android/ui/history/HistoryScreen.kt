@@ -20,7 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -33,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -80,6 +87,7 @@ fun HistoryScreen(
     var selectedRitualWindow by remember { mutableStateOf(14) }
     var selectedGameId by remember { mutableStateOf<String?>(null) }
     var selectedNetworkFilter by remember { mutableStateOf<String?>(null) }
+    var expandedFilter by remember { mutableStateOf<HistoryFilter?>(null) }
 
     // Agrupamento por jogo idêntico ao protótipo
     val groupedByGame = remember(historyItems) {
@@ -208,45 +216,72 @@ fun HistoryScreen(
                     }
                 }
             } else {
-                // 3. Filtros limpos (escopo, janela 7/14/30d e rede quando houver mais de uma)
-                if (groupedByGame.size > 1) {
-                    item(key = "scope_filter") {
-                        Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
-                        val scopeOptions = buildList {
-                            add(null to tr("Visão geral"))
-                            groupedByGame.forEach { (id, checks) ->
-                                add(id to (checks.firstOrNull()?.gameName ?: id))
-                            }
+                // 3. Filtros em uma única linha: cada menu preserva a mesma seleção já aplicada.
+                item(key = "history_filters") {
+                    val scopeOptions = buildList {
+                        add(null to tr("Visão geral"))
+                        groupedByGame.forEach { (id, checks) ->
+                            add(id to (checks.firstOrNull()?.gameName ?: id))
                         }
-                        StabilityChipRow(
-                            options = scopeOptions,
-                            selectedKey = effectiveSelectedGameId,
-                            onSelected = {
-                                selectedGameId = it
-                                selectedNetworkFilter = null
-                            }
-                        )
                     }
-                }
-
-                item(key = "ritual_window") {
-                    RitualWindowPicker(selectedWindow = selectedRitualWindow, onSelected = { selectedRitualWindow = it })
-                }
-
-                if (effectiveSelectedGameId == null && stabilityResult.availableNetworks.size > 1) {
-                    item(key = "network_filter") {
-                        Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
-                        val netOptions = buildList {
-                            add(null to tr("Todas as redes"))
-                            stabilityResult.availableNetworks.forEach { net ->
-                                add(net to (networkDisplayLabel(net) ?: net))
-                            }
+                    val networkOptions = buildList {
+                        add(null to tr("Todas as redes"))
+                        stabilityResult.availableNetworks.forEach { network ->
+                            add(network to (networkDisplayLabel(network) ?: network))
                         }
-                        StabilityChipRow(
-                            options = netOptions,
-                            selectedKey = selectedNetworkFilter,
-                            onSelected = { selectedNetworkFilter = it }
+                    }
+
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
+                    ) {
+                        if (groupedByGame.size > 1) {
+                            HistoryFilterDropdown(
+                                label = scopeOptions.first { it.first == effectiveSelectedGameId }.second,
+                                options = scopeOptions,
+                                selectedKey = effectiveSelectedGameId,
+                                expanded = expandedFilter == HistoryFilter.SCOPE,
+                                onExpandedChange = { expandedFilter = if (it) HistoryFilter.SCOPE else null },
+                                onSelected = {
+                                    selectedGameId = it
+                                    selectedNetworkFilter = null
+                                    expandedFilter = null
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        val windowOptions = listOf(7, 14, 30).map { days ->
+                            days.toString() to trf("%d dias", days)
+                        }
+                        HistoryFilterDropdown(
+                            label = windowOptions.first { it.first == selectedRitualWindow.toString() }.second,
+                            options = windowOptions,
+                            selectedKey = selectedRitualWindow.toString(),
+                            expanded = expandedFilter == HistoryFilter.WINDOW,
+                            onExpandedChange = { expandedFilter = if (it) HistoryFilter.WINDOW else null },
+                            onSelected = { key ->
+                                key?.toIntOrNull()?.let { selectedRitualWindow = it }
+                                expandedFilter = null
+                            },
+                            modifier = Modifier.weight(1f)
                         )
+
+                        if (effectiveSelectedGameId == null && stabilityResult.availableNetworks.size > 1) {
+                            HistoryFilterDropdown(
+                                label = networkOptions.first { it.first == selectedNetworkFilter }.second,
+                                options = networkOptions,
+                                selectedKey = selectedNetworkFilter,
+                                expanded = expandedFilter == HistoryFilter.NETWORK,
+                                onExpandedChange = { expandedFilter = if (it) HistoryFilter.NETWORK else null },
+                                onSelected = {
+                                    selectedNetworkFilter = it
+                                    expandedFilter = null
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
@@ -277,6 +312,8 @@ fun HistoryScreen(
                         ?: com.lagcheck.domain.model.CatalogGame(gameId, checks.first().gameName, "Online", drawableResName = "")
 
                     item(key = "group_$gameId") {
+                        var isExpanded by remember { mutableStateOf(false) }
+                        val latestCheck = checks.maxByOrNull { it.timestamp }
                         val groupShape = RoundedCornerShape(LagCheckRadius.md)
                         Column(
                             modifier = Modifier
@@ -290,6 +327,7 @@ fun HistoryScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { isExpanded = !isExpanded }
                                     .padding(top = LagCheckSpacing.space3, bottom = LagCheckSpacing.space2_5),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -316,7 +354,9 @@ fun HistoryScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
                                     ) {
-                                        com.lagcheck.core.designsystem.components.PlatformGlyph(platform = "Mobile")
+                                        com.lagcheck.core.designsystem.components.PlatformGlyph(
+                                            platform = checks.maxByOrNull { it.timestamp }?.platform ?: "Mobile"
+                                        )
                                         Text(
                                             text = if (checks.size == 1) tr("1 check") else trf("%d checks", checks.size),
                                             fontSize = 12.sp,
@@ -324,9 +364,23 @@ fun HistoryScreen(
                                         )
                                     }
                                 }
+                                latestCheck?.let { check ->
+                                    HistoryVerdictIndicator(check)
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = LagCheckColors.TextMuted,
+                                    modifier = Modifier
+                                        .padding(start = LagCheckSpacing.space1)
+                                        .size(20.dp)
+                                        .rotate(if (isExpanded) 180f else 0f)
+                                )
                             }
-                            checks.forEachIndexed { index, item ->
-                                HistoryRowItem(item = item, showDivider = index < checks.lastIndex, onClick = { onSelectCheck(item) })
+                            if (isExpanded) {
+                                checks.forEachIndexed { index, item ->
+                                    HistoryRowItem(item = item, showDivider = index < checks.lastIndex, onClick = { onSelectCheck(item) })
+                                }
                             }
                         }
                     }
@@ -437,15 +491,91 @@ fun HistoryScreen(
     }
 }
 
+private enum class HistoryFilter {
+    SCOPE,
+    WINDOW,
+    NETWORK
+}
+
 @Composable
-private fun RitualWindowPicker(selectedWindow: Int, onSelected: (Int) -> Unit) {
-    val windowOptions = listOf(7, 14, 30).map { days -> days.toString() to trf("Últimos %d dias", days) }
-    StabilityChipRow(
-        options = windowOptions,
-        selectedKey = selectedWindow.toString(),
-        onSelected = { key -> key?.toIntOrNull()?.let(onSelected) },
-        modifier = Modifier.padding(top = LagCheckSpacing.space3)
-    )
+private fun HistoryFilterDropdown(
+    label: String,
+    options: List<Pair<String?, String>>,
+    selectedKey: String?,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelected: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(LagCheckRadius.sm)
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .shadow(elevation = if (expanded) 4.dp else 1.dp, shape = shape)
+                .clip(shape)
+                .background(if (expanded) LagCheckColors.Panel else LagCheckColors.Surface)
+                .clickable { onExpandedChange(!expanded) }
+                .padding(horizontal = LagCheckSpacing.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1_5)
+        ) {
+            Text(
+                text = label,
+                style = LagCheckTypography.MonoSmall,
+                color = LagCheckColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = LagCheckColors.TextMuted,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            shape = shape,
+            containerColor = LagCheckColors.Panel
+        ) {
+            options.forEach { (key, optionLabel) ->
+                val selected = key == selectedKey
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = optionLabel,
+                                style = LagCheckTypography.MonoSmall,
+                                color = if (selected) LagCheckColors.TextPrimary else LagCheckColors.TextMuted,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = LagCheckColors.AccentPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    onClick = { onSelected(key) }
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -454,20 +584,6 @@ private fun HistoryRowItem(
     showDivider: Boolean = true,
     onClick: () -> Unit
 ) {
-    val chipColor = when (item.verdict) {
-        GameReadinessVerdict.READY -> LagCheckColors.Good
-        GameReadinessVerdict.CAUTION -> LagCheckColors.SemanticCaution
-        GameReadinessVerdict.NOT_READY -> LagCheckColors.CoralWarning
-        GameReadinessVerdict.INCONCLUSIVE -> LagCheckColors.TextMuted
-    }
-
-    val headlineText = when (item.verdict) {
-        GameReadinessVerdict.READY -> tr("Pronto para Ranked")
-        GameReadinessVerdict.CAUTION -> tr("Condições Instáveis")
-        GameReadinessVerdict.NOT_READY -> tr("Evitaria Ranked Agora")
-        GameReadinessVerdict.INCONCLUSIVE -> tr("Inconclusivo")
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -480,21 +596,39 @@ private fun HistoryRowItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .height(26.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(chipColor.copy(alpha = 0.15f))
-                    .padding(horizontal = LagCheckSpacing.space3),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
-            ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(chipColor))
-                Text(text = headlineText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = chipColor)
-            }
+            HistoryVerdictIndicator(item)
             Text(text = item.formattedDate, fontSize = 12.sp, color = LagCheckColors.TextMuted)
         }
         Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
         Text(text = item.metricsString, style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
+    }
+}
+
+@Composable
+private fun HistoryVerdictIndicator(item: CheckHistoryItem) {
+    val verdictColor = when (item.verdict) {
+        GameReadinessVerdict.READY -> LagCheckColors.Good
+        GameReadinessVerdict.CAUTION -> LagCheckColors.SemanticCaution
+        GameReadinessVerdict.NOT_READY -> LagCheckColors.CoralWarning
+        GameReadinessVerdict.INCONCLUSIVE -> LagCheckColors.TextMuted
+    }
+    val verdictText = when (item.verdict) {
+        GameReadinessVerdict.READY -> tr("Pronto para Ranked")
+        GameReadinessVerdict.CAUTION -> tr("Condições Instáveis")
+        GameReadinessVerdict.NOT_READY -> tr("Evitaria Ranked Agora")
+        GameReadinessVerdict.INCONCLUSIVE -> tr("Inconclusivo")
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(verdictColor))
+        Text(
+            text = verdictText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = verdictColor
+        )
     }
 }

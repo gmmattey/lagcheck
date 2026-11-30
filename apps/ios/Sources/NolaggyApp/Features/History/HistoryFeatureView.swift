@@ -7,6 +7,13 @@ import NolaggyDomain
 /// Agrupado por jogo, com veredito semântico, métricas monoespaçadas,
 /// confirmação de exclusão em bottom sheet e estados de carregamento/vazio.
 struct HistoryView: View {
+    private struct HistoryFilterOption: Identifiable, Equatable {
+        let key: String?
+        let label: String
+
+        var id: String { key ?? "__all__" }
+    }
+
     let entries: [MeasurementHistoryEntry]
     let gameName: (MeasurementHistoryEntry) -> String
     var catalogGame: (MeasurementHistoryEntry) -> CatalogMeasurementJourney.Game? = { _ in nil }
@@ -20,6 +27,7 @@ struct HistoryView: View {
     @State private var selectedWindowDays: Int = 14
     @State private var selectedGameID: String? = nil
     @State private var selectedNetworkFilter: String? = nil
+    @State private var expandedGameIDs: Set<String> = []
 
     private var groupedGames: [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
         let grouped = Dictionary(grouping: entries, by: { $0.resolvedContext.context.gameID })
@@ -50,16 +58,16 @@ struct HistoryView: View {
         )
     }
 
-    private var scopeOptions: [StabilityChipOption] {
-        [StabilityChipOption(key: nil, label: AppLocalization.string("history.scope.overview", comment: ""))]
-            + groupedGames.map { StabilityChipOption(key: $0.gameID, label: $0.name) }
+    private var scopeOptions: [HistoryFilterOption] {
+        [HistoryFilterOption(key: nil, label: AppLocalization.string("history.scope.overview", comment: ""))]
+            + groupedGames.map { HistoryFilterOption(key: $0.gameID, label: $0.name) }
     }
 
-    private var windowOptions: [StabilityChipOption] {
+    private var windowOptions: [HistoryFilterOption] {
         [
-            StabilityChipOption(key: "7", label: AppLocalization.string("history.ritual.window_7", comment: "")),
-            StabilityChipOption(key: "14", label: AppLocalization.string("history.ritual.window_14", comment: "")),
-            StabilityChipOption(key: "30", label: AppLocalization.string("history.ritual.window_30", comment: ""))
+            HistoryFilterOption(key: "7", label: AppLocalization.string("history.ritual.window_7", comment: "")),
+            HistoryFilterOption(key: "14", label: AppLocalization.string("history.ritual.window_14", comment: "")),
+            HistoryFilterOption(key: "30", label: AppLocalization.string("history.ritual.window_30", comment: ""))
         ]
     }
 
@@ -98,42 +106,44 @@ struct HistoryView: View {
                 } else {
                     let summary = stabilitySummary
 
-                    if scopeOptions.count > 1 {
-                        StabilityChipRow(
-                            options: scopeOptions,
-                            selectedKey: effectiveGameID,
-                            onSelected: { newGameID in
-                                selectedGameID = newGameID
-                                selectedNetworkFilter = nil
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: NLSpacing.space2) {
+                            if scopeOptions.count > 1 {
+                                historyFilterMenu(
+                                    options: scopeOptions,
+                                    selectedKey: effectiveGameID,
+                                    onSelected: { newGameID in
+                                        selectedGameID = newGameID
+                                        selectedNetworkFilter = nil
+                                    }
+                                )
                             }
-                        )
-                        .padding(.horizontal, NLSpacing.md)
-                    }
 
-                    StabilityChipRow(
-                        options: windowOptions,
-                        selectedKey: String(selectedWindowDays),
-                        onSelected: { key in
-                            if let key, let days = Int(key) {
-                                selectedWindowDays = days
+                            historyFilterMenu(
+                                options: windowOptions,
+                                selectedKey: String(selectedWindowDays),
+                                onSelected: { key in
+                                    if let key, let days = Int(key) {
+                                        selectedWindowDays = days
+                                    }
+                                }
+                            )
+
+                            if summary.availableNetworks.count > 1 {
+                                let networkOptions = [
+                                    HistoryFilterOption(key: nil, label: AppLocalization.string("history.network.all", comment: ""))
+                                ] + summary.availableNetworks.map { net in
+                                    HistoryFilterOption(key: net, label: localizedNetworkLabel(net))
+                                }
+                                historyFilterMenu(
+                                    options: networkOptions,
+                                    selectedKey: selectedNetworkFilter,
+                                    onSelected: { selectedNetworkFilter = $0 }
+                                )
                             }
                         }
-                    )
+                    }
                     .padding(.horizontal, NLSpacing.md)
-
-                    if summary.availableNetworks.count > 1 {
-                        let networkOptions = [
-                            StabilityChipOption(key: nil, label: AppLocalization.string("history.network.all", comment: ""))
-                        ] + summary.availableNetworks.map { net in
-                            StabilityChipOption(key: net, label: localizedNetworkLabel(net))
-                        }
-                        StabilityChipRow(
-                            options: networkOptions,
-                            selectedKey: selectedNetworkFilter,
-                            onSelected: { selectedNetworkFilter = $0 }
-                        )
-                        .padding(.horizontal, NLSpacing.md)
-                    }
 
                     StabilityEvolutionBlock(
                         summary: summary,
@@ -176,9 +186,55 @@ struct HistoryView: View {
         }
     }
 
+    private func historyFilterMenu(
+        options: [HistoryFilterOption],
+        selectedKey: String?,
+        onSelected: @escaping (String?) -> Void
+    ) -> some View {
+        let selectedLabel = options.first(where: { $0.key == selectedKey })?.label ?? options[0].label
+
+        return Menu {
+            ForEach(options) { option in
+                let isSelected = option.key == selectedKey
+                Button {
+                    onSelected(option.key)
+                } label: {
+                    HStack {
+                        Text(option.label)
+                            .foregroundStyle(isSelected ? NLColor.textPrimary : NLColor.textSecondary)
+
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(NLColor.accentPrimary)
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: NLSpacing.space1) {
+                Text(selectedLabel)
+                    .lineLimit(1)
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .font(NLTypography.captionStrong)
+            .foregroundStyle(NLColor.textPrimary)
+            .padding(.horizontal, NLSpacing.space3)
+            .frame(minHeight: 44)
+            .background(
+                RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous)
+                    .fill(NLColor.surface)
+            )
+        }
+        .accessibilityLabel(selectedLabel)
+    }
+
     // MARK: - Grupo por Jogo
     private func gameGroupSection(group: (gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isExpanded = expandedGameIDs.contains(group.gameID)
+
+        return VStack(alignment: .leading, spacing: 0) {
             // Cabeçalho do Jogo
             HStack(spacing: 10) {
                 catalogCoverView(for: group.latest)
@@ -209,18 +265,33 @@ struct HistoryView: View {
 
                 Spacer()
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(NLColor.textTertiary)
+                HStack(spacing: NLSpacing.space2) {
+                    verdictIndicator(entry: group.latest)
+                        .lineLimit(1)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(NLColor.textTertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
             }
             .padding(.top, 12)
             .padding(.bottom, 10)
             .contentShape(Rectangle())
+            .onTapGesture {
+                if isExpanded {
+                    expandedGameIDs.remove(group.gameID)
+                } else {
+                    expandedGameIDs.insert(group.gameID)
+                }
+            }
 
             // Lista de Medições do Jogo
-            VStack(spacing: 0) {
-                ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                    historyItemRow(entry: entry, hasSeparator: index < group.entries.count - 1)
+            if isExpanded {
+                VStack(spacing: 0) {
+                    ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
+                        historyItemRow(entry: entry, hasSeparator: index < group.entries.count - 1)
+                    }
                 }
             }
         }
@@ -237,17 +308,7 @@ struct HistoryView: View {
         }) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(colorForEntry(entry))
-                            .frame(width: 7, height: 7)
-                        Text(verdictTitleForEntry(entry))
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(colorForEntry(entry))
-                    .padding(.horizontal, 11)
-                    .frame(height: 26)
-                    .background(colorForEntry(entry).opacity(0.15), in: Capsule())
+                    verdictIndicator(entry: entry)
 
                     Spacer()
 
@@ -266,6 +327,18 @@ struct HistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(verdictTitleForEntry(entry)), \(entry.completedAt.formatted(date: .abbreviated, time: .shortened))")
+    }
+
+    private func verdictIndicator(entry: MeasurementHistoryEntry) -> some View {
+        HStack(spacing: NLSpacing.space2) {
+            Circle()
+                .fill(colorForEntry(entry))
+                .frame(width: 7, height: 7)
+
+            Text(verdictTitleForEntry(entry))
+                .font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(colorForEntry(entry))
     }
 
     private func checkCountLabel(_ count: Int) -> String {
