@@ -1090,6 +1090,10 @@ struct HomeCatalogView: View {
                 Spacer(minLength: NLSpacing.xl)
             }
             .padding(.horizontal, NLSpacing.lg)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded {
+                isSearchFocused = false
+            })
         }
         .scrollContentBackground(.hidden)
         .safeAreaPadding(.bottom, NLSizing.touchTarget * 2)
