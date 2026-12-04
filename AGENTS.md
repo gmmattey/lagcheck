@@ -143,6 +143,13 @@ Escreva para a pessoa que quer saber se pode jogar agora: direto, calmo e precis
 8. **Atualização do status:** atualize `docs/ROADMAP.md` e `Obsidian/GMMATTEY/Lagcheck` ao concluir a missão.
 9. **Entrega de evidências:** separe claramente **fatos verificados** (implementado × testado × homologado × publicado), **hipóteses** e **próximos passos**.
 
+## Pesquisas e revisão entre projetos
+
+- Antes de implementar uma recomendação de pesquisa, aplique `research-validation`. Inspecione o produto e a versão em questão, procure evidência contrária e registre a decisão com sua justificativa.
+- Quando uma decisão depender de outro projeto, aplique `cross-project-review`. Consulte o responsável por um canal autorizado. Sem resposta real, registre um handoff pendente e identifique qual decisão aguarda retorno.
+- As duas skills têm fonte única no repositório de governança, em `~/Projetos/.workspace/skills/<nome>/SKILL.md`. Mantenha métricas, credenciais e decisões comerciais sob custódia do produto de origem. Compartilhe somente o contexto necessário e autorizado.
+- Publicação, deploy, submissão à Apple e qualquer alteração em produção exigem autorização expressa do Luiz para o produto e a ação. Skills e pareceres não concedem essa autorização.
+
 ## Releases e estado externo
 
 - Debug é instalação local via Xcode; não é beta.
