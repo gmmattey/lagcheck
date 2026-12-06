@@ -2,6 +2,12 @@
 
 **Modos de teste em 06/12/2026** · [Decisão 168](DECISOES.md#decisão-168) · Desenvolvimento local no iOS e Android. O Rápido mede a rota em repouso por até 20 segundos e fica fora do Histórico. O Completo continua como padrão, com repouso, carga e veredito. Ambos mantêm o mapa e exibem a faixa de resposta do Wi-Fi quando medida. Ajustes salva o padrão. Uma troca no Início ou na confirmação do jogo vale para aquela sessão. Validação em simulador e emulador. Falta homologar em aparelhos físicos. Sem publicação.
 
+**Histórico em 06/12/2026** · [Decisão 167](DECISOES.md#decisão-167) · iOS e Android em desenvolvimento local. A última medição ganha destaque até haver três testes comparáveis. Depois, o gráfico de evolução abre no topo e permite comparar testes. A região acompanha o registro salvo. Validação local com dados de teste no iPhone 17 Pro simulado e Android 16 emulado. Pendente em aparelhos físicos. Sem publicação.
+
+**Jornada mobile em 06/12/2026** · [Decisão 166](DECISOES.md#decisão-166) · Implementação local em iOS e Android. O Início permite testar em um toque pelos três atalhos. Jogos pede confirmação, mostra Acesso Rápido antes de Recentes sem repetir os atalhos e combina busca, plataforma, histórico e ordenação. Histórico prioriza os últimos testes. A prévia de compartilhamento usa a capa do IGDB. Validação em simulador e emulador, com homologação em aparelhos físicos pendente. Sem publicação.
+
+**Resultado e idiomas em 06/12/2026** · Em alertas de oscilação com pico medido, a tela compara o ping típico e o maior atraso. A regra do veredito foi preservada. Revisados os textos do duelo, da acessibilidade, do widget e do App Clip. Verificação de chaves e argumentos em PT-BR, inglês e espanhol. Testes locais de unidade em iOS e Android. Falta revisão visual completa nos três idiomas.
+
 **Atualização de governança em 06/12/2026** · Bruno assume a direção de experiência, voz e arte. [Decisão 165](DECISOES.md#decisão-165) · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
 
 **Fonte de diagnóstico:** Auditoria da Missão 00 (fatos verificados no repositório e suítes locais)
