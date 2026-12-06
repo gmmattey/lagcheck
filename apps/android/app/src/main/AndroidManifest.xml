@@ -36,7 +36,7 @@
         android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="LagCheck"
+        android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -99,7 +99,7 @@
         <receiver
             android:name=".widget.LagCheckWidgetProvider"
             android:exported="false"
-            android:label="LagCheck">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -115,7 +115,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:label="LagCheck"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -128,7 +128,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_thumbs"
             android:roundIcon="@mipmap/ic_launcher_thumbs"
-            android:label="LagCheck"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -141,7 +141,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_wink"
             android:roundIcon="@mipmap/ic_launcher_wink"
-            android:label="LagCheck"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -154,7 +154,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_cheer"
             android:roundIcon="@mipmap/ic_launcher_cheer"
-            android:label="LagCheck"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

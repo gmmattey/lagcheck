@@ -136,8 +136,8 @@ targets:
         CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "LagCheck"
-        INFOPLIST_KEY_CFBundleName: "LagCheck"
+        INFOPLIST_KEY_CFBundleDisplayName: "Lagcheck"
+        INFOPLIST_KEY_CFBundleName: "Lagcheck"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # URLs públicas só devem ser fornecidas pelo build/release depois de
@@ -171,6 +171,7 @@ targets:
     info:
       path: Sources/NolaggyApp/Info.plist
       properties:
+        CFBundleName: "Lagcheck"
         CFBundleURLTypes:
           - CFBundleURLName: com.lagcheck.app
             CFBundleURLSchemes:
@@ -230,8 +231,8 @@ targets:
         # O ícone do App Clip precisa de catálogo próprio; o App Store Connect rejeita o upload sem ele.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "LagCheck Clip"
-        INFOPLIST_KEY_CFBundleName: "LagCheck Clip"
+        INFOPLIST_KEY_CFBundleDisplayName: "Lagcheck Clip"
+        INFOPLIST_KEY_CFBundleName: "Lagcheck Clip"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         MARKETING_VERSION: "1.1"
         CURRENT_PROJECT_VERSION: "13"
