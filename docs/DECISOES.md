@@ -174,6 +174,8 @@
 | [169](#decisão-169) | Boas-vindas na atualização mobile | **Vigente** | Complementa 165 e 168 | Luiz / Produto / Apps |
 | [170](#decisão-170) | Posição e frequência dos anúncios nativos | **Vigente** | Refina 96, 97 e 167 | Luiz / Produto / Apps |
 | [171](#decisão-171) | Catálogo complementar IGDB para iOS e Android | **Vigente** | Complementa 159 e 160 | Luiz / Produto / Apps |
+| [172](#decisão-172) | Jogos novos sem atualização obrigatória dos aplicativos | **Vigente** | Complementa 171 | Luiz / Produto / Apps |
+| [173](#decisão-173) | Criativos da App Store 2.0 nos EUA | **Vigente** | Aprovação visual | Luiz / Produto / Design |
 
 
 
@@ -2073,6 +2075,22 @@ Distribuir uma cópia complementar local versionada e atualizável por arquivo e
 O aceite exige os mesmos IDs e plataformas nas duas cópias, rejeição de dados inválidos, preservação da base, testes de busca e medição e conferência nos dois apps. A publicação depende de autorização separada e da verificação das condições comerciais e de atribuição do IGDB.
 
 A revisão 2 empacota 89 novos jogos com disponibilidade documentada por plataforma. Os 89 passaram pelo classificador existente. Em 83 casos o motor conservou os três perfis candidatos. A [rotina de atualização](../shared/catalog/README.md) usa o IGDB diretamente e prepara o arquivo estático sem deploy automático.
+
+#### Decisão 172
+
+**06/12/2026 · iOS e Android.** A inclusão de jogos compatíveis com o contrato atual precisa chegar a clientes já instalados sem nova versão nas lojas. Luiz autorizou a segunda leva por popularidade e relevância competitiva e a preparação do iOS 2.0. O número da versão do aplicativo é independente da revisão do catálogo.
+
+Priorizar partidas sensíveis a atraso, confirmar a oferta online de cada plataforma e manter o classificador intacto. A rotina [somente site](../shared/catalog/README.md) grava um arquivo estático cumulativo de revisão maior. No aplicativo, usar a última revisão local válida e consultar novidades ao abrir ou retornar ao primeiro plano, com intervalo mínimo de seis horas. Uma atualização normal dos binários pode trazer uma cópia offline mais atual. Nenhum acesso ao Gamecast ou custo recorrente adicional.
+
+A primeira versão compatível e o arquivo público precisam estar disponíveis para o recurso funcionar em produção. A 1.2 publicada não inclui esse leitor. O aceite local verifica a atualização de uma instalação anterior, a reabertura sem rede, a rejeição de revisões inválidas ou antigas e a preservação dos jogos existentes. Publicações permanecem separadas.
+
+A revisão 3 preserva os 213 títulos e soma 20 jogos. A triagem confrontou popularidade, oferta nas lojas, modalidade online e relevância para latência. A seleção favoreceu 17 jogos para PC, dois para Xbox One e um para iOS e Android. Os 109 jogos do complemento foram aceitos pelo classificador existente. A validação local simulou respostas de rede nos dois leitores e conferiu o arquivo servido pelo site em ambiente local. Sem prova de disponibilidade de cada partida ou de entrega em produção.
+
+#### Decisão 173
+
+**06/12/2026 · Vigente · Produto e Design.** Luiz aprovou a segunda proposta visual da App Store 2.0 em inglês americano. A sequência abre com o veredito positivo da capa A, mostra o Rápido até a Virgínia do Norte e traz uma ação prática no Completo. Jogos e Histórico fecham a série. As cinco peças usam a moldura oficial do iPhone 17 Pro prateado. A capa B permanece como alternativa.
+
+A aprovação cobre a direção visual. Antes de publicar, conferir as [capturas e os direitos de uso](lojas/listing-app-store.md) e obter autorização para o envio.
 
 ## Como Registrar Novas Decisões
 

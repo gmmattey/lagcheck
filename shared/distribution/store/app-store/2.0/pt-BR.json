@@ -1,0 +1,19 @@
+{
+  "platform": "ios",
+  "locale": "pt-BR",
+  "metadata": {
+    "name": "Lagcheck: Teste de Ping Gamer",
+    "subtitle": "Seu Wi-Fi aguenta uma ranked?",
+    "promotional_text": "Tem 20 segundos antes da partida? Veja se o ping oscila. Faça o Completo para ver como a conexão reage com a rede ocupada antes da ranked.",
+    "description": "Ping baixo, mas a partida trava? Veja se o ping oscila ou se a conexão perde pacotes antes de entrar na fila.\n\nEscolha entre mais de 230 jogos. O Rápido acompanha seu ping por 20 segundos e mostra se houve picos. O Completo também testa a conexão com a rede ocupada e ajuda você a decidir se vale entrar na ranked.\n\n• Deixe até três jogos no Acesso Rápido e comece o teste com um toque no Início.\n• Escolha seu modo padrão nos Ajustes.\n• Compare os testes no Histórico e veja se a conexão melhorou.\n• Confira o que pesou no resultado antes de tentar de novo.\n\nO Lagcheck testa a rota do iPhone até um servidor de referência para jogos. A partida pode usar outra rota. Para PC e console, o resultado é uma estimativa.\n\nSem cadastro. Seu histórico fica no iPhone.",
+    "whats_new": "Agora você escolhe entre o Rápido, para ver o ping em 20 segundos, e o Completo, que também testa a conexão com a rede ocupada.\n\nBusque entre mais de 230 jogos, filtre por plataforma e deixe até três no Acesso Rápido. No Histórico, compare os testes e veja como sua conexão mudou."
+  },
+  "screenshot_headlines": [
+    "Dá pra ir de ranked?",
+    "Veja seu ping em 20 segundos",
+    "Travou? Veja o que tentar",
+    "Busque seu jogo antes da fila",
+    "Seu ping melhorou?"
+  ],
+  "keyword_strategy": "Preserve the existing pt-BR keyword field from App Store Connect on round 1."
+}

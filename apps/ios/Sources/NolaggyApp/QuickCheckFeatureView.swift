@@ -416,6 +416,11 @@ struct QuickCheckFeatureView: View {
                 Task { @MainActor in
                     await refreshLiveNetworkSignal()
                     _ = await PreMatchReminderStore.shared.revalidatePermission()
+                    guard expandedReady, !usesUIFixture, scenePhase == .active else { return }
+                    let local = await expandedCatalogRepository.loadLocal()
+                    if let updated = await expandedCatalogRepository.syncIfNewer(than: local) {
+                        await applyExpandedCatalog(updated.results)
+                    }
                 }
             }
             guard phase == .background else { return }

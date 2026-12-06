@@ -2,7 +2,20 @@
 
 A [Decisão 171](../../docs/DECISOES.md#decisão-171) separa o catálogo principal de medição do arquivo de descoberta. A revisão 2 do complemento inclui 89 jogos. O arquivo de disponibilidade associa o ID do IGDB a uma fonte de disponibilidade por plataforma, com data de consulta. Uma página de loja ou do fabricante confirma a oferta documentada. Ela não prova que uma partida entrou no ar.
 
-## Atualizar sem publicar
+## Novos jogos sem atualizar o aplicativo
+
+A partir dos clientes com suporte à Decisão 171, cada leva pode sair apenas no site. O mesmo endereço atende iOS e Android. A primeira distribuição do cliente compatível ainda é necessária para quem está na 1.2 pública. A publicação do site exige autorização própria.
+
+1. Mantenha a lista cumulativa de evidências. Gere uma revisão maior que as cópias embarcadas e que o arquivo vigente do site. Compare com a revisão pública antes de publicar. Uma reversão de conteúdo também precisa de número maior.
+2. Use o comando abaixo no checkout dedicado do site. O comando escreve apenas o arquivo estático. As cópias embarcadas continuam disponíveis para a primeira abertura offline e podem ser atualizadas em uma futura versão normal dos apps.
+3. Valide o arquivo no build local do site, compare os IDs da versão anterior, os resultados do classificador e as plataformas. Após a publicação autorizada, confira HTTP 200, tipo JSON, revisão e conteúdo no endereço público. Não é preciso subir binários para as lojas.
+4. Os apps consultam o arquivo na abertura ou ao retornar ao primeiro plano, com intervalo mínimo de seis horas entre tentativas. Rede indisponível, revisão antiga e conteúdo inválido preservam o catálogo local. O intervalo não garante atualização em seis horas se o app ficar fechado.
+
+```sh
+python3 shared/scripts/expanded_catalog.py --input /tmp/lagcheck-igdb.json --revision "$REVISAO" --site-web "$LANDINGS/pages/lagcheck/web" --site-only --apply
+```
+
+## Atualizar também a cópia offline durante a preparação de um build
 
 Execute a partir da raiz do Lagcheck. Configure IGDB_CLIENT_ID e IGDB_CLIENT_SECRET no ambiente local do Lagcheck. Nunca envie esses dados ao app. Não há dependência de banco compartilhado.
 

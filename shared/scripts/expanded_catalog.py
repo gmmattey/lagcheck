@@ -146,14 +146,30 @@ def write(path, data):
     os.replace(f.name, path)
 
 
+def validate_update(path, data, excluded):
+    if not path.exists() or path.read_bytes() == data:
+        return
+    old, new = read(path), json.loads(data)
+    if old["revision"] >= new["revision"]:
+        raise ValueError(f"Incremente a revisão antes de substituir {path}")
+    previous = {g["igdbId"] for g in old["results"]}
+    current = {g["igdbId"] for g in new["results"]}
+    lost = previous - current - excluded
+    if lost:
+        raise ValueError(f"Revisão incompleta. Confira os IDs ausentes: {sorted(lost)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, help="Snapshot local do IGDB em JSON")
     parser.add_argument("--discover", type=Path, help="Exporta a triagem fora dos apps")
     parser.add_argument("--revision", type=int)
     parser.add_argument("--site-web", type=Path, help="Diretório web do site Lagcheck")
+    parser.add_argument("--site-only", action="store_true", help="Atualiza só o arquivo do site, sem modificar os apps")
     parser.add_argument("--apply", action="store_true", help="Grava os recursos validados")
     args = parser.parse_args()
+    if args.site_only and not args.site_web:
+        parser.error("--site-only requer --site-web")
     proof = read(DATA / "availability.json")
     now = int(time.time())
     rows = read(args.input) if args.input else list(retrieve([] if args.discover else [v["id"] for v in proof]))
@@ -166,12 +182,13 @@ def main():
     if not args.revision:
         parser.error("Informe --revision")
     data = build(rows, proof, args.revision, now)
-    paths = [IOS / NAME, ANDROID / NAME]
+    bundles = [IOS / NAME, ANDROID / NAME]
+    paths = [] if args.site_only else bundles.copy()
     if args.site_web:
         paths.append(args.site_web / "v1/catalog/igdb" / NAME)
-    for path in paths:
-        if path.exists() and path.read_bytes() != data and read(path)["revision"] >= args.revision:
-            raise ValueError(f"Incremente a revisão antes de substituir {path}")
+    excluded = set(map(int, read(DATA / "reserved.json")["excludedIds"]))
+    for path in set(paths + bundles):
+        validate_update(path, data, excluded)
     if args.apply:
         for path in paths:
             write(path, data)

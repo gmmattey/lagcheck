@@ -16,6 +16,7 @@ public actor IgdbExpandedCatalogRepository {
         public let results: [IgdbCatalogEntry]
     }
 
+    private var syncing = false
     private let bundledData: Data
     private let remoteURL: URL
     private let transport: any IgdbCatalogHTTPTransport
@@ -47,7 +48,9 @@ public actor IgdbExpandedCatalogRepository {
     public func syncIfNewer(than current: Payload) async -> Payload? {
         let now = Date().timeIntervalSince1970
         let lastSync = UserDefaults.standard.double(forKey: Self.lastSyncDefaultsKey)
-        guard now - lastSync >= Self.minimumSyncInterval else { return nil }
+        guard !syncing, now - lastSync >= Self.minimumSyncInterval else { return nil }
+        syncing = true
+        defer { syncing = false }
         guard let response = await transport.fetch(url: remoteURL), response.statusCode == 200,
               let candidate = try? Self.decodeAndValidate(response.data),
               candidate.revision > current.revision else {

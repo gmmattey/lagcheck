@@ -149,6 +149,14 @@
     }
   },
   {
+    "id": 5597,
+    "title": "Assetto Corsa",
+    "verified": "2026-12-06",
+    "sources": {
+      "49": "https://www.xbox.com/pt-BR/games/store/assetto-corsa/C27H5T4HD4WW"
+    }
+  },
+  {
     "id": 5973,
     "title": "Broforce",
     "verified": "2026-12-06",
@@ -237,11 +245,27 @@
     }
   },
   {
+    "id": 11137,
+    "title": "Sea of Thieves",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1172620/"
+    }
+  },
+  {
     "id": 11247,
     "title": "Duck Game",
     "verified": "2026-12-06",
     "sources": {
       "6": "https://store.steampowered.com/app/312530/"
+    }
+  },
+  {
+    "id": 11613,
+    "title": "BlazBlue: Central Fiction",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/586140/"
     }
   },
   {
@@ -301,6 +325,14 @@
     }
   },
   {
+    "id": 21646,
+    "title": "Rivals of Aether",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/383980/"
+    }
+  },
+  {
     "id": 23975,
     "title": "Bleach: Brave Souls",
     "verified": "2026-12-06",
@@ -350,6 +382,22 @@
     }
   },
   {
+    "id": 34894,
+    "title": "Crossout Remastered",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/386180/"
+    }
+  },
+  {
+    "id": 36911,
+    "title": "Dragon Ball FighterZ",
+    "verified": "2026-12-06",
+    "sources": {
+      "49": "https://www.xbox.com/pt-BR/games/store/dragon-ball-fighterz/BZRK5C951KK7"
+    }
+  },
+  {
     "id": 55044,
     "title": "Arena of Valor",
     "verified": "2026-12-06",
@@ -385,6 +433,22 @@
     }
   },
   {
+    "id": 70985,
+    "title": "Conqueror's Blade",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/835570/"
+    }
+  },
+  {
+    "id": 89444,
+    "title": "Assetto Corsa Competizione",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/805550/"
+    }
+  },
+  {
     "id": 90099,
     "title": "Tom Clancy's The Division 2",
     "verified": "2026-12-06",
@@ -406,6 +470,14 @@
     "verified": "2026-12-06",
     "sources": {
       "6": "https://store.steampowered.com/app/1151340/"
+    }
+  },
+  {
+    "id": 103281,
+    "title": "Halo Infinite",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1240440/"
     }
   },
   {
@@ -467,6 +539,14 @@
     }
   },
   {
+    "id": 109666,
+    "title": "Deadside",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/895400/"
+    }
+  },
+  {
     "id": 110474,
     "title": "Minecraft Dungeons",
     "verified": "2026-12-06",
@@ -513,6 +593,14 @@
     "verified": "2026-12-06",
     "sources": {
       "6": "https://store.steampowered.com/app/1517290/"
+    }
+  },
+  {
+    "id": 125779,
+    "title": "Caliber",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/307950/"
     }
   },
   {
@@ -583,6 +671,14 @@
     }
   },
   {
+    "id": 137989,
+    "title": "Party Animals",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1260320/"
+    }
+  },
+  {
     "id": 138590,
     "title": "PowerWash Simulator",
     "verified": "2026-12-06",
@@ -624,6 +720,14 @@
     }
   },
   {
+    "id": 145341,
+    "title": "Rounds",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1557740/"
+    }
+  },
+  {
     "id": 152061,
     "title": "Tiny Tina's Wonderlands",
     "verified": "2026-12-06",
@@ -657,6 +761,22 @@
     }
   },
   {
+    "id": 200449,
+    "title": "Off The Grid",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/3659280/"
+    }
+  },
+  {
+    "id": 201789,
+    "title": "Arma Reforger",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1874880/"
+    }
+  },
+  {
     "id": 202956,
     "title": "Wuthering Waves",
     "verified": "2026-12-06",
@@ -682,6 +802,14 @@
     }
   },
   {
+    "id": 253558,
+    "title": "Straftat",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2386720/"
+    }
+  },
+  {
     "id": 294041,
     "title": "Marvel Rivals",
     "verified": "2026-12-06",
@@ -695,6 +823,23 @@
     "verified": "2026-12-06",
     "sources": {
       "6": "https://store.steampowered.com/app/2807960/"
+    }
+  },
+  {
+    "id": 319758,
+    "title": "Destiny: Rising",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1593326563",
+      "34": "https://play.google.com/store/apps/details?id=com.netease.g108na&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 322158,
+    "title": "Active Matter",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2887580/"
     }
   },
   {
@@ -727,6 +872,22 @@
     "verified": "2026-12-06",
     "sources": {
       "6": "https://store.steampowered.com/app/3527290/"
+    }
+  },
+  {
+    "id": 381247,
+    "title": "Ace Combat 8: Wings of Theve",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2288340/"
+    }
+  },
+  {
+    "id": 381248,
+    "title": "Star Wars: Galactic Racer",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/4078430/"
     }
   }
 ]

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Versão do produto (X.Y, ex.: 1.2)"
+        description: "Versão do produto (X.Y, ex.: 2.0)"
         required: true
-        default: "1.2"
+        default: "2.0"
         type: string
       build_number:
         description: "Build inteiro crescente (opcional; em branco soma GITHUB_RUN_NUMBER + offset)"
@@ -81,6 +81,8 @@ jobs:
             LAST_TAG_BUILD="$(git tag -l 'ios-v*-b*' | sed -nE 's/^ios-v[0-9.]+-b([0-9]+)$/\1/p' | sort -n | tail -n 1 || true)"
             LAST_TAG_BUILD="${LAST_TAG_BUILD:-0}"
             MIN_NEXT="$((LAST_TAG_BUILD + 1))"
+            PROJECT_BUILD="$(awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $2; exit}' apps/ios/project.yml)"
+            if [ "$PROJECT_BUILD" -gt "$MIN_NEXT" ]; then MIN_NEXT="$PROJECT_BUILD"; fi
             if [ "$CANDIDATE" -ge "$MIN_NEXT" ]; then
               BUILD_NUMBER="$CANDIDATE"
             else

@@ -1,4 +1,6 @@
 import hashlib
+import tempfile
+from unittest.mock import patch
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +17,34 @@ class ExpandedCatalogTests(unittest.TestCase):
                          game_modes=[dict(name="Multiplayer")])
         self.proof = dict(id=999999, title="Example", verified="2026-12-06",
                           sources={"6": "https://store.steampowered.com/app/123/"})
+
+    def test_site_only_preserves_both_installed_resources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(catalog, "IOS", root / "ios"), patch.object(catalog, "ANDROID", root / "android"):
+                old = b'{"revision":2,"results":[{"igdbId":1}]}'
+                new = b'{"revision":3,"results":[{"igdbId":1},{"igdbId":2}]}'
+                for directory in (catalog.IOS, catalog.ANDROID):
+                    catalog.write(directory / catalog.NAME, old)
+                site = root / "web"
+                argv = ["catalog", "--input", str(catalog.DATA / "availability.json"), "--site-web",
+                        str(site), "--revision", "3", "--apply", "--site-only"]
+                with patch.object(sys, "argv", argv), patch.object(catalog, "build", return_value=new):
+                    catalog.main()
+                self.assertEqual((site / "v1/catalog/igdb" / catalog.NAME).read_bytes(), new)
+                for directory in (catalog.IOS, catalog.ANDROID):
+                    self.assertEqual((directory / catalog.NAME).read_bytes(), old)
+
+    def test_site_rejects_accidental_removal_and_stale_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            site = Path(temp) / catalog.NAME
+            catalog.write(site, b'{"revision":3,"results":[{"igdbId":1},{"igdbId":2}]}')
+            incomplete = b'{"revision":4,"results":[{"igdbId":1}]}'
+            with self.assertRaises(ValueError):
+                catalog.validate_update(site, incomplete, set())
+            catalog.validate_update(site, incomplete, {2})
+            with self.assertRaises(ValueError):
+                catalog.validate_update(site, b'{"revision":2,"results":[{"igdbId":1}]}', {2})
 
     def test_same_124_games_bundled(self):
         base = catalog.ANDROID / "catalog-base.json"
@@ -38,7 +68,20 @@ class ExpandedCatalogTests(unittest.TestCase):
                  for k in ("id", "name")}
         ids = [g["igdbId"] for g in payload["results"]]
         self.assertTrue(ids)
-        self.assertEqual(sorted(ids), sorted(by_id))
+        # IDs da revisão 2, presentes antes da expansão remota.
+        previous = [
+            72, 124, 333, 527, 1369, 1381, 1879, 1881, 1907, 2165,
+            2903, 3019, 3042, 3225, 3278, 5551, 5574, 5587, 5973, 6292,
+            7046, 7291, 7504, 7878, 8255, 8372, 9527, 9667, 11064, 11247,
+            13205, 14758, 17000, 18158, 18853, 19554, 21623, 23975, 25076, 27082,
+            27789, 28512, 28552, 55044, 55189, 65503, 65832, 90099, 101006, 103020,
+            103301, 103341, 103380, 104967, 105049, 107215, 107262, 110474, 110846, 113108,
+            113598, 117199, 125166, 127346, 127918, 130475, 133307, 133604, 133748, 134584,
+            136993, 138590, 138592, 141547, 143613, 144465, 152061, 174897, 185258, 200165,
+            202956, 228535, 248643, 294041, 317407, 325591, 338067, 348330, 349524
+        ]
+        self.assertTrue(set(previous).issubset(ids))
+        self.assertTrue(set(ids).issubset(by_id))
         self.assertEqual(len(by_id), len(evidence))
         self.assertTrue(denied.isdisjoint(ids))
         for game in payload["results"]:

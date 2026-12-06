@@ -4,16 +4,39 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import validate_store_assets as store
 import generate_release_notes as grn  # noqa: E402
 
 
 class GenerateReleaseNotesTests(unittest.TestCase):
+    def test_apple_20_uses_localized_listing_and_stays_within_limits(self):
+        root = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as temp:
+            result = grn.main(["--platform", "ios", "--channel", "app-store", "--version", "2.0",
+                               "--build", "22", "--base-ref", "HEAD", "--repo-root", str(root),
+                               "--out-appstore-dir", temp])
+            self.assertEqual(result, 0)
+            localized = set()
+            for locale in ("pt-BR", "en-US", "es-ES"):
+                data = json.loads((root / "shared/distribution/store/app-store/2.0" / f"{locale}.json").read_text())
+                self.assertEqual(data["locale"], locale)
+                expected_fields = set(store.IOS_LIMITS)
+                if data.get("keyword_strategy"):
+                    expected_fields.discard("keywords")
+                self.assertEqual(set(data["metadata"]), expected_fields)
+                self.assertTrue(store.validate(data)["valid"])
+                notes = (Path(temp) / f"release-notes-{locale}.txt").read_text().strip()
+                self.assertEqual(notes, data["metadata"]["whats_new"])
+                localized.add(notes)
+            self.assertEqual(len(localized), 3)
+
     def test_ignores_windows_docs_and_ci_commits_for_mobile(self) -> None:
         commits = [
             grn.CommitInfo(
