@@ -40,6 +40,7 @@ public struct LiveNetworkSignal: Equatable, Sendable {
 /// Exibe a saúde do primeiro salto (Wi-Fi 5 GHz / 2.4 GHz e RTT do Gateway)
 /// e a conectividade com a rota regional sem drenar bateria ou consumir dados móveis.
 public struct LiveNetworkSignalCapsule: View {
+    @Environment(\.locale) private var locale
     let signal: LiveNetworkSignal
     let onTap: (() -> Void)?
 
@@ -86,7 +87,7 @@ public struct LiveNetworkSignalCapsule: View {
             HStack(spacing: 4) {
                 Text(signal.regionalRouteName)
                 if !signal.isRegionalRouteOperational {
-                    Text("Instável")
+                    Text("signal.route.unstable")
                         .foregroundStyle(NLColor.coralSolarRed)
                 }
             }
@@ -140,14 +141,22 @@ public struct LiveNetworkSignalCapsule: View {
                 return bandLabel
             }
         case .cellular(let tech):
-            return "Rede Móvel (\(tech))"
+            return String(format: localized("signal.cellular"), locale: locale, tech)
         case .offline:
-            return "Sem Conexão"
+            return localized("network.offline")
         }
     }
 
+    private func localized(_ key: String) -> String {
+        let code = locale.language.languageCode?.identifier
+        let language = code == "pt" ? "pt-BR" : (code == "es" ? "es" : "en")
+        let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+        return bundle.localizedString(forKey: key, value: nil, table: nil)
+    }
+
     private var accessibilityDescription: String {
-        "Status de conexão: \(connectionDescription), rota regional \(signal.regionalRouteName) \(signal.isRegionalRouteOperational ? "operacional" : "instável")"
+        let key = signal.isRegionalRouteOperational ? "signal.route.available.a11y" : "signal.route.unstable.a11y"
+        return String(format: localized(key), locale: locale, connectionDescription, signal.regionalRouteName)
     }
 }
 

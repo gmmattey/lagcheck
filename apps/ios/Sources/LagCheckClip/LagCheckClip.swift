@@ -5,6 +5,18 @@ import NolaggyDesign
 import NolaggyApplication
 import NolaggyInfrastructure
 
+private enum ClipLocalization {
+    static var locale: Locale { .autoupdatingCurrent }
+
+    static func string(_ key: String) -> String {
+        Bundle.main.localizedString(forKey: key, value: key, table: nil)
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: string(key), locale: locale, arguments: arguments)
+    }
+}
+
 /// Ponto de entrada do App Clip instantâneo do LagCheck (Decisão 76).
 /// Abre em menos de 2s a partir de links no Discord/Safari para medição direta de rota real.
 @main
@@ -48,23 +60,16 @@ struct LagCheckClipView: View {
     @State private var activeSessionToken: UUID = UUID()
 
     private var langCode: String {
-        let id = Locale.current.identifier.lowercased()
-        if id.hasPrefix("pt") { return "pt-BR" }
-        if id.hasPrefix("es") { return "es" }
-        return "en"
-    }
-
-    private func localized(_ pt: String, en: String, es: String) -> String {
-        switch langCode {
-        case "pt-BR": return pt
-        case "es": return es
-        default: return en
+        switch ClipLocalization.locale.language.languageCode?.identifier {
+        case "pt": return "pt-BR"
+        case "es": return "es"
+        default: return "en"
         }
     }
 
     private var effectiveRegionName: String {
         regionFriendlyName.isEmpty
-            ? localized("região de referência", en: "reference region", es: "región de referencia")
+            ? ClipLocalization.string("clip.region.reference")
             : regionFriendlyName
     }
 
@@ -78,7 +83,7 @@ struct LagCheckClipView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 110, height: 30)
-                        .accessibilityLabel("LagCheck")
+                        .accessibilityLabel("Lagcheck")
 
                     Spacer()
 
@@ -97,28 +102,19 @@ struct LagCheckClipView: View {
 
                 // Card de Telemetria e Veredito (sem borda — profundidade por superfície)
                 VStack(alignment: .leading, spacing: NLSpacing.md) {
-                    Text(gameDisplayName.uppercased())
+                    Text(gameDisplayName.uppercased(with: ClipLocalization.locale))
                         .font(NLTypography.metricsLabel)
                         .foregroundStyle(NLColor.textTertiary)
                         .tracking(1.2)
 
                     if let verdict = verdict {
                         if verdict == .inconclusive {
-                            Text(localized("— INCONCLUSIVO", en: "— INCONCLUSIVE", es: "— INCONCLUSO"))
+                            Text(ClipLocalization.string("clip.verdict.inconclusive"))
                                 .font(NLTypography.verdictHeadline)
                                 .foregroundStyle(NLColor.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            Text(
-                                String(
-                                    format: localized(
-                                        "A rota até %@ quase não respondeu. Sem nota desta vez.",
-                                        en: "The route to %@ barely responded. No verdict this time.",
-                                        es: "La ruta hasta %@ casi no respondió. Sin nota esta vez."
-                                    ),
-                                    effectiveRegionName
-                                )
-                            )
+                            Text(ClipLocalization.format("clip.inconclusive.observed", effectiveRegionName))
                             .font(NLTypography.body)
                             .foregroundStyle(NLColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -127,31 +123,15 @@ struct LagCheckClipView: View {
                             HStack(spacing: NLSpacing.lg) {
                                 metricColumn(label: "PING", value: "—", unit: nil)
                                 metricColumn(label: "JITTER", value: "—", unit: nil)
-                                metricColumn(label: localized("PERDA", en: "LOSS", es: "PÉRDIDA"), value: "—", unit: nil)
+                                metricColumn(label: ClipLocalization.string("clip.metric.loss"), value: "—", unit: nil)
                             }
                             .padding(.top, NLSpacing.xs)
 
-                            Text(
-                                String(
-                                    format: localized(
-                                        "%d de %d respostas",
-                                        en: "%d of %d replies",
-                                        es: "%d de %d respuestas"
-                                    ),
-                                    validResponseCount,
-                                    totalResponseCount
-                                )
-                            )
+                            Text(ClipLocalization.format("clip.inconclusive.replies", validResponseCount, totalResponseCount))
                             .font(NLTypography.statusLine)
                             .foregroundStyle(NLColor.textSecondary)
 
-                            Text(
-                                localized(
-                                    "Isso não diz nada sobre o servidor do jogo.",
-                                    en: "This says nothing about the game server.",
-                                    es: "Esto no dice nada sobre el servidor del juego."
-                                )
-                            )
+                            Text(ClipLocalization.string("clip.inconclusive.limit"))
                             .font(NLTypography.footnote)
                             .foregroundStyle(NLColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -167,7 +147,7 @@ struct LagCheckClipView: View {
                                 metricColumn(label: "PING", value: formatMsInt(rttMedian), unit: rttMedian != nil ? "ms" : nil)
                                 metricColumn(label: "JITTER", value: formatMsInt(jitter), unit: jitter != nil ? "ms" : nil)
                                 metricColumn(
-                                    label: localized("PERDA", en: "LOSS", es: "PÉRDIDA"),
+                                    label: ClipLocalization.string("clip.metric.loss"),
                                     value: formatLossLocale(loss),
                                     unit: loss != nil ? "%" : nil
                                 )
@@ -180,7 +160,7 @@ struct LagCheckClipView: View {
                                 .tint(NLColor.accentPrimary)
                                 .scaleEffect(1.2)
 
-                            Text(localized("Testando a rota…", en: "Testing route…", es: "Probando la ruta…"))
+                            Text(ClipLocalization.string("clip.measuring"))
                                 .font(NLTypography.bodyEmphasis)
                                 .foregroundStyle(NLColor.textSecondary)
                         }
@@ -192,11 +172,11 @@ struct LagCheckClipView: View {
                                 .font(.system(size: 44))
                                 .foregroundStyle(NLColor.accentPrimary)
 
-                            Text(localized("PRONTO PRA RANKED?", en: "READY FOR RANKED?", es: "¿LISTO PARA RANKED?"))
+                            Text(ClipLocalization.string("clip.empty.headline"))
                                 .font(NLTypography.headline)
                                 .foregroundStyle(NLColor.textPrimary)
 
-                            Text(localized("Testa antes de entrar na fila.", en: "Test before you queue.", es: "Prueba antes de entrar en cola."))
+                            Text(ClipLocalization.string("clip.empty.detail"))
                                 .font(NLTypography.footnote)
                                 .foregroundStyle(NLColor.textSecondary)
                         }
@@ -209,6 +189,8 @@ struct LagCheckClipView: View {
                 .background(NLColor.surface)
                 .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
                 .padding(.horizontal, NLSpacing.md)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(statusAccessibilityLabel)
 
                 Spacer()
 
@@ -218,7 +200,7 @@ struct LagCheckClipView: View {
                         Button(action: {
                             triggerMeasurement()
                         }) {
-                            Text(localized("TESTAR DE NOVO", en: "TEST AGAIN", es: "PROBAR DE NUEVO"))
+                            Text(ClipLocalization.string("clip.action.test_again"))
                                 .font(NLTypography.ctaButton)
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
@@ -232,7 +214,7 @@ struct LagCheckClipView: View {
                         }) {
                             HStack(spacing: NLSpacing.xs) {
                                 Image(systemName: "arrow.down.app.fill")
-                                Text(localized("Baixar app completo", en: "Download full app", es: "Descargar app completa"))
+                                Text(ClipLocalization.string("clip.action.download"))
                             }
                             .font(NLTypography.ctaButton)
                             .foregroundStyle(NLColor.textPrimary)
@@ -245,7 +227,7 @@ struct LagCheckClipView: View {
                         Button(action: {
                             triggerMeasurement()
                         }) {
-                            Text(localized("TESTAR AGORA", en: "TEST NOW", es: "PROBAR AHORA"))
+                            Text(ClipLocalization.string("clip.action.test_now"))
                                 .font(NLTypography.ctaButton)
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
@@ -261,6 +243,7 @@ struct LagCheckClipView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .environment(\.locale, ClipLocalization.locale)
         .appStoreOverlay(isPresented: $showAppStoreOverlay) {
             SKOverlay.AppClipConfiguration(position: .bottom)
         }
@@ -281,7 +264,7 @@ struct LagCheckClipView: View {
 
     private var gameDisplayName: String {
         guard let id = targetGameID else {
-            return localized("Rota de referência", en: "Reference route", es: "Ruta de referencia")
+            return ClipLocalization.string("clip.route.reference")
         }
         if let basePayload = bundledCatalog,
            let game = basePayload.games.first(where: { $0.id == id }) {
@@ -315,6 +298,32 @@ struct LagCheckClipView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var statusAccessibilityLabel: String {
+        if isMeasuring {
+            return ClipLocalization.string("clip.a11y.measuring")
+        }
+        guard let verdict else {
+            return ClipLocalization.string("clip.a11y.empty")
+        }
+        if verdict == .inconclusive {
+            return ClipLocalization.format(
+                "clip.a11y.inconclusive",
+                gameDisplayName,
+                validResponseCount,
+                totalResponseCount,
+                effectiveRegionName
+            )
+        }
+        return ClipLocalization.format(
+            "clip.a11y.result",
+            gameDisplayName,
+            verdictHeadline(for: verdict),
+            formatMsInt(rttMedian),
+            formatMsInt(jitter),
+            formatLossLocale(loss)
+        )
+    }
+
     private func formatMsInt(_ value: Double?) -> String {
         guard let value else { return "—" }
         return "\(Int(value.rounded()))"
@@ -324,7 +333,7 @@ struct LagCheckClipView: View {
         guard let value else { return "—" }
         if value <= 0.05 { return "0" }
         let formatter = NumberFormatter()
-        formatter.locale = Locale.current
+        formatter.locale = ClipLocalization.locale
         formatter.minimumFractionDigits = 1
         formatter.maximumFractionDigits = 1
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.1f", value)
@@ -333,13 +342,13 @@ struct LagCheckClipView: View {
     private func verdictHeadline(for verdict: GameReadinessVerdict) -> String {
         switch verdict {
         case .ready:
-            return localized("PRONTO PARA RANKED", en: "READY FOR RANKED", es: "LISTO PARA RANKED")
+            return ClipLocalization.string("clip.verdict.ready")
         case .caution:
-            return localized("CONDIÇÕES INSTÁVEIS", en: "UNSTABLE CONDITIONS", es: "CONDICIONES INESTABLES")
+            return ClipLocalization.string("clip.verdict.caution")
         case .notReady:
-            return localized("EU EVITARIA RANKED AGORA", en: "I'D AVOID RANKED RIGHT NOW", es: "EVITARÍA RANKED AHORA")
+            return ClipLocalization.string("clip.verdict.not_ready")
         case .inconclusive:
-            return localized("— INCONCLUSIVO", en: "— INCONCLUSIVE", es: "— INCONCLUSO")
+            return ClipLocalization.string("clip.verdict.inconclusive")
         }
     }
 

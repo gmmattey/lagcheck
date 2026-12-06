@@ -1,0 +1,16 @@
+"widget.verdict.ready" = "PRONTO PARA RANKED";
+"widget.verdict.caution" = "CONDIÇÕES INSTÁVEIS";
+"widget.verdict.not_ready" = "EU EVITARIA RANKED AGORA";
+"widget.verdict.inconclusive" = "— INCONCLUSIVO";
+"widget.unit.ms" = "ms";
+"widget.inline.result" = "%1$@: %2$d ms · %3$@";
+"widget.empty.check" = "CHECK";
+"widget.empty.title" = "SEM CHECK RECENTE";
+"widget.empty.action" = "Toque para medir a rota";
+"widget.empty.action_connection" = "Toque para medir a conexão";
+"widget.empty.inline" = "Lagcheck: sem check recente · Toque para medir";
+"widget.empty.open_app" = "Sem check recente. Abra o app para medir.";
+"widget.a11y.empty" = "Lagcheck. Sem check recente. Abra o app para medir a rota.";
+"widget.a11y.result" = "Lagcheck. %@, %d ms até %@. %@";
+"widget.configuration.name" = "Status de rota do Lagcheck";
+"widget.configuration.description" = "Veja o status e a latência da rota antes de abrir o jogo.";

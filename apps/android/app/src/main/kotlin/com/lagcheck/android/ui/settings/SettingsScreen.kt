@@ -109,7 +109,7 @@ fun SettingsScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsibleScreenTopBar(
-                title = tr("Configurações"),
+                title = tr("Ajustes"),
                 isCollapsed = isHeaderCollapsed,
                 onBack = null
             )
@@ -159,13 +159,40 @@ fun SettingsScreen(
                 )
             }
             val hasGame = !reminderGameName.isNullOrBlank()
-            Row(modifier = Modifier.fillMaxWidth().height(if (reminderIsEnabled || !hasGame) 72.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (reminderIsEnabled || !hasGame) 72.dp else 56.dp)
+                    .padding(vertical = LagCheckSpacing.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Lembrete pré-partida"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (hasGame) LagCheckColors.TextPrimary else LagCheckColors.TextMuted)
-                    if (!hasGame) Text(tr("Escolha um jogo para ativar."), fontSize = 12.sp, color = LagCheckColors.TextMuted)
-                    else if (reminderIsEnabled) Text(trf("Todos os dias às %02d:%02d · %s", reminderHour, reminderMinute, reminderGameName), fontSize = 12.sp, color = LagCheckColors.TextMuted)
+                    Text(
+                        text = tr("Lembrete pré-partida"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasGame) LagCheckColors.TextPrimary else LagCheckColors.TextMuted
+                    )
+                    if (!hasGame) {
+                        Text(
+                            text = tr("Escolha um jogo para ativar."),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.TextMuted
+                        )
+                    } else if (reminderIsEnabled) {
+                        Text(
+                            text = trf("Todos os dias às %02d:%02d · %s", reminderHour, reminderMinute, reminderGameName),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.TextMuted
+                        )
+                    }
                 }
-                Switch(checked = reminderIsEnabled, enabled = hasGame, onCheckedChange = { enabled -> reminderIsEnabled = enabled; onReminderToggle(enabled) }, modifier = Modifier.size(width = 52.dp, height = 44.dp))
+                Switch(
+                    checked = reminderIsEnabled,
+                    enabled = hasGame,
+                    onCheckedChange = { enabled -> reminderIsEnabled = enabled; onReminderToggle(enabled) },
+                    modifier = Modifier.size(width = 52.dp, height = 48.dp)
+                )
             }
             if (reminderIsEnabled) {
                 SettingRow(title = tr("Horário"), value = String.format(java.util.Locale.getDefault(), "%02d:%02d", reminderHour, reminderMinute), onClick = {
@@ -173,7 +200,31 @@ fun SettingsScreen(
                 })
             }
             if (reminderPermissionDenied) {
-                SettingRow(title = tr("Abrir ajustes do aparelho"), onClick = onOpenNotificationSettings)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { onOpenNotificationSettings() }
+                        .padding(vertical = LagCheckSpacing.space2),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Abrir ajustes do aparelho"),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LagCheckColors.TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(LagCheckSpacing.space1))
+                        Text(
+                            text = tr("Ative as notificações do Lagcheck para receber o lembrete."),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.CoralWarning
+                        )
+                    }
+                    Text(text = "›", fontSize = 20.sp, color = LagCheckColors.TextMuted)
+                }
             }
             }
 
@@ -250,7 +301,7 @@ fun SettingsScreen(
                     Switch(
                         checked = analyticsCollectionEnabled,
                         onCheckedChange = onAnalyticsCollectionEnabledChanged,
-                        modifier = Modifier.size(width = 52.dp, height = 44.dp)
+                        modifier = Modifier.size(width = 52.dp, height = 48.dp)
                     )
                 }
             }
@@ -272,7 +323,7 @@ fun SettingsScreen(
                 title = tr("Enviar feedback"),
                 onClick = {
                     val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                        data = Uri.parse("mailto:suporte@signallq.com?subject=Feedback%20LagCheck%20Android")
+                        data = Uri.parse("mailto:suporte@signallq.com?subject=Feedback%20Lagcheck%20Android")
                     }
                     try {
                         context.startActivity(emailIntent)
@@ -702,8 +753,9 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clickable { onClick() },
+            .heightIn(min = 56.dp)
+            .clickable { onClick() }
+            .padding(vertical = LagCheckSpacing.space2),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

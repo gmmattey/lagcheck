@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.core.designsystem.components.PrimaryButton
@@ -75,7 +76,7 @@ fun HostDuelInvitationSheet(
             // Header
             Column(verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)) {
                 Text(
-                    text = "${gameName.uppercase()} • ${tr("DUELO DE HOST")}",
+                    text = "${gameName.uppercase(AppLocale.javaLocale)} • ${tr("DUELO DE HOST")}",
                     style = LagCheckTypography.MonoSmall,
                     color = LagCheckColors.AccentPrimaryLight,
                     letterSpacing = 1.sp
@@ -118,7 +119,7 @@ fun HostDuelInvitationSheet(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = challengerName.take(1).uppercase(),
+                                    text = challengerName.take(1).uppercase(AppLocale.javaLocale),
                                     style = LagCheckTypography.MonoSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -167,7 +168,11 @@ fun HostDuelInvitationSheet(
                         }
 
                         Text(
-                            text = String.format(java.util.Locale.US, "%.1f%% perda · %dms jitter", duel.packetLossPercent, duel.jitterMs.roundToInt()),
+                            text = trf(
+                                "%s%% perda · %dms jitter",
+                                String.format(AppLocale.javaLocale, "%.1f", duel.packetLossPercent),
+                                duel.jitterMs.roundToInt()
+                            ),
                             style = LagCheckTypography.MonoData,
                             fontSize = 11.sp,
                             color = LagCheckColors.TextSecondary,

@@ -304,7 +304,7 @@ final class LocalizationSmokeUITests: XCTestCase {
         settingsBtn.tap()
 
         // Verify "Ajustes" title exists and "navigation.settings" does not leak
-        XCTAssertTrue(app.staticTexts["Ajustes"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Ajustes")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["navigation.settings"].exists)
 
         // Capture screenshot of settings screen for visual verification

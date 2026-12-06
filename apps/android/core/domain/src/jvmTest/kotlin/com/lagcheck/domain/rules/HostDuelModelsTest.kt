@@ -6,6 +6,8 @@ import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.HostDuelPayload
 import com.lagcheck.domain.model.HostDuelResolver
 import com.lagcheck.domain.model.HostDuelWinner
+import com.lagcheck.domain.presentation.ReadinessLanguage
+import com.lagcheck.domain.presentation.UiStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -167,5 +169,156 @@ class HostDuelModelsTest {
         val text = payload.generateDiscordShareText()
         assertTrue(text.contains("[DUELO DE HOST] Luiz cravou 18ms no Valorant (0% perda)."))
         assertTrue(text.contains("https://lagcheck.signallq.com/vs?"))
+    }
+
+    @Test
+    fun testDiscordShareTextLocalizedEnAndEsWithNickAndDefaultName() {
+        val withNick = HostDuelPayload(
+            gameId = "valorant",
+            regionId = "sa-east-1",
+            p50Ms = 18.2,
+            packetLossPercent = 1.0,
+            jitterMs = 1.0,
+            verdict = GameReadinessVerdict.READY,
+            challengerNick = "Luiz"
+        )
+        val withoutNick = withNick.copy(challengerNick = "")
+
+        val ptDefault = withoutNick.generateDiscordShareText(language = ReadinessLanguage.PT_BR)
+        assertTrue(ptDefault.contains("[DUELO DE HOST] Alguém cravou 18ms no Valorant (1% perda)."))
+        assertTrue(ptDefault.contains("Quem cria a sala? Aceita o duelo pra ver sua rota:"))
+        assertTrue(ptDefault.contains("https://lagcheck.signallq.com/vs?"))
+
+        val enNick = withNick.generateDiscordShareText(gameTitle = "Valorant", language = ReadinessLanguage.EN)
+        assertTrue(enNick.contains("[HOST DUEL] Luiz hit 18ms in Valorant (1% loss)."))
+        assertTrue(enNick.contains("Who's hosting the lobby? Accept the duel to check your route:"))
+        assertTrue(enNick.contains("https://lagcheck.signallq.com/vs?"))
+
+        val enDefault = withoutNick.generateDiscordShareText(gameTitle = "Valorant", language = ReadinessLanguage.EN)
+        assertTrue(enDefault.contains("[HOST DUEL] Someone hit 18ms in Valorant (1% loss)."))
+
+        val esNick = withNick.generateDiscordShareText(gameTitle = "Valorant", language = ReadinessLanguage.ES)
+        assertTrue(esNick.contains("[DUELO DE HOST] Luiz marcó 18ms en Valorant (1% pérdida)."))
+        assertTrue(esNick.contains("¿Quién crea la sala? Acepta el duelo para ver tu ruta:"))
+        assertTrue(esNick.contains("https://lagcheck.signallq.com/vs?"))
+
+        val esDefault = withoutNick.generateDiscordShareText(gameTitle = "Valorant", language = ReadinessLanguage.ES)
+        assertTrue(esDefault.contains("[DUELO DE HOST] Alguien marcó 18ms en Valorant (1% pérdida)."))
+    }
+
+    @Test
+    fun testResolutionLocalizedEnAndEsAllBranchesAndDefaultNames() {
+        val ready = HostDuelPayload(
+            gameId = "valorant",
+            regionId = "sa-east-1",
+            p50Ms = 35.0,
+            packetLossPercent = 0.0,
+            jitterMs = 1.0,
+            verdict = GameReadinessVerdict.READY,
+            challengerNick = ""
+        )
+        val caution = HostDuelPayload(
+            gameId = "valorant",
+            regionId = "sa-east-1",
+            p50Ms = 20.0,
+            packetLossPercent = 2.0,
+            jitterMs = 15.0,
+            verdict = GameReadinessVerdict.CAUTION,
+            challengerNick = ""
+        )
+
+        // 1. Desempate por veredito (desafiante sem nick vence em EN e ES)
+        val enChallengerWins = HostDuelResolver.resolve(ready, caution, language = ReadinessLanguage.EN)
+        assertEquals(HostDuelWinner.CHALLENGER, enChallengerWins.winner)
+        assertEquals("CHALLENGER HOSTS THE LOBBY", enChallengerWins.headline)
+        assertEquals("Challenger has a more stable route under load.", enChallengerWins.subheadline)
+
+        val esChallengerWins = HostDuelResolver.resolve(ready, caution, language = ReadinessLanguage.ES)
+        assertEquals(HostDuelWinner.CHALLENGER, esChallengerWins.winner)
+        assertEquals("DESAFIANTE CREA LA SALA", esChallengerWins.headline)
+        assertEquals("Desafiante tiene una ruta más estable bajo carga.", esChallengerWins.subheadline)
+
+        // 1b. Oponente sem nick ("Você"/"You"/"Tú") vence por veredito
+        val enOpponentWins = HostDuelResolver.resolve(caution, ready, language = ReadinessLanguage.EN)
+        assertEquals(HostDuelWinner.OPPONENT, enOpponentWins.winner)
+        assertEquals("YOU HOST THE LOBBY", enOpponentWins.headline)
+        assertEquals("You have a more stable route under load.", enOpponentWins.subheadline)
+
+        val esOpponentWins = HostDuelResolver.resolve(caution, ready, language = ReadinessLanguage.ES)
+        assertEquals(HostDuelWinner.OPPONENT, esOpponentWins.winner)
+        assertEquals("TÚ CREAS LA SALA", esOpponentWins.headline)
+        assertEquals("Tienes una ruta más estable bajo carga.", esOpponentWins.subheadline)
+
+        // 2. Desempate por perda de pacotes (> 0.5%)
+        val lowLoss = ready.copy(packetLossPercent = 0.0, challengerNick = "Luiz")
+        val highLoss = ready.copy(packetLossPercent = 3.0, challengerNick = "")
+
+        val enLoss = HostDuelResolver.resolve(lowLoss, highLoss, language = ReadinessLanguage.EN)
+        assertEquals(HostDuelWinner.CHALLENGER, enLoss.winner)
+        assertEquals("LUIZ HOSTS THE LOBBY", enLoss.headline)
+        assertEquals("Luiz had less packet loss (0% vs 3%).", enLoss.subheadline)
+
+        val esLossOpponent = HostDuelResolver.resolve(highLoss, lowLoss.copy(challengerNick = ""), language = ReadinessLanguage.ES)
+        assertEquals(HostDuelWinner.OPPONENT, esLossOpponent.winner)
+        assertEquals("TÚ CREAS LA SALA", esLossOpponent.headline)
+        assertEquals("Tuviste menos pérdida de paquetes (0% vs 3%).", esLossOpponent.subheadline)
+
+        // 3. Desempate por latência P50 (>= 1.0 ms)
+        val fast = ready.copy(p50Ms = 18.0, challengerNick = "Luiz")
+        val slow = ready.copy(p50Ms = 30.0, challengerNick = "Pedro")
+
+        val enLatency = HostDuelResolver.resolve(fast, slow, language = ReadinessLanguage.EN)
+        assertEquals(HostDuelWinner.CHALLENGER, enLatency.winner)
+        assertEquals("LUIZ HOSTS THE LOBBY", enLatency.headline)
+        assertEquals("Route is 12 ms faster and stable under load.", enLatency.subheadline)
+
+        val esLatency = HostDuelResolver.resolve(fast, slow, language = ReadinessLanguage.ES)
+        assertEquals(HostDuelWinner.CHALLENGER, esLatency.winner)
+        assertEquals("LUIZ CREA LA SALA", esLatency.headline)
+        assertEquals("Ruta 12 ms más rápida y estable bajo carga.", esLatency.subheadline)
+
+        // 4. Empate técnico
+        val tieA = ready.copy(p50Ms = 20.0, packetLossPercent = 0.0)
+        val tieB = ready.copy(p50Ms = 20.4, packetLossPercent = 0.1)
+
+        val enTie = HostDuelResolver.resolve(tieA, tieB, language = ReadinessLanguage.EN)
+        assertEquals(HostDuelWinner.TIE, enTie.winner)
+        assertEquals("LOBBY TIE", enTie.headline)
+        assertEquals("Both connections have the same quality and latency.", enTie.subheadline)
+
+        val esTie = HostDuelResolver.resolve(tieA, tieB, language = ReadinessLanguage.ES)
+        assertEquals(HostDuelWinner.TIE, esTie.winner)
+        assertEquals("EMPATE EN EL LOBBY", esTie.headline)
+        assertEquals("Ambas conexiones tienen la misma calidad y latencia.", esTie.subheadline)
+    }
+
+    @Test
+    fun testHostDuelUiStringsAreTranslatedToEnglishAndSpanish() {
+        assertEquals("Host Duel", UiStrings.translate("Duelo de Host", ReadinessLanguage.EN))
+        assertEquals("Duelo de Host", UiStrings.translate("Duelo de Host", ReadinessLanguage.ES))
+
+        assertEquals("Route Scoreboard:", UiStrings.translate("Placar da Rota:", ReadinessLanguage.EN))
+        assertEquals("Marcador de Ruta:", UiStrings.translate("Placar da Rota:", ReadinessLanguage.ES))
+
+        assertEquals("Matchup link:", UiStrings.translate("Link do confronto:", ReadinessLanguage.EN))
+        assertEquals("Enlace del duelo:", UiStrings.translate("Link do confronto:", ReadinessLanguage.ES))
+
+        assertEquals(
+            "0.4% loss · 2ms jitter",
+            UiStrings.translateFormat("%s%% perda · %dms jitter", ReadinessLanguage.EN, "0.4", 2)
+        )
+        assertEquals(
+            "0,4% pérdida · 2ms jitter",
+            UiStrings.translateFormat("%s%% perda · %dms jitter", ReadinessLanguage.ES, "0,4", 2)
+        )
+
+        assertEquals(
+            "• Luiz: 18ms (0% loss)",
+            UiStrings.translateFormat("• %s: %dms (%d%% perda)", ReadinessLanguage.EN, "Luiz", 18, 0)
+        )
+        assertEquals(
+            "• Luiz: 18ms (0% pérdida)",
+            UiStrings.translateFormat("• %s: %dms (%d%% perda)", ReadinessLanguage.ES, "Luiz", 18, 0)
+        )
     }
 }

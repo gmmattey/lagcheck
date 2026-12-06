@@ -92,6 +92,12 @@ struct NolaggyApp: App {
                 }
             }
             .environment(\.locale, currentLocale)
+            .onChange(of: selectedLanguage, initial: true) { _, language in
+                guard let group = UserDefaults(suiteName: SharedAppGroupStore.appGroupIdentifier),
+                      group.string(forKey: AppLocalization.selectedLanguageKey) != language else { return }
+                group.set(language, forKey: AppLocalization.selectedLanguageKey)
+                WidgetArtworkSnapshotWriter.refreshWidget()
+            }
             .onOpenURL { url in
                 handleInternalAnalyticsControl(url)
             }

@@ -5,21 +5,48 @@ import NolaggyDomain
 import NolaggyDesign
 import NolaggyInfrastructure
 
-/// Texto do widget no idioma do sistema (pt, es; inglês como padrão).
-private func widgetText(_ pt: String, en: String, es: String) -> String {
-    let code = Locale.preferredLanguages.first?.lowercased() ?? "en"
-    if code.hasPrefix("pt") { return pt }
-    if code.hasPrefix("es") { return es }
-    return en
+private enum WidgetLocalization {
+    private static let selectedLanguageKey = "app_selected_language"
+
+    static var languageID: String {
+        UserDefaults(suiteName: SharedAppGroupStore.appGroupIdentifier)?
+            .string(forKey: selectedLanguageKey) ?? "system"
+    }
+
+    static var locale: Locale {
+        switch languageID {
+        case "pt-BR": return Locale(identifier: "pt-BR")
+        case "es": return Locale(identifier: "es")
+        case "en": return Locale(identifier: "en")
+        default: return .autoupdatingCurrent
+        }
+    }
+
+    private static var bundle: Bundle {
+        guard languageID != "system",
+              let path = Bundle.main.path(forResource: languageID, ofType: "lproj"),
+              let bundle = Bundle(path: path) else {
+            return .main
+        }
+        return bundle
+    }
+
+    static func string(_ key: String) -> String {
+        bundle.localizedString(forKey: key, value: key, table: nil)
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: string(key), locale: locale, arguments: arguments)
+    }
 }
 
 private extension GameReadinessVerdict {
     var widgetHeadline: String {
         switch self {
-        case .ready: return widgetText("PRONTO PARA RANKED", en: "READY FOR RANKED", es: "LISTO PARA RANKED")
-        case .caution: return widgetText("CONDIÇÕES INSTÁVEIS", en: "UNSTABLE CONDITIONS", es: "CONDICIONES INESTABLES")
-        case .notReady: return widgetText("EU EVITARIA RANKED AGORA", en: "I'D AVOID RANKED RIGHT NOW", es: "EVITARÍA RANKED AHORA")
-        case .inconclusive: return widgetText("— INCONCLUSIVO", en: "— INCONCLUSIVE", es: "— INCONCLUSO")
+        case .ready: return WidgetLocalization.string("widget.verdict.ready")
+        case .caution: return WidgetLocalization.string("widget.verdict.caution")
+        case .notReady: return WidgetLocalization.string("widget.verdict.not_ready")
+        case .inconclusive: return WidgetLocalization.string("widget.verdict.inconclusive")
         }
     }
 }
@@ -77,8 +104,11 @@ struct LagCheckWidgetEntryView: View {
                 neutralEmptyView
             }
         }
+        .environment(\.locale, WidgetLocalization.locale)
         .widgetURL(destinationURL)
         .containerBackground(NLColor.deep, for: .widget)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(entryAccessibilityLabel)
     }
 
 
@@ -93,7 +123,7 @@ struct LagCheckWidgetEntryView: View {
                 Text(verbatim: "\(Int(snapshot.rttMedianMs))")
                     .font(.system(size: 15, weight: .black, design: .monospaced))
                     .foregroundStyle(NLColor.textPrimary)
-                Text("MS")
+                Text(WidgetLocalization.string("widget.unit.ms"))
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(NLColor.textTertiary)
             }
@@ -108,7 +138,7 @@ struct LagCheckWidgetEntryView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         VerdictIndicatorBadge(verdict: snapshot.verdict, size: 8)
-                        Text(snapshot.gameName.uppercased())
+                        Text(snapshot.gameName.uppercased(with: WidgetLocalization.locale))
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(NLColor.textPrimary)
                             .lineLimit(1)
@@ -123,7 +153,7 @@ struct LagCheckWidgetEntryView: View {
             }
 
         case .accessoryInline:
-            Text(verbatim: "\(snapshot.gameName): \(Int(snapshot.rttMedianMs))ms ● \(snapshot.verdict.widgetHeadline)")
+            Text(verbatim: WidgetLocalization.format("widget.inline.result", snapshot.gameName, Int(snapshot.rttMedianMs), snapshot.verdict.widgetHeadline))
 
         case .systemSmall:
             ZStack {
@@ -141,7 +171,7 @@ struct LagCheckWidgetEntryView: View {
                 VStack(alignment: .leading, spacing: NLSpacing.xs) {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(snapshot.gameName.uppercased())
+                            Text(snapshot.gameName.uppercased(with: WidgetLocalization.locale))
                                 .font(.system(size: 12, weight: .black))
                                 .foregroundStyle(NLColor.textPrimary)
                                 .lineLimit(1)
@@ -190,31 +220,31 @@ struct LagCheckWidgetEntryView: View {
                 Image(systemName: "bolt.horizontal.circle")
                     .font(.system(size: 14))
                     .foregroundStyle(NLColor.textSecondary)
-                Text("CHECK")
+                Text(WidgetLocalization.string("widget.empty.check"))
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(NLColor.textTertiary)
             }
 
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Text("LAGCHECK")
+                Text("Lagcheck")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(NLColor.textSecondary)
-                Text(verbatim: widgetText("SEM CHECK RECENTE", en: "NO RECENT CHECK", es: "SIN CHECK RECIENTE"))
+                Text(WidgetLocalization.string("widget.empty.title"))
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(NLColor.textPrimary)
-                Text(verbatim: widgetText("Toque para medir rota", en: "Tap to measure your route", es: "Toca para medir tu ruta"))
+                Text(WidgetLocalization.string("widget.empty.action"))
                     .font(.system(size: 9))
                     .foregroundStyle(NLColor.textTertiary)
             }
 
         case .accessoryInline:
-            Text(verbatim: widgetText("LagCheck: Sem check recente · Toque para medir", en: "LagCheck: No recent check · Tap to measure", es: "LagCheck: Sin check reciente · Toca para medir"))
+            Text(WidgetLocalization.string("widget.empty.inline"))
 
         case .systemSmall:
             VStack(alignment: .leading, spacing: NLSpacing.xs) {
                 HStack {
-                    Text("LAGCHECK")
+                    Text("Lagcheck")
                         .font(.system(size: 11, weight: .black))
                         .foregroundStyle(NLColor.textSecondary)
                     Spacer()
@@ -229,11 +259,11 @@ struct LagCheckWidgetEntryView: View {
                     .font(.system(size: 24))
                     .foregroundStyle(NLColor.gamerPurpleLight)
 
-                Text(verbatim: widgetText("SEM CHECK RECENTE", en: "NO RECENT CHECK", es: "SIN CHECK RECIENTE"))
+                Text(WidgetLocalization.string("widget.empty.title"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(NLColor.textPrimary)
 
-                Text(verbatim: widgetText("Toque para medir sua conexão", en: "Tap to measure your connection", es: "Toca para medir tu conexión"))
+                Text(WidgetLocalization.string("widget.empty.action_connection"))
                     .font(.system(size: 10))
                     .foregroundStyle(NLColor.textTertiary)
                     .lineLimit(1)
@@ -242,10 +272,10 @@ struct LagCheckWidgetEntryView: View {
 
         default:
             VStack(alignment: .leading, spacing: 4) {
-                Text("LAGCHECK")
+                Text("Lagcheck")
                     .font(NLTypography.caption)
                     .foregroundStyle(NLColor.textSecondary)
-                Text(verbatim: widgetText("Sem check recente. Abra o app para medir.", en: "No recent check. Open the app to measure.", es: "Sin check reciente. Abre la app para medir."))
+                Text(WidgetLocalization.string("widget.empty.open_app"))
                     .font(NLTypography.body)
                     .foregroundStyle(NLColor.textTertiary)
             }
@@ -260,6 +290,19 @@ struct LagCheckWidgetEntryView: View {
         case .notReady: return NLColor.coralSolar
         case .inconclusive: return NLColor.textSecondary
         }
+    }
+
+    private var entryAccessibilityLabel: String {
+        guard entry.isValidAndFresh, let snapshot = entry.snapshot else {
+            return WidgetLocalization.string("widget.a11y.empty")
+        }
+        return WidgetLocalization.format(
+            "widget.a11y.result",
+            snapshot.gameName,
+            Int(snapshot.rttMedianMs),
+            snapshot.regionLabel,
+            snapshot.verdict.widgetHeadline
+        )
     }
 
     private var destinationURL: URL? {
@@ -288,8 +331,8 @@ struct LagCheckWidget: Widget {
         StaticConfiguration(kind: kind, provider: LagCheckTimelineProvider()) { entry in
             LagCheckWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName(widgetText("Status de Rota LagCheck", en: "LagCheck Route Status", es: "Estado de ruta LagCheck"))
-        .description(widgetText("Acompanhe o status e a latência da sua rota antes de abrir o jogo.", en: "See your route status and latency before opening your game.", es: "Consulta el estado y la latencia de tu ruta antes de abrir el juego."))
+        .configurationDisplayName(WidgetLocalization.string("widget.configuration.name"))
+        .description(WidgetLocalization.string("widget.configuration.description"))
         .supportedFamilies([
             .accessoryCircular,
             .accessoryRectangular,

@@ -50,7 +50,7 @@ public struct HostDuelVersusView: View {
                         Circle()
                             .fill(NLColor.gamerPurple)
                             .frame(width: 6, height: 6)
-                        Text("\(gameTitle.uppercased()) • DUELO DE HOST")
+                        Text(AppLocalization.format("host_duel.game.eyebrow %@", gameTitle.uppercased()))
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
                             .foregroundStyle(NLColor.textTertiary)
                             .tracking(0.8)
@@ -59,7 +59,7 @@ public struct HostDuelVersusView: View {
                     Spacer()
 
                     Button(action: onDismiss) {
-                        Text("Fechar")
+                        Text(LocalizedStringKey("common.close"))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(NLColor.textSecondary)
                             .frame(minWidth: 44, minHeight: 44)
@@ -70,18 +70,18 @@ public struct HostDuelVersusView: View {
 
                 // Veredito Gamer de Batalha
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("VEREDITO DO LOBBY")
+                    Text(LocalizedStringKey("host_duel.verdict.eyebrow"))
                         .font(.system(size: 11, weight: .heavy, design: .monospaced))
                         .foregroundStyle(NLColor.scoreExcellent)
                         .tracking(1.2)
 
-                    Text(resolution.headline)
+                    Text(localizedHeadline(for: resolution))
                         .font(.system(size: 34, weight: .black, design: .rounded))
                         .foregroundStyle(Color.white)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 2)
 
-                    Text(resolution.subheadline)
+                    Text(localizedSubheadline(for: resolution))
                         .font(NLTypography.callout)
                         .foregroundStyle(NLColor.textSecondary)
                         .padding(.top, 2)
@@ -91,11 +91,11 @@ public struct HostDuelVersusView: View {
                 // Arena Versus (Profundidade e Elevação, Zero Linhas de Bordas)
                 VStack(spacing: 12) {
                     if resolution.winner == .opponent {
-                        playerFighterCard(payload: opponent, isWinner: true, defaultLabel: "Você")
-                        playerFighterCard(payload: challenger, isWinner: false, defaultLabel: "Desafiante")
+                        playerFighterCard(payload: opponent, isWinner: true, defaultLabel: AppLocalization.string("host_duel.name.you", comment: ""))
+                        playerFighterCard(payload: challenger, isWinner: false, defaultLabel: AppLocalization.string("host_duel.name.challenger", comment: ""))
                     } else {
-                        playerFighterCard(payload: challenger, isWinner: resolution.winner == .challenger, defaultLabel: "Desafiante")
-                        playerFighterCard(payload: opponent, isWinner: false, defaultLabel: "Você")
+                        playerFighterCard(payload: challenger, isWinner: resolution.winner == .challenger, defaultLabel: AppLocalization.string("host_duel.name.challenger", comment: ""))
+                        playerFighterCard(payload: opponent, isWinner: false, defaultLabel: AppLocalization.string("host_duel.name.you", comment: ""))
                     }
                 }
                 .padding(.top, 24)
@@ -103,13 +103,13 @@ public struct HostDuelVersusView: View {
                 // Nota de Expiração e Regra
                 HStack {
                     let remainingMin = min(challenger.remainingSeconds(), opponent.remainingSeconds()) / 60
-                    Text("Expira em \(max(1, remainingMin)) min")
+                    Text(AppLocalization.format("host_duel.expires %d", max(1, remainingMin)))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(NLColor.textTertiary)
 
                     Spacer()
 
-                    Text("Duelo 1v1 • Regra de host v1")
+                    Text(LocalizedStringKey("host_duel.rule"))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(NLColor.textTertiary)
                 }
@@ -117,7 +117,7 @@ public struct HostDuelVersusView: View {
                 .padding(.horizontal, 4)
 
                 if copiedNotice {
-                    Text("Veredito copiado para a área de transferência!")
+                    Text(LocalizedStringKey("host_duel.copied"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(NLColor.scoreExcellent)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -132,7 +132,7 @@ public struct HostDuelVersusView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "doc.on.doc.fill")
                                 .font(.system(size: 15, weight: .bold))
-                            Text("Copiar Veredito pro Discord")
+                            Text(LocalizedStringKey("host_duel.copy_discord"))
                                 .font(.system(size: 16, weight: .heavy))
                         }
                         .foregroundStyle(Color.white)
@@ -146,7 +146,7 @@ public struct HostDuelVersusView: View {
                     Button(action: {
                         shareVersusCardImage(resolution: resolution)
                     }) {
-                        Text("Compartilhar Imagem do Placar")
+                        Text(LocalizedStringKey("host_duel.share_image"))
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(NLColor.textPrimary)
                             .frame(maxWidth: .infinity)
@@ -192,7 +192,7 @@ public struct HostDuelVersusView: View {
 
                 Spacer()
 
-                Text(isWinner ? "HOST DA SALA" : verdictSub(payload.verdict))
+                Text(isWinner ? AppLocalization.string("host_duel.room_host", comment: "") : verdictSub(payload.verdict))
                     .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundStyle(isWinner ? NLColor.scoreExcellent : NLColor.textSecondary)
                     .tracking(0.5)
@@ -203,7 +203,7 @@ public struct HostDuelVersusView: View {
                     Text("\(Int(round(payload.p50Ms)))")
                         .font(.system(size: 38, weight: .black, design: .monospaced))
                         .foregroundStyle(Color.white)
-                    Text("ms")
+                    Text(LocalizedStringKey("host_duel.unit.ms"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(NLColor.textSecondary)
                 }
@@ -211,10 +211,10 @@ public struct HostDuelVersusView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(payload.packetLossPercent, specifier: "%.1f")% perda")
+                    Text(AppLocalization.format("host_duel.metrics.loss %.1f", payload.packetLossPercent))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(payload.packetLossPercent > 0.5 ? NLColor.cautionYellow : NLColor.textSecondary)
-                    Text("\(Int(round(payload.jitterMs))) ms jitter")
+                    Text(AppLocalization.format("host_duel.metrics.jitter %d", Int(round(payload.jitterMs))))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(NLColor.textSecondary)
                 }
@@ -236,35 +236,80 @@ public struct HostDuelVersusView: View {
 
     private func verdictSub(_ verdict: GameReadinessVerdict) -> String {
         switch verdict {
-        case .ready: return "PRONTO"
-        case .caution: return "OSCILANDO"
-        case .notReady: return "EVITAR"
-        case .inconclusive: return "INCONCLUSIVO"
+        case .ready: return AppLocalization.string("host_duel.verdict.ready", comment: "")
+        case .caution: return AppLocalization.string("host_duel.verdict.caution", comment: "")
+        case .notReady: return AppLocalization.string("host_duel.verdict.not_ready", comment: "")
+        case .inconclusive: return AppLocalization.string("host_duel.verdict.inconclusive", comment: "")
         }
     }
 
     private func copyDiscordText(resolution: HostDuelResolution) {
-        let cName = challenger.challengerNick.isEmpty ? "Desafiante" : challenger.challengerNick
-        let oName = opponent.challengerNick.isEmpty ? "Duo" : opponent.challengerNick
+        let cName = challenger.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : challenger.challengerNick
+        let oName = opponent.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.duo", comment: "") : opponent.challengerNick
         let cPing = Int(round(challenger.p50Ms))
         let oPing = Int(round(opponent.p50Ms))
         let cLoss = Int(round(challenger.packetLossPercent))
         let oLoss = Int(round(opponent.packetLossPercent))
 
-        let text = """
-        ⚔️ [DUELO DE HOST - \(gameTitle.uppercased())]
-        👑 \(resolution.headline)
-        • \(cName): \(cPing)ms (\(cLoss)% perda)
-        • \(oName): \(oPing)ms (\(oLoss)% perda)
-        \(resolution.subheadline)
-        https://lagcheck.signallq.com/vs
-        """
+        let text = AppLocalization.format(
+            "host_duel.discord %@ %@ %@ %d %d %@ %d %d %@",
+            gameTitle.uppercased(),
+            localizedHeadline(for: resolution),
+            cName,
+            cPing,
+            cLoss,
+            oName,
+            oPing,
+            oLoss,
+            localizedSubheadline(for: resolution)
+        )
 
         UIPasteboard.general.string = text
         copiedNotice = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             copiedNotice = false
         }
+    }
+
+    private func localizedHeadline(for resolution: HostDuelResolution) -> String {
+        switch resolution.winner {
+        case .challenger:
+            return AppLocalization.format("host_duel.resolution.host %@", challenger.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : challenger.challengerNick.uppercased())
+        case .opponent:
+            return AppLocalization.format("host_duel.resolution.host %@", opponent.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.you", comment: "") : opponent.challengerNick.uppercased())
+        case .tie:
+            return AppLocalization.string("host_duel.resolution.tie", comment: "")
+        }
+    }
+
+    private func localizedSubheadline(for resolution: HostDuelResolution) -> String {
+        switch resolution.reason {
+        case .verdict:
+            let winner = resolution.winner == .challenger ? challenger : opponent
+            return AppLocalization.format(
+                "host_duel.reason.verdict %@ %@",
+                displayName(for: winner, challenger: resolution.winner == .challenger),
+                verdictSub(winner.verdict)
+            )
+        case .packetLoss:
+            let winner = resolution.winner == .challenger ? challenger : opponent
+            let other = resolution.winner == .challenger ? opponent : challenger
+            return AppLocalization.format(
+                "host_duel.reason.loss %@ %d %d",
+                displayName(for: winner, challenger: resolution.winner == .challenger),
+                Int(winner.packetLossPercent.rounded()),
+                Int(other.packetLossPercent.rounded())
+            )
+        case .latency:
+            return AppLocalization.format("host_duel.reason.latency %d", Int(resolution.deltaMs.rounded()))
+        case .tie:
+            return AppLocalization.string("host_duel.reason.tie", comment: "")
+        }
+    }
+
+    private func displayName(for payload: HostDuelPayload, challenger: Bool) -> String {
+        if !payload.challengerNick.isEmpty { return payload.challengerNick }
+        return AppLocalization.string(challenger ? "host_duel.name.challenger" : "host_duel.name.you", comment: "")
     }
 
     @MainActor
@@ -297,7 +342,7 @@ public struct HostDuelVersusCardSnapshot: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("LAGCHECK • DUELO DE HOST")
+                Text(LocalizedStringKey("host_duel.snapshot.eyebrow"))
                     .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundStyle(NLColor.gamerPurple)
                 Spacer()
@@ -307,17 +352,17 @@ public struct HostDuelVersusCardSnapshot: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(resolution.headline)
+                Text(snapshotHeadline)
                     .font(.system(size: 26, weight: .black, design: .rounded))
                     .foregroundStyle(Color.white)
-                Text(resolution.subheadline)
+                Text(snapshotSubheadline)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(NLColor.textSecondary)
             }
 
             HStack(spacing: 12) {
-                snapshotPlayer(payload: challenger, defaultName: "Desafiante", isWinner: resolution.winner == .challenger)
-                snapshotPlayer(payload: opponent, defaultName: "Duo", isWinner: resolution.winner == .opponent)
+                snapshotPlayer(payload: challenger, defaultName: AppLocalization.string("host_duel.name.challenger", comment: ""), isWinner: resolution.winner == .challenger)
+                snapshotPlayer(payload: opponent, defaultName: AppLocalization.string("host_duel.name.duo", comment: ""), isWinner: resolution.winner == .opponent)
             }
 
             HStack {
@@ -325,7 +370,7 @@ public struct HostDuelVersusCardSnapshot: View {
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(NLColor.textTertiary)
                 Spacer()
-                Text("Medição real sem ping falso")
+                Text(LocalizedStringKey("host_duel.snapshot.disclaimer"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(NLColor.textTertiary)
             }
@@ -345,12 +390,53 @@ public struct HostDuelVersusCardSnapshot: View {
                 .font(.system(size: 28, weight: .black, design: .monospaced))
                 .foregroundStyle(Color.white)
 
-            Text("\(payload.packetLossPercent, specifier: "%.1f")% perda · \(Int(round(payload.jitterMs)))ms")
+            Text(AppLocalization.format("host_duel.metrics.loss_jitter %.1f %d", payload.packetLossPercent, Int(round(payload.jitterMs))))
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(NLColor.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(isWinner ? NLColor.panel : NLColor.surface, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var snapshotHeadline: String {
+        switch resolution.winner {
+        case .challenger:
+            return AppLocalization.format("host_duel.resolution.host %@", challenger.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : challenger.challengerNick.uppercased())
+        case .opponent:
+            return AppLocalization.format("host_duel.resolution.host %@", opponent.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.duo", comment: "") : opponent.challengerNick.uppercased())
+        case .tie:
+            return AppLocalization.string("host_duel.resolution.tie", comment: "")
+        }
+    }
+
+    private var snapshotSubheadline: String {
+        switch resolution.reason {
+        case .verdict:
+            let winner = resolution.winner == .challenger ? challenger : opponent
+            let name = winner.challengerNick.isEmpty
+                ? AppLocalization.string(resolution.winner == .challenger ? "host_duel.name.challenger" : "host_duel.name.duo", comment: "")
+                : winner.challengerNick
+            let verdict = verdictLabel(winner.verdict)
+            return AppLocalization.format("host_duel.reason.verdict %@ %@", name, verdict)
+        case .packetLoss:
+            let winner = resolution.winner == .challenger ? challenger : opponent
+            let other = resolution.winner == .challenger ? opponent : challenger
+            let name = winner.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : winner.challengerNick
+            return AppLocalization.format("host_duel.reason.loss %@ %d %d", name, Int(winner.packetLossPercent.rounded()), Int(other.packetLossPercent.rounded()))
+        case .latency:
+            return AppLocalization.format("host_duel.reason.latency %d", Int(resolution.deltaMs.rounded()))
+        case .tie:
+            return AppLocalization.string("host_duel.reason.tie", comment: "")
+        }
+    }
+
+    private func verdictLabel(_ verdict: GameReadinessVerdict) -> String {
+        switch verdict {
+        case .ready: return AppLocalization.string("host_duel.verdict.ready", comment: "")
+        case .caution: return AppLocalization.string("host_duel.verdict.caution", comment: "")
+        case .notReady: return AppLocalization.string("host_duel.verdict.not_ready", comment: "")
+        case .inconclusive: return AppLocalization.string("host_duel.verdict.inconclusive", comment: "")
+        }
     }
 }

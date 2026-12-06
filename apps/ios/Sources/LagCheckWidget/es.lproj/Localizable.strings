@@ -1,0 +1,16 @@
+"widget.verdict.ready" = "LISTO PARA RANKED";
+"widget.verdict.caution" = "CONDICIONES INESTABLES";
+"widget.verdict.not_ready" = "EVITARÍA RANKED AHORA";
+"widget.verdict.inconclusive" = "— INCONCLUSO";
+"widget.unit.ms" = "ms";
+"widget.inline.result" = "%1$@: %2$d ms · %3$@";
+"widget.empty.check" = "CHECK";
+"widget.empty.title" = "SIN CHECK RECIENTE";
+"widget.empty.action" = "Toca para medir la ruta";
+"widget.empty.action_connection" = "Toca para medir tu conexión";
+"widget.empty.inline" = "Lagcheck: sin check reciente · Toca para medir";
+"widget.empty.open_app" = "Sin check reciente. Abre la app para medir.";
+"widget.a11y.empty" = "Lagcheck. Sin check reciente. Abre la app para medir la ruta.";
+"widget.a11y.result" = "Lagcheck. %@, %d ms hasta %@. %@";
+"widget.configuration.name" = "Estado de ruta de Lagcheck";
+"widget.configuration.description" = "Consulta el estado y la latencia de tu ruta antes de abrir el juego.";

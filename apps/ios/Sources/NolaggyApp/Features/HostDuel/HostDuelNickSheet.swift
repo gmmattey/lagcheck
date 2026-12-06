@@ -25,23 +25,23 @@ public struct HostDuelNickSheet: View {
                 .padding(.top, 8)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("SEU NICK NO LOBBY")
+                Text(LocalizedStringKey("host_duel.nick.eyebrow"))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(NLColor.textTertiary)
                     .tracking(1.0)
 
-                Text("Como quer aparecer no duelo?")
+                Text(LocalizedStringKey("host_duel.nick.title"))
                     .font(NLTypography.screenTitle)
                     .foregroundStyle(NLColor.textPrimary)
 
-                Text("Fica salvo só no seu aparelho. Sem conta, sem login.")
+                Text(LocalizedStringKey("host_duel.nick.privacy"))
                     .font(NLTypography.footnote)
                     .foregroundStyle(NLColor.textSecondary)
             }
             .padding(.top, 4)
 
             // Campo de Nick com profundidade
-            TextField("Ex: Luiz, FalleN, Coringa", text: $currentNick)
+            TextField(LocalizedStringKey("host_duel.nick.placeholder"), text: $currentNick)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(NLColor.textPrimary)
                 .padding(.horizontal, 16)
@@ -54,7 +54,7 @@ public struct HostDuelNickSheet: View {
                 Button(action: {
                     dismiss()
                 }) {
-                    Text("Cancelar")
+                    Text(LocalizedStringKey("common.cancel"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(NLColor.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -64,7 +64,7 @@ public struct HostDuelNickSheet: View {
                 .buttonStyle(.plain)
 
                 Button(action: { confirm() }) {
-                    Text("Gerar Desafio")
+                    Text(LocalizedStringKey("host_duel.nick.create"))
                         .font(.system(size: 15, weight: .heavy))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)

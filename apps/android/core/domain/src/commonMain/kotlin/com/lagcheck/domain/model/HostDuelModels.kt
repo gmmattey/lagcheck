@@ -1,5 +1,6 @@
 package com.lagcheck.domain.model
 
+import com.lagcheck.domain.presentation.ReadinessLanguage
 import com.lagcheck.domain.util.currentTimeMillis
 import com.lagcheck.domain.util.formatDecimal
 import com.lagcheck.domain.util.parseUri
@@ -126,14 +127,29 @@ data class HostDuelPayload(
 
     fun toCustomSchemeUrl(): String = toWebUrl("lagcheck://vs")
 
-    fun generateDiscordShareText(gameTitle: String? = null): String {
+    fun generateDiscordShareText(
+        gameTitle: String? = null,
+        language: ReadinessLanguage = ReadinessLanguage.PT_BR
+    ): String {
         val displayGame = gameTitle ?: gameId.replaceFirstChar { it.uppercase() }
-        val name = challengerNick.ifBlank { "Alguém" }
+        val defaultName = when (language) {
+            ReadinessLanguage.PT_BR -> "Alguém"
+            ReadinessLanguage.EN -> "Someone"
+            ReadinessLanguage.ES -> "Alguien"
+        }
+        val name = challengerNick.ifBlank { defaultName }
         val pingInt = p50Ms.roundToInt()
         val lossInt = packetLossPercent.roundToInt()
         val link = toWebUrl()
 
-        return "[DUELO DE HOST] $name cravou ${pingInt}ms no $displayGame (${lossInt}% perda).\nQuem cria a sala? Aceita o duelo pra ver sua rota:\n$link"
+        return when (language) {
+            ReadinessLanguage.PT_BR ->
+                "[DUELO DE HOST] $name cravou ${pingInt}ms no $displayGame (${lossInt}% perda).\nQuem cria a sala? Aceita o duelo pra ver sua rota:\n$link"
+            ReadinessLanguage.EN ->
+                "[HOST DUEL] $name hit ${pingInt}ms in $displayGame (${lossInt}% loss).\nWho's hosting the lobby? Accept the duel to check your route:\n$link"
+            ReadinessLanguage.ES ->
+                "[DUELO DE HOST] $name marcó ${pingInt}ms en $displayGame (${lossInt}% pérdida).\n¿Quién crea la sala? Acepta el duelo para ver tu ruta:\n$link"
+        }
     }
 }
 
@@ -164,12 +180,48 @@ object HostDuelResolver {
         challenger: HostDuelPayload,
         opponent: HostDuelPayload,
         challengerDisplayName: String? = null,
-        opponentDisplayName: String? = null
+        opponentDisplayName: String? = null,
+        language: ReadinessLanguage = ReadinessLanguage.PT_BR
     ): HostDuelResolution {
-        val cName = challengerDisplayName ?: challenger.challengerNick.ifBlank { "Desafiante" }
-        val oName = opponentDisplayName ?: opponent.challengerNick.ifBlank { "Você" }
+        val defaultChallenger = when (language) {
+            ReadinessLanguage.PT_BR -> "Desafiante"
+            ReadinessLanguage.EN -> "Challenger"
+            ReadinessLanguage.ES -> "Desafiante"
+        }
+        val defaultOpponent = when (language) {
+            ReadinessLanguage.PT_BR -> "Você"
+            ReadinessLanguage.EN -> "You"
+            ReadinessLanguage.ES -> "Tú"
+        }
+        val cName = challengerDisplayName ?: challenger.challengerNick.ifBlank { defaultChallenger }
+        val oName = opponentDisplayName ?: opponent.challengerNick.ifBlank { defaultOpponent }
+        val opponentIsSecondPerson = opponentDisplayName == null && opponent.challengerNick.isBlank()
         val delta = abs(challenger.p50Ms - opponent.p50Ms)
         val deltaRounded = delta.roundToInt()
+
+        fun winnerHeadline(winnerName: String, isSecondPerson: Boolean): String = when (language) {
+            ReadinessLanguage.PT_BR -> "${winnerName.uppercase()} PUXA A RANKED"
+            ReadinessLanguage.EN -> if (isSecondPerson) "YOU HOST THE LOBBY" else "${winnerName.uppercase()} HOSTS THE LOBBY"
+            ReadinessLanguage.ES -> if (isSecondPerson) "TÚ CREAS LA SALA" else "${winnerName.uppercase()} CREA LA SALA"
+        }
+
+        fun stabilitySubheadline(winnerName: String, isSecondPerson: Boolean): String = when (language) {
+            ReadinessLanguage.PT_BR -> "$winnerName tem rota mais estável sob carga."
+            ReadinessLanguage.EN -> if (isSecondPerson) "You have a more stable route under load." else "$winnerName has a more stable route under load."
+            ReadinessLanguage.ES -> if (isSecondPerson) "Tienes una ruta más estable bajo carga." else "$winnerName tiene una ruta más estable bajo carga."
+        }
+
+        fun lossSubheadline(winnerName: String, isSecondPerson: Boolean, winLoss: Int, loseLoss: Int): String = when (language) {
+            ReadinessLanguage.PT_BR -> "$winnerName sofreu menos perda de pacotes (${winLoss}% vs ${loseLoss}%)."
+            ReadinessLanguage.EN -> if (isSecondPerson) "You had less packet loss (${winLoss}% vs ${loseLoss}%)." else "$winnerName had less packet loss (${winLoss}% vs ${loseLoss}%)."
+            ReadinessLanguage.ES -> if (isSecondPerson) "Tuviste menos pérdida de paquetes (${winLoss}% vs ${loseLoss}%)." else "$winnerName tuvo menos pérdida de paquetes (${winLoss}% vs ${loseLoss}%)."
+        }
+
+        fun fasterSubheadline(): String = when (language) {
+            ReadinessLanguage.PT_BR -> "Rota $deltaRounded ms mais rápida e estável sob carga."
+            ReadinessLanguage.EN -> "Route is $deltaRounded ms faster and stable under load."
+            ReadinessLanguage.ES -> "Ruta $deltaRounded ms más rápida y estable bajo carga."
+        }
 
         val cRank = rank(challenger.verdict)
         val oRank = rank(opponent.verdict)
@@ -180,16 +232,16 @@ object HostDuelResolver {
                 HostDuelResolution(
                     winner = HostDuelWinner.CHALLENGER,
                     deltaMs = delta,
-                    headline = "${cName.uppercase()} PUXA A RANKED",
-                    subheadline = "$cName tem rota mais estável sob carga.",
+                    headline = winnerHeadline(cName, isSecondPerson = false),
+                    subheadline = stabilitySubheadline(cName, isSecondPerson = false),
                     challengerLead = true
                 )
             } else {
                 HostDuelResolution(
                     winner = HostDuelWinner.OPPONENT,
                     deltaMs = delta,
-                    headline = "${oName.uppercase()} PUXA A RANKED",
-                    subheadline = "$oName tem rota mais estável sob carga.",
+                    headline = winnerHeadline(oName, isSecondPerson = opponentIsSecondPerson),
+                    subheadline = stabilitySubheadline(oName, isSecondPerson = opponentIsSecondPerson),
                     challengerLead = false
                 )
             }
@@ -198,20 +250,22 @@ object HostDuelResolver {
         // 2. Mesmo veredito: avaliar perda de pacotes (se delta > 0.5%)
         val lossDiff = challenger.packetLossPercent - opponent.packetLossPercent
         if (abs(lossDiff) > 0.5) {
+            val cLoss = challenger.packetLossPercent.roundToInt()
+            val oLoss = opponent.packetLossPercent.roundToInt()
             return if (lossDiff < 0) {
                 HostDuelResolution(
                     winner = HostDuelWinner.CHALLENGER,
                     deltaMs = delta,
-                    headline = "${cName.uppercase()} PUXA A RANKED",
-                    subheadline = "$cName sofreu menos perda de pacotes (${challenger.packetLossPercent.roundToInt()}% vs ${opponent.packetLossPercent.roundToInt()}%).",
+                    headline = winnerHeadline(cName, isSecondPerson = false),
+                    subheadline = lossSubheadline(cName, isSecondPerson = false, winLoss = cLoss, loseLoss = oLoss),
                     challengerLead = true
                 )
             } else {
                 HostDuelResolution(
                     winner = HostDuelWinner.OPPONENT,
                     deltaMs = delta,
-                    headline = "${oName.uppercase()} PUXA A RANKED",
-                    subheadline = "$oName sofreu menos perda de pacotes (${opponent.packetLossPercent.roundToInt()}% vs ${challenger.packetLossPercent.roundToInt()}%).",
+                    headline = winnerHeadline(oName, isSecondPerson = opponentIsSecondPerson),
+                    subheadline = lossSubheadline(oName, isSecondPerson = opponentIsSecondPerson, winLoss = oLoss, loseLoss = cLoss),
                     challengerLead = false
                 )
             }
@@ -223,27 +277,37 @@ object HostDuelResolver {
                 HostDuelResolution(
                     winner = HostDuelWinner.CHALLENGER,
                     deltaMs = delta,
-                    headline = "${cName.uppercase()} PUXA A RANKED",
-                    subheadline = "Rota $deltaRounded ms mais rápida e estável sob carga.",
+                    headline = winnerHeadline(cName, isSecondPerson = false),
+                    subheadline = fasterSubheadline(),
                     challengerLead = true
                 )
             } else {
                 HostDuelResolution(
                     winner = HostDuelWinner.OPPONENT,
                     deltaMs = delta,
-                    headline = "${oName.uppercase()} PUXA A RANKED",
-                    subheadline = "Rota $deltaRounded ms mais rápida e estável sob carga.",
+                    headline = winnerHeadline(oName, isSecondPerson = opponentIsSecondPerson),
+                    subheadline = fasterSubheadline(),
                     challengerLead = false
                 )
             }
         }
 
         // 4. Empate técnico
+        val tieHeadline = when (language) {
+            ReadinessLanguage.PT_BR -> "EMPATE NO LOBBY"
+            ReadinessLanguage.EN -> "LOBBY TIE"
+            ReadinessLanguage.ES -> "EMPATE EN EL LOBBY"
+        }
+        val tieSubheadline = when (language) {
+            ReadinessLanguage.PT_BR -> "Ambas as conexões têm a mesma qualidade e latência."
+            ReadinessLanguage.EN -> "Both connections have the same quality and latency."
+            ReadinessLanguage.ES -> "Ambas conexiones tienen la misma calidad y latencia."
+        }
         return HostDuelResolution(
             winner = HostDuelWinner.TIE,
             deltaMs = delta,
-            headline = "EMPATE NO LOBBY",
-            subheadline = "Ambas as conexões têm a mesma qualidade e latência.",
+            headline = tieHeadline,
+            subheadline = tieSubheadline,
             challengerLead = false
         )
     }

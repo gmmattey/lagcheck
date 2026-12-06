@@ -184,11 +184,21 @@ struct NativeAdSlot: View {
         }
     }
 
+    /// Reserva o espaço antes da solicitação. Assim, o carregamento tardio
+    /// não move uma linha de histórico, um CTA ou o toque que a pessoa já
+    /// estava prestes a fazer. A reserva fica depois do conteúdo essencial.
+    private var reservedHeight: CGFloat {
+        // Só ocupa espaço depois de consentimento. A reserva é maior que o
+        // anúncio compacto e fica ao fim de cada lista, evitando salto na
+        // chegada assíncrona e sem criar buraco quando anúncios estão desligados.
+        consent.canRequestAds && scenePhase == .active ? 104 : 0
+    }
+
     var body: some View {
-        // O SwiftUI não executa `.task` em uma view vazia. Sem este âncora de altura zero, o espaço do anúncio
-        // fica vazio até o anúncio chegar, o `.task` nunca roda e o anúncio nunca é pedido.
+        // A âncora mantém a tarefa viva antes de o anúncio chegar. A reserva
+        // calculada acima estabiliza a lista quando há consentimento ativo.
         ZStack(alignment: .top) {
-            Color.clear.frame(height: 0)
+            Color.clear.frame(height: reservedHeight)
             if consent.canRequestAds, scenePhase == .active, let ad = loader.ad {
                 NativeAdContent(ad: ad)
                     .accessibilityIdentifier("native-ad-\(String(describing: placement))")
@@ -196,6 +206,7 @@ struct NativeAdSlot: View {
                     .padding(.bottom, placement == .home ? NLSpacing.xl : 0)
             }
         }
+        .frame(minHeight: reservedHeight, alignment: .top)
         .task(id: consent.canRequestAds && scenePhase == .active) {
             guard consent.canRequestAds, scenePhase == .active else {
                 loader.discard()

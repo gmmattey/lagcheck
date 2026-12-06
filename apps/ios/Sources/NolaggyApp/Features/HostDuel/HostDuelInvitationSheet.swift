@@ -35,17 +35,17 @@ public struct HostDuelInvitationSheet: View {
 
             // Header
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(gameName.uppercased()) • DUELO DE HOST")
+                Text(AppLocalization.format("host_duel.game.eyebrow %@", gameName.uppercased()))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(NLColor.gamerPurple)
                     .tracking(1.0)
 
-                Text("Quem puxa a ranked?")
+                Text(LocalizedStringKey("host_duel.invite.title"))
                     .font(NLTypography.screenTitle)
                     .foregroundStyle(NLColor.textPrimary)
 
-                let name = duel.challengerNick.isEmpty ? "Seu Duo" : duel.challengerNick
-                Text("\(name) quer decidir quem cria a sala no lobby.")
+                let name = duel.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.duo", comment: "") : duel.challengerNick
+                Text(AppLocalization.format("host_duel.invite.body %@", name))
                     .font(NLTypography.callout)
                     .foregroundStyle(NLColor.textSecondary)
             }
@@ -60,7 +60,7 @@ public struct HostDuelInvitationSheet: View {
                             .frame(width: 24, height: 24)
                             .background(NLColor.gamerPurple, in: Circle())
 
-                        Text(duel.challengerNick.isEmpty ? "Desafiante" : duel.challengerNick)
+                        Text(duel.challengerNick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : duel.challengerNick)
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(NLColor.textPrimary)
                     }
@@ -76,13 +76,13 @@ public struct HostDuelInvitationSheet: View {
                     Text("\(Int(round(duel.p50Ms)))")
                         .font(.system(size: 34, weight: .black, design: .monospaced))
                         .foregroundStyle(NLColor.textPrimary)
-                    Text("ms")
+                    Text(LocalizedStringKey("host_duel.unit.ms"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(NLColor.textSecondary)
 
                     Spacer()
 
-                    Text("\(duel.packetLossPercent, specifier: "%.1f")% perda · \(Int(round(duel.jitterMs)))ms jitter")
+                    Text(AppLocalization.format("host_duel.metrics.loss_jitter %.1f %d", duel.packetLossPercent, Int(round(duel.jitterMs))))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(NLColor.textSecondary)
                 }
@@ -101,13 +101,13 @@ public struct HostDuelInvitationSheet: View {
             // Linha de tempo restante
             HStack {
                 let remainingMin = duel.remainingSeconds() / 60
-                Text("Válido por mais \(max(1, remainingMin)) min")
+                Text(AppLocalization.format("host_duel.expires %d", max(1, remainingMin)))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(NLColor.textTertiary)
 
                 Spacer()
 
-                Text("Regra de host v1")
+                Text(LocalizedStringKey("host_duel.rule"))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(NLColor.textTertiary)
             }
@@ -119,7 +119,7 @@ public struct HostDuelInvitationSheet: View {
                     dismiss()
                     onAccept()
                 }) {
-                    Text("Aceitar e Medir Minha Rota")
+                    Text(LocalizedStringKey("host_duel.invite.accept"))
                         .font(.system(size: 16, weight: .heavy))
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
@@ -132,7 +132,7 @@ public struct HostDuelInvitationSheet: View {
                     dismiss()
                     onDecline()
                 }) {
-                    Text("Recusar Desafio")
+                    Text(LocalizedStringKey("host_duel.invite.decline"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(NLColor.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -150,10 +150,10 @@ public struct HostDuelInvitationSheet: View {
 
     private func verdictLabel(_ verdict: GameReadinessVerdict) -> String {
         switch verdict {
-        case .ready: return "● PRONTO"
-        case .caution: return "▲ INSTÁVEL"
-        case .notReady: return "▲ EVITAR"
-        case .inconclusive: return "— INCONCLUSIVO"
+        case .ready: return AppLocalization.string("host_duel.verdict.ready", comment: "")
+        case .caution: return AppLocalization.string("host_duel.verdict.caution", comment: "")
+        case .notReady: return AppLocalization.string("host_duel.verdict.not_ready", comment: "")
+        case .inconclusive: return AppLocalization.string("host_duel.verdict.inconclusive", comment: "")
         }
     }
 
