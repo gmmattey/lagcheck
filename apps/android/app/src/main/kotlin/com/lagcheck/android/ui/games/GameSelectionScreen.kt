@@ -109,9 +109,6 @@ fun GameSelectionScreen(
     onGameSearchStarted: (queryLength: Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val nativeAd = if (showNativeAd) {
-        com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.GAMES)
-    } else null
     var searchQuery by remember { mutableStateOf("") }
     var hasTrackedSearchSession by remember { mutableStateOf(false) }
     var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
@@ -146,6 +143,9 @@ fun GameSelectionScreen(
         }
     }
     val hasSearchText = searchQuery.isNotBlank()
+    val nativeAd = if (showNativeAd && !hasSearchText && !hasActiveFilters && content.catalogGames.isNotEmpty()) {
+        com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.GAMES)
+    } else null
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Só consulta o IGDB quando não há filtros ativos e a busca local veio vazia.
     LaunchedEffect(searchQuery, hasActiveFilters, content.searchResults.isEmpty()) {

@@ -4,6 +4,18 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 class AdPolicyTest {
+    @Test fun eachPlacementHasItsOwnWindowAndRejectedAttemptsDoNotExtendIt() {
+        val session = NativeAdFrequency()
+        AdPlacement.entries.forEach { placement ->
+            assertThat(session.claim(placement, 0)).isTrue()
+            assertThat(session.claim(placement, 0)).isFalse()
+            assertThat(session.claim(placement, 299_999)).isFalse()
+            assertThat(session.claim(placement, 300_000)).isTrue()
+            assertThat(session.claim(placement, 301_000)).isFalse()
+        }
+        assertThat(NativeAdFrequency().claim(AdPlacement.HOME, 0)).isTrue()
+    }
+
     private fun ctx(
         enabled: Boolean = true,
         placement: AdPlacement? = AdPlacement.HOME,

@@ -76,9 +76,6 @@ struct HistoryView: View {
                         .padding(.top, 40)
                 } else {
                     historyContent
-                    NativeAdSlot(placement: .history)
-                        .padding(.horizontal, NLSpacing.md)
-
                     Text(LocalizedStringKey("history.device_storage_note"))
                         .font(.system(size: 10))
                         .foregroundStyle(NLColor.textSecondary)
@@ -86,6 +83,9 @@ struct HistoryView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, NLSpacing.md)
                         .padding(.top, 8)
+
+                    NativeAdSlot(placement: .history)
+                        .padding(.horizontal, NLSpacing.md)
                 }
 
                 Spacer(minLength: NLSpacing.xl)

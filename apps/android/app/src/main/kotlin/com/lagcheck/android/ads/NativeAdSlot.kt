@@ -1,5 +1,6 @@
 package com.lagcheck.android.ads
 
+import android.os.SystemClock
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -15,7 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,11 +32,20 @@ import com.google.android.gms.ads.nativead.NativeAdView
 import com.lagcheck.android.BuildConfig
 import com.lagcheck.android.ui.tr
 import com.lagcheck.session.ads.AdPlacement
+import com.lagcheck.session.ads.NativeAdFrequency
 import com.lagcheck.core.designsystem.theme.LagCheckColors
+
+private val frequency = NativeAdFrequency()
+
+/** Ausência de slot indica que não há espaço a reservar (bloqueio ou falha). */
+internal sealed interface NativeAdState {
+    data object Loading : NativeAdState
+    class Ready(val ad: NativeAd) : NativeAdState
+}
 
 /** Mantém a requisição e o NativeAd vivos enquanto a tela está composta, inclusive fora da janela da LazyColumn. */
 @Composable
-fun rememberNativeAd(placement: AdPlacement): NativeAd? {
+internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
     val context = LocalContext.current
     val unitId = when (placement) {
         AdPlacement.HOME -> BuildConfig.ADMOB_NATIVE_HOME_UNIT_ID
@@ -40,40 +53,51 @@ fun rememberNativeAd(placement: AdPlacement): NativeAd? {
         AdPlacement.GAMES -> BuildConfig.ADMOB_NATIVE_GAMES_UNIT_ID
         AdPlacement.RESULT -> BuildConfig.ADMOB_NATIVE_RESULT_UNIT_ID
     }
-    var ad by remember(placement, unitId) { mutableStateOf<NativeAd?>(null) }
+    var slot by remember(placement, unitId) { mutableStateOf<NativeAdState?>(null) }
     DisposableEffect(placement, unitId) {
+        if (!frequency.claim(placement, SystemClock.elapsedRealtime())) {
+            return@DisposableEffect onDispose {}
+        }
+        slot = NativeAdState.Loading
         var active = true
         val loader = AdLoader.Builder(context, unitId)
             .forNativeAd { loaded ->
-                if (active) {
-                    ad?.destroy()
-                    ad = loaded
+                if (active && slot === NativeAdState.Loading) {
+                    slot = NativeAdState.Ready(loaded)
                 } else {
                     loaded.destroy()
                 }
             }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    if (active) ad = null
+                    if (active && slot === NativeAdState.Loading) slot = null
                 }
             })
             .build()
         loader.loadAd(AdRequest.Builder().build())
         onDispose {
             active = false
-            ad?.destroy()
-            ad = null
+            (slot as? NativeAdState.Ready)?.ad?.destroy()
+            slot = null
         }
     }
-    return ad
+    return slot
 }
 
 /** A View pode ser descartada ao rolar sem perder o anúncio carregado. */
 @Composable
-fun NativeAdSlot(ad: NativeAd, modifier: Modifier = Modifier) {
+internal fun NativeAdSlot(state: NativeAdState, modifier: Modifier = Modifier) {
+    // Mesmo espaço durante a espera e a exibição, sem alvo de toque vazio.
+    Box(modifier.fillMaxWidth().heightIn(min = 104.dp)) {
+        if (state is NativeAdState.Ready) NativeAdContent(state.ad)
+    }
+}
+
+@Composable
+private fun NativeAdContent(ad: NativeAd) {
     val label = tr("Anúncio")
     AndroidView(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         factory = { ctx -> createNativeAdView(ctx, label, ad) },
         update = { view ->
             (view.tag as? TextView)?.apply {

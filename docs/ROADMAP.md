@@ -1,5 +1,7 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
+**Anúncios em 06/12/2026** · [Decisão 170](DECISOES.md#decisão-170) · iOS e Android limitam os pedidos a um por posição a cada cinco minutos na sessão. O Histórico deixa a nota de armazenamento acima da publicidade. A reserva durante o carregamento não recebe toques e desaparece em caso de falha. Builds locais e testes em simulador e emulador. Ainda sem validação em aparelhos físicos ou publicação dos apps.
+
 **Boas-vindas em 06/12/2026** · [Decisão 169](DECISOES.md#decisão-169) · iOS e Android apresentam a rota de referência, os modos Rápido e Completo e o Acesso Rápido em três etapas. Pular e Entendi concluem a apresentação uma vez para quem instala ou atualiza. Nome sob o ícone corrigido para Lagcheck. Validação local em simulador e emulador, sem publicação nem homologação física.
 
 **Modos de teste em 06/12/2026** · [Decisão 168](DECISOES.md#decisão-168) · Desenvolvimento local no iOS e Android. O Rápido mede a rota em repouso por até 20 segundos e fica fora do Histórico. O Completo continua como padrão, com repouso, carga e veredito. Ambos mantêm o mapa e exibem a faixa de resposta do Wi-Fi quando medida. Ajustes salva o padrão. Uma troca no Início ou na confirmação do jogo vale para aquela sessão. Validação em simulador e emulador. Falta homologar em aparelhos físicos. Sem publicação.

@@ -20,3 +20,17 @@ object AdPolicy {
     fun shouldShowNative(context: AdContext): Boolean =
         context.enabled && context.placement != null && context.canRequestAds && !context.measuring
 }
+
+/** Uma janela por posição durante a vida do processo. O chamador fornece
+ * tempo monotônico em milissegundos, nunca a data configurada no telefone. */
+class NativeAdFrequency {
+    private val lastRequest = mutableMapOf<AdPlacement, Long>()
+
+    @Synchronized
+    fun claim(placement: AdPlacement, nowMillis: Long): Boolean {
+        val previous = lastRequest[placement]
+        if (previous != null && nowMillis - previous < 5 * 60_000L) return false
+        lastRequest[placement] = nowMillis
+        return true
+    }
+}

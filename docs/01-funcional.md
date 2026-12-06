@@ -513,7 +513,7 @@ Publicidade não faz parte do MVP1 e nenhuma biblioteca de anúncio, SDK de cons
 
 No MVP1.1, o Lagcheck poderá ser monetizado com anúncios sem comprometer a confiança na medição ou atrasar a resposta que trouxe a pessoa ao app.
 
-Formato vigente pelas Decisões 96 e 97: **AdMob Native Advanced em Home, Histórico, Jogos e Resultado** no Android e iOS, integrado ao fluxo de rolagem e identificado como publicidade. Não haverá anúncio em tela cheia nem anúncio recompensado.
+Formato vigente pelas Decisões 96, 97 e 170: **AdMob Native Advanced em Home, Histórico, Jogos e Resultado** no Android e iOS, integrado ao fluxo de rolagem e identificado como publicidade. Não haverá anúncio em tela cheia nem anúncio recompensado.
 
 Rede de publicidade: **Google AdMob**, sem mediação. No Android, as unidades nativas substituem os banners adaptativos da Decisão 82; no iOS, são uma integração nova autorizada pela Decisão 97.
 
@@ -523,7 +523,7 @@ Regras do MVP1.1:
 
 - Nenhum anúncio é exibido durante o Quick Check ou o Deep Check.
 - Um anúncio nunca cobre latência ao vivo, estado do teste, resultado, causa de lag, recomendação ou ações de "Testar novamente", "Ver detalhes" e "Fazer Deep Check".
-- Em ambos os clientes, anúncios só aparecem em Home, Histórico, Jogos e Resultado, depois do conteúdo e das ações essenciais de cada tela. Sem anúncio carregado, não há bloco vazio nem rótulo isolado.
+- Nos dois apps, o anúncio fica no fim do Início, do Histórico com dados, do catálogo normal de Jogos e do Resultado válido do Completo. Durante a espera, reservar espaço sem rótulo nem área de toque. Remover a reserva em caso de falha ou perda de autorização. Cada posição pode solicitar um anúncio a cada cinco minutos na mesma sessão, sem recarregar por tempo enquanto a tela permanece aberta.
 - Publicidade não altera score, classificação, confiança, catálogo de jogos nem recomendação. A mesma medição produz o mesmo resultado com ou sem anúncio.
 - O app identifica conteúdos patrocinados de forma clara e não apresenta anúncio como sugestão técnica do Lagcheck.
 - A experiência UMP de consentimento/privacidade é avaliada antes da inicialização do AdMob quando exigida pelo mercado. Ela preserva as regras acima e está disponível em PT-BR e inglês quando for exibida ao usuário.

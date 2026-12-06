@@ -1238,7 +1238,9 @@ struct HomeCatalogView: View {
                         gameGrid(title: catalogHeading, games: allGamesAlphabetically, identifier: "catalog-all")
                         // Jogos é a última informação secundária: somente depois
                         // dos três caminhos de escolha, nunca em busca ou vazio.
-                        NativeAdSlot(placement: .games)
+                        if !allGamesAlphabetically.isEmpty {
+                            NativeAdSlot(placement: .games)
+                        }
                     }
                 }
 

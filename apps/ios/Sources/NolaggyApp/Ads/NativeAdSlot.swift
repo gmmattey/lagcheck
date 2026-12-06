@@ -4,10 +4,9 @@ import OSLog
 @preconcurrency import GoogleMobileAds
 @preconcurrency import UserMessagingPlatform
 import NolaggyDesign
+import NolaggyApplication
 
-private enum IOSAdPlacement {
-    case home, history, games, result
-
+private extension NativeAdFrequency.Placement {
     var unitID: String {
         #if DEBUG
         return "ca-app-pub-3940256099942544/3986624511"
@@ -129,24 +128,30 @@ final class IOSAdConsent: ObservableObject {
 
 @MainActor
 private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoaderDelegate {
+    private static let frequency = NativeAdFrequency()
+    @Published private(set) var loading = false
     @Published private(set) var ad: NativeAd?
     private var loader: AdLoader?
 
     private var label = ""
 
-    func load(unitID: String, label: String) {
-        guard loader == nil, ad == nil else { return }
+    func load(_ placement: NativeAdFrequency.Placement) {
+        guard loader == nil, ad == nil, Self.frequency.claim(placement) else { return }
+        loading = true
+        let label = String(describing: placement)
         self.label = label
         IOSAdDiagnostics.shared.record("ad-\(label)", "pedindo anúncio")
-        let next = AdLoader(adUnitID: unitID, rootViewController: nil, adTypes: [.native], options: nil)
+        let next = AdLoader(adUnitID: placement.unitID, rootViewController: nil, adTypes: [.native], options: nil)
         next.delegate = self
         loader = next
         next.load(Request())
     }
 
     func discard() {
+        guard loader != nil || ad != nil else { return }
         loader?.delegate = nil
         loader = nil
+        loading = false
         ad = nil
     }
 
@@ -154,67 +159,57 @@ private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoade
         guard loader === adLoader else { return }
         ad = nativeAd
         loader = nil
+        loading = false
         IOSAdDiagnostics.shared.record("ad-\(label)", "carregado")
     }
 
     func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: any Error) {
         guard loader === adLoader else { return }
         loader = nil
+        loading = false
         ad = nil
         let nsError = error as NSError
         IOSAdDiagnostics.shared.record("ad-\(label)", "erro \(nsError.domain) \(nsError.code): \(nsError.localizedDescription)")
     }
 }
 
-/// Only the four authorized screens instantiate this view. A missing ad has no layout.
 struct NativeAdSlot: View {
-    enum Placement { case home, history, games, result }
-
-    let placement: Placement
+    let placement: NativeAdFrequency.Placement
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var consent = IOSAdConsent.shared
     @StateObject private var loader = IOSNativeAdLoader()
 
-    private var unitID: String {
-        switch placement {
-        case .home: IOSAdPlacement.home.unitID
-        case .history: IOSAdPlacement.history.unitID
-        case .games: IOSAdPlacement.games.unitID
-        case .result: IOSAdPlacement.result.unitID
-        }
-    }
-
-    /// Reserva o espaço antes da solicitação. Assim, o carregamento tardio
-    /// não move uma linha de histórico, um CTA ou o toque que a pessoa já
-    /// estava prestes a fazer. A reserva fica depois do conteúdo essencial.
-    private var reservedHeight: CGFloat {
-        // Só ocupa espaço depois de consentimento. A reserva é maior que o
-        // anúncio compacto e fica ao fim de cada lista, evitando salto na
-        // chegada assíncrona e sem criar buraco quando anúncios estão desligados.
-        consent.canRequestAds && scenePhase == .active ? 104 : 0
-    }
+    private var eligible: Bool { consent.canRequestAds && scenePhase == .active }
 
     var body: some View {
-        // A âncora mantém a tarefa viva antes de o anúncio chegar. A reserva
-        // calculada acima estabiliza a lista quando há consentimento ativo.
+        // A âncora de altura zero mantém a tarefa ativa quando não há anúncio.
         ZStack(alignment: .top) {
-            Color.clear.frame(height: reservedHeight)
-            if consent.canRequestAds, scenePhase == .active, let ad = loader.ad {
-                NativeAdContent(ad: ad)
-                    .accessibilityIdentifier("native-ad-\(String(describing: placement))")
-                    .padding(.top, placement == .result ? NLSpacing.xl : 0)
-                    .padding(.bottom, placement == .home ? NLSpacing.xl : 0)
+            Color.clear.frame(height: 0).allowsHitTesting(false)
+            if eligible && (loader.loading || loader.ad != nil) {
+                ZStack(alignment: .top) {
+                    Color.clear.frame(height: 104).allowsHitTesting(false)
+                    if let ad = loader.ad {
+                        NativeAdContent(ad: ad)
+                            .accessibilityIdentifier("native-ad-\(placement)")
+                    }
+                }
+                .padding(.top, placement == .result ? NLSpacing.xl : 0)
+                .padding(.bottom, placement == .home ? NLSpacing.xl : 0)
             }
         }
-        .frame(minHeight: reservedHeight, alignment: .top)
-        .task(id: consent.canRequestAds && scenePhase == .active) {
-            guard consent.canRequestAds, scenePhase == .active else {
+        .task(id: eligible) {
+            guard !Task.isCancelled else { return }
+            guard eligible else {
                 loader.discard()
                 return
             }
-            loader.load(unitID: unitID, label: String(describing: placement))
+            loader.load(placement)
         }
-        .onDisappear { loader.discard() }
+        // Uma aba fora de vista pode continuar viva. Revogar a permissão
+        // invalida sua peça mesmo sem uma nova aparição da tela.
+        .onReceive(consent.$canRequestAds) { allowed in
+            if !allowed { loader.discard() }
+        }
     }
 }
 

@@ -172,6 +172,7 @@
 | [167](#decisão-167) | Histórico com evolução aberta e lista única | **Vigente** | Refina 143 e 166 | Luiz / Produto / Apps |
 | [168](#decisão-168) | Leitura rápida de 20 s e teste completo | **Vigente** | Refina 43, 46, 135, 166 e 167 | Luiz / Produto / Apps |
 | [169](#decisão-169) | Boas-vindas na atualização mobile | **Vigente** | Complementa 165 e 168 | Luiz / Produto / Apps |
+| [170](#decisão-170) | Posição e frequência dos anúncios nativos | **Vigente** | Refina 96, 97 e 167 | Luiz / Produto / Apps |
 
 
 
@@ -2053,6 +2054,14 @@ A medição usa uma única tela desde a busca da rota. Modo, duração, etapa e 
 Na primeira abertura desta atualização, apresentar três etapas curtas a todos, inclusive a quem já tem histórico. Apresentar o app, comparar Rápido e Completo e mostrar como adicionar até três jogos no Acesso Rápido pelo + da capa. Explicar que o teste mede a rota até um servidor de referência para jogos e que a partida pode usar outra rota. A ilustração é local, sem leitura de posição ou resultado simulado. Não pedir permissões, mostrar publicidade ou iniciar medições nessa tela.
 
 Pular fica visível em todas as etapas. Avançar e voltar não concluem a apresentação. Tanto Pular quanto Entendi dispensam a apresentação e salvam a escolha localmente, sem alterar jogos, preferências ou histórico. O marcador é próprio desta apresentação e independe da versão do aplicativo. Conferir ambos os botões, nova abertura, entradas por link, três idiomas e texto ampliado.
+
+#### Decisão 170
+
+**Posição e frequência dos anúncios nativos** · 06/12/2026 · iOS e Android.
+
+Manter um único Native Advanced compacto após o conteúdo de cada tela autorizada. No Início, depois de Populares. Em Jogos, ao final do catálogo normal, fora de pesquisa, filtros e estados vazios. No Histórico com dados, depois da nota de armazenamento. No Resultado válido do Completo, após as ações e o mapa. Permanecem as restrições de consentimento, canal e telas sem anúncios.
+
+Reservar espaço sem interação durante a solicitação. Liberar a reserva se a carga falhar, se faltar consentimento ou se a solicitação for suprimida. Manter o anúncio enquanto a tela estiver viva e elegível. Dentro do mesmo processo, aguardar pelo menos cinco minutos desde a última solicitação para pedir outro anúncio na mesma posição, inclusive após falha. Trocar de aba não reinicia esse intervalo. Não há atualização automática por tempo nem garantia de variedade entre posições. Conferir retornos rápidos, limite de cinco minutos, posições independentes, histórico vazio e consentimento.
 
 ## Como Registrar Novas Decisões
 
