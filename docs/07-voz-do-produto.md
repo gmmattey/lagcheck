@@ -21,15 +21,24 @@ Não fala como operadora de internet, streamer, gamer caricato ou painel técnic
 7. **Use frases curtas e verbos ativos.** Prefira “Tente novamente” a “Uma nova tentativa poderá ser realizada”.
 8. **Mantenha a mesma personalidade nos três idiomas.** Inglês e espanhol não são tradução palavra por palavra; precisam manter a mesma clareza, sobriedade e confiança.
 
-### 2.1 Diretriz Inegociável: Zero Cara de IA e o Gamer Não Lê (Decisão 64)
+### 2.1 Conversa no lobby (Decisão 64)
 
-- **O Gamer NÃO LÊ:** O jogador competitivo está no lobby com a call do Discord aberta. Ele tem pressa, adrenalina e zero paciência para parágrafos explicativos.
-- **Proibição de Cardlização em Excesso:** Nada de interface com 10 cards flutuantes empilhados parecendo dashboard corporativo ou gerado por prompt de IA. A interface é um cockpit esportivo contínuo, limpo e escuro.
-- **Proibição de Textão e Floreios:** É proibido blocos didáticos, duplas de título com subtítulo longo, ou introduções com "Dicas gentis para melhorar sua experiência".
-- **A Regra do Discord:** Qualquer status, aviso ou alerta na tela precisa poder ser dito em uma frase curta pelo jogador para os amigos na call:
-  - *Certo:* "Minha rota pro Valorant tá lisa" ou "Meu boneco vai ficar voltando no tempo (micro-teleporte)".
-  - *Errado:* "Foi detectada uma modulação adversa na rota primária decorrente de oscilações no enlace local".
-- **Visual, Rápido e na Veia:** Bateu o olho, entendeu em 1 segundo. Métricas profundas ficam guardadas sob demanda em "Dados da Rede".
+Aplique a Regra do Discord. Leia a frase como se estivesse na call, com a partida prestes a começar. “Meu ping ficou pulando” descreve uma oscilação observada. “O servidor tá quebrado” atribui uma causa que o teste pode desconhecer. Deixe a explicação técnica nos detalhes.
+
+### 2.2 Humor por contexto
+
+Bruno escreve como o amigo que puxa a resenha e sabe quando falar sério. A brincadeira pode mirar a velha desculpa do lag ou a pressa da squad. Preserve a dignidade do jogador. Evite humilhar quem perdeu, exigir prova de masculinidade ou culpar alguém pela conexão.
+
+| Momento | Tom e intenção | Exemplo para testar |
+| --- | --- | --- |
+| Campanha e compartilhamento voluntário | Provocação curta entre amigos. A pessoa escolhe o que envia. | “Foi lag ou foi falta de braço? Bora testar.” |
+| Início, jogos e histórico | Cumplicidade no convite. Botão com verbo que prevê a ação. | “Vai jogar o quê?” · “Testar agora” |
+| Medição | Mostre a etapa real, com economia de palavras. | “Testando a rota…” |
+| Resultado e detalhes | Preserve o veredito oficial. Explique o sintoma observado e uma ação possível. | “O ping oscilou durante o teste. Teste de novo antes da ranked.” |
+| Inconclusivo, erro ou interrupção | Explique o limite e facilite a recuperação, sem piada. | “Faltaram respostas pra concluir o teste.” · “Tentar de novo” |
+| Consentimento e privacidade | Tom neutro, consequência clara e liberdade de escolha. | “Este teste usa dados móveis.” · “Continuar” · “Cancelar” |
+
+Os exemplos orientam a redação. Mantenha os rótulos aprovados por estado e canal. A provocação de campanha nunca entra automaticamente no resultado de uma pessoa. Em inglês e espanhol, adapte a referência cultural e preserve a precisão. Se a graça depender de explicar a gíria, simplifique.
 
 ## 3. Vocabulário
 
@@ -63,7 +72,7 @@ O veredicto semântico é a manchete de maior hierarquia visual; o score numéri
 **Estrutura:** Veredito afirmativo → resumo contextual de estabilidade → telemetria compacta.
 
 > **● PRONTO PARA RANKED**  
-> Sua conexão está estável para Valorant agora.  
+> A conexão ficou estável até a região de referência.\
 > `28 ms PING · 2 ms JITTER · 0% PERDA`  
 > `Estabilidade ━━━━━━━━━━━━━━━━━━━●`  
 > Nenhuma oscilação relevante foi encontrada durante o teste.
@@ -130,7 +139,7 @@ Nunca mostrar score, “pronto para jogar” ou recomendação de partida em um 
 - Nomes de produto permanecem: `Lagcheck Score` e `Deep Check`. `Quick Check` pode existir somente como nome técnico interno, nunca em copy para a pessoa.
 - Unidade e número seguem a localidade do sistema quando aplicável. Siglas técnicas, como `ms` e `%`, permanecem estáveis.
 - Texto de ação é curto. A interface deve acomodar PT-BR como caso de expansão, mas a copy não pode depender de truncamento.
-- Toda string nova passa por revisão de produto e design quando altera conclusão, risco, recomendação, consentimento ou confiança.
+- Bruno define o texto. Se mudar o sentido de uma conclusão, risco, recomendação, consentimento ou promessa, Marcelo avalia o impacto de produto e Renan verifica a correspondência com o comportamento entregue.
 - No widget, a capa identifica o contexto do jogo; ela nunca substitui a frase de veredito e não autoriza copy como “ping do jogo”. Para leitura vencida, a copy pede novo Check, sem sugerir que a condição antiga ainda vale.
 
 ## 7. Checklist de aprovação de copy

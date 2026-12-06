@@ -5,7 +5,11 @@ description: Revise metadados, capturas de tela, declarações de privacidade e 
 
 # Skill: app-store-optimization
 
-Esta skill orienta a squad (Marcelo, Bruno e Renan) na preparação e otimização das páginas dos apps nas lojas.
+Use só a parte da demanda. Reaproveite a captura identificada e o objetivo já definido.
+
+- **Estratégia · Marcelo.** Define público, busca, canal, benefício a testar e métrica de conversão por país e versão. Analisa o resultado do experimento.
+- **Criação · Bruno.** Escreve a copy e dirige arte, sequência e composição. Proponha uma variação por hipótese, isolando título, imagem ou ordem para facilitar a comparação. Se a demanda for só criativa, entregue a peça ou especificação e encerre.
+- **Verificação · Renan.** Confere cada tela e afirmação contra o build oferecido, idioma, disponibilidade do recurso e privacidade. Identifique divergências reproduzíveis antes da distribuição.
 
 ## 1. Metadados e Posicionamento (ASO)
 - **Título & Subtítulo:** Diretos, informativos e com as palavras-chave prioritárias de busca sem parecer spam.
@@ -13,8 +17,8 @@ Esta skill orienta a squad (Marcelo, Bruno e Renan) na preparação e otimizaç�
 - **Descrição Curta e Longa:** Foco nas três primeiras linhas (antes do "Ver mais"). Destaque para o problema real resolvido e os diferenciais.
 
 ## 2. Criativos e Screenshots
-- Imagens autorais 1:1 com o produto real rodando no aparelho.
-- Manchetes curtas e legíveis em miniaturas nas telas de busca.
+- Use imagens autorizadas do app em uso. A primeira captura deve mostrar uma decisão real do jogador. As seguintes mostram evidência e ação útil. Teste a leitura em miniatura e o corte em cada idioma.
+- Use o guia de voz da marca. Uma provocação pode abrir a sequência desde que a imagem sustente o benefício anunciado.
 - Sem mockups de aparelhos com proporções distorcidas ou elementos gráficos que violem diretrizes da loja.
 
 ## 3. Compliance com Diretrizes de Revisão

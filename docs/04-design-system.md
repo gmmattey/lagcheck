@@ -101,13 +101,13 @@ Acessibilidade é requisito de lançamento, não um passe de revisão posterior 
 - `minimumScaleFactor` é proibido em texto de decisão (score, classificação, texto de ação). É permitido, com piso de 0.8, apenas em rótulos curtos de badge (ex.: tag de plataforma) onde o truncamento comprometeria mais a leitura do que a leve redução de escala.
 - Nenhum componente do Quick Check limita score, RTT, classificação, mensagem de estado ou CTA a um subconjunto de tamanhos de acessibilidade. AX1–AX5 é o intervalo obrigatório; quando necessário, `ViewThatFits` ou composição vertical substitui redução, corte ou truncamento.
 
-### 9.2 VoiceOver
+### 9.2 VoiceOver e TalkBack
 
-- Ordem de leitura de VoiceOver segue a ordem visual e a regra de produto: score → classificação → frase-resumo → métricas → ações. Nenhum container agrupa esses elementos de forma que a leitura pule a conclusão.
+- Na tela de resultado, o leitor anuncia primeiro o veredito ou a falta de dados. Siga a ordem visual do resumo, evidências e ações. Reserve o score para os detalhes. O foco precisa alcançar cada ação separadamente.
 - `LagCheckScore` expõe um `accessibilityLabel` único e completo (ex.: "Lagcheck Score 92, Excelente, pronto para jogar"), evitando que VoiceOver leia número e classificação como dois elementos desconexos.
 - `MeasurementPulse` expõe estado textual do progresso ("Medindo latência", "Verificando estabilidade", "Procurando picos de lag") como `accessibilityValue`, atualizado a cada mudança de fase, para que quem usa VoiceOver acompanhe o teste sem depender do gráfico.
 - `LatencyGraph` expõe um resumo textual equivalente (mediana, pior spike, contagem de spikes) via `accessibilityLabel`, já que o gráfico em si não é navegável ponto a ponto.
-- Todo alvo interativo respeita o mínimo de 44×44pt (`tokens/sizing.json`), independentemente do tamanho visual do ícone.
+- A área de toque segue a Decisão 165, com pelo menos 44 × 44 pt no iOS e 48 × 48 dp no Android, independentemente do tamanho visual do ícone.
 - Uma mensagem de estado e sua recuperação são elementos distintos: VoiceOver lê primeiro a mensagem e expõe em seguida o botão `Tentar novamente` ou `Reiniciar teste`. Não combinar um `Button` dentro de um container que o torne indisponível como ação.
 - Labels, valores e hints de acessibilidade são strings localizáveis. Um leitor de tela em inglês não pode receber instrução em PT-BR.
 
@@ -176,7 +176,7 @@ Cards da Home não usam contorno em repouso. A separação do fundo vem da eleva
 
 No bloco “Pronto para medir”, o nome do jogo é o herói; não há ilustração genérica. Ao selecionar outro jogo, o card inteiro vira no eixo vertical com a transição `gameSelectionCard`. Com Reduzir Movimento, a troca é somente dissolução curta.
 
-O acesso a Ajustes e o retorno usam símbolos SF e área de toque de 44 pt. Fora da Home, a wordmark fica centralizada nas telas de jornada; na Home, segue o alinhamento à esquerda descrito acima. No iOS 26 ou posterior, ações isoladas adotam o acabamento Glass circular do sistema e as ações agrupadas usam uma cápsula Glass; no iOS 17 a 25, seguem como botões de barra sem fundo desenhado pelo app. A ação mantém sua semântica de origem — durante uma medição, por exemplo, retornar continua sendo cancelamento explícito e seguro.
+No iOS, o acesso a Ajustes e o retorno usam símbolos SF e área de toque de pelo menos 44 × 44 pt. Fora da Home, a wordmark fica centralizada nas telas de jornada; na Home, segue o alinhamento à esquerda descrito acima. No iOS 26 ou posterior, ações isoladas adotam o acabamento Glass circular do sistema e as ações agrupadas usam uma cápsula Glass; no iOS 17 a 25, seguem como botões de barra sem fundo desenhado pelo app. A ação mantém sua semântica de origem — durante uma medição, por exemplo, retornar continua sendo cancelamento explícito e seguro.
 
 Quando a rota de referência não puder ser confirmada antes da medição, a jornada mostra um estado de falha próprio, sem o card de contexto. O estado usa apenas um `x` discreto em círculo, título, explicação curta, ação primária para tentar novamente e ação secundária para voltar ao início. Não usa emoji, ilustração ou linguagem que prometa diagnóstico do jogo.
 
@@ -200,7 +200,7 @@ No contexto do jogo, plataforma e região aparecem como dois fatos escaneáveis.
 - A tela de medição reproduz o cabeçalho, jogo, região, ping atual, pulso/progresso, `LatencyGraph` vivo, perda, picos e fase textual do protótipo canônico. O cabeçalho com retorno inclui sempre a wordmark oficial `lagcheck`; ele não pode ser substituído por título vazio. O ping atual é conteúdo de acompanhamento da medição, não um score.
 - O botão de voltar durante a medição é um cancelamento explícito: interrompe a sessão e descarta todos os dados parciais antes de mostrar o estado cancelado.
 - As ações de Deep Check e de detalhes não são renderizadas no resultado do piloto. Não há botão desabilitado, placeholder ou ação sem destino.
-- Resultado saudável e resultado com risco mantêm a ordem score, classificação, conclusão, evidência, métricas e insight. A distância `resultConclusionToMetrics` continua obrigatória.
+- No piloto histórico, o score vinha primeiro. Para a jornada vigente, siga a hierarquia do veredito da seção 9.2. A distância `resultConclusionToMetrics` continua obrigatória.
 - Inconclusivo por respostas UDP insuficientes mostra `StatusMessage.inconclusive`: “Não conseguimos dados suficientes para avaliar sua conexão. Tente novamente em instantes.”, com a ação “Tentar novamente”.
 - Cancelamento por voltar, troca de rede ou ciclo de vida mostra `StatusMessage.cancelled`: explica o motivo aplicável, confirma o descarte da leitura parcial e oferece “Reiniciar teste”.
 - A matriz completa de composição, divergências aprovadas e gate de acessibilidade do piloto está em [`10-decisao-experiencia-piloto.md`](archive/decisoes/10-decisao-experiencia-piloto.md). Ela não substitui a validação visual/interativa exigida antes de declarar paridade.

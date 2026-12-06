@@ -11,7 +11,7 @@ Esta governança existe para manter o Lagcheck simples, confiável e coerente en
 
 O objetivo não é criar burocracia. É evitar três erros caros: prometer precisão que a medição não entrega, transformar uma tela em uma solução visual isolada e alterar a fundação técnica sem saber o impacto no resultado para o jogador.
 
-> **Equipe vigente · Decisão 163 (06/12/2026).** Marco é o interlocutor de Luiz e aciona os especialistas sob demanda, conforme [AGENTS.md](../AGENTS.md) e [o fluxo atual](../.agents/WORKFLOW.md). As referências abaixo a pessoas, cartões e repasses do modelo anterior são históricas. Para aplicar os critérios técnicos e de qualidade, use a correspondência atual. Marcelo cobre produto, negócio, dados, aquisição e aceite. Bruno cobre design e pesquisa com jogadores. Camillo cobre arquitetura, redes e implementação. Renan cobre auditoria independente, segurança e prova real. Luiz decide publicação e mudanças de negócio.
+> **Equipe vigente · Decisões 163 e 165 (06/12/2026).** Marco é o interlocutor de Luiz e aciona os especialistas sob demanda, conforme [AGENTS.md](../AGENTS.md) e [o fluxo atual](../.agents/WORKFLOW.md). As referências abaixo a pessoas, cartões e repasses do modelo anterior são históricas. Para aplicar os critérios técnicos e de qualidade, use a correspondência atual. Marcelo dirige produto e estratégia comercial. Bruno dirige experiência, pesquisa com jogadores, linguagem e arte. Camillo implementa. Renan audita o comportamento entregue e a fidelidade das peças. Luiz decide publicação e mudanças de negócio.
 
 ## 2. Time e responsabilidades (Mapeamento histórico de frentes)
 

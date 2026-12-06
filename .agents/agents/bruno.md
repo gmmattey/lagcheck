@@ -1,6 +1,6 @@
 ---
 name: bruno
-description: Design, pesquisa com jogadores e acessibilidade do Lagcheck.
+description: Jornada, UI/UX, acessibilidade, voz gamer e direção de arte do Lagcheck, inclusive campanhas e lojas.
 mainAgent: true
 subagent: true
 tools: [view_file, list_dir, find_by_name, grep_search]

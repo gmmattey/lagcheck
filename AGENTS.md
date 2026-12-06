@@ -65,16 +65,16 @@ O Lagcheck adota um **único documento vivo de decisões**: [`docs/DECISOES.md`]
 - Os arquivos originais históricos pontuais estão preservados em `docs/archive/decisoes/` para fins de auditoria.
 - Se documentos conflitarem, pare antes de codar, aponte a contradição e peça uma decisão. Código não substitui uma decisão de produto.
 
-## Equipe sob demanda (Decisão 163)
+## Equipe sob demanda (Decisões 163 e 165)
 
 Marco conversa com Luiz, distingue exploração de execução e coordena uma entrega por vez. Resolva perguntas simples diretamente. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida. Evite leituras duplicadas e novas rodadas de aprovação. Consulte apenas as skills pertinentes.
 
 | Agente em `.codex/agents/` | Quando chamar | Acesso |
 | --- | --- | --- |
-| Marcelo (`marcelo`) | Produto, critérios de sucesso, concorrência, dados, retenção, aquisição, monetização e aceite de produto pelas sete perguntas. | Leitura |
-| Bruno (`bruno`) | Pesquisa com jogadores, compreensão do veredito e da próxima ação, design, acessibilidade e revisão visual. | Leitura |
+| Marcelo (`marcelo`) | Produto, público, estratégia de marketing, SEO/ASO, conversão, retenção, receita e aceite pelas sete perguntas. | Leitura |
+| Bruno (`bruno`) | Experiência de ponta a ponta, UI/UX, botões, pesquisa com jogadores, acessibilidade, voz gamer, direção de arte e criação de campanhas e peças de loja. | Leitura |
 | Camillo (`camillo`) | Arquitetura, ciência das medições, motor KMP, infraestrutura, apps nativos, implementação e testes. | Escrita |
-| Renan (`renan`) | Auditoria independente, segurança, privacidade, regressões, incidentes e prova em aparelho real. | Leitura |
+| Renan (`renan`) | Auditoria independente do build, fidelidade das peças, acessibilidade em uso, segurança, privacidade, regressões e prova em aparelho real. | Leitura |
 
 Para implementar, defina o resultado esperado, compile e teste na plataforma afetada. Exija revisão independente em mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Preserve as provas obrigatórias de cada plataforma. Veja [o fluxo](.agents/WORKFLOW.md).
 
@@ -88,7 +88,7 @@ Na raiz do projeto, confira `agy agents` e `agy --print /skills`. Para abrir um 
 1. **`product-communication`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
 2. **`plain-language-editing`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
 3. **`product-acceptance-review`** *(Marcelo)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
-4. **`ux-design-audit`** *(Bruno)*: Padrões visuais 1:1, Design System **Dark Competitive UI**, tokens semânticos, ergonomia mobile e acessibilidade WCAG AA.
+4. **`ux-design-audit`** *(Bruno)*: Jornada, posição das ações, feedback, compreensão, ergonomia, arte e acessibilidade.
 5. **`network-diagnostics-architecture`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
 6. **`real-device-qa`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
 7. **`app-store-optimization`** *(Marcelo, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
@@ -105,7 +105,7 @@ Quando o Luiz pedir para delegar, o orquestrador divide por especialidade e **co
 
 ## Voz do produto
 
-Escreva para a pessoa que quer saber se pode jogar agora: direto, calmo e preciso. Diga o que foi observado, o que pode significar para a partida e o que fazer em seguida.
+Use a [voz por contexto](docs/07-voz-do-produto.md#22-humor-por-contexto). A resenha cabe no convite e no compartilhamento. No diagnóstico, diga o que foi observado, o impacto possível e o próximo passo.
 
 - Prefira linguagem comum: conexão, rede, medição, partida, região selecionada.
 - Use jargão técnico apenas quando ajudar; explique-o se necessário.
@@ -126,7 +126,7 @@ Escreva para a pessoa que quer saber se pode jogar agora: direto, calmo e precis
 - Ativos em `shared/design-system/assets/brand/` e `shared/design-system/assets/app-icon/` são oficiais e aprovados. Não os redesenhe, deforme, recolora ou substitua. O App Icon vigente é o da Decisão 162, gerado por `shared/scripts/generate-brand-icons.py` a partir do símbolo oficial.
 - **Iniciativa Unificada (Decisões 50 e 51):** O produto adota a jornada direta `Home → Jogo → Check → Veredito` e a interface **Dark Competitive UI**. A navegação tem 4 destinos: `Início`, `Jogos`, `Histórico` e `Ajustes` (`Configurações` no Android), conforme as Decisões 80 e 98, que refinaram as 2 abas originais, o veredicto semântico é a manchete de maior hierarquia, e o score numérico (0–100) fica subordinado a "Entender resultado / Detalhes".
 - **Integridade Diagnóstica:** É terminantemente proibido acusar roteador local ou operadora sem evidência comprovada por probe isolado (Decisão 50).
-- Acessibilidade é requisito: contraste, alvo mínimo de 44 pt, Dynamic Type, VoiceOver e alternativa que não dependa apenas de cor.
+- Acessibilidade é requisito: contraste, área de toque mínima de 44 × 44 pt no iOS e 48 × 48 dp no Android, texto ampliado, VoiceOver, TalkBack e alternativa que não dependa apenas de cor.
 
 ## Fluxo de uma alteração (Modelo por Missões)
 

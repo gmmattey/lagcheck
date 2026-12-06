@@ -1,6 +1,6 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
-**Atualização de governança em 06/12/2026** · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
+**Atualização de governança em 06/12/2026** · Bruno assume a direção de experiência, voz e arte. [Decisão 165](DECISOES.md#decisão-165) · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
 
 **Fonte de diagnóstico:** Auditoria da Missão 00 (fatos verificados no repositório e suítes locais)
 

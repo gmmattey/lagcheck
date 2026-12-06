@@ -13,6 +13,8 @@ Síntese da pesquisa de 05/12/2026. Cada seção reúne hipóteses para avaliar.
 - No console, a pessoa pode testar pelo celular. Peça que explique qual aparelho e qual caminho foram medidos. A rede compartilhada permite uma estimativa limitada.
 - No celular, compare a experiência em Wi-Fi e dados móveis. Observe espera, custo de dados e cancelamento por tipo de conexão.
 
+**Hipótese criativa a validar.** Imagine um homem que joga ranked com amigos, tira sarro das próprias derrotas na call e quer testar antes que o grupo entre na fila. Experimente um convite com resenha e outro direto, mantendo arte e ação iguais. Pergunte o que ele espera ao tocar e em qual versão confiaria após uma derrota. Compare também com quem joga sozinho. Um clique a mais pode esconder perda de confiança. Essa persona vem da direção criativa de Luiz, sem inferência demográfica sobre a base.
+
 ## 03 Posicionamento e compreensão
 
 Teste a pergunta “Dá pra jogar agora?” junto de uma ação que a evidência permita recomendar. Exiba primeiro o veredito. Depois explique o que foi observado, o impacto possível e o que testar em seguida. Em um inconclusivo, deixe claro qual evidência faltou.

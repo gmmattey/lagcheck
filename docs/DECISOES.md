@@ -167,6 +167,7 @@
 | [162](#decisão-162) | Símbolo e wordmark Premium Gaming no app e no site | **Vigente** | Refina o desenho da Decisão 124 | Luiz / Produto |
 | [163](#decisão-163) | Quatro especialistas sob demanda e responsabilidades da pesquisa | **Vigente** | Organização da equipe | Luiz / Produto |
 | [164](#decisão-164) | Grafia Lagcheck e consulta estratégica por tema | **Vigente** | Atualiza a grafia da 25 e complementa 162 e 163 | Luiz / Produto |
+| [165](#decisão-165) | Bruno dirige a experiência, a voz gamer e a arte do Lagcheck | **Vigente** | Complementa 64, 163 e 164 | Luiz / Produto |
 
 
 
@@ -1994,6 +1995,14 @@
 **Grafia e consulta estratégica (06/12/2026).** Luiz definiu **Lagcheck** como grafia oficial em texto, inclusive em “Lagcheck Score”. Identificadores técnicos, nomes de arquivos e registros históricos conservam a grafia de origem.
 
 Luiz aprovou a [síntese da pesquisa por tema](INTELIGENCIA-DE-PRODUTO.md) para os quatro especialistas e as sete skills. Marco seleciona o trecho necessário e reaproveita a leitura entre agentes. As propostas comerciais, técnicas e de calendário da pesquisa seguem em avaliação. A aprovação de cada mudança de produto exige decisão própria neste registro.
+
+#### Decisão 165
+
+**Experiência e personalidade do Lagcheck (06/12/2026).** Luiz aprovou ampliar o papel de Bruno nos quatro perfis e sete skills existentes. Bruno decide a proposta de jornada, interação, acessibilidade, linguagem e direção de arte, inclusive em campanhas e lojas. Marcelo define objetivos, público, canais, SEO/ASO, métricas e aceite de produto. Camillo implementa e testa. Renan verifica a entrega, a acessibilidade e a fidelidade das promessas ao build. A equipe reutiliza a mesma evidência e consulta só a especialidade necessária.
+
+O tom de resenha entre amigos tem mais espaço na divulgação e no compartilhamento voluntário. Diagnóstico, confiança e consentimento seguem o [guia de voz](07-voz-do-produto.md#22-humor-por-contexto). A persona é uma hipótese de criação. A avaliação distingue observação, hipótese e teste com jogadores.
+
+Para avaliar toque, adote 44 × 44 pt no iOS e 48 × 48 dp no Android, incluindo a área interativa de controles visualmente menores. Referências de [botões da Apple](https://developer.apple.com/design/human-interface-guidelines/buttons) e [acessibilidade no Compose](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A aprovação dessas diretrizes orienta o trabalho futuro. Mudanças de telas, vereditos, marca e publicação seguem o fluxo vigente.
 
 ## Como Registrar Novas Decisões
 

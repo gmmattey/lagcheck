@@ -1,39 +1,31 @@
 ---
 name: ux-design-audit
-description: Audite interfaces e jornadas com o design system do Lagcheck. Verifique compreensão, acessibilidade e fidelidade visual em cada plataforma.
+description: Avalie ou desenhe jornadas, botões, interações, textos, hierarquia visual e acessibilidade. Use para revisar telas, fluxos e protótipos na plataforma solicitada.
 ---
 
-# Skill: ux-design-audit
+# Revisão de experiência
 
-Esta skill guia o **Bruno** na definição de jornadas, fidelidade de protótipos e auditoria visual.
+Escolha a tarefa e o estado que importam. Em uma dúvida pontual, use só o critério correspondente. Para uma jornada inteira, percorra da entrada até a ação seguinte, incluindo retorno e recuperação. Reutilize evidências identificadas.
 
-## 1. Princípios de Experiência
-- **Protagonismo do Dado:** O veredito vem antes das métricas; o número medido, o mapa ou o status são a estrela. Zero ornamentos vazios, zero "card soup" ou linhas de contorno desnecessárias (Decisão 128).
-- **Ergonomia por Plataforma:**
-  - **iPhone / Android (Mobile):** Área de alcance do polegar, 4 abas (`Início`, `Jogos`, `Histórico`, `Ajustes`/`Configurações`), títulos de tela sempre em **CAIXA ALTA** (Decisão 145), barra de busca padronizada (`#15181E`, `12 px`, sem borda/sombra), Hero edge-to-edge com `TESTAR AGORA` (`#7C3AED`, altura `46`), `Populares` 2×3 e `Jogos` em 3 colunas (Decisões 144 e 145).
-  - **Windows (WinUI 3):** Janela nativa sem sidebar (`Este PC` e contexto por jogo, atalhos no topo — Decisões 141 e 142), adaptação documentada em `apps/windows/DESIGN.md`.
-  - **Web:** Responsividade fluida, carregamento instantâneo e mesma tríade tipográfica e paleta (`shared/design-system/DESIGN.md`).
+## Jornada e interação
 
-## 2. Design System & Tokens
-- **Cores & Camadas Tonais:** Fundo `#0B0D10`, superfície `#15181E`, painel `#1E232B`. Hierarquia visual construída por contraste entre superfícies e elevação sutil, não por linhas de contorno em cards, pílulas, busca ou anúncios (Decisão 128). `#7C3AED` é exclusivo do CTA principal.
-- **Tipografia:** Tríade unificada (Decisão 125) — **Barlow Semi Condensed** (títulos e vereditos), **Barlow** (corpo e controles) e **Chakra Petch** (métricas e kickers com algarismos tabulares `tnum`).
-- **Dark Mode Exclusivo:** Fundo `#0B0D10` em todas as telas mobile e web (e preto `#000000` estrutural no Windows — Decisão 138).
+- Comece pelo objetivo da pessoa. Observe a primeira ação, conte passos evitáveis e registre onde ela hesita, perde contexto ou precisa repetir uma escolha. Só atribua comportamento a usuários observados.
+- Confira se a ação principal está visível e ao alcance com uma mão em telas pequenas e grandes. Compare antes e depois de abrir o teclado, ampliar texto ou carregar um anúncio. Procure alvos vizinhos, sobreposição, rolagem desnecessária e toques acidentais.
+- Especifique o que acontece ao tocar, durante a espera, no toque repetido, ao cancelar e ao voltar. Verifique feedback imediato, preservação das escolhas e recuperação em estados vazio, erro, interrupção, inconclusivo e modal.
+- No desktop, avalie ordem de foco, teclado, mouse e redimensionamento. Na web, confira largura estreita, zoom e estabilidade da página.
 
-## 3. Acessibilidade (A11y) Inegociável
-- **Conformidade WCAG AA:** Relação mínima de contraste de 4.5:1 para textos essenciais (`#606873` restrito a metadados/apoio).
-- **Dynamic Type:** Todos os textos escalam com as preferências do sistema.
-- **Independência de Cor:** Nenhuma informação depende exclusivamente de cor; use ícones e rótulos textuais claros.
-- **Alvos de Toque:** Mínimo de 44 × 44 pt (iOS) / 44–48 dp (Android) / 40–44 px (Windows) para todos os botões e controles interativos.
+## Clareza e direção visual
 
-## 4. Auditoria Visual
-- Compare a tela real aberta com `shared/design-system/DESIGN.md` e `apps/windows/DESIGN.md`.
-- Audite todos os estados: vazio (empty state), carregando (loading), resultado bem-sucedido, inconclusivo, erro e modais.
-- Se o Camillo encontrar um caso de borda não previsto, a especificação volta para alinhamento antes do código.
+- Faça uma leitura rápida. O que ganha atenção primeiro? O que a pessoa decide? Que ação espera do botão? Use verbos concretos. Corte repetições e detalhes que podem aparecer sob demanda.
+- Confronte título, imagem, gráfico, ação e publicidade com a hierarquia, os componentes e os tokens vigentes da plataforma. Identifique o que distrai, mascara uma limitação ou cria uma promessa indevida.
+- Aplique o guia de voz ao contexto e ao idioma. Em diagnóstico, preserve a distinção entre observação, interpretação, incerteza e próxima ação. Avalie se o humor ajuda a tarefa.
 
-## 5. Windows (protótipo interno, Decisões 114–120 e 137–143)
-- A especificação vigente para **WinUI 3** fica em `apps/windows/DESIGN.md` (`apps/windows/LagCheck.WinUI/Styles/Theme.xaml` e `Controls/Typography.cs`), herdando o núcleo de `shared/design-system/DESIGN.md`.
-- A prévia anterior em Compose Desktop (`apps/android/desktop/`) e `docs/09-design-system-windows.md` seguem preservados para referência histórica; capturas via `./gradlew :desktop:shots` em `apps/android/`.
+## Acessibilidade
 
-## Pesquisa com jogadores
+Confira área efetiva de toque, inclusive ao redor de ícones pequenos, com pelo menos 44 × 44 pt no iOS e 48 × 48 dp no Android. Especifique nome, função, estado e sequência de leitura dos controles. Verifique ampliação, movimento reduzido, contraste de texto comum de pelo menos 4,5:1 e sinais além da cor. Uma captura isolada não comprova toque, foco ou uso com leitor de tela.
 
-Peça ao jogador que explique com as próprias palavras o resultado, o dispositivo medido e o que tentaria em seguida. Observe se distingue região de referência do servidor da partida. Em um inconclusivo, confira se percebe que faltaram dados. Investigue a espera pelo Check e se o histórico ajuda a comparar um reteste. Registre tarefa, contexto e dificuldade observada. Sem contato com jogadores, identifique as hipóteses para teste.
+## Pesquisa e parecer
+
+Peça à pessoa que explique o resultado, o que foi medido e o que faria em seguida. Observe espera, abandono, histórico e reteste. Registre tarefa, contexto e dificuldade. Diferencie relato, observação e hipótese.
+
+Vincule achados à tela e ao estado. Priorize bloqueios, risco de decisão errada e atritos recorrentes. Indique evidência, impacto, menor ajuste e como conferir. Mostre uma alternativa de composição ou texto quando ajudar. Se não houver problema relevante, encerre. Para aprovação visual, exija tela aberta com versão, build, origem, revisão do código, configuração e dispositivo identificados.

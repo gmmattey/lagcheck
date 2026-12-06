@@ -8,6 +8,14 @@ Lagcheck é um diagnóstico competitivo para quem quer saber se a conexão está
 
 O visual é escuro, calmo e técnico, sem cair numa caricatura gamer. A área de decisão respira; listas, rotas e métricas usam linhas finas, monoespaçado e densidade controlada. A identidade usa o wordmark oficial claro em superfícies escuras.
 
+## Direção de arte e interação
+
+Bruno define a composição a partir da decisão do jogador. No convite, a capa identifica o jogo e o nome localizado continua legível. Na medição, mostre progresso real. No resultado, dê mais peso ao veredito e à próxima ação que ao gráfico ou à ilustração. Preserve a assinatura oficial e as permissões de arte de cada canal.
+
+- **Composição.** Compare a leitura com e sem a arte. Verifique recorte, contraste e foco em largura pequena, texto ampliado e peças de loja em miniatura. Use os tokens da plataforma. Se um elemento disputa atenção com a decisão, reduza seu destaque ou retire-o.
+- **Ação.** Coloque a ação mais provável ao alcance do polegar. Confira teclado aberto, área segura, gestos do sistema, anúncio carregado e ausência de anúncio. Separe cancelar de confirmar. A ação principal deve permanecer estável durante o toque.
+- **Resposta.** Especifique feedback ao pressionar, estado ocupado, cancelamento, retorno e recuperação. Preserve o foco e a escolha de jogo. Com movimento reduzido, mantenha a indicação de estado por texto ou ícone.
+
 ## Color / Cor
 
 Os tokens canônicos em hex valem para iOS, Android, Windows e Web (ver [`tokens/platforms.json`](tokens/platforms.json)): fundo `--bg` (`#0B0D10`), superfície (`#15181E`), painel elevado (`#1E232B`), texto primário (`#F4F5F7`), texto secundário (`#8A93A0`), texto terciário (`#606873`), Roxo Gamer (`#7C3AED`), Coral Solar (`#FF5A36`), Âmbar (`#F59E0B`) e Verde (`#22C55E`). A separação entre blocos vem de contraste tonal entre superfícies e elevação sutil, evitando linhas de contorno/bordas em cards, pílulas, campos de busca e anúncios (Decisão 128). Não converter automaticamente de `oklch` antigos: `oklch(0.585 0.214 299)` resulta em `#9052e6`, não em `#7C3AED`. Roxo Gamer é reservado para ação principal, seleção ativa, foco e progresso; Coral Solar serve a erro, risco ou ação destrutiva; Verde comunica resultado favorável e nunca substitui uma explicação textual.
@@ -47,7 +55,7 @@ O mapa de medição mostra de onde o check sai e até qual região ele foi medid
 
 ## Espaçamento, forma e elevação
 
-Base de 4 px. Conteúdo de tela usa 22 px nas laterais; controles interativos usam no mínimo 44 pt (iOS) / 44–48 dp (Android) e CTA principal de tela cheia 56–58 px (46 px no botão compacto `TESTAR AGORA` do Hero na Home). Raios (Decisão 126): 8 px para mídia e métricas (`sm`), 12 px para campos de busca, cartões compactos e CTAs (`md`/`lg`), 26 px para bottom sheet (`xl`) e pill (999 px) para pílulas concisas de status e tab bar flutuante. Sem bordas/contornos marcados em cards, busca, pílulas ou anúncios; elevação e contraste de superfície definem a hierarquia (Decisão 128).
+Base de 4 px. Conteúdo de tela usa 22 px nas laterais; a área de toque mínima é 44 × 44 pt no iOS e 48 × 48 dp no Android (Decisão 165). A altura visual da ação principal é 56–58 px em tela cheia e 46 px no botão compacto `TESTAR AGORA` da Home. Amplie a área interativa quando necessário sem invadir a do controle vizinho. Raios (Decisão 126): 8 px para mídia e métricas (`sm`), 12 px para campos de busca, cartões compactos e CTAs (`md`/`lg`), 26 px para bottom sheet (`xl`) e pill (999 px) para pílulas concisas de status e tab bar flutuante. Sem bordas/contornos marcados em cards, busca, pílulas ou anúncios; elevação e contraste de superfície definem a hierarquia (Decisão 128).
 
 ## Layout
 
@@ -90,7 +98,7 @@ O sistema vale para iOS, Android e Windows (prévia). Os valores de referência 
 | Código dos tokens | `apps/ios/Sources/NolaggyDesign/Tokens/` | `apps/android/core/designsystem/src/main/kotlin/com/lagcheck/core/designsystem/theme/` | `apps/windows/LagCheck.WinUI/Styles/Theme.xaml` |
 | Cores, espaçamento, raio | Tokens completos (`NLColor`, `NLSpacing`, `NLRadius`) | `LagCheckColors`, `LagCheckSpacing`, `LagCheckRadius` | Tokens próprios em `Theme.xaml` (cantos e profundidade alinhados ao Android) |
 | Fonte | Barlow Semi Condensed (títulos), Barlow (corpo), Chakra Petch (métricas) | Barlow Semi Condensed (títulos), Barlow (corpo), Chakra Petch (métricas) | Barlow Semi Condensed (títulos), Barlow (corpo), Chakra Petch (métricas) |
-| Alvo mínimo | 44 pt | 48 dp na maioria, 44 dp em alguns | 40–44 px no mouse, 44 px no toque |
+| Alvo mínimo | 44 × 44 pt | 48 × 48 dp | 40–44 px no mouse, 44 px no toque |
 | Navegação | 4 abas: Início, Jogos, Histórico, Configurações | 4 abas: Início, Jogos, Histórico, Configurações | Sem barra lateral: atalhos no topo da Início (Biblioteca, Histórico, Galeria, Busca, Ajustes) e seta de voltar |
 
 Em conflito, a ordem é: decisão registrada em `docs/DECISOES.md`, depois `tokens/*.json`, depois o código. O Windows WinUI 3 tem documento próprio em [`apps/windows/DESIGN.md`](../../apps/windows/DESIGN.md) (a prévia anterior em Compose Desktop segue em [`docs/09-design-system-windows.md`](../../docs/09-design-system-windows.md)).
