@@ -1,6 +1,6 @@
 ---
 name: ux-design-audit
-description: Audite interfaces e jornadas com o design system do LagCheck. Verifique compreensão, acessibilidade e fidelidade visual em cada plataforma.
+description: Audite interfaces e jornadas com o design system do Lagcheck. Verifique compreensão, acessibilidade e fidelidade visual em cada plataforma.
 ---
 
 # Skill: ux-design-audit

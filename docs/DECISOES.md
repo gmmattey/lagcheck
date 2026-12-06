@@ -1,6 +1,6 @@
-# LagCheck — Registro Canônico de Decisões
+# Lagcheck — Registro Canônico de Decisões
 
-> **Autoridade:** Este é o **único documento oficial de decisões** de produto, arquitetura, design e infraestrutura do LagCheck.
+> **Autoridade:** Este é o **único documento oficial de decisões** de produto, arquitetura, design e infraestrutura do Lagcheck.
 > **Regra de atualização:** Novas decisões não criam novos arquivos markdown soltos. Elas são registradas diretamente neste documento, em ordem cronológica crescente, após alinhamento entre Marco (estratégia e orquestração), Giam (Product Owner operacional), as frentes responsáveis (Renan, Rian, Iury, Breno, Camillo) e autorização do dono do produto (Luiz).
 >
 > **Relação de Precedência:** Decisões com ID numérico maior refinam, restringem ou **substituem** decisões anteriores quando houver conflito. A coluna "Status Atual" no índice e as notas em cada decisão sinalizam expressamente o que está ativo (**Vigente**) e o que foi **Superado / Substituído**.
@@ -29,7 +29,7 @@
 | [22](#decisão-22) | Jornada com lista nativa e Quick Check em background | **Superada** | Decisões 43 e 50 (Medição sob demanda em 1 toque) | Marco / Renan |
 | [23](#decisão-23) | Dicas de conexão com IA Gemini após Deep Check | **Suspensa por conflito** | Decisão 101 registra a chamada ainda presente no fonte, incompatível com a restrição vigente de infraestrutura/custo até resolução de Luiz | Marco / Iury |
 | [24](#decisão-24) | Design System Apple Games Hub (SF Rounded, 4 abas, card soup) | **Superada** | Decisões 50, 51 e 53 (Substituído por Dark Competitive UI e 2 abas) | Renan |
-| [25](#decisão-25) | Adoção da marca LagCheck e Pulse Gauge Coral Solar | **Vigente (Marca) / Superada (Símbolo)** | Marca `lagcheck` vigente; símbolo Pulse Gauge superado pela Decisão 52 | Renan / Luiz |
+| [25](#decisão-25) | Adoção da marca LagCheck e Pulse Gauge Coral Solar | **Histórica** | Grafia atual na Decisão 164 e identidade visual na 162 | Renan / Luiz |
 | [26](#decisão-26) | Teto de plataformas de console no catálogo Debug | **Vigente** | Limitação de escopo em títulos piloto mantida | Marco / Iury |
 | [27](#decisão-27) | Diagnóstico e recomendação de frequência Wi-Fi (2.4 vs 5 GHz) | **Vigente** | Recomendação acionável mantida sem culpar roteador sem prova | Iury / Rian |
 | [28](#decisão-28) | Servidores de teste globais (AWS GameLift UDP Beacons) | **Vigente** | Infraestrutura distribuída a custo zero | Iury |
@@ -166,6 +166,7 @@
 | [161](#decisão-161) | Capas verticais do IGDB na biblioteca web | **Vigente para a prévia** | Refina o escopo de arte do site da Decisão 159 | Produto Web |
 | [162](#decisão-162) | Símbolo e wordmark Premium Gaming no app e no site | **Vigente** | Refina o desenho da Decisão 124 | Luiz / Produto |
 | [163](#decisão-163) | Quatro especialistas sob demanda e responsabilidades da pesquisa | **Vigente** | Organização da equipe | Luiz / Produto |
+| [164](#decisão-164) | Grafia Lagcheck e consulta estratégica por tema | **Vigente** | Atualiza a grafia da 25 e complementa 162 e 163 | Luiz / Produto |
 
 
 
@@ -267,7 +268,7 @@
 - **Título:** Adoção da marca LagCheck e Pulse Gauge Coral Solar.
 - **Status Atual:** **Vigente em Marca / Superada em Símbolo** (pela Decisão 52).
 > [!NOTE]
-> A marca oficial **LagCheck** (com `lagcheck` minúsculo na wordmark) e o acento Coral Solar (`#FF5A36`) são plenamente vigentes. O símbolo visual original ("Pulse Gauge") foi superado pelo "Dual-Node Vector" na Decisão 52.
+> **Registro histórico. Para a marca atual, consulte as Decisões 162 e 164.** A marca oficial **LagCheck** (com `lagcheck` minúsculo na wordmark) e o acento Coral Solar (`#FF5A36`) são plenamente vigentes. O símbolo visual original ("Pulse Gauge") foi superado pelo "Dual-Node Vector" na Decisão 52.
 
 ### Decisões 26 a 33
 - **Títulos:** Teto de consoles (26), Diagnóstico Wi-Fi 2.4/5GHz (27), Servidores globais GameLift (28), Infra a custo zero (29), Status consoles PSN/Xbox (30), Catálogo sem alucinação (31), Topologia STUN RFC 5389 (32) e Internacionalização multi-idiomas (33).
@@ -1987,6 +1988,12 @@
 **Equipe do LagCheck (06/12/2026).** A pedido de Luiz, os quatro perfis são masculinos. Bruno assume design e pesquisa com jogadores. Marco conduz a conversa e chama apenas os especialistas necessários para evitar trabalho repetido. Marcelo responde por produto, dados, aquisição e sustentabilidade, Camillo por engenharia e metodologia de medição, Renan por auditoria independente, segurança e privacidade. Os registros anteriores preservam a autoria original.
 
 **Aplicação da pesquisa de mercado, produto, aquisição e sustentabilidade de 05/12/2026.** Diretrizes adaptadas às responsabilidades da equipe. O relatório não teve acesso às métricas internas. Marcelo verifica retorno com dados autorizados e Bruno investiga compreensão diretamente com jogadores. A conclusão de um Check por si só não demonstra entendimento. Camillo e Renan verificam protocolo, rota e suficiência da amostra para evitar extrapolar observações do site aos apps. Duração ideal, preço e expansão do Windows seguem como hipóteses que exigem evidência e decisão própria.
+
+#### Decisão 164
+
+**Grafia e consulta estratégica (06/12/2026).** Luiz definiu **Lagcheck** como grafia oficial em texto, inclusive em “Lagcheck Score”. Identificadores técnicos, nomes de arquivos e registros históricos conservam a grafia de origem.
+
+Luiz aprovou a [síntese da pesquisa por tema](INTELIGENCIA-DE-PRODUTO.md) para os quatro especialistas e as sete skills. Marco seleciona o trecho necessário e reaproveita a leitura entre agentes. As propostas comerciais, técnicas e de calendário da pesquisa seguem em avaliação. A aprovação de cada mudança de produto exige decisão própria neste registro.
 
 ## Como Registrar Novas Decisões
 

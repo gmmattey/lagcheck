@@ -1,8 +1,8 @@
-# LagCheck Design System
+# Lagcheck Design System
 
 ## Contexto do produto
 
-LagCheck é um diagnóstico competitivo para quem quer saber se a conexão está pronta para jogar. O sistema prioriza uma decisão rápida e honesta: o veredito vem antes dos detalhes; a evidência vem quando a pessoa precisa entender ou agir.
+Lagcheck é um diagnóstico competitivo para quem quer saber se a conexão está pronta para jogar. O sistema prioriza uma decisão rápida e honesta: o veredito vem antes dos detalhes; a evidência vem quando a pessoa precisa entender ou agir.
 
 ## Fundamentos visuais
 
@@ -105,7 +105,7 @@ Em conflito, a ordem é: decisão registrada em `docs/DECISOES.md`, depois `toke
 - Evitar cardlização: não transformar cada bloco em card nem aplicar glassmorphism.
 - Não usar linhas de contorno em cards e pílulas: preferir profundidade e contraste de superfície no lugar de bordas marcadas.
 - Não exagerar no arredondamento dos cantos: manter raios contidos e proporcionais ao componente.
-- Usar artes dos jogos obtidas da CDN das lojas (via API do LagCheck no iOS/Android e direto das lojas no Windows), nunca versionadas no repositório; não usar arte de jogo como fundo da tela de medição em andamento.
+- Usar artes dos jogos obtidas da CDN das lojas (via API do Lagcheck no iOS/Android e direto das lojas no Windows), nunca versionadas no repositório; não usar arte de jogo como fundo da tela de medição em andamento.
 - Não fazer resultado inconclusivo parecer bom ou preencher métricas ausentes.
 - Não inferir banda/canal Wi-Fi a partir de SSID, BSSID, RSSI ou ausência de dados.
 - Não repetir CTA primário no mesmo viewport, nem esconder ações destrutivas sem confirmação.

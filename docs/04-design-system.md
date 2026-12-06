@@ -1,4 +1,4 @@
-# LagCheck — sistema de design (V1)
+# Lagcheck — sistema de design (V1)
 
 **Status:** referência do sistema de design (atualizado pelas Decisões 124–145)
 **Idioma do documento:** PT-BR
@@ -14,7 +14,7 @@ Este documento traduz as regras de produto em um sistema visual consistente para
 
 ## 1. Direção visual: Dark Competitive UI
 
-LagCheck fala a linguagem de jogadores competitivos: **impacto, foco, clareza e performance imediata**. Três princípios guiam toda decisão visual:
+Lagcheck fala a linguagem de jogadores competitivos: **impacto, foco, clareza e performance imediata**. Três princípios guiam toda decisão visual:
 
 1. **Veredito antes das métricas:** O jogador descobre instantaneamente se a conexão está pronta para a partida (`● PRONTO PARA RANKED` ou `▲ EU EVITARIA RANKED AGORA`). O score 0–100 e métricas aprofundadas ficam subordinados à decisão.
 2. **O jogo é o protagonista:** O artwork do jogo ocupa o espaço central de prestígio da tela. A rede e a telemetria apoiam a experiência com precisão cirúrgica, sem transformar o app em um painel de NOC.
@@ -22,7 +22,7 @@ LagCheck fala a linguagem de jogadores competitivos: **impacto, foco, clareza e 
 
 ### 1.1 Wordmark e regras da marca
 
-- Marca oficial: **LagCheck** no texto e wordmark **Lagcheck** (`wordmark-primary.svg`, Decisão 162).
+- Use **Lagcheck** em texto e na assinatura visual (`wordmark-primary.svg`, Decisões 162 e 164).
 - Símbolo oficial: `lagcheck-mark.svg` ("L" inclinado roxo, check branco e arco orbital único), localizado em `shared/design-system/assets/brand/`.
 - Fundos aprovados: Quase preto profundo (`#0B0D10`).
 - Sem símbolo ™ ou ® nesta versão.
@@ -47,7 +47,7 @@ Ver `design-system/tokens/colors.json` para os valores exatos e a estrutura `cor
 | Fundo | `background.raised` / `background.overlay` | Cards, sheets, banners — camadas de profundidade sem sombra pesada. |
 | Texto | `text.primary` / `text.secondary` / `text.tertiary` | Hierarquia de leitura. |
 | Acento | `action.primary` | Roxo Gamer (`#7C3AED`) — CTA principal, seleção ativa e progresso (Decisão 66). Nunca usado em fundos amplos ou filtros. |
-| Score | `score.excellent` / `score.unstable` / `score.lagRisk` / `score.neutral` | Cores semânticas do LagCheck Score (Seção 4). |
+| Score | `score.excellent` / `score.unstable` / `score.lagRisk` / `score.neutral` | Cores semânticas do Lagcheck Score (Seção 4). |
 | Gráfico | `graph.line` / `graph.fillTop` / `graph.spike` / `graph.spikeSevere` | Paleta dedicada do LatencyGraph. |
 
 Regra de uso: **no máximo uma ocorrência de `action.primary` (`#7C3AED`) em destaque por tela** (o CTA principal). Score e gráfico têm paletas próprias e não competem com o acento de marca.
@@ -70,7 +70,7 @@ Regras de aplicação:
 
 ## 5. Tipografia
 
-A tipografia do LagCheck segue a tríade unificada nas quatro frentes (iOS, Android, Windows e Web — Decisão 125):
+A tipografia do Lagcheck segue a tríade unificada nas quatro frentes (iOS, Android, Windows e Web — Decisão 125):
 
 - **Títulos e vereditos (`Barlow Semi Condensed` 700/800):** títulos de tela (sempre em **CAIXA ALTA**: `JOGOS`, `HISTÓRICO`, `AJUSTES` / `CONFIGURAÇÕES`, `DETALHES`, `DETALHES TÉCNICOS`, `DADOS DA REDE`, Decisão 145), nomes de jogo em destaque e manchete de veredito, com tracking negativo.
 - **Corpo e controles (`Barlow` 400/500/600):** textos explicativos, listas, campos de busca, barra de navegação inferior (capitalização normal) e rótulos de botões.
@@ -85,7 +85,7 @@ A Dark Competitive UI abandona cartões soltos empilhados e linhas de contorno (
 
 ## 7. Motion e Telemetria Viva
 
-O movimento no LagCheck existe exclusivamente para comunicar medição real de dados:
+O movimento no Lagcheck existe exclusivamente para comunicar medição real de dados:
 - **Pulso de Sinal Ativo:** Durante o Check, uma linha de pulso estilizada (`───╲_╱──╲_╱──`) reage à cadência das amostras UDP.
 - **Micro-telemetria Dinâmica:** Mensagens rotativas em texto calmo no rodapé informam a etapa em execução (*"Verificando estabilidade..."*, *"Procurando perda de pacotes..."*, *"Testando sob uso..."*).
 - **Redução de Movimento:** Quando habilitada no iOS, substitui animações de pulso por indicador estático limpo e cross-fades discretos.
@@ -104,7 +104,7 @@ Acessibilidade é requisito de lançamento, não um passe de revisão posterior 
 ### 9.2 VoiceOver
 
 - Ordem de leitura de VoiceOver segue a ordem visual e a regra de produto: score → classificação → frase-resumo → métricas → ações. Nenhum container agrupa esses elementos de forma que a leitura pule a conclusão.
-- `LagCheckScore` expõe um `accessibilityLabel` único e completo (ex.: "LagCheck Score 92, Excelente, pronto para jogar"), evitando que VoiceOver leia número e classificação como dois elementos desconexos.
+- `LagCheckScore` expõe um `accessibilityLabel` único e completo (ex.: "Lagcheck Score 92, Excelente, pronto para jogar"), evitando que VoiceOver leia número e classificação como dois elementos desconexos.
 - `MeasurementPulse` expõe estado textual do progresso ("Medindo latência", "Verificando estabilidade", "Procurando picos de lag") como `accessibilityValue`, atualizado a cada mudança de fase, para que quem usa VoiceOver acompanhe o teste sem depender do gráfico.
 - `LatencyGraph` expõe um resumo textual equivalente (mediana, pior spike, contagem de spikes) via `accessibilityLabel`, já que o gráfico em si não é navegável ponto a ponto.
 - Todo alvo interativo respeita o mínimo de 44×44pt (`tokens/sizing.json`), independentemente do tamanho visual do ícone.
@@ -141,7 +141,7 @@ Regras de layout para os dois clientes:
 - **Nunca** durante o Check, em Detalhes ou Configurações — nem como placeholder vazio, nem condicionalmente.
 - Sem consentimento, carregamento ou após falha, não há módulo ou rótulo publicitário vazio. A inserção de um anúncio carregado deve preservar a posição de rolagem e não deslocar controles essenciais.
 - O módulo nativo nunca cobre, sobrepõe ou fica adjacente sem margem (`adSlotMargin`) a latência ao vivo, estado do teste, score, classificação, causa, recomendação ou ações essenciais. No Resultado, aparece após o veredito, métricas, explicação e todas as ações, inclusive compartilhar.
-- Rótulo de identificação publicitária (`surfaceAd.label`, ex.: "Anúncio"/"Ad") é sempre visível, nunca estilizado para se parecer com conteúdo do LagCheck.
+- Rótulo de identificação publicitária (`surfaceAd.label`, ex.: "Anúncio"/"Ad") é sempre visível, nunca estilizado para se parecer com conteúdo do Lagcheck.
 - Preservar o AdChoices do SDK, patrocinador, texto e ação exigidos pelo formato nativo. A ação publicitária não assume a cor ou a posição da ação primária do app; TalkBack e VoiceOver anunciam publicidade antes dos assets e da ação.
 
 ## 12. Inventário de componentes

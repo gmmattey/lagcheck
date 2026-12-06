@@ -1,29 +1,29 @@
-# LagCheck — documentação funcional
+# Lagcheck — documentação funcional
 
 **Status:** referência funcional; escopo atualizado pelas Decisões 67–69 e 88
 **Idioma do documento:** PT-BR  
 **Sistema mínimo:** iOS 17; Android API 26 (Kotlin/Compose)
 **Base:** conversa de concepção do produto compartilhada pela equipe em 7 de setembro de 2026
 
-> **Atualização de reposicionamento (Decisões 50 e 55 — 2026-09-26):** toda referência a Quick Check foi abolida da experiência do usuário e a jornada foi radicalmente simplificada para **Home → Jogo → Check → Veredito**. O veredicto semântico (`GameReadinessVerdict`: *Pronto para jogar*, *Eu evitaria Ranked agora*, etc.) torna-se o protagonista visual imediato. O LagCheck Score (0–100) e as métricas técnicas (ms, jitter, loss) são mantidos para cálculo interno e telemetria, ficando disponíveis sob demanda em "Entender resultado / Ver detalhes". A tab bar passa a ter 2 abas (Início | Jogos; depois refinada para 4 destinos pelas Decisões 80 e 98), a Conexão Geral atua como fallback em busca sem resultado, e a integridade diagnóstica (Decisão 55) separa com probe isolado enlace local (Wi-Fi/gateway) da rota externa (WAN), avalia bufferbloat multidimensionalmente por perfil, classifica spikes recorrentes, descarta sessões na troca de interface e entrega de 1 a 3 recomendações acionáveis baseadas estritamente em evidência.
+> **Atualização de reposicionamento (Decisões 50 e 55 — 2026-09-26):** toda referência a Quick Check foi abolida da experiência do usuário e a jornada foi radicalmente simplificada para **Home → Jogo → Check → Veredito**. O veredicto semântico (`GameReadinessVerdict`: *Pronto para jogar*, *Eu evitaria Ranked agora*, etc.) torna-se o protagonista visual imediato. O Lagcheck Score (0–100) e as métricas técnicas (ms, jitter, loss) são mantidos para cálculo interno e telemetria, ficando disponíveis sob demanda em "Entender resultado / Ver detalhes". A tab bar passa a ter 2 abas (Início | Jogos; depois refinada para 4 destinos pelas Decisões 80 e 98), a Conexão Geral atua como fallback em busca sem resultado, e a integridade diagnóstica (Decisão 55) separa com probe isolado enlace local (Wi-Fi/gateway) da rota externa (WAN), avalia bufferbloat multidimensionalmente por perfil, classifica spikes recorrentes, descarta sessões na troca de interface e entrega de 1 a 3 recomendações acionáveis baseadas estritamente em evidência.
 
 > **Decisão de plataforma vigente (67–69):** iPhone continua como plataforma inicial; Android nativo é alvo oficial, com port das regras determinísticas e adaptações de rádio. A influência do gateway no veredito Android é uma divergência autorizada pela Decisão 69. Consulte [Arquitetura Android](./08-arquitetura-android.md) e [evidências locais](auditorias/android-ios-code-parity-2026-10-03.md). Implementação não equivale a publicação.
 >
-> **Contexto histórico da escolha inicial, anterior às Decisões 67–68 (2026-09-10):** a escolha é de viabilidade de distribuição, não de validação de público-alvo. Testar no Android exige closed testing de 14 dias com 12 usuários antes de qualquer disponibilização mais ampla — fricção desproporcional para um time pequeno validando um conceito. A App Store permite lançar e iterar de forma mais direta. **Isso não significa que o público iPhone BR/US seja quem mais sente a dor que o LagCheck resolve** — jogadores em Android, dados móveis limitados e Wi-Fi doméstico compartilhado provavelmente têm mais incerteza sobre a própria conexão do que o público iPhone típico desses dois mercados. A equipe aceita conscientemente que a V1 valida o conceito e a qualidade técnica nesse subconjunto, não a tese completa de mercado do produto. Quando o Android entrar em escopo, os aprendizados de retenção e comportamento da V1 devem ser tratados como indicativos, não como prova de que funcionam para o público de maior necessidade.
+> **Contexto histórico da escolha inicial, anterior às Decisões 67–68 (2026-09-10):** a escolha é de viabilidade de distribuição, não de validação de público-alvo. Testar no Android exige closed testing de 14 dias com 12 usuários antes de qualquer disponibilização mais ampla — fricção desproporcional para um time pequeno validando um conceito. A App Store permite lançar e iterar de forma mais direta. **Isso não significa que o público iPhone BR/US seja quem mais sente a dor que o Lagcheck resolve** — jogadores em Android, dados móveis limitados e Wi-Fi doméstico compartilhado provavelmente têm mais incerteza sobre a própria conexão do que o público iPhone típico desses dois mercados. A equipe aceita conscientemente que a V1 valida o conceito e a qualidade técnica nesse subconjunto, não a tese completa de mercado do produto. Quando o Android entrar em escopo, os aprendizados de retenção e comportamento da V1 devem ser tratados como indicativos, não como prova de que funcionam para o público de maior necessidade.
 
 ## 1. Visão do produto
 
-LagCheck responde, de forma simples e honesta, a uma pergunta que jogadores fazem antes de entrar em uma partida: **"minha conexão está boa para jogar isso agora?"**
+Lagcheck responde, de forma simples e honesta, a uma pergunta que jogadores fazem antes de entrar em uma partida: **"minha conexão está boa para jogar isso agora?"**
 
 O aplicativo mede a qualidade da rota de rede do dispositivo até regiões de infraestrutura gamer relevantes para o jogo selecionado. Em vez de apresentar um painel técnico de banda larga ou um score numérico abstrato, transforma a medição em um **Veredito de Prontidão (Game Readiness Verdict)** imediato, explica o que foi encontrado e permite investigar detalhes sob demanda.
 
-LagCheck não promete otimizar rota, acelerar a conexão, substituir uma VPN gamer ou medir o ping exato de um jogo quando não houver um destino oficial que permita isso.
+Lagcheck não promete otimizar rota, acelerar a conexão, substituir uma VPN gamer ou medir o ping exato de um jogo quando não houver um destino oficial que permita isso.
 
 ## 2. Problema que resolve
 
 Jogadores normalmente descobrem uma conexão ruim no meio da partida. Aplicativos de speed test privilegiam download e upload, métricas que não explicam sozinhas responsividade, picos de latência, instabilidade ou perda de pacotes em jogos.
 
-LagCheck reduz essa incerteza antes da partida. Ele avalia latência, estabilidade e perda sob repouso e sob carga para uma região gamer compatível com o jogo, comunica com clareza o veredicto da partida e indica o que fazer quando a qualidade não for suficiente.
+Lagcheck reduz essa incerteza antes da partida. Ele avalia latência, estabilidade e perda sob repouso e sob carga para uma região gamer compatível com o jogo, comunica com clareza o veredicto da partida e indica o que fazer quando a qualidade não for suficiente.
 
 ## 3. Público e contexto de uso
 
@@ -50,7 +50,7 @@ A V1 inclui:
 - oito jogos populares no catálogo inicial: Fortnite, Call of Duty Mobile, Free Fire, PUBG Mobile, Brawl Stars, Roblox, Minecraft e Wild Rift;
 - escolha de plataforma: iPhone, PlayStation, Xbox, PC e Nintendo;
 - Check único com repouso e carga (Deep Check); Quick Check não é uma opção visível (Decisões 43 e 46);
-- LagCheck Score determinístico;
+- Lagcheck Score determinístico;
 - identificação de causa de lag e recomendação prática;
 - detecção de picos de latência;
 - comparação entre regiões gamer;
@@ -78,7 +78,7 @@ Ficam explicitamente fora da V1:
 | --- | --- |
 | Veredito de Prontidão (`GameReadinessVerdict`) | Resposta principal imediata sobre se a conexão é recomendada para a partida (*Pronto para jogar*, *Eu evitaria Ranked agora*, *Atenção*, *Inconclusivo*). |
 | Check | Medição de qualidade de rota do jogo (repouso UDP + estresse sob carga controlada). A nomenclatura "Deep" é detalhe interno. |
-| LagCheck Score | Nota técnica de 0 a 100 calculada deterministicamente pelo motor, mantida para histórico, detalhes e telemetria. |
+| Lagcheck Score | Nota técnica de 0 a 100 calculada deterministicamente pelo motor, mantida para histórico, detalhes e telemetria. |
 | O que encontramos | Diagnóstico honesto dos sintomas observados (perda de pacotes, oscilação de estabilidade, impacto sob carga) sem alegações causais infundadas. |
 | Região gamer | Região de infraestrutura usada como referência para avaliar a rota. Não é necessariamente o servidor do jogo. |
 | Confiança | Grau de proximidade entre a medição e a experiência real esperada no jogo. |
@@ -123,7 +123,7 @@ Para console ou computador, quando influenciar a interpretação do resultado, o
 - Se o console/PC usa Wi-Fi, a estimativa é mais próxima da experiência real.
 - Se usa Ethernet, o app informa que a rota de internet tem alta confiança, mas que a conexão local é estimada.
 
-O usuário pode iniciar o LagCheck com uma única ação depois dessas escolhas.
+O usuário pode iniciar o Lagcheck com uma única ação depois dessas escolhas.
 
 ### 7.3 Medição ao Vivo: Trilha de Teste (Decisão 34)
 
@@ -180,7 +180,7 @@ A experiência de medição é unificada sob o nome único de **Check** (Decisõ
 
 Esta área atende pessoas que querem evidência técnica profunda sem poluir o veredicto principal. Pode mostrar:
 
-- LagCheck Score (0–100) calculado internamente;
+- Lagcheck Score (0–100) calculado internamente;
 - série temporal da latência;
 - latência mediana (P50), P95 e P99;
 - jitter e perda de pacotes;
@@ -213,13 +213,13 @@ O widget é um atalho para repetir uma medição, não um monitor em tempo real 
 
 - A arte é sempre a fonte oficial disponível na versão instalada daquela plataforma: no iOS, catálogo assinado validado e cache/asset do iOS; no Android, catálogo assinado validado e cache/resource do Android. Um cliente nunca recebe imagem, cache ou captura do outro.
 - O toque é uma intenção explícita de medir. Ele abre o app no mesmo jogo, plataforma e vínculo externo do Check exibido e inicia um novo Check somente após resolver esse contexto no catálogo válido atual. Não mede no background, não reutiliza o veredito antigo e não chama o Worker além do Check normal.
-- Se o resultado tiver mais de quatro horas, for inconclusivo, ou o jogo/arte não estiverem mais disponíveis no catálogo válido, o widget não mostra P50 nem veredito antigo. Mantém, quando possível, a arte editorial do jogo com CTA curto para novo Check; sem arte válida, usa identidade neutra do LagCheck.
+- Se o resultado tiver mais de quatro horas, for inconclusivo, ou o jogo/arte não estiverem mais disponíveis no catálogo válido, o widget não mostra P50 nem veredito antigo. Mantém, quando possível, a arte editorial do jogo com CTA curto para novo Check; sem arte válida, usa identidade neutra do Lagcheck.
 - A capa não pode ser logo, capa oficial, personagem ou arte licenciada de terceiro. É a arte editorial autoral já autorizada pelo catálogo (Decisões 18, 44 e 71).
 - Home Screen usa arte com gradiente escuro e veredito legível; Lock Screen retangular usa miniatura. As famílias iOS circular e inline preservam leitura de telemetria e não são forçadas a exibir arte ilegível. Live Activity/Dynamic Island não faz parte desta entrega.
 
 ## 8. Critérios de confiança e modulação da linguagem
 
-LagCheck explicita internamente o tipo de alvo medido e o vínculo do equipamento, modulando o rigor do veredito e a linguagem de apresentação.
+Lagcheck explicita internamente o tipo de alvo medido e o vínculo do equipamento, modulando o rigor do veredito e a linguagem de apresentação.
 
 | Nível | Situação | Confiança | Impacto no Veredito e Apresentação |
 | --- | --- | --- | --- |
@@ -276,7 +276,7 @@ Quando múltiplos problemas ocorrem em simultâneo, o app seleciona uma **causa 
 - **Regra de Coocorrência:** Jitter alto associado a degradação sob carga é consolidado como *"Instabilidade sob uso da internet"*.
 
 ### 9.7 Matriz de Recomendações Baseadas em Evidência
-O LagCheck não exibe dicas genéricas. Apresenta de 1 a 3 ações diretamente ligadas às causas confirmadas:
+O Lagcheck não exibe dicas genéricas. Apresenta de 1 a 3 ações diretamente ligadas às causas confirmadas:
 
 | Evidência Comprovada | Recomendação Prioritária (Voz Direta HIG) |
 |---|---|
@@ -312,7 +312,7 @@ A classificação de um jogo tem três objetivos diferentes e não intercambiáv
 | Classificação | Finalidade | Impacto no produto |
 | --- | --- | --- |
 | Categoria de descoberta | Ajudar a pessoa a encontrar o jogo. | Organiza busca e Home: FPS, Battle Royale, MOBA, Casual e Cloud. |
-| Perfil de exigência de rede | Definir quanto latência, jitter, perda e spikes afetam a experiência. | Seleciona os limites do LagCheck Score, as causas e os textos de recomendação. |
+| Perfil de exigência de rede | Definir quanto latência, jitter, perda e spikes afetam a experiência. | Seleciona os limites do Lagcheck Score, as causas e os textos de recomendação. |
 | Estratégia de medição | Definir quais regiões e destinos podem representar o jogo naquele mercado. | Define o alvo do teste, a confiança e a linguagem de precisão permitida. |
 
 Um jogo pode pertencer a uma única categoria principal de descoberta e ter múltiplas etiquetas secundárias, mas deve ter **um único perfil de rede ativo por combinação de jogo, plataforma e mercado**. Isso impede que o mesmo teste seja avaliado contra regras conflitantes.
@@ -410,7 +410,7 @@ Cada resultado precisa guardar e poder exibir as métricas abaixo. Os valores s�
 - O Quick Check planeja até 30 probes, com timeout de 2 segundos por probe. Com pelo menos 10 respostas válidas, gera score e contabiliza os timeouts como perda. Com menos de 10 respostas válidas, o resultado é **inconclusivo**, não uma nota baixa.
 - O MVP não troca UDP por HTTP ou ICMP quando os probes falham. Sem respostas UDP suficientes, o app explica que não foi possível medir a rota gamer naquela conexão e sugere tentar outra rede.
 - O Deep Check calcula as métricas de repouso e sob carga separadamente. Nunca usa as duas fases como uma única distribuição.
-- Mudança de caminho de rede, interrupção explícita, erro do destino ou quantidade insuficiente de amostras torna o teste cancelado ou inconclusivo; não gera LagCheck Score.
+- Mudança de caminho de rede, interrupção explícita, erro do destino ou quantidade insuficiente de amostras torna o teste cancelado ou inconclusivo; não gera Lagcheck Score.
 - Cada resultado persiste versão do perfil, região, tipo de alvo e versão da fórmula. Isso torna histórico e suporte auditáveis quando o catálogo evoluir.
 
 #### Regras de apresentação
@@ -424,7 +424,7 @@ Cada resultado precisa guardar e poder exibir as métricas abaixo. Os valores s�
 
 #### Regras de score e guardrails
 
-O **LagCheck Score** varia de 0 a 100 e é uma avaliação do contexto selecionado, não um indicador genérico de internet. Ele combina componentes de latência, estabilidade, perda e spikes, ponderados pelo perfil de rede do jogo.
+O **Lagcheck Score** varia de 0 a 100 e é uma avaliação do contexto selecionado, não um indicador genérico de internet. Ele combina componentes de latência, estabilidade, perda e spikes, ponderados pelo perfil de rede do jogo.
 
 No Deep Check, o score principal continua representando a conexão em repouso. A fase sob carga gera uma leitura separada de **impacto sob carga**, expressa pelo aumento de latência e pela classificação de estabilidade. Ela nunca reescreve o score de repouso; o resultado pode, por exemplo, mostrar "92 — Excelente em repouso" e "Sob carga: +67 ms, risco de lag".
 
@@ -495,7 +495,7 @@ Guardrails deste perfil:
 
 ## 11. Monetização — arco MVP1 → MVP1.1 → MVP2
 
-**Decisão registrada (2026-09-10):** a monetização do LagCheck segue um arco em três etapas, não um modelo único fixado desde já.
+**Decisão registrada (2026-09-10):** a monetização do Lagcheck segue um arco em três etapas, não um modelo único fixado desde já.
 
 1. **MVP1 — sem monetização.** Nenhuma biblioteca de anúncio, SDK de consentimento, unidade de anúncio, identificador publicitário ou preço entra no binário inicial. O objetivo do MVP1 é validar medição, catálogo e qualidade técnica, não receita.
 2. **MVP1.1 — anúncios como ponte.** Anúncios nativos em Home, Histórico, Jogos e Resultado no Android e iOS, conforme as Decisões 96 e 97.
@@ -507,7 +507,7 @@ Nada neste arco compromete os princípios de §8 e §9: confiança do resultado,
 
 Publicidade não faz parte do MVP1 e nenhuma biblioteca de anúncio, SDK de consentimento, unidade de anúncio ou identificador publicitário entra no binário inicial. O app pode ser distribuído sem anúncios enquanto a medição, o catálogo e a promessa de resultado são validados.
 
-No MVP1.1, o LagCheck poderá ser monetizado com anúncios sem comprometer a confiança na medição ou atrasar a resposta que trouxe a pessoa ao app.
+No MVP1.1, o Lagcheck poderá ser monetizado com anúncios sem comprometer a confiança na medição ou atrasar a resposta que trouxe a pessoa ao app.
 
 Formato vigente pelas Decisões 96 e 97: **AdMob Native Advanced em Home, Histórico, Jogos e Resultado** no Android e iOS, integrado ao fluxo de rolagem e identificado como publicidade. Não haverá anúncio em tela cheia nem anúncio recompensado.
 
@@ -521,7 +521,7 @@ Regras do MVP1.1:
 - Um anúncio nunca cobre latência ao vivo, estado do teste, resultado, causa de lag, recomendação ou ações de "Testar novamente", "Ver detalhes" e "Fazer Deep Check".
 - Em ambos os clientes, anúncios só aparecem em Home, Histórico, Jogos e Resultado, depois do conteúdo e das ações essenciais de cada tela. Sem anúncio carregado, não há bloco vazio nem rótulo isolado.
 - Publicidade não altera score, classificação, confiança, catálogo de jogos nem recomendação. A mesma medição produz o mesmo resultado com ou sem anúncio.
-- O app identifica conteúdos patrocinados de forma clara e não apresenta anúncio como sugestão técnica do LagCheck.
+- O app identifica conteúdos patrocinados de forma clara e não apresenta anúncio como sugestão técnica do Lagcheck.
 - A experiência UMP de consentimento/privacidade é avaliada antes da inicialização do AdMob quando exigida pelo mercado. Ela preserva as regras acima e está disponível em PT-BR e inglês quando for exibida ao usuário.
 
 Anúncios recompensados e qualquer recurso que venda "otimização" ficam fora de escopo em qualquer versão. Assinatura paga fica fora do MVP1 e do MVP1.1; ela é a aposta de monetização principal do MVP2, conforme §11.
@@ -530,10 +530,10 @@ Anúncios recompensados e qualquer recurso que venda "otimização" ficam fora d
 
 - Dark mode é a experiência visual principal, sem estética gamer estereotipada, excesso de neon, gauges ou muitos cards.
 - O jogo é o protagonista; a ferramenta de rede fica em segundo plano.
-- Capas dos jogos trazem cor e contexto. O LagCheck Score é o elemento visual distintivo de resultado.
+- Capas dos jogos trazem cor e contexto. O Lagcheck Score é o elemento visual distintivo de resultado.
 - A linguagem é direta e útil: o que aconteceu, o que isso significa para a partida e o que fazer agora.
 - A interface suporta PT-BR e inglês desde a V1. Isso inclui onboarding eventual, estados de erro, resultados, detalhes, histórico, privacidade/consentimento e identificação publicitária.
-- A marca oficial é **LagCheck**. O wordmark é a assinatura principal; o "gg" em forma de infinito é o símbolo compacto da marca.
+- A marca oficial é **Lagcheck**. O símbolo compacto combina o L, o check e a órbita (Decisões 162 e 164).
 
 ## 13. Critérios de aceite do MVP
 

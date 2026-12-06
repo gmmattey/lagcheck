@@ -1,12 +1,12 @@
-# LagCheck — voz do produto
+# Lagcheck — voz do produto
 
 **Status:** regra de comunicação da V1  
 **Idiomas:** PT-BR, inglês e espanhol
 **Documentos relacionados:** [Funcional](./01-funcional.md) · [Sistema de design](./04-design-system.md) · [Governança](./05-governanca-e-fluxo-de-trabalho.md)
 
-## 1. A voz do LagCheck
+## 1. A voz do Lagcheck
 
-LagCheck fala de forma **direta, calma e precisa**. É um parceiro que entende que a pessoa quer jogar, traduz o que a rede mostrou e ajuda a decidir o próximo passo — sem dramatizar uma oscilação e sem inventar uma certeza.
+Lagcheck fala de forma **direta, calma e precisa**. É um parceiro que entende que a pessoa quer jogar, traduz o que a rede mostrou e ajuda a decidir o próximo passo — sem dramatizar uma oscilação e sem inventar uma certeza.
 
 Não fala como operadora de internet, streamer, gamer caricato ou painel técnico. Não precisa provar que é inteligente usando jargão. Sua credibilidade vem de dizer com clareza o que foi medido, o que isso pode significar na partida e o que vale fazer agora.
 
@@ -126,8 +126,8 @@ Nunca mostrar score, “pronto para jogar” ou recomendação de partida em um 
 ## 6. Regras de localização
 
 - PT-BR é a referência de intenção e precisa soar natural no Brasil; inglês e espanhol são escritos para soar naturais, não espelhados literalmente. O espanhol é pan-hispânico, claro e formal sem rigidez.
-- O idioma efetivo é o idioma do sistema, salvo escolha explícita e ativa da pessoa no LagCheck. Nenhum texto apresentado, inclusive VoiceOver, erro, formatação textual e retorno da IA, pode consultar outro locale.
-- Nomes de produto permanecem: `LagCheck Score` e `Deep Check`. `Quick Check` pode existir somente como nome técnico interno, nunca em copy para a pessoa.
+- O idioma efetivo é o idioma do sistema, salvo escolha explícita e ativa da pessoa no Lagcheck. Nenhum texto apresentado, inclusive VoiceOver, erro, formatação textual e retorno da IA, pode consultar outro locale.
+- Nomes de produto permanecem: `Lagcheck Score` e `Deep Check`. `Quick Check` pode existir somente como nome técnico interno, nunca em copy para a pessoa.
 - Unidade e número seguem a localidade do sistema quando aplicável. Siglas técnicas, como `ms` e `%`, permanecem estáveis.
 - Texto de ação é curto. A interface deve acomodar PT-BR como caso de expansão, mas a copy não pode depender de truncamento.
 - Toda string nova passa por revisão de produto e design quando altera conclusão, risco, recomendação, consentimento ou confiança.

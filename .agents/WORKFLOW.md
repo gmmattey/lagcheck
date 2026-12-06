@@ -1,4 +1,4 @@
-# Trabalho sob demanda no LagCheck
+# Trabalho sob demanda no Lagcheck
 
 ## 1. Escolha de especialistas
 

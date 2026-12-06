@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Sua conexão está boa para jogar agora?</b><br>
-  O LagCheck mede a rota do seu celular até a infraestrutura do jogo e responde em uma frase.
+  O Lagcheck mede a rota do seu celular até a infraestrutura do jogo e responde em uma frase.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="shared/distribution/store/google-play/pt-BR/pre-registration/final/03-veredito-direto.png" alt="Veredito do LagCheck" width="190">
+  <img src="shared/distribution/store/google-play/pt-BR/pre-registration/final/03-veredito-direto.png" alt="Veredito do Lagcheck" width="190">
   <img src="shared/distribution/store/google-play/pt-BR/pre-registration/final/01-leitura-em-repouso.png" alt="Leitura em repouso" width="190">
   <img src="shared/distribution/store/google-play/pt-BR/pre-registration/final/02-leitura-sob-carga.png" alt="Leitura sob carga" width="190">
   <img src="shared/distribution/store/google-play/pt-BR/pre-registration/final/04-detalhes-da-rota.png" alt="Detalhes da rota" width="190">
@@ -25,7 +25,7 @@
 
 ## O que é
 
-Um app para jogador competitivo que quer saber, antes da partida, se a rede aguenta. Você escolhe o jogo, o LagCheck mede e entrega um veredito direto:
+Um app para jogador competitivo que quer saber, antes da partida, se a rede aguenta. Você escolhe o jogo, o Lagcheck mede e entrega um veredito direto:
 
 | Veredito | Significa |
 | --- | --- |
@@ -72,7 +72,7 @@ cd apps/android
 ./gradlew test
 ```
 
-**Windows (LagCheck — Desktop Compose)**
+**Windows (Lagcheck — Desktop Compose)**
 ```sh
 cd apps/android
 # 1. Executar a interface desktop interativa
@@ -98,7 +98,7 @@ npm install
 npm test
 ```
 
-> O nome `Nolaggy` em pastas e no projeto Xcode vem da marca anterior. A marca oficial é **LagCheck**.
+> O nome `Nolaggy` em pastas e no projeto Xcode vem da marca anterior. A marca oficial é **Lagcheck**.
 
 ## Estrutura (Decisão 120)
 
@@ -135,7 +135,7 @@ O projeto é tocado por uma equipe pequena de agentes de IA com direção humana
 
 ## English
 
-**LagCheck** tells competitive mobile gamers whether their connection is good enough to play right now. It measures the route from the phone to a reference infrastructure using real UDP probes (latency, jitter, packet loss, at rest and under load) and returns a plain verdict. If there is not enough valid data, the result is *inconclusive*, never an invented score.
+**Lagcheck** tells competitive mobile gamers whether their connection is good enough to play right now. It measures the route from the phone to a reference infrastructure using real UDP probes (latency, jitter, packet loss, at rest and under load) and returns a plain verdict. If there is not enough valid data, the result is *inconclusive*, never an invented score.
 
 - iOS (SwiftUI) · Android (Kotlin/Compose) · Windows preview (Compose Desktop) · Cloudflare Worker backend
 - Deterministic, versioned score. Console and PC results are labeled as estimates.

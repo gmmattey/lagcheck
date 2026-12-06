@@ -1,6 +1,6 @@
 ---
 name: network-diagnostics-architecture
-description: Projete e revise medições de rede, contratos do motor compartilhado e integração com os aplicativos do LagCheck.
+description: Projete e revise medições de rede, contratos do motor compartilhado e integração com os aplicativos do Lagcheck.
 ---
 
 # Skill: network-diagnostics-architecture

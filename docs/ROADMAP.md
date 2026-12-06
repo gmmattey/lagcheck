@@ -1,6 +1,7 @@
-# LagCheck — Roadmap, Backlog e Estado Atual
+# Lagcheck — Roadmap, Backlog e Estado Atual
 
-**Última atualização:** 2026-11-27 (Missão 01 — Foundation)  
+**Atualização de governança em 06/12/2026** · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
+
 **Fonte de diagnóstico:** Auditoria da Missão 00 (fatos verificados no repositório e suítes locais)
 
 ---
