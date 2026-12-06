@@ -173,6 +173,7 @@
 | [168](#decisão-168) | Leitura rápida de 20 s e teste completo | **Vigente** | Refina 43, 46, 135, 166 e 167 | Luiz / Produto / Apps |
 | [169](#decisão-169) | Boas-vindas na atualização mobile | **Vigente** | Complementa 165 e 168 | Luiz / Produto / Apps |
 | [170](#decisão-170) | Posição e frequência dos anúncios nativos | **Vigente** | Refina 96, 97 e 167 | Luiz / Produto / Apps |
+| [171](#decisão-171) | Catálogo complementar IGDB para iOS e Android | **Vigente** | Complementa 159 e 160 | Luiz / Produto / Apps |
 
 
 
@@ -2062,6 +2063,16 @@ Pular fica visível em todas as etapas. Avançar e voltar não concluem a aprese
 Manter um único Native Advanced compacto após o conteúdo de cada tela autorizada. No Início, depois de Populares. Em Jogos, ao final do catálogo normal, fora de pesquisa, filtros e estados vazios. No Histórico com dados, depois da nota de armazenamento. No Resultado válido do Completo, após as ações e o mapa. Permanecem as restrições de consentimento, canal e telas sem anúncios.
 
 Reservar espaço sem interação durante a solicitação. Liberar a reserva se a carga falhar, se faltar consentimento ou se a solicitação for suprimida. Manter o anúncio enquanto a tela estiver viva e elegível. Dentro do mesmo processo, aguardar pelo menos cinco minutos desde a última solicitação para pedir outro anúncio na mesma posição, inclusive após falha. Trocar de aba não reinicia esse intervalo. Não há atualização automática por tempo nem garantia de variedade entre posições. Conferir retornos rápidos, limite de cinco minutos, posições independentes, histórico vazio e consentimento.
+
+#### Decisão 171
+
+**06/12/2026 · Implementada localmente · iOS e Android.** Luiz autorizou a expansão independente pelo IGDB, preservando os 124 jogos do catálogo público, o motor, as rotas e custo recorrente zero. A prova encontrou 2.541 candidatos após triagem, inclusive jogos com classificação ambígua. A presença de serviços encerrados entre os registros com sinal online impede promover o lote inteiro automaticamente. A recomendação foi adaptada para exigir evidência por plataforma e confirmação de disponibilidade antes da inclusão. A verificação de disponibilidade é separada da classificação automática da Decisão 160.
+
+Distribuir uma cópia complementar local versionada e atualizável por arquivo estático, com última versão válida e falha isolada. Usar ID numérico do IGDB para novas entradas, preservar identidades atuais e impedir sobreposição de edições. Buscar e filtrar na mesma biblioteca. Reutilizar Histórico, Acesso Rápido, confirmação e modos de medição. Exibir apenas plataformas comprovadas, com referência regional. Sem consulta ao Gamecast, alteração no motor ou publicação nesta etapa.
+
+O aceite exige os mesmos IDs e plataformas nas duas cópias, rejeição de dados inválidos, preservação da base, testes de busca e medição e conferência nos dois apps. A publicação depende de autorização separada e da verificação das condições comerciais e de atribuição do IGDB.
+
+A revisão 2 empacota 89 novos jogos com disponibilidade documentada por plataforma. Os 89 passaram pelo classificador existente. Em 83 casos o motor conservou os três perfis candidatos. A [rotina de atualização](../shared/catalog/README.md) usa o IGDB diretamente e prepara o arquivo estático sem deploy automático.
 
 ## Como Registrar Novas Decisões
 

@@ -180,7 +180,7 @@ extension QuickCheckFeatureView {
         let matchedGame = availableGames.first(where: { $0.id == context.context.gameID })
         let igdbCandidates: [RemoteCatalogArtworkCandidate]
         if context.context.gameID.hasPrefix("igdb-"),
-           let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == context.context.gameID }) {
+           let entry = igdbEntry(for: context.context.gameID) {
             igdbCandidates = entry.artworkCandidates.map {
                 RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
             }

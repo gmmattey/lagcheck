@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -102,13 +103,10 @@ fun GameSelectionScreen(
     favorites: FavoriteGames = FavoriteGames.EMPTY,
     onToggleFavorite: (CatalogGame) -> Unit = {},
     showNativeAd: Boolean = false,
-    /** Decisão 160: busca sem resultado local consulta o IGDB ao vivo (sem curadoria humana). */
-    igdbResults: List<CatalogGame> = emptyList(),
-    igdbSearchInFlight: Boolean = false,
-    onIgdbSearch: (query: String) -> Unit = {},
     onGameSearchStarted: (queryLength: Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
     var searchQuery by remember { mutableStateOf("") }
     var hasTrackedSearchSession by remember { mutableStateOf(false) }
     var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
@@ -135,26 +133,11 @@ fun GameSelectionScreen(
             sortOrder = sortOrder
         )
     }
-    val displayedIgdbResults = remember(igdbResults, recentChecks, sortOrder) {
-        if (sortOrder == GameSortOrder.NAME_ASC) {
-            igdbResults.distinctBy { it.id }
-        } else {
-            sortGames(igdbResults.distinctBy { it.id }, sortOrder, latestTimestampByGameId(recentChecks))
-        }
-    }
     val hasSearchText = searchQuery.isNotBlank()
     val nativeAd = if (showNativeAd && !hasSearchText && !hasActiveFilters && content.catalogGames.isNotEmpty()) {
         com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.GAMES)
     } else null
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // Só consulta o IGDB quando não há filtros ativos e a busca local veio vazia.
-    LaunchedEffect(searchQuery, hasActiveFilters, content.searchResults.isEmpty()) {
-        if (hasSearchText && !hasActiveFilters && content.searchResults.isEmpty()) {
-            onIgdbSearch(searchQuery)
-        } else {
-            onIgdbSearch("")
-        }
-    }
     LaunchedEffect(hasSearchText) {
         if (hasSearchText && !hasTrackedSearchSession) {
             onGameSearchStarted(searchQuery.trim().length)
@@ -298,16 +281,6 @@ fun GameSelectionScreen(
                         GameRow(game, game.id in favorites, handleFavoriteToggle) { pendingGameToCheck = it }
                     }
                     item(key = "search_results_spacer") { Spacer(Modifier.height(LagCheckSpacing.space6)) }
-                } else if (igdbSearchInFlight) {
-                    item(key = "searching_online") { SearchingOnline() }
-                } else if (displayedIgdbResults.isNotEmpty()) {
-                    item(key = "igdb_results_header") {
-                        RailTitle(trf("RESULTADOS (%d)", displayedIgdbResults.size))
-                    }
-                    items(displayedIgdbResults, key = { "igdb-result-${it.id}" }) { game ->
-                        GameRow(game, game.id in favorites, handleFavoriteToggle) { pendingGameToCheck = it }
-                    }
-                    item(key = "igdb_results_spacer") { Spacer(Modifier.height(LagCheckSpacing.space6)) }
                 } else {
                     item(key = "empty_search") { EmptySearch(onStartGeneralCheck) }
                 }
@@ -344,6 +317,21 @@ fun GameSelectionScreen(
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
+                    item(key = "igdb_credit") {
+                        Text(
+                            text = "IGDB",
+                            style = LagCheckTypography.BodyMedium.copy(fontSize = 12.sp),
+                            color = LagCheckColors.TextMuted,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { uriHandler.openUri("https://www.igdb.com/") }
+                                .padding(vertical = LagCheckSpacing.space2)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "IGDB"
+                                }
+                        )
                     }
                 }
                 // A escolha essencial terminou; anúncio nunca entra em busca, filtro ou vazio e fica no fim sem deslocar.
@@ -952,21 +940,24 @@ private fun GameRow(
             Box(Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(LagCheckRadius.sm)).background(LagCheckColors.Panel)) {
                 com.lagcheck.android.ui.components.RemoteGameArtwork(game, Modifier.fillMaxSize())
             }
-            Text(
-                game.name,
-                modifier = Modifier.weight(1f).padding(horizontal = LagCheckSpacing.space3),
-                style = LagCheckTypography.BodySemibold,
-                color = LagCheckColors.TextPrimary
-            )
+            Column(Modifier.weight(1f).padding(horizontal = LagCheckSpacing.space3)) {
+                Text(
+                    text = game.name,
+                    style = LagCheckTypography.BodySemibold,
+                    color = LagCheckColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = game.platformsFormatted,
+                    style = LagCheckTypography.Subtext.copy(fontSize = 12.sp),
+                    color = LagCheckColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         FavoriteToggle(game, isFavorite, onToggleFavorite)
-    }
-}
-
-@Composable
-private fun SearchingOnline() {
-    Column(Modifier.fillMaxWidth().padding(vertical = LagCheckSpacing.space6), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(tr("Procurando no catálogo online..."), style = LagCheckTypography.BodyMedium, color = LagCheckColors.TextMuted)
     }
 }
 

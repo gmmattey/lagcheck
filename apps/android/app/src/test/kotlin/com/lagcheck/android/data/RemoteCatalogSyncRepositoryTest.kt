@@ -7,6 +7,12 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 class RemoteCatalogSyncRepositoryTest {
     @Test
@@ -112,6 +118,31 @@ class RemoteCatalogSyncRepositoryTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test fun `recusa refresh que remove qualquer jogo do bundle de 124`() {
+        val baseBytes = File("src/main/assets/catalog-base.json").readBytes()
+        val tempDir = Files.createTempDirectory("catalog-sync-missing-game-test").toFile()
+        try {
+            val incomplete = removeFirstGame(baseBytes)
+            val repo = RemoteCatalogSyncRepository(
+                bundledEnvelope = baseBytes,
+                cacheFile = File(tempDir, "catalog-v3.json"),
+                prefs = InMemorySharedPreferences(),
+                transport = FakeCatalogTransport(listOf(CatalogHttpTransport.Response(200, incomplete, null))),
+                refreshIntervalMs = 0L
+            )
+            assertNull(repo.syncIfNeeded(force = true))
+            assertEquals(124, requireNotNull(repo.loadLocal()).games.size)
+        } finally { tempDir.deleteRecursively() }
+    }
+
+    private fun removeFirstGame(bytes: ByteArray): ByteArray {
+        val root = Json.parseToJsonElement(String(bytes, Charsets.UTF_8)).jsonObject
+        val games = root.getValue("games").jsonArray.drop(1)
+        return buildJsonObject {
+            root.forEach { (key, value) -> put(key, if (key == "games") JsonArray(games) else value) }
+        }.toString().toByteArray()
     }
 
     private fun makeEnvelope(baseBytes: ByteArray, baseVersion: String, version: String, maxRegions: Int?): ByteArray {

@@ -1,5 +1,7 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
+**Catálogo mobile em 06/12/2026** · Decisão 171 · Versão local 1.5 (19) com os 124 jogos atuais e 89 complementares. IDs, plataformas e arquivos conferidos nos dois pacotes. Busca local, confirmação e entrada na medição testadas no simulador iPhone 17 Pro e no emulador Android 16. Arquivo estático validado localmente. A publicação do site, o uso comercial do IGDB e os testes em aparelhos físicos seguem pendentes.
+
 **Anúncios em 06/12/2026** · [Decisão 170](DECISOES.md#decisão-170) · iOS e Android limitam os pedidos a um por posição a cada cinco minutos na sessão. O Histórico deixa a nota de armazenamento acima da publicidade. A reserva durante o carregamento não recebe toques e desaparece em caso de falha. Builds locais e testes em simulador e emulador. Ainda sem validação em aparelhos físicos ou publicação dos apps.
 
 **Boas-vindas em 06/12/2026** · [Decisão 169](DECISOES.md#decisão-169) · iOS e Android apresentam a rota de referência, os modos Rápido e Completo e o Acesso Rápido em três etapas. Pular e Entendi concluem a apresentação uma vez para quem instala ou atualiza. Nome sob o ícone corrigido para Lagcheck. Validação local em simulador e emulador, sem publicação nem homologação física.

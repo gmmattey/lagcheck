@@ -137,7 +137,7 @@ fun CheckHistoryItemDetailsScreen(
             // Contexto disponível de modo compacto
             Column(verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)) {
                 Text(
-                    text = listOf(item.gameName, "Mobile", regionName, dateFormatted).filter { it.isNotBlank() }.joinToString(" · "),
+                    text = listOf(item.gameName, item.platform, regionName, dateFormatted).filter { it.isNotBlank() }.joinToString(" · "),
                     style = LagCheckTypography.Subtext,
                     color = LagCheckColors.TextMuted
                 )

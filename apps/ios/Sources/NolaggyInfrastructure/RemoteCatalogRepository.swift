@@ -72,6 +72,7 @@ public actor RemoteSyncedCatalogRepository {
     private let remoteURL: URL
     private let transport: any CatalogHTTPTransport
     private let refreshInterval: TimeInterval
+    private let bundledGameIDs: Set<String>
 
     public init(
         bundled: BundledCatalogRepository,
@@ -97,11 +98,13 @@ public actor RemoteSyncedCatalogRepository {
         self.refreshInterval = refreshInterval
         self.etagKey = "\(storageKeyPrefix).etag"
         self.lastCheckedKey = "\(storageKeyPrefix).lastCheckedAt"
+        self.bundledGameIDs = (try? bundled.load().games.map(\.id)).map(Set.init) ?? []
     }
 
     public func loadLocal() throws -> RemoteCatalogPayload {
         if let cachedData = try? Data(contentsOf: cacheURL),
-           let cached = try? decodeAndValidate(cachedData) {
+           let cached = try? decodeAndValidate(cachedData),
+           preservesBundledCoverage(cached) {
             return cached
         }
         return try bundled.load()
@@ -139,6 +142,10 @@ public actor RemoteSyncedCatalogRepository {
             Self.logger.error("Sync rejeitado: schema inválido")
             return nil
         }
+        guard preservesBundledCoverage(payload) else {
+            Self.logger.error("Sync rejeitado: reduziu cobertura do catálogo embutido")
+            return nil
+        }
         let dir = cacheURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? result.data.write(to: cacheURL, options: .atomic)
@@ -156,5 +163,9 @@ public actor RemoteSyncedCatalogRepository {
             throw RemoteCatalogError.malformedPayload
         }
         return payload
+    }
+
+    private func preservesBundledCoverage(_ payload: RemoteCatalogPayload) -> Bool {
+        bundledGameIDs.isSubset(of: Set(payload.games.map(\.id)))
     }
 }

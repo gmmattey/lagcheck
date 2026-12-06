@@ -62,6 +62,7 @@ import kotlin.math.roundToInt
 fun TechnicalDetailsScreen(
     game: CatalogGame,
     evaluation: GameReadinessEvaluation,
+    platform: String = "Mobile",
     onClose: () -> Unit,
     wifiReading: CheckReadingResult? = null,
     modifier: Modifier = Modifier
@@ -149,7 +150,7 @@ fun TechnicalDetailsScreen(
                 }
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
                 Text(
-                    text = "${game.name} · Mobile · $dateFormatted",
+                    text = "${game.name} · $platform · $dateFormatted",
                     style = LagCheckTypography.Subtext,
                     color = LagCheckColors.TextMuted
                 )

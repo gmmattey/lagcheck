@@ -5,12 +5,18 @@ on:
     paths:
       - "apps/worker/**"
       - "shared/scripts/**"
+      - "shared/catalog/**"
+      - "apps/ios/Sources/NolaggyInfrastructure/Resources/*.json"
+      - "apps/android/app/src/main/assets/*.json"
       - ".github/workflows/analytics-ci.yml"
   push:
     branches: [main]
     paths:
       - "apps/worker/**"
       - "shared/scripts/**"
+      - "shared/catalog/**"
+      - "apps/ios/Sources/NolaggyInfrastructure/Resources/*.json"
+      - "apps/android/app/src/main/assets/*.json"
       - ".github/workflows/analytics-ci.yml"
   workflow_dispatch:
 

@@ -280,12 +280,21 @@ extension QuickCheckFeatureView {
     }
 
     var availableGames: [CatalogMeasurementJourney.Game] {
-        guard let remoteCatalog else { return [] }
+        guard let remoteCatalog else { return expandedCatalogGames }
         let market = CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog)
         var seen = Set<String>()
-        return Platform.allCases
+        let curated = Platform.allCases
             .flatMap { CatalogMeasurementJourney.availableGames(in: remoteCatalog, market: market, platform: $0) }
             .filter { seen.insert($0.id).inserted }
+        let curatedNames = Set(curated.map { normalizedCatalogName($0.name) })
+        return curated + expandedCatalogGames.filter {
+            seen.insert($0.id).inserted && !curatedNames.contains(normalizedCatalogName($0.name))
+        }
+    }
+
+    private func normalizedCatalogName(_ name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
     }
 
     var popularGamesList: [CatalogMeasurementJourney.Game] {
@@ -533,8 +542,6 @@ extension QuickCheckFeatureView {
             isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
-            igdbResults: igdbSearchResults,
-            igdbSearchInFlight: igdbSearchInFlight,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
             },
@@ -551,7 +558,6 @@ extension QuickCheckFeatureView {
             onSelectGenericGaming: {
                 startGeneralGamingCheckFromGames()
             },
-            onIgdbSearch: searchIgdb,
             select: { game in
                 requestCatalogCheckConfirmation(for: game)
             },

@@ -76,6 +76,22 @@ class PreferencesRepository internal constructor(private val prefs: SharedPrefer
         prefs.edit().putString("pref_game_id", gameId).apply()
     }
 
+    /** Migra a identidade antiga `igdb-<slug>` sem descartar Acesso Rápido. */
+    fun migrateGameIds(aliases: Map<String, String>) {
+        if (aliases.isEmpty()) return
+        val selected = aliases[_selectedGameId.value] ?: _selectedGameId.value
+        val migratedFavoriteIds = _favorites.value.ids.map { aliases[it] ?: it }.distinct().take(FavoriteGames.MAX)
+        val migratedFavorites = FavoriteGames.parse(migratedFavoriteIds.joinToString(","))
+        if (selected != _selectedGameId.value) {
+            _selectedGameId.value = selected
+            prefs.edit().putString("pref_game_id", selected).apply()
+        }
+        if (migratedFavorites.serialize() != _favorites.value.serialize()) {
+            _favorites.value = migratedFavorites
+            prefs.edit().putString("pref_favorites", migratedFavorites.serialize()).apply()
+        }
+    }
+
     fun setSelectedPlatform(platform: String) {
         _selectedPlatform.value = platform
         prefs.edit().putString("pref_platform", platform).apply()

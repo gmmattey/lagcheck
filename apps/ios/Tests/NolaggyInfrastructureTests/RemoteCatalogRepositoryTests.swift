@@ -155,6 +155,30 @@ final class RemoteCatalogRepositoryTests: XCTestCase {
         XCTAssertFalse(fallback.games.isEmpty, "catálogo embutido no build deve continuar utilizável")
     }
 
+    func testRemoteCatalogNeverReplacesBundledGameCoverageWithASubset() async throws {
+        let baseData = try XCTUnwrap(DebugCatalogBase.envelopeData())
+        let bundled = BundledCatalogRepository(envelopeData: baseData)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let suiteName = "RemoteSyncedCatalogCoverageTests.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let subset = try makeEnvelopeDroppingFirstGame(from: baseData)
+        let repo = RemoteSyncedCatalogRepository(
+            bundled: bundled,
+            cacheURL: dir.appendingPathComponent("catalog-v3.json"),
+            transport: MockCatalogHTTPTransport(responses: [(200, subset, nil)]),
+            defaultsSuiteName: suiteName,
+            refreshInterval: 0
+        )
+
+        let rejected = await repo.syncIfNeeded(force: true)
+        XCTAssertNil(rejected)
+        let loaded = try await repo.loadLocal()
+        XCTAssertEqual(Set(loaded.games.map(\.id)), Set((try bundled.load()).games.map(\.id)))
+    }
+
     private func makeEnvelope(from baseData: Data, version: String, regionCount: Int?) throws -> Data {
         let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: baseData) as? [String: Any])
         var payload: [String: Any]
@@ -167,6 +191,15 @@ final class RemoteCatalogRepositoryTests: XCTestCase {
         if let regionCount, let regions = payload["regions"] as? [Any] {
             payload["regions"] = Array(regions.prefix(regionCount))
         }
+        return try JSONSerialization.data(withJSONObject: payload)
+    }
+
+    private func makeEnvelopeDroppingFirstGame(from baseData: Data) throws -> Data {
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: baseData) as? [String: Any])
+        var games = try XCTUnwrap(payload["games"] as? [[String: Any]])
+        games.removeFirst()
+        payload["games"] = games
+        payload["catalogVersion"] = "v1-missing-bundled-game"
         return try JSONSerialization.data(withJSONObject: payload)
     }
 }

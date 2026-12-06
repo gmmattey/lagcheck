@@ -1009,8 +1009,6 @@ struct HomeCatalogView: View {
     let isActive: Bool
     @Binding var query: String
     let allGames: [CatalogMeasurementJourney.Game]
-    let igdbResults: [IgdbCatalogEntry]
-    let igdbSearchInFlight: Bool
     let recentItems: [HomeRecentTestsSection.RecentItem]
     let historyEntries: [MeasurementHistoryEntry]
     let availablePlatforms: (CatalogMeasurementJourney.Game) -> [Platform]
@@ -1018,7 +1016,6 @@ struct HomeCatalogView: View {
     let clearSearchAccessibilityLabel: String
     let onReturnToHome: (() -> Void)?
     let onSelectGenericGaming: (() -> Void)?
-    let onIgdbSearch: (String) -> Void
     let select: (CatalogMeasurementJourney.Game) -> Void
     let onGameSearchStarted: (Int) -> Void
     let onFavoriteChanged: (CatalogMeasurementJourney.Game, Bool) -> Void
@@ -1164,26 +1161,6 @@ struct HomeCatalogView: View {
         }
     }
 
-    /// Decisão 159: capa oficial em cascata IGDB → Steam → Apple, sem
-    /// verificação de hash (exclusiva da descoberta ao vivo, Decisão 160).
-    private var igdbSearchResults: [CatalogMeasurementJourney.Game] {
-        igdbResults.compactMap { entry in
-            let classification = entry.profileClassification
-            let profileID = classification.primaryProfile.flatMap(QualityProfileID.init(rawValue:))
-                ?? classification.candidateProfiles.compactMap(QualityProfileID.init(rawValue:)).first
-            guard classification.eligible, let profileID else { return nil }
-            return CatalogMeasurementJourney.Game(
-                id: "igdb-\(entry.igdbId)",
-                name: entry.name,
-                context: GameContext(gameID: "igdb-\(entry.igdbId)", market: "BR", platform: .iphone),
-                profileID: profileID,
-                igdbArtworkCandidates: entry.artworkCandidates.map {
-                    RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
-                }
-            )
-        }
-    }
-
     var body: some View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("games.title"),
@@ -1236,6 +1213,12 @@ struct HomeCatalogView: View {
                             gameRail(title: LocalizedStringKey("games.recent"), games: unpinnedRecents.map(\.game), identifier: "catalog-recent")
                         }
                         gameGrid(title: catalogHeading, games: allGamesAlphabetically, identifier: "catalog-all")
+                        Link("IGDB", destination: URL(string: "https://www.igdb.com")!)
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, NLSpacing.md)
+                            .accessibilityLabel("IGDB")
                         // Jogos é a última informação secundária: somente depois
                         // dos três caminhos de escolha, nunca em busca ou vazio.
                         if !allGamesAlphabetically.isEmpty {
@@ -1255,13 +1238,6 @@ struct HomeCatalogView: View {
         .onChange(of: isSearching) { _, isSearching in
             if isSearching {
                 onGameSearchStarted(trimmedQuery.count)
-            }
-        }
-        .task(id: "\(trimmedQuery)|\(hasContentFilters)") {
-            if isSearching, !hasContentFilters, searchResults.isEmpty {
-                onIgdbSearch(trimmedQuery)
-            } else {
-                onIgdbSearch("")
             }
         }
         .onChange(of: isActive) { _, isActive in
@@ -1415,14 +1391,6 @@ struct HomeCatalogView: View {
             } else {
                 searchRows(searchResults)
             }
-        } else if igdbSearchInFlight {
-            Text(LocalizedStringKey("games.igdb_searching"))
-                .font(NLTypography.body)
-                .foregroundStyle(NLColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.vertical, NLSpacing.lg)
-        } else if !igdbSearchResults.isEmpty, !hasContentFilters {
-            searchRows(igdbSearchResults)
         } else {
             if hasContentFilters {
                 filterEmptyState
@@ -1596,10 +1564,19 @@ struct HomeCatalogView: View {
                     GamePosterArtworkView(game: game, aspectRatio: 0.75)
                         .frame(width: 48, height: 64)
                         .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
-                    Text(game.name)
-                        .font(NLTypography.bodyEmphasis)
-                        .foregroundStyle(NLColor.textPrimary)
-                        .multilineTextAlignment(.leading)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(game.name)
+                            .font(NLTypography.bodyEmphasis)
+                            .foregroundStyle(NLColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                        let platforms = availablePlatforms(game).map(\.displayName).joined(separator: " · ")
+                        if !platforms.isEmpty {
+                            Text(platforms)
+                                .font(NLTypography.captionStrong)
+                                .foregroundStyle(NLColor.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 60)

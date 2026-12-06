@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -119,6 +120,7 @@ sealed class Screen {
     data class Verdict(
         val game: CatalogGame,
         val evaluation: GameReadinessEvaluation,
+        val platform: String = "Mobile",
         /** Região medida, para o mapa estático da rota. Nulo quando não há região conhecida. */
         val routeRegionId: String? = null,
         val validResponseCount: Int? = null,
@@ -144,6 +146,7 @@ sealed class Screen {
     data class TechnicalDetails(
         val game: CatalogGame,
         val evaluation: GameReadinessEvaluation,
+        val platform: String = "Mobile",
         val fromHistory: Boolean = false,
         /** Preserva a região do Veredito de origem para o mapa voltar igual. */
         val routeRegionId: String? = null,
@@ -233,96 +236,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var catalog: Deferred<CatalogPayload?> = viewModelScope.async(Dispatchers.IO) { loadCatalog() }
     private val catalogSyncMutex = Mutex()
     private val _catalogPayload = MutableStateFlow<CatalogPayload?>(null)
-    val games: StateFlow<List<CatalogGame>> = _catalogPayload.map { payload ->
-        payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
+    private val expandedCatalogRepository = com.lagcheck.android.data.ExpandedIgdbCatalogRepository(getApplication())
+    private val _expandedCatalog = MutableStateFlow<com.lagcheck.android.data.ExpandedIgdbCatalog?>(null)
+
+    /** Uma só biblioteca. A base curada sempre ganha de uma entrada complementar. */
+    val games: StateFlow<List<CatalogGame>> = combine(_catalogPayload, _expandedCatalog) { payload, expanded ->
+        availableGames(payload, expanded)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // Decisão 160 (corrigida em 29/11/2026): busca que não achou nada no catálogo local
-    // consulta o IGDB ao vivo. Jogo elegível (`AutomaticProfileClassifier v1`) é medível
-    // na hora — sem curadoria humana, sem fila. A classificação fica guardada por id até
-    // a próxima busca, pra `startCheck` achar na hora de montar a rota de medição.
-    private val igdbCatalogClient = com.lagcheck.android.data.IgdbCatalogClient()
-    private val igdbClassifications = java.util.concurrent.ConcurrentHashMap<String, com.lagcheck.domain.model.AutomaticProfileClassification>()
-    private val _igdbSearchResults = MutableStateFlow<List<CatalogGame>>(emptyList())
-    val igdbSearchResults: StateFlow<List<CatalogGame>> = _igdbSearchResults.asStateFlow()
-    private val _igdbSearchInFlight = MutableStateFlow(false)
-    val igdbSearchInFlight: StateFlow<Boolean> = _igdbSearchInFlight.asStateFlow()
-    private var igdbSearchJob: Job? = null
-    /**
-     * Guarda de corrida (achado do Camillo/Renan, 2a rodada): `IgdbCatalogClient.search` é
-     * uma chamada bloqueante (`HttpURLConnection`), que não é interrompida só por cancelar a
-     * coroutine. A 1a correção checava a geração antes de aplicar o resultado, mas a checagem
-     * e a aplicação (cache + lista + flag) eram passos separados — uma busca nova podia
-     * invalidar a geração exatamente entre a checagem e a gravação da busca antiga, que
-     * gravaria mesmo assim. Agora a checagem e a aplicação inteira (cache, lista, flag) são
-     * uma única seção crítica em `igdbSearchLock`, e o incremento de geração em `searchIgdb`/
-     * `clearIgdbSearch` usa o mesmo lock — não existe mais janela entre os dois.
-     */
-    private val igdbSearchGeneration = java.util.concurrent.atomic.AtomicInteger(0)
-    private val igdbSearchLock = Any()
-
-    /**
-     * Chamado quando a busca local não achou nada. Falha de rede ou nenhum resultado
-     * elegível nunca aparece como erro — só fica sem resultado, como hoje.
-     */
-    fun searchIgdb(query: String) {
-        igdbSearchJob?.cancel()
-        val trimmed = query.trim()
-        // Achado do Renan (4a rodada): o caminho de texto vazio também grava estado
-        // (resultados, carregando) — precisa da MESMA seção crítica que o incremento de
-        // geração, senão uma busca vazia que resume depois de uma busca nova (ou outra busca
-        // vazia) pode desligar o carregando ou limpar a lista da geração atual.
-        val generation = synchronized(igdbSearchLock) {
-            val gen = igdbSearchGeneration.incrementAndGet()
-            if (trimmed.isEmpty()) {
-                _igdbSearchResults.value = emptyList()
-                _igdbSearchInFlight.value = false
-            }
-            gen
-        }
-        if (trimmed.isEmpty()) return
-        igdbSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            // Achado do Renan (3a rodada): o próprio "ligar o carregando" precisa pertencer
-            // à geração — senão uma busca já invalidada pode religar o carregando DEPOIS de
-            // um clearIgdbSearch() já ter desligado, deixando a tela presa em "procurando".
-            val shouldProceed = synchronized(igdbSearchLock) {
-                if (igdbSearchGeneration.get() != generation) false
-                else { _igdbSearchInFlight.value = true; true }
-            }
-            if (!shouldProceed) return@launch
-            val entries = igdbCatalogClient.search(trimmed).filter { it.classification.eligible }
-            synchronized(igdbSearchLock) {
-                // Resultado de uma busca já substituída por outra mais nova (ou por um
-                // clearIgdbSearch) nunca é aplicado — checagem e gravação são atômicas.
-                if (igdbSearchGeneration.get() != generation) return@launch
-                entries.forEach { igdbClassifications[igdbGameId(it)] = it.classification }
-                _igdbSearchResults.value = entries.map(::toCatalogGame)
-                _igdbSearchInFlight.value = false
-            }
-        }
+    private fun availableGames(
+        payload: CatalogPayload?,
+        expanded: com.lagcheck.android.data.ExpandedIgdbCatalog?
+    ): List<CatalogGame> {
+        val base = payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
+        val existingNames = base.mapTo(mutableSetOf()) { catalogNameKey(it.name) }
+        val existingIds = base.mapTo(mutableSetOf()) { it.id }
+        val supplemental = expanded?.entries.orEmpty().map(::toCatalogGame)
+            .filter { it.id !in existingIds }
+            .filter { catalogNameKey(it.name) !in existingNames }
+        return (base + supplemental).distinctBy { it.id }
     }
 
-    fun clearIgdbSearch() {
-        igdbSearchJob?.cancel()
-        synchronized(igdbSearchLock) {
-            igdbSearchGeneration.incrementAndGet()
-            _igdbSearchResults.value = emptyList()
-            _igdbSearchInFlight.value = false
-            // Classificação de uma busca encerrada não serve mais pra decidir rota de
-            // medição; o jogo precisa ser achado de novo pra entrar no fluxo automático outra vez.
-            igdbClassifications.clear()
-        }
-    }
+    /** ID numérico é a identidade estável entre Android, iOS, histórico e Acesso Rápido. */
+    private fun igdbGameId(entry: com.lagcheck.android.data.IgdbCatalogEntry): String = "igdb-${entry.igdbId}"
 
-    /**
-     * Sempre prefixado com "igdb-" (achado do Camillo/Renan): um jogo achado via busca
-     * nunca pode ter o mesmo id de um jogo curado do catálogo (`OfficialGameCatalog`,
-     * ex.: "fortnite", "valorant", "cs2"). Sem esse prefixo, buscar por um desses nomes
-     * faria `startCheck` tratar o jogo curado como automático e perder a rota própria
-     * (Steam A2S) dele.
-     */
-    private fun igdbGameId(entry: com.lagcheck.android.data.IgdbCatalogEntry): String =
-        "igdb-" + (entry.slug ?: entry.igdbId.toString())
+    private fun catalogNameKey(name: String): String =
+        name.lowercase().filter(Char::isLetterOrDigit)
 
     private fun igdbPlatformLabels(raw: List<String>): List<String> {
         val labels = mutableSetOf<String>()
@@ -339,15 +278,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return labels.toList().ifEmpty { listOf("Mobile") }
     }
 
-    private fun toCatalogGame(entry: com.lagcheck.android.data.IgdbCatalogEntry): CatalogGame = CatalogGame(
-        id = igdbGameId(entry),
-        name = entry.name,
-        category = entry.category,
-        platforms = igdbPlatformLabels(entry.platforms),
-        drawableResName = "",
-        artworkUrl = entry.artworkCandidates.firstOrNull()?.url,
-        artworkRevision = entry.igdbId.toString()
-    )
+    private fun toCatalogGame(entry: com.lagcheck.android.data.IgdbCatalogEntry): CatalogGame {
+        val id = igdbGameId(entry)
+        return CatalogGame(
+            id = id,
+            name = entry.name,
+            category = entry.category,
+            platforms = igdbPlatformLabels(entry.platforms),
+            drawableResName = "",
+            artworkUrl = entry.artworkCandidates.firstOrNull()?.url,
+            artworkRevision = entry.igdbId.toString()
+        )
+    }
 
     private val historyRepository = HistoryRepository(application)
     private val preferencesRepository = PreferencesRepository(application)
@@ -425,9 +367,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _declaredExternalLink = MutableStateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?>(null)
     val declaredExternalLink: StateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?> = _declaredExternalLink.asStateFlow()
 
-    val historyItems: StateFlow<List<CheckHistoryItem>> = historyRepository.history
+    val historyItems: StateFlow<List<CheckHistoryItem>> = combine(historyRepository.history, _expandedCatalog) { history, catalog ->
+        // A leitura resolve os IDs antigos sem regravar medições persistidas.
+        history.map { item -> catalog?.legacyIds?.get(item.gameId)?.let { item.copy(gameId = it) } ?: item }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value)
 
-    val latestCheck: StateFlow<CheckHistoryItem?> = historyRepository.history.map {
+    val latestCheck: StateFlow<CheckHistoryItem?> = historyItems.map {
         it.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value.firstOrNull())
 
@@ -556,7 +501,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateCoordinator.checkForUpdates(manual = false)
         // Valida o cache/bundle local fora da thread principal e sincroniza o catálogo remoto em seguida.
         viewModelScope.launch(Dispatchers.IO) {
-            synchronizeCatalogIfNeeded(publishLocalCatalog = true)
+            publishLocalCatalogs()
+            synchronizeCatalogIfNeeded()
+            synchronizeExpandedCatalog()
         }
     }
 
@@ -564,20 +511,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resyncCatalogIfNeeded() {
         viewModelScope.launch(Dispatchers.IO) {
             synchronizeCatalogIfNeeded()
+            synchronizeExpandedCatalog()
         }
     }
 
-    private suspend fun synchronizeCatalogIfNeeded(publishLocalCatalog: Boolean = false) {
+    private suspend fun synchronizeCatalogIfNeeded() {
         catalogSyncMutex.withLock {
             val current = currentCatalog()
-            if (publishLocalCatalog) {
-                publishCatalog(current)
-                val savedRegion = preferencesRepository.manualRegionId.value
-                if (savedRegion != null && savedRegion != "automatic" &&
-                    _catalogPayload.value?.regions?.none { it.id == savedRegion } == true) {
-                    preferencesRepository.setManualRegionId(null)
-                }
-            }
             val synced = remoteCatalogSyncDeferred.await().syncIfNeeded()
             if (synced != null && synced.catalogVersion != current?.catalogVersion) {
                 catalog = kotlinx.coroutines.CompletableDeferred(synced)
@@ -586,9 +526,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun publishLocalCatalogs() {
+        val expanded = expandedCatalogRepository.loadLocal()
+        if (expanded != null) publishExpandedCatalog(expanded, republishBase = false)
+        val current = currentCatalog()
+        publishCatalog(current)
+        val savedRegion = preferencesRepository.manualRegionId.value
+        if (savedRegion != null && savedRegion != "automatic" && current?.regions?.none { it.id == savedRegion } == true) {
+            preferencesRepository.setManualRegionId(null)
+        }
+    }
+
     private fun publishCatalog(payload: CatalogPayload?) {
         _catalogPayload.value = payload
-        val available = payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: return
+        val available = availableGames(payload, _expandedCatalog.value)
+        if (available.isEmpty()) return
         preMatchReminder.clearIfGameUnavailable(available.mapTo(mutableSetOf()) { it.id })
         _reminderEnabled.value = preMatchReminder.enabled
         pendingReminderGameID?.let { pending ->
@@ -600,8 +552,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: available.firstOrNull() ?: return
         _selectedGame.value = selected
         // Sem escolha de dispositivo (Decisão 80): Mobile quando o jogo tem contexto Mobile, senão o primeiro.
-        val routePlatform = selected.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) } ?: selected.platforms.first()
+        val routePlatform = preferredPlatformFor(selected)
         if (_selectedPlatform.value != routePlatform) _selectedPlatform.value = routePlatform
+    }
+
+    /** Falha da descoberta nunca interfere no catálogo assinado, no Check ou no histórico. */
+    private fun synchronizeExpandedCatalog() {
+        val synced = expandedCatalogRepository.syncIfNeeded(_expandedCatalog.value)
+        if (synced != null) publishExpandedCatalog(synced)
+    }
+
+    private fun publishExpandedCatalog(catalog: com.lagcheck.android.data.ExpandedIgdbCatalog, republishBase: Boolean = true) {
+        if (catalog.revision <= (_expandedCatalog.value?.revision ?: 0)) return
+        preferencesRepository.migrateGameIds(catalog.legacyIds)
+        _expandedCatalog.value = catalog
+        // Reavalia a seleção e os lembretes sem substituir a base ou apagar histórico.
+        if (republishBase) publishCatalog(_catalogPayload.value)
     }
 
     /** Catálogo vigente. Se o catálogo local não validar, não mede nem inventa destino. */
@@ -673,10 +639,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshPlatformHealth()
     }
 
-    private fun preferredPlatformFor(game: CatalogGame): String =
-        game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
+    private fun preferredPlatformFor(game: CatalogGame): String {
+        val verified = _expandedCatalog.value?.byId?.get(game.id)?.platforms
+        if (verified != null) {
+            fun has(vararg terms: String) = verified.any { platform ->
+                val lower = platform.lowercase()
+                terms.any(lower::contains)
+            }
+            return when {
+                has("android") -> "Mobile"
+                has("windows", "pc", "mac", "linux") -> "PC"
+                has("playstation") -> "PlayStation"
+                has("xbox") -> "Xbox"
+                has("nintendo", "switch") -> "Nintendo"
+                has("ios", "iphone") -> "Mobile"
+                else -> game.platforms.firstOrNull() ?: "Mobile"
+            }
+        }
+        return game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
             ?: game.platforms.firstOrNull()
             ?: "Mobile"
+    }
 
     /**
      * Escolhe o jogo atual sem perguntar dispositivo (Decisão 80): o aparelho é o celular.
@@ -919,7 +902,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Decisão 160: jogo achado via busca IGDB (nunca no catálogo curado) usa a
             // classificação automática e a referência regional genérica — nunca a rota
             // própria por Steam A2S, que é exclusiva dos jogos curados do catálogo v3.
-            val igdbClassification = igdbClassifications[targetGame.id]
+            val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
             val isGameOwnedRoute: Boolean
             val regionalSnapshot = if (igdbClassification != null) {
                 isGameOwnedRoute = false
@@ -1190,6 +1173,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _currentScreen.value = Screen.Verdict(
                         game = targetGame,
                         evaluation = evaluation,
+                        platform = platform,
                         routeRegionId = selectedContext.regionId,
                         validResponseCount = result.restSamples.count { it.isValidResponse },
                         totalResponseCount = result.restSamples.size.takeIf { it > 0 },
@@ -1283,7 +1267,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             setupFailure = RegionalFailureReason.CATALOG_UNAVAILABLE
                             return@prepare null
                         }
-                        val igdbClassification = igdbClassifications[targetGame.id]
+                        val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
                         val isGameOwnedRoute: Boolean
                         val regionalSnapshot = if (igdbClassification != null) {
                             isGameOwnedRoute = false

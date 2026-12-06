@@ -75,10 +75,12 @@ struct QuickCheckFeatureView: View {
     @ObservedObject var favoritesStore = FavoriteGamesStore.shared
     @State private var hasTrackedAppOpen = false
     @State private var artworkLoaderReady = false
-    @State var igdbSearchResults: [IgdbCatalogEntry] = []
-    @State var igdbSearchInFlight = false
-    @State var igdbSearchTask: Task<Void, Never>?
-    @State var igdbClassifications: [String: IgdbProfileClassification] = [:]
+    /// A descoberta expandida é local. Não esperar uma busca remota mantém a
+    /// biblioteca utilizável offline e evita tráfego enquanto a pessoa digita.
+    @State private var expandedReady = false
+    @State var expandedCatalogEntries: [IgdbCatalogEntry] = []
+    @State var expandedCatalogGames: [CatalogMeasurementJourney.Game] = []
+    @State private var expandedCatalogClassifications: [String: IgdbProfileClassification] = [:]
 
     let historyRepository: any MeasurementHistoryRepository
     let regionalPreferenceRepository: any RegionalPreferenceRepository
@@ -87,6 +89,7 @@ struct QuickCheckFeatureView: View {
     let usesUIFixture: Bool
     let appConfiguration: NolaggyAppConfiguration
     let analyticsTracker: any AnalyticsTracker
+    private let expandedCatalogRepository: IgdbExpandedCatalogRepository
 
     /// Jogo efetivamente relevante agora: a escolha explícita do usuário, ou,
     /// só na ausência de qualquer histórico (primeiro uso), o primeiro jogo do
@@ -119,6 +122,7 @@ struct QuickCheckFeatureView: View {
         self.usesCatalogFallback = usesCatalogFallback
         self.appConfiguration = appConfiguration
         self.analyticsTracker = analyticsTracker
+        expandedCatalogRepository = IgdbExpandedCatalogRepository()
         let measuringFixture = UITestFixtures.isEnabled("-ui-fixture-measuring")
         let inconclusiveFixture = UITestFixtures.isEnabled("-ui-fixture-inconclusive-history")
         let validResultFixture = UITestFixtures.isEnabled(UITestFixtures.launchArgument)
@@ -184,9 +188,17 @@ struct QuickCheckFeatureView: View {
                 mainJourney
                     .task {
                         IOSAdConsent.shared.updateForLaunchOrForeground()
+                        // A atualização é complementar. URL de entrada, onboarding e
+                        // medição nunca aguardam a rede do catálogo.
+                        let local = await expandedCatalogRepository.loadLocal()
+                        await applyExpandedCatalog(local.results)
+                        expandedReady = true
                         if let url = deferredURL {
                             deferredURL = nil
                             handleIncomingURL(url)
+                        }
+                        if !usesUIFixture, let updated = await expandedCatalogRepository.syncIfNewer(than: local) {
+                            await applyExpandedCatalog(updated.results)
                         }
                     }
             }
@@ -209,8 +221,47 @@ struct QuickCheckFeatureView: View {
         }
     }
 
+    @MainActor
+    private func applyExpandedCatalog(_ entries: [IgdbCatalogEntry]) async {
+        let market = remoteCatalog.map { CatalogMeasurementJourney.resolvedMarket(in: $0) } ?? "BR"
+        let projection = await Task.detached {
+            Self.projectExpandedCatalog(entries: entries, market: market)
+        }.value
+        expandedCatalogEntries = entries
+        expandedCatalogGames = projection.games
+        expandedCatalogClassifications = projection.classifications
+    }
+
+    nonisolated private static func projectExpandedCatalog(
+        entries: [IgdbCatalogEntry],
+        market: String
+    ) -> (games: [CatalogMeasurementJourney.Game], classifications: [String: IgdbProfileClassification]) {
+        var games: [CatalogMeasurementJourney.Game] = []
+        var classifications: [String: IgdbProfileClassification] = [:]
+        for entry in entries {
+            let classification = entry.profileClassification
+            let id = "igdb-\(entry.igdbId)"
+            classifications[id] = classification
+            let profileID = classification.primaryProfile.flatMap(QualityProfileID.init(rawValue:))
+                ?? classification.candidateProfiles.compactMap(QualityProfileID.init(rawValue:)).first
+            guard classification.eligible,
+                  let profileID,
+                  let platform = IgdbExpandedCatalogRepository.preferredPlatform(for: entry) else { continue }
+            games.append(CatalogMeasurementJourney.Game(
+                id: id,
+                name: entry.name,
+                context: GameContext(gameID: id, market: market, platform: platform),
+                profileID: profileID,
+                igdbArtworkCandidates: entry.artworkCandidates.map {
+                    RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
+                }
+            ))
+        }
+        return (games, classifications)
+    }
+
     private func receiveURL(_ url: URL) {
-        if !sawWelcome && !GamingWelcome.bypassForFixture {
+        if !expandedReady || (!sawWelcome && !GamingWelcome.bypassForFixture) {
             if DeepLinkParser.parse(url: url) != nil { deferredURL = url }
         } else {
             handleIncomingURL(url)
@@ -499,7 +550,7 @@ struct QuickCheckFeatureView: View {
         .onAppear { consumePendingPreMatchReminder() }
         .onChange(of: availableGames.map(\.id), initial: false) { _, ids in
             let reminder = PreMatchReminderStore.shared.value
-            if reminder.enabled, let gameID = reminder.gameID, !ids.contains(gameID) { PreMatchReminderStore.shared.disable() }
+            if expandedReady, reminder.enabled, let gameID = reminder.gameID, !ids.contains(gameID) { PreMatchReminderStore.shared.disable() }
             consumePendingPreMatchReminder()
         }
 
@@ -755,6 +806,11 @@ struct QuickCheckFeatureView: View {
         if game.id == GameContext.genericGamingID {
             return order
         }
+        if game.id.hasPrefix("igdb-"), let entry = igdbEntry(for: game.id) {
+            return order.filter { platform in
+                entry.platforms.contains { IgdbExpandedCatalogRepository.platform(for: $0) == platform }
+            }
+        }
         guard let remoteCatalog,
               let catalogGame = remoteCatalog.games.first(where: { $0.id == game.id }) else {
             return []
@@ -782,6 +838,16 @@ struct QuickCheckFeatureView: View {
 
     /// Inicia a medição de 1 toque diretamente para o jogo alvo sem abrir modal intermediário (Decisão 56).
     func startCheckDirectly(for game: CatalogMeasurementJourney.Game, platform: Platform? = nil, declaredExternalLink: ExternalEquipmentLink? = nil, mode: CheckMode? = nil) {
+        if game.id.hasPrefix("igdb-") {
+            guard let entry = igdbEntry(for: game.id) else { return }
+            startCheckDirectlyIgdb(
+                for: entry,
+                classification: igdbClassification(for: entry),
+                platform: platform,
+                mode: mode ?? preferredMode
+            )
+            return
+        }
         analyticsTracker.track(.gameSelected(gameID: game.id))
         if let resolved = resolveGameContext(game, platform: platform, declaredExternalLink: declaredExternalLink) {
             openDeepCheck(resolvedContext: resolved, mode: mode)
@@ -793,14 +859,22 @@ struct QuickCheckFeatureView: View {
     /// A descoberta IGDB só libera o Check após o classificador automático
     /// declarar o jogo elegível. A medição continua usando exclusivamente as
     /// referências regionais homologadas no catálogo local.
-    func startCheckDirectlyIgdb(for entry: IgdbCatalogEntry, classification: IgdbProfileClassification, mode: CheckMode) {
+    func startCheckDirectlyIgdb(
+        for entry: IgdbCatalogEntry,
+        classification: IgdbProfileClassification,
+        platform requestedPlatform: Platform? = nil,
+        mode: CheckMode
+    ) {
+        let entryPlatforms = Set(entry.platforms.compactMap(IgdbExpandedCatalogRepository.platform(for:)))
         guard classification.eligible,
+              let platform = requestedPlatform.flatMap({ entryPlatforms.contains($0) ? $0 : nil })
+                    ?? IgdbExpandedCatalogRepository.preferredPlatform(for: entry),
               let remoteCatalog else { return }
 
         let context = GameContext(
             gameID: "igdb-\(entry.igdbId)",
             market: CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog),
-            platform: .iphone
+            platform: platform
         )
         guard let snapshot = CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
             for: context,
@@ -820,42 +894,14 @@ struct QuickCheckFeatureView: View {
         })
     }
 
-    func searchIgdb(_ query: String) {
-        igdbSearchTask?.cancel()
-
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty else {
-            igdbSearchResults = []
-            igdbClassifications = [:]
-            igdbSearchInFlight = false
-            igdbSearchTask = nil
-            return
-        }
-
-        igdbSearchResults = []
-        igdbClassifications = [:]
-        igdbSearchInFlight = true
-        igdbSearchTask = Task {
-            let entries = await IgdbCatalogClient().search(query: trimmedQuery)
-            guard !Task.isCancelled else { return }
-
-            let eligibleEntries = entries.filter { $0.profileClassification.eligible }
-            guard !Task.isCancelled else { return }
-
-            igdbSearchResults = eligibleEntries
-            igdbClassifications = Dictionary(
-                uniqueKeysWithValues: eligibleEntries.map { entry in
-                    ("igdb-\(entry.igdbId)", entry.profileClassification)
-                }
-            )
-            igdbSearchInFlight = false
-        }
-    }
-
     /// Ação de um toque da vitrine completa (Decisão 107). Usa somente o
     /// contexto publicado pelo catálogo, priorizando iPhone quando houver e
     /// nunca trocando silenciosamente para o Check Geral.
     func startCatalogCheckDirectly(for game: CatalogMeasurementJourney.Game, mode: CheckMode? = nil) {
+        if game.id.hasPrefix("igdb-") {
+            startCheckDirectly(for: game, mode: mode)
+            return
+        }
         analyticsTracker.track(.gameSelected(gameID: game.id))
         guard let resolved = resolveGameContext(game) else { return }
         openDeepCheck(resolvedContext: resolved, mode: mode)
@@ -871,14 +917,17 @@ struct QuickCheckFeatureView: View {
         guard let (game, mode) = confirmedCheck else { return }
         confirmedCheck = nil
         guard scenePhase == .active, deepCheckDestination == nil else { return }
-        if game.id.hasPrefix("igdb-"),
-           let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == game.id }),
-           let classification = igdbClassifications[game.id] {
-            startCheckDirectlyIgdb(for: entry, classification: classification, mode: mode)
-            return
-        }
         selectedGameID = game.id
         startCatalogCheckDirectly(for: game, mode: mode)
+    }
+
+    func igdbEntry(for gameID: String) -> IgdbCatalogEntry? {
+        expandedCatalogEntries.first(where: { "igdb-\($0.igdbId)" == gameID })
+    }
+
+    func igdbClassification(for entry: IgdbCatalogEntry) -> IgdbProfileClassification {
+        let id = "igdb-\(entry.igdbId)"
+        return expandedCatalogClassifications[id] ?? entry.profileClassification
     }
 
     /// Caminho exclusivo do Check Geral, cujo contexto é sempre o iPhone.

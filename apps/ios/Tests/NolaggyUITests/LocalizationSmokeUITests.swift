@@ -201,6 +201,43 @@ final class LocalizationSmokeUITests: XCTestCase {
     }
 
     @MainActor
+    func testExpandedCatalogSearchAndConfirmation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-app_selected_language", "pt-BR", "-ui-fixture-confirmed-region",
+                               "-ui-fixture-games-tab", "-check_default_mode", "quick"]
+        app.launch()
+        let search = app.textFields["catalog-search-input"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("Portal 2")
+        let game = app.buttons["catalog-game-igdb-72"].firstMatch
+        XCTAssertTrue(game.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.buttons.matching(identifier: "catalog-game-igdb-72").count, 1)
+        XCTAssertTrue(app.staticTexts["PC"].exists)
+        let results = XCTAttachment(screenshot: app.screenshot())
+        results.name = "expanded-search"
+        results.lifetime = .keepAlways
+        add(results)
+        game.tap()
+        let confirm = app.buttons["catalog-confirm-test"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["deep-check-back"].exists)
+        app.buttons["catalog-confirm-cancel"].firstMatch.tap()
+        XCTAssertTrue(game.waitForExistence(timeout: 4))
+        game.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+        let measuring = app.buttons["quick-reading-screen"].waitForExistence(timeout: 6)
+        let measurement = XCTAttachment(screenshot: app.screenshot())
+        measurement.name = "expanded-measurement"
+        measurement.lifetime = .keepAlways
+        add(measurement)
+        XCTAssertTrue(measuring)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Portal 2 ·")).firstMatch.exists)
+        app.terminate()
+    }
+
+    @MainActor
     func testCatalogSelectionUsesTheSystemLanguageForEverySupportedLocale() {
         let expectations: [(language: String, locale: String, games: String, start: String, cancel: String)] = [
             ("pt-BR", "pt_BR", "Jogos", "TESTAR AGORA", "Cancelar"),

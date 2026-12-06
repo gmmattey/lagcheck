@@ -146,8 +146,6 @@ class MainActivity : ComponentActivity() {
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
             val catalogGames by viewModel.games.collectAsState()
-            val igdbSearchResults by viewModel.igdbSearchResults.collectAsState()
-            val igdbSearchInFlight by viewModel.igdbSearchInFlight.collectAsState()
             val selectedPlatform by viewModel.selectedPlatform.collectAsState()
             val selectedConnectionType by viewModel.selectedConnectionType.collectAsState()
             val historyItems by viewModel.historyItems.collectAsState()
@@ -451,9 +449,6 @@ class MainActivity : ComponentActivity() {
                             },
                             defaultCheckMode = defaultCheckMode,
                             showNativeAd = showNativeAd,
-                            igdbResults = igdbSearchResults,
-                            igdbSearchInFlight = igdbSearchInFlight,
-                            onIgdbSearch = { query -> viewModel.searchIgdb(query) },
                             onGameSearchStarted = viewModel::onGameSearchStarted
                         )
                     }
@@ -512,6 +507,7 @@ class MainActivity : ComponentActivity() {
                         VerdictScreen(
                             game = screen.game,
                             evaluation = screen.evaluation,
+                            platform = screen.platform,
                             routeRegionId = screen.routeRegionId,
                             validResponseCount = screen.validResponseCount,
                             totalResponseCount = screen.totalResponseCount,
@@ -524,6 +520,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.TechnicalDetails(
                                         screen.game,
                                         screen.evaluation,
+                                        platform = screen.platform,
                                         fromHistory = false,
                                         routeRegionId = screen.routeRegionId,
                                         wifiReading = screen.wifiReading
@@ -582,6 +579,7 @@ class MainActivity : ComponentActivity() {
                         TechnicalDetailsScreen(
                             game = screen.game,
                             evaluation = screen.evaluation,
+                            platform = screen.platform,
                             wifiReading = screen.wifiReading,
                             onClose = {
                                 if (screen.fromHistory) {
@@ -591,6 +589,7 @@ class MainActivity : ComponentActivity() {
                                         Screen.Verdict(
                                             screen.game,
                                             screen.evaluation,
+                                            platform = screen.platform,
                                             routeRegionId = screen.routeRegionId,
                                             wifiReading = screen.wifiReading,
                                             isWiFiConnection = screen.evaluation.connectionType.contains("Wi-Fi", ignoreCase = true)

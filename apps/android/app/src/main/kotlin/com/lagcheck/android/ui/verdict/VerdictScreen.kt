@@ -109,6 +109,7 @@ import kotlinx.coroutines.withContext
 fun VerdictScreen(
     game: CatalogGame,
     evaluation: GameReadinessEvaluation,
+    platform: String = "Mobile",
     /** Região medida (id do catálogo). Sem ela, o resultado não desenha mapa. */
     routeRegionId: String? = null,
     validResponseCount: Int? = null,
@@ -359,7 +360,7 @@ fun VerdictScreen(
             Spacer(modifier = Modifier.width(LagCheckSpacing.space2))
 
             Text(
-                text = listOf(game.name, "Mobile", regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
+                text = listOf(game.name, platform, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
                 style = LagCheckTypography.MonoData,
                 color = LagCheckColors.TextMuted,
                 maxLines = 1,

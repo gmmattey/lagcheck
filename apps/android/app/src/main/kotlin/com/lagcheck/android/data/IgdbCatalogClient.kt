@@ -11,7 +11,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -64,7 +64,17 @@ class HttpUrlConnectionIgdbCatalogTransport(
             try {
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
+                val body = stream?.use { input ->
+                    val bytes = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (bytes.size() + count > ExpandedIgdbCatalogRepository.MAX_BYTES) return null
+                        bytes.write(buffer, 0, count)
+                    }
+                    bytes.toString("UTF-8")
+                } ?: ""
                 IgdbCatalogHttpResponse(code, body)
             } finally {
                 connection.disconnect()
@@ -84,6 +94,29 @@ class IgdbCatalogClient(
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val transport: IgdbCatalogHttpTransport = HttpUrlConnectionIgdbCatalogTransport()
 ) {
+    /**
+     * Contrato do catálogo complementar distribuído com o aplicativo. A
+     * classificação é sempre refeita pelo motor local. Assim um arquivo não
+     * consegue injetar um perfil, uma rota ou uma permissão de Check.
+     */
+    fun parseExpandedPayload(body: String): ExpandedIgdbCatalog? = runCatching {
+        val root = Json.parseToJsonElement(body).jsonObject
+        require(root.int("schemaVersion") == 1)
+        val revision = root.int("revision") ?: error("revision ausente")
+        require(revision >= 1)
+        val results = root.array("results") ?: error("results ausente")
+        require(results.size in 1..10_000)
+        val entries = results.map { parseEntry(it.jsonObject) }
+        require(entries.map { it.igdbId }.toSet().size == entries.size)
+        require(entries.all { entry ->
+            entry.igdbId > 0 && entry.name.isNotBlank() && entry.networkMultiplayer &&
+                entry.classification.eligible && entry.platforms.isNotEmpty() &&
+                entry.platforms.all { it in expandedPlatforms } &&
+                entry.artworkCandidates.all { it.source == "igdb" && expandedCover.matches(it.url) }
+        })
+        ExpandedIgdbCatalog(revision, entries)
+    }.getOrNull()
+
     /** Busca por nome. Retorna lista vazia em qualquer falha (rede, 503, 429, payload malformado). */
     fun search(query: String, limit: Int? = null): List<IgdbCatalogEntry> {
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
@@ -172,6 +205,22 @@ class IgdbCatalogClient(
         array(key)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
 
     companion object {
+        private val expandedPlatforms = setOf(
+            "android", "ios", "pc (microsoft windows)", "playstation 4", "playstation 5",
+            "xbox one", "xbox series x|s", "nintendo switch", "nintendo switch 2"
+        )
+        private val expandedCover = Regex("""https://images\.igdb\.com/igdb/image/upload/t_cover_big/[A-Za-z0-9_-]+\.jpg""")
         const val DEFAULT_BASE_URL = "https://lagcheck.signallq.com/v1/catalog/igdb"
     }
+}
+
+data class ExpandedIgdbCatalog(val revision: Int, val entries: List<IgdbCatalogEntry>) {
+    val byId = entries.associateBy { "igdb-${it.igdbId}" }
+    // Slugs numéricos podem colidir com a identidade estável de outro título.
+    val legacyIds = entries.mapNotNull { entry ->
+        entry.slug?.takeIf { it.isNotBlank() && it.toIntOrNull() == null }
+            ?.let { "igdb-$it" to "igdb-${entry.igdbId}" }
+    }.groupBy({ it.first }, { it.second }).mapNotNull { (slug, ids) ->
+        ids.singleOrNull()?.let { slug to it }
+    }.toMap()
 }

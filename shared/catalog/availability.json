@@ -1,0 +1,732 @@
+[
+  {
+    "id": 72,
+    "title": "Portal 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/620/"
+    }
+  },
+  {
+    "id": 124,
+    "title": "Left 4 Dead 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/550/"
+    }
+  },
+  {
+    "id": 333,
+    "title": "Quake",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2310/"
+    }
+  },
+  {
+    "id": 527,
+    "title": "Serious Sam 3: BFE",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/41070/"
+    }
+  },
+  {
+    "id": 1369,
+    "title": "Company of Heroes 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/231430/"
+    }
+  },
+  {
+    "id": 1381,
+    "title": "Payday: The Heist",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/24240/"
+    }
+  },
+  {
+    "id": 1879,
+    "title": "Terraria",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/105600/"
+    }
+  },
+  {
+    "id": 1881,
+    "title": "Arma 3",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/107410/"
+    }
+  },
+  {
+    "id": 1907,
+    "title": "Grim Dawn",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/219990/"
+    }
+  },
+  {
+    "id": 2165,
+    "title": "War Thunder",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/236390/"
+    }
+  },
+  {
+    "id": 2903,
+    "title": "Warframe",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/230410/",
+      "48": "https://www.warframe.com/en/crossprogression",
+      "167": "https://www.warframe.com/en/crossprogression",
+      "49": "https://www.warframe.com/en/crossprogression",
+      "169": "https://www.warframe.com/en/crossprogression",
+      "130": "https://www.warframe.com/en/crossprogression"
+    }
+  },
+  {
+    "id": 3019,
+    "title": "Starbound",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/211820/"
+    }
+  },
+  {
+    "id": 3042,
+    "title": "Dying Light",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/239140/"
+    }
+  },
+  {
+    "id": 3225,
+    "title": "No Man's Sky",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/275850/"
+    }
+  },
+  {
+    "id": 3278,
+    "title": "Garry's Mod",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/4000/"
+    }
+  },
+  {
+    "id": 5551,
+    "title": "Nidhogg",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/94400/"
+    }
+  },
+  {
+    "id": 5574,
+    "title": "7 Days to Die",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/251570/"
+    }
+  },
+  {
+    "id": 5587,
+    "title": "World of Warships",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/552990/"
+    }
+  },
+  {
+    "id": 5973,
+    "title": "Broforce",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/274190/"
+    }
+  },
+  {
+    "id": 6292,
+    "title": "Black Desert",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/582660/"
+    }
+  },
+  {
+    "id": 7046,
+    "title": "Factorio",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/427520/"
+    }
+  },
+  {
+    "id": 7291,
+    "title": "Hunt: Showdown 1896",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/594650/"
+    }
+  },
+  {
+    "id": 7504,
+    "title": "The Forest",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/242760/"
+    }
+  },
+  {
+    "id": 7878,
+    "title": "Unturned",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/304930/"
+    }
+  },
+  {
+    "id": 8255,
+    "title": "Trine 3: The Artifacts of Power",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/319910/"
+    }
+  },
+  {
+    "id": 8372,
+    "title": "Orcs Must Die! 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/201790/"
+    }
+  },
+  {
+    "id": 9527,
+    "title": "SpeedRunners",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/207140/"
+    }
+  },
+  {
+    "id": 9667,
+    "title": "American Truck Simulator",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/270880/"
+    }
+  },
+  {
+    "id": 11064,
+    "title": "Shadow Warrior 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/324800/"
+    }
+  },
+  {
+    "id": 11247,
+    "title": "Duck Game",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/312530/"
+    }
+  },
+  {
+    "id": 13205,
+    "title": "Astroneer",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/361420/"
+    }
+  },
+  {
+    "id": 14758,
+    "title": "Ace Combat 7: Skies Unknown",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/502500/"
+    }
+  },
+  {
+    "id": 17000,
+    "title": "Stardew Valley",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/413150/"
+    }
+  },
+  {
+    "id": 18158,
+    "title": "Ultimate Chicken Horse",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/386940/"
+    }
+  },
+  {
+    "id": 18853,
+    "title": "Aragami",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/280160/"
+    }
+  },
+  {
+    "id": 19554,
+    "title": "Steep",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/460920/"
+    }
+  },
+  {
+    "id": 21623,
+    "title": "Tricky Towers",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/437920/"
+    }
+  },
+  {
+    "id": 23975,
+    "title": "Bleach: Brave Souls",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1003168863",
+      "34": "https://play.google.com/store/apps/details?id=com.klab.bleach&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 25076,
+    "title": "Red Dead Redemption 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1174180/"
+    }
+  },
+  {
+    "id": 27082,
+    "title": "Raft",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/648800/"
+    }
+  },
+  {
+    "id": 27789,
+    "title": "PUBG: Battlegrounds",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/578080/"
+    }
+  },
+  {
+    "id": 28512,
+    "title": "Risk of Rain 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/632360/"
+    }
+  },
+  {
+    "id": 28552,
+    "title": "Far Cry 5",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/552520/"
+    }
+  },
+  {
+    "id": 55044,
+    "title": "Arena of Valor",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1150318642",
+      "34": "https://play.google.com/store/apps/details?id=com.ngame.allstar.eu&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 55189,
+    "title": "Warhammer: Vermintide 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/552500/"
+    }
+  },
+  {
+    "id": 65503,
+    "title": "Sky: Children of the Light",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1462117269",
+      "34": "https://play.google.com/store/apps/details?id=com.tgc.sky.android&hl=en&gl=BR",
+      "6": "https://store.steampowered.com/app/2325290/"
+    }
+  },
+  {
+    "id": 65832,
+    "title": "Stick Fight: The Game",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/674940/"
+    }
+  },
+  {
+    "id": 90099,
+    "title": "Tom Clancy's The Division 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2221490/"
+    }
+  },
+  {
+    "id": 101006,
+    "title": "Gran Turismo 7",
+    "verified": "2026-12-06",
+    "sources": {
+      "167": "https://www.playstation.com/pt-br/games/gran-turismo-7/"
+    }
+  },
+  {
+    "id": 103020,
+    "title": "Fallout 76",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1151340/"
+    }
+  },
+  {
+    "id": 103301,
+    "title": "Wolfenstein: Youngblood",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1056960/"
+    }
+  },
+  {
+    "id": 103341,
+    "title": "Overcooked! 2",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/728880/"
+    }
+  },
+  {
+    "id": 103380,
+    "title": "Bloons TD 6",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1118115766",
+      "34": "https://play.google.com/store/apps/details?id=com.ninjakiwi.bloonstd6&hl=en&gl=BR",
+      "6": "https://store.steampowered.com/app/960090/"
+    }
+  },
+  {
+    "id": 104967,
+    "title": "Valheim",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/892970/"
+    }
+  },
+  {
+    "id": 105049,
+    "title": "Remnant: From the Ashes",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/617290/"
+    }
+  },
+  {
+    "id": 107215,
+    "title": "SnowRunner",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1465360/"
+    }
+  },
+  {
+    "id": 107262,
+    "title": "Streets of Rage 4",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/985890/"
+    }
+  },
+  {
+    "id": 110474,
+    "title": "Minecraft Dungeons",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1672970/"
+    }
+  },
+  {
+    "id": 110846,
+    "title": "Trine 4: The Nightmare Prince",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/690640/"
+    }
+  },
+  {
+    "id": 113108,
+    "title": "Journey to the Savage Planet",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/973810/"
+    }
+  },
+  {
+    "id": 113598,
+    "title": "Deathloop",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1252330/"
+    }
+  },
+  {
+    "id": 117199,
+    "title": "Goddess of Victory: Nikke",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1585915174",
+      "34": "https://play.google.com/store/apps/details?id=com.proximabeta.nikke&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 125166,
+    "title": "Battlefield 2042",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1517290/"
+    }
+  },
+  {
+    "id": 127346,
+    "title": "Sons of the Forest",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1326470/"
+    }
+  },
+  {
+    "id": 127918,
+    "title": "NBA 2K Mobile Basketball",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1252850847",
+      "34": "https://play.google.com/store/apps/details?id=com.catdaddy.nba2km&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 130475,
+    "title": "PK XD",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1449842729",
+      "34": "https://play.google.com/store/apps/details?id=com.movile.playkids.pkxd&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 133307,
+    "title": "The Ascent",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/979690/"
+    }
+  },
+  {
+    "id": 133604,
+    "title": "KartRider Rush+",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1466736988",
+      "34": "https://play.google.com/store/apps/details?id=com.nexon.kart&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 133748,
+    "title": "Stalzone",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1818450/"
+    }
+  },
+  {
+    "id": 134584,
+    "title": "Returnal",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1649240/"
+    }
+  },
+  {
+    "id": 136993,
+    "title": "Gotham Knights",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1496790/"
+    }
+  },
+  {
+    "id": 138590,
+    "title": "PowerWash Simulator",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1290000/"
+    }
+  },
+  {
+    "id": 138592,
+    "title": "Smash Legends",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1492660284",
+      "34": "https://play.google.com/store/apps/details?id=com.linegames.sl&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 141547,
+    "title": "Evil West",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1065310/"
+    }
+  },
+  {
+    "id": 143613,
+    "title": "Splatoon 3",
+    "verified": "2026-12-06",
+    "sources": {
+      "130": "https://www.nintendo.com/pt-br/store/products/splatoon-3-switch/"
+    }
+  },
+  {
+    "id": 144465,
+    "title": "Teenage Mutant Ninja Turtles: Shredder's Revenge",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1361510/"
+    }
+  },
+  {
+    "id": 152061,
+    "title": "Tiny Tina's Wonderlands",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1286680/"
+    }
+  },
+  {
+    "id": 174897,
+    "title": "Torchlight: Infinite",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id1593130084",
+      "34": "https://play.google.com/store/apps/details?id=com.xd.TLglobal&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 185258,
+    "title": "ARC Raiders",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1808500/"
+    }
+  },
+  {
+    "id": 200165,
+    "title": "Call of Duty: Modern Warfare II",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/3595230/"
+    }
+  },
+  {
+    "id": 202956,
+    "title": "Wuthering Waves",
+    "verified": "2026-12-06",
+    "sources": {
+      "39": "https://apps.apple.com/br/app/id6475033368",
+      "34": "https://play.google.com/store/apps/details?id=com.kurogame.wutheringwaves.global&hl=en&gl=BR"
+    }
+  },
+  {
+    "id": 228535,
+    "title": "Remnant II",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1282100/"
+    }
+  },
+  {
+    "id": 248643,
+    "title": "Enshrouded",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/1203620/"
+    }
+  },
+  {
+    "id": 294041,
+    "title": "Marvel Rivals",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2767030/"
+    }
+  },
+  {
+    "id": 317407,
+    "title": "Battlefield 6",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2807960/"
+    }
+  },
+  {
+    "id": 325591,
+    "title": "Elden Ring Nightreign",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2622380/"
+    }
+  },
+  {
+    "id": 338067,
+    "title": "Mario Kart World",
+    "verified": "2026-12-06",
+    "sources": {
+      "508": "https://www.nintendo.com/pt-br/store/products/mario-kart-world-switch-2/"
+    }
+  },
+  {
+    "id": 348330,
+    "title": "Forza Horizon 6",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/2483190/"
+    }
+  },
+  {
+    "id": 349524,
+    "title": "Peak",
+    "verified": "2026-12-06",
+    "sources": {
+      "6": "https://store.steampowered.com/app/3527290/"
+    }
+  }
+]
