@@ -3,8 +3,8 @@ package com.lagcheck.android
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -39,7 +39,12 @@ class LagCheckAppSmokeTest {
     fun searchesAndSelectsGameFromGamesTab() {
         composeRule.onNodeWithText("Jogos").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("Fortnite")
-        composeRule.onAllNodesWithText("Fortnite").onFirst().assertIsDisplayed()
+        val result = composeRule.onNodeWithContentDescription("Fazer Check de Fortnite")
+        result.assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Testar agora", ignoreCase = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
+        result.assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").assertDoesNotExist()
     }
 
     @Test

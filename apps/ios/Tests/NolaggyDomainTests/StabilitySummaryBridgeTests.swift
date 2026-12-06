@@ -136,3 +136,18 @@ final class StabilitySummaryBridgeTests: XCTestCase {
         )
     }
 }
+
+final class CheckReadingBridgeTests: XCTestCase {
+    func testDescriptiveReadingsUseSharedPolicy() throws {
+        XCTAssertEqual(CheckReading.durationSeconds, 20)
+        XCTAssertNil(CheckReading.evaluate(Array(repeating: 16, count: 19) + [.nan, -1]))
+        let route = try XCTUnwrap(CheckReading.evaluate(Array(repeating: 16, count: 19) + [505]))
+        XCTAssertEqual(route.count, 20)
+        XCTAssertEqual(route.typical, 16)
+        XCTAssertEqual(route.peak, 505)
+        XCTAssertNil(CheckReading.evaluate([1, 5], local: true))
+        let wifi = try XCTUnwrap(CheckReading.evaluate([2, 5, 4], local: true))
+        XCTAssertEqual(wifi.minimum, 2)
+        XCTAssertEqual(wifi.peak, 5)
+    }
+}

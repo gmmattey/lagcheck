@@ -145,7 +145,9 @@ extension QuickCheckFeatureView {
         platform: Platform? = nil,
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
-        runsRegionalPreRead: Bool = true
+        runsRegionalPreRead: Bool = true,
+        mode: CheckMode? = nil,
+        snapshotOverride: RegionalSnapshotProvider? = nil
     ) {
         guard let baseContext = resolvedContext ?? selectedRegionalContext ?? completedEntry?.resolvedContext else {
             return
@@ -194,7 +196,8 @@ extension QuickCheckFeatureView {
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,
-            regionalSnapshotProvider: runsRegionalPreRead ? regionalSnapshotProvider(for: context.context) : nil
+            regionalSnapshotProvider: snapshotOverride ?? (runsRegionalPreRead ? regionalSnapshotProvider(for: context.context) : nil),
+            mode: incomingDuel == nil ? (mode ?? preferredMode) : .complete
         )
     }
 

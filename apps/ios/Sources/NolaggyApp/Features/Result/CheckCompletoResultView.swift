@@ -72,6 +72,8 @@ public struct CheckCompletoResultView: View {
     @State private var showingVersusScreen = false
     public let incomingDuel: HostDuelPayload?
 
+    private let localResponse: String?
+
     public init(
         result: DeepCheckResult?,
         profileID: QualityProfileID = .battleRoyaleCompetitive,
@@ -83,6 +85,7 @@ public struct CheckCompletoResultView: View {
         regionID: String? = nil,
         destinationKind: RouteDestinationKind = .regionalReference,
         isWiFi: Bool = true,
+        localResponse: String? = nil,
         catalogArtwork: RemoteCatalogArtwork? = nil,
         assetBaseURL: String? = nil,
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
@@ -94,6 +97,7 @@ public struct CheckCompletoResultView: View {
         incomingDuel: HostDuelPayload? = nil,
         onShareChannel: @escaping (String) -> Void = { _ in }
     ) {
+        self.localResponse = localResponse
         self.result = result
         self.profileID = profileID
         self.candidateProfileIds = candidateProfileIds
@@ -289,6 +293,14 @@ public struct CheckCompletoResultView: View {
             lossValue: formattedLoss(evaluation.packetLossPercentage)
         )
         .padding(.top, 28)
+
+        if let localResponse {
+            Text(verbatim: localResponse)
+                .font(NLTypography.statusLine)
+                .foregroundStyle(NLColor.textSecondary)
+                .padding(.top, NLSpacing.md)
+                .accessibilityIdentifier("result-wifi")
+        }
 
         // 5. Até dois achados curtos com ponto de cor
         let findings = shortFindings(for: evaluation)

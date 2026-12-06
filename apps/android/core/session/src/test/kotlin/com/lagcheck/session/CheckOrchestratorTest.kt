@@ -14,6 +14,9 @@ import com.lagcheck.domain.model.ProbeAcceptancePolicy
 import com.lagcheck.domain.model.ProbeOutcome
 import com.lagcheck.domain.model.ProbeSample
 import com.lagcheck.domain.model.QualityProfileId
+import com.lagcheck.domain.rules.CheckReadingResult
+import com.lagcheck.network.local.GatewayExchange
+import com.lagcheck.network.local.GatewayProber
 import com.lagcheck.network.transport.ProbeCollection
 import com.lagcheck.network.transport.ProbeProgress
 import com.lagcheck.network.worker.LoadOutcome
@@ -187,5 +190,36 @@ class CheckOrchestratorTest {
         assertThat(ctx.candidateProfileIds).isNull()
         val r = CheckOrchestrator(script(good(25.0), good(25.0)), { LoadOutcome.Completed(1) }).run(ctx)
         assertThat(r.assessment.verdict).isEqualTo(GameReadinessVerdict.READY)
+    }
+
+    @Test fun wifiLocalReadingIsEvaluatedOnWifiAndNullWhenInsufficientOrCellular() = runBlocking {
+        val wifiLocal = LocalDiagnostics(
+            gateway = GatewayProber(GatewayExchange { _, _ -> 4.5 })
+        )
+        var callbackReading: CheckReadingResult? = null
+        val wifiRes = CheckOrchestrator(
+            probes = script(good(25.0), good(25.0)),
+            load = { LoadOutcome.Completed(1) },
+            local = wifiLocal
+        ).run(
+            context = ctx,
+            env = CheckEnvironment(isWiFi = true, gatewayAddress = "192.168.1.1"),
+            onLocalMeasured = { callbackReading = it }
+        )
+        assertThat(wifiRes.wifiReading).isNotNull()
+        assertThat(wifiRes.wifiReading).isEqualTo(callbackReading)
+        assertThat(wifiRes.wifiReading!!.count).isEqualTo(5)
+        assertThat(wifiRes.wifiReading!!.minimum).isEqualTo(4.5)
+        assertThat(wifiRes.wifiReading!!.peak).isEqualTo(4.5)
+
+        val cellRes = CheckOrchestrator(
+            probes = script(good(25.0), good(25.0)),
+            load = { LoadOutcome.Completed(1) },
+            local = wifiLocal
+        ).run(
+            context = ctx,
+            env = CheckEnvironment(isWiFi = false, gatewayAddress = "192.168.1.1")
+        )
+        assertThat(cellRes.wifiReading).isNull()
     }
 }

@@ -47,6 +47,7 @@ import com.lagcheck.domain.model.GameReadinessEvaluation
 import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.NetworkFinding
 import com.lagcheck.domain.model.RadioTelemetrySnapshot
+import com.lagcheck.domain.rules.CheckReadingResult
 import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
@@ -61,6 +62,7 @@ fun TechnicalDetailsScreen(
     game: CatalogGame,
     evaluation: GameReadinessEvaluation,
     onClose: () -> Unit,
+    wifiReading: CheckReadingResult? = null,
     modifier: Modifier = Modifier
 ) {
     val verdictSymbol = when (evaluation.verdict) {
@@ -300,35 +302,36 @@ fun TechnicalDetailsScreen(
             Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
 
             val wifi = evaluation.radioTelemetry?.wifiDetails
-            // O status descreve só o que foi lido (sinal), nunca "estabilidade" do enlace: sem probe de gateway isolado
-            // não se atribui a causa do lag ao Wi-Fi (Decisão 50).
-            val localStatus = if (wifi != null) {
-                if (wifi.isSignalCritical) "Sinal fraco" else "Sinal bom"
-            } else "Não testado nesta medição"
+            val isWiFiConn = evaluation.connectionType.contains("Wi-Fi", ignoreCase = true) || wifi != null
+            val bandPrefix = when (wifi?.band) {
+                RadioTelemetrySnapshot.WifiBand.BAND_2_4_GHZ -> "Wi-Fi 2.4 GHz"
+                RadioTelemetrySnapshot.WifiBand.BAND_5_GHZ -> "Wi-Fi 5 GHz"
+                RadioTelemetrySnapshot.WifiBand.BAND_6_GHZ -> "Wi-Fi 6 GHz"
+                else -> "Wi-Fi"
+            }
+            val localStatus = when {
+                wifiReading != null -> trf("%d–%d ms", wifiReading.minimum.roundToInt(), wifiReading.peak.roundToInt())
+                isWiFiConn -> tr("Sem respostas locais")
+                else -> tr("Não testado nesta medição")
+            }
 
-            val localStatusColor = when (localStatus) {
-                "Sinal bom" -> LagCheckColors.Good
-                "Sinal fraco" -> LagCheckColors.CoralWarning
+            val localStatusColor = when {
+                wifiReading != null -> LagCheckColors.TextPrimary
                 else -> LagCheckColors.TextMuted
             }
 
-            val localDetail = if (wifi != null) {
-                val band = when (wifi.band) {
-                    RadioTelemetrySnapshot.WifiBand.BAND_2_4_GHZ -> "Wi-Fi 2.4 GHz"
-                    RadioTelemetrySnapshot.WifiBand.BAND_5_GHZ -> "Wi-Fi 5 GHz"
-                    RadioTelemetrySnapshot.WifiBand.BAND_6_GHZ -> "Wi-Fi 6 GHz"
-                    RadioTelemetrySnapshot.WifiBand.UNKNOWN -> "Wi-Fi"
+            val localDetail = when {
+                wifiReading != null -> {
+                    val variationMs = (wifiReading.peak - wifiReading.minimum).coerceAtLeast(0.0).roundToInt()
+                    "$bandPrefix · " + trf("Variação de %d ms em %d consultas locais, separada da rota.", variationMs, wifiReading.count)
                 }
-                val rssi = wifi.rssiDbm.takeIf { it in -126..0 }?.let { " · $it dBm" } ?: ""
-                val link = wifi.txLinkSpeedMbps.takeIf { it > 0 }?.let { " · $it Mbps" } ?: ""
-                "$band$rssi$link"
-            } else {
-                tr("Sem medida direta de Wi-Fi ou gateway nesta sessão.")
+                isWiFiConn -> "$bandPrefix · " + tr("Sem faixa local observada nesta sessão.")
+                else -> tr("Não foi possível avaliar o Wi-Fi.")
             }
 
             EvidenceRow(
-                title = tr("Wi-Fi e roteador"),
-                status = tr(localStatus),
+                title = "Wi-Fi",
+                status = localStatus,
                 statusColor = localStatusColor,
                 detail = localDetail
             )

@@ -17,6 +17,12 @@ fun interface GatewayExchange {
     suspend fun roundTripMillis(address: String, timeoutMillis: Long): Double?
 }
 
+/** Resultado bruto + agregado das consultas locais ao gateway. */
+data class GatewayProbeCapture(
+    val telemetry: WiFiLocalTelemetry,
+    val samplesMs: List<Double>
+)
+
 /**
  * Observa a resposta DNS do endereço configurado como gateway.
  *
@@ -33,13 +39,35 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         isWiFi: Boolean,
         sampleCount: Int = 5,
         timeoutPerSampleMillis: Long = 500
-    ): WiFiLocalTelemetry {
-        if (!isWiFi) return WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = 0, isWiFi = false)
-        if (gatewayAddress == null) return WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true)
+    ): WiFiLocalTelemetry = probeWithSamples(gatewayAddress, isWiFi, sampleCount, timeoutPerSampleMillis).telemetry
+
+    suspend fun probeWithSamples(
+        gatewayAddress: String?,
+        isWiFi: Boolean,
+        sampleCount: Int = 5,
+        timeoutPerSampleMillis: Long = 500
+    ): GatewayProbeCapture {
+        if (!isWiFi) {
+            return GatewayProbeCapture(
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = 0, isWiFi = false),
+                samplesMs = emptyList()
+            )
+        }
+        if (gatewayAddress == null) {
+            return GatewayProbeCapture(
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                samplesMs = emptyList()
+            )
+        }
 
         val rtts = mutableListOf<Double>()
         repeat(sampleCount) { exchange.roundTripMillis(gatewayAddress, timeoutPerSampleMillis)?.let(rtts::add) }
-        if (rtts.isEmpty()) return WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true)
+        if (rtts.isEmpty()) {
+            return GatewayProbeCapture(
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                samplesMs = emptyList()
+            )
+        }
 
         val sorted = rtts.sorted()
         val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
@@ -48,7 +76,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         val p95Index = (ceil(sorted.size * 0.95).toInt() - 1).coerceIn(0, sorted.size - 1)
         val tail = if (median > 0) sorted[p95Index] / median else 1.0
 
-        return WiFiLocalTelemetry(
+        val telemetry = WiFiLocalTelemetry(
             gatewayRttMedianMs = median,
             gatewayJitterMs = jitter,
             tailRatioP95P50 = tail,
@@ -56,6 +84,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
             plannedSampleCount = sampleCount,
             isWiFi = true
         )
+        return GatewayProbeCapture(telemetry = telemetry, samplesMs = rtts.toList())
     }
 }
 

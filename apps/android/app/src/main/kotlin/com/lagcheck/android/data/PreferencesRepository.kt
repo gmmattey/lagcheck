@@ -1,7 +1,9 @@
 package com.lagcheck.android.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.lagcheck.domain.model.FavoriteGames
+import com.lagcheck.session.CheckMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,9 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Repositório de preferências do usuário (Idioma, jogo ativo, plataforma, conexão).
  */
-class PreferencesRepository(context: Context) {
+class PreferencesRepository internal constructor(private val prefs: SharedPreferences) {
 
-    private val prefs = context.getSharedPreferences("lagcheck_prefs", Context.MODE_PRIVATE)
+    constructor(context: Context) : this(
+        context.getSharedPreferences("lagcheck_prefs", Context.MODE_PRIVATE)
+    )
 
     private val _language = MutableStateFlow(
         prefs.getString("pref_language", "Português (Brasil)") ?: "Português (Brasil)"
@@ -71,5 +75,17 @@ class PreferencesRepository(context: Context) {
     fun setManualRegionId(regionId: String?) {
         _manualRegionId.value = regionId
         prefs.edit().putString("pref_manual_region_id", regionId).apply()
+    }
+
+    private val _checkMode = MutableStateFlow(
+        runCatching {
+            CheckMode.valueOf(prefs.getString("pref_check_mode", CheckMode.COMPLETE.name) ?: CheckMode.COMPLETE.name)
+        }.getOrDefault(CheckMode.COMPLETE)
+    )
+    val checkMode: StateFlow<CheckMode> = _checkMode.asStateFlow()
+
+    fun setCheckMode(mode: CheckMode) {
+        _checkMode.value = mode
+        prefs.edit().putString("pref_check_mode", mode.name).apply()
     }
 }

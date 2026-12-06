@@ -33,7 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lagcheck.core.designsystem.components.MeasurementLiveTrail
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.aspectRatio
 import com.lagcheck.core.designsystem.components.map.RouteMapController
 import com.lagcheck.android.ui.components.LagCheckRouteMap
@@ -43,11 +48,15 @@ import com.lagcheck.core.designsystem.theme.LagCheckTypography
 import com.lagcheck.core.designsystem.theme.LagCheckRadius
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
 import com.lagcheck.domain.model.CatalogGame
+import com.lagcheck.domain.rules.CheckReadingResult
 import com.lagcheck.android.ui.CancelReason
 import com.lagcheck.android.ui.Screen
+import com.lagcheck.android.ui.WifiStageStatus
 import com.lagcheck.android.ui.headline
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
+import com.lagcheck.session.CheckMode
+import kotlin.math.roundToInt
 
 /**
  * 03 · Medição ao Vivo (Trilha Viva de Medição).
@@ -71,6 +80,9 @@ fun CheckCockpitScreen(
     routeMap: RouteMapController? = null,
     routeRegionName: (String) -> String = { it },
     restBaseline: Screen.RestBaselineSummary? = null,
+    mode: CheckMode = CheckMode.COMPLETE,
+    wifiStageStatus: WifiStageStatus = WifiStageStatus.NOT_WIFI,
+    wifiReading: CheckReadingResult? = null,
     showMobileDataConsent: Boolean = false,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
@@ -82,54 +94,52 @@ fun CheckCockpitScreen(
             .fillMaxSize()
             .background(LagCheckColors.Background)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = LagCheckSpacing.space6)
-        ) {
-            // Topo: "Cancelar" (esquerda) + Nome do Jogo (direita em mono)
-            Row(
+        if (!isCancelled && !showMobileDataConsent) {
+            MeasurementLayout(
+                game.name, connectionType, mode, routeMap, routeRegionName, onCancel,
+                destination = destinationName, regionId = routeRegionId,
+                underLoad = !isPhaseRest, ping = if (isPhaseRest) currentPingMs else restBaseline?.p50Ms,
+                progress = progressRatio, wifiStatus = wifiStageStatus, wifiReading = wifiReading
+            )
+        } else if (isCancelled) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .padding(horizontal = LagCheckSpacing.space6)
             ) {
-                Box(
+                // Topo: "Cancelar" (esquerda) + Nome do Jogo (direita em mono)
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(LagCheckRadius.sm))
-                        .clickable { onCancel() }
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .padding(horizontal = LagCheckSpacing.space2),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(LagCheckRadius.sm))
+                            .clickable { onCancel() }
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .padding(horizontal = LagCheckSpacing.space2),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tr("Cancelar"),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = LagCheckColors.TextPrimary
+                        )
+                    }
+
                     Text(
-                        text = tr("Cancelar"),
-                        fontSize = 14.sp,
+                        text = game.name,
+                        style = LagCheckTypography.MonoData,
                         color = LagCheckColors.TextMuted
                     )
                 }
 
-                Text(
-                    text = game.name,
-                    style = LagCheckTypography.MonoData,
-                    color = LagCheckColors.TextMuted
-                )
-            }
+                Spacer(modifier = Modifier.weight(1f))
 
-            if (!isCancelled && routeMap != null && RouteMapSupport.canDraw(routeRegionId)) {
-                // Mesmo mapa do site: a câmera se aproxima da região escolhida e cada resposta real sai de "Você",
-                // chega e volta.
-                LagCheckRouteMap(
-                    controller = routeMap,
-                    regionName = routeRegionName,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f)
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            if (isCancelled) {
                 // Estado de Conexão Alterada / Cancelada (checkAlert no protótipo)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -142,10 +152,16 @@ fun CheckCockpitScreen(
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+                    val cancelDetail = when (cancelReason) {
+                        null, CancelReason.NETWORK_CHANGED -> tr("Sua conexão mudou durante a medição. O resultado parcial foi descartado.")
+                        CancelReason.BACKGROUND -> tr("O app saiu da tela durante a medição. O resultado parcial foi descartado.")
+                        CancelReason.POOR_QUALITY -> tr("Não chegaram respostas suficientes para concluir a medição com segurança.")
+                        CancelReason.UNAVAILABLE -> tr("Não foi possível concluir a medição nesta rota agora.")
+                    }
                     Text(
-                        text = tr("O teste foi cancelado para preservar a integridade da medição."),
+                        text = cancelDetail,
                         style = LagCheckTypography.BodyMedium,
-                        color = LagCheckColors.TextMuted,
+                        color = LagCheckColors.TextSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = LagCheckSpacing.space8)
                     )
@@ -167,44 +183,8 @@ fun CheckCockpitScreen(
                         )
                     }
                 }
-            } else {
-                // Trilha Viva com 3 Nós e Pacotes Viajando
-                MeasurementLiveTrail(
-                    destinationName = destinationName.ifEmpty { "…" },
-                    currentRTT = currentPingMs,
-                    progress = progressRatio,
-                    isPhaseRest = isPhaseRest,
-                    gameName = game.name,
-                    isWiFi = isWiFi,
-                    connectionLabel = connectionType,
-                    textStatusRest = if (destinationName.isNotBlank()) trf("Testando a rota até %s", destinationName) else tr("Medindo rota em repouso…"),
-                    textStatusLoad = tr("Avaliando sob carga…"),
-                    textDetailRest = "",
-                    textDetailLoad = tr("Ocupando a rede pra ver se o ping aguenta."),
-                    textPhaseRest = tr("1 de 2 · Parado"),
-                    textPhaseLoad = tr("2 de 2 · Rede ocupada"),
-                    textNodeDevice = tr("Seu Celular"), // o aparelho que mede é sempre o celular (Decisão 80)
-                    textNodeLocalSubtitle = tr("Rede local"),
-                    textNodeServer = tr("referência"),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!isPhaseRest && restBaseline != null) {
-                    Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
-                    Text(
-                        text = trf(
-                            "Repouso observado: %d ms · %d ms jitter",
-                            kotlin.math.round(restBaseline.p50Ms).toInt(),
-                            kotlin.math.round(restBaseline.jitterMs).toInt()
-                        ),
-                        style = LagCheckTypography.MonoSmall,
-                        color = LagCheckColors.TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                Spacer(modifier = Modifier.weight(1f))
             }
-
-            Spacer(modifier = Modifier.weight(1f))
         }
 
         // Sheet de Consentimento para Uso de Dados Móveis (1:1 com protótipo)
@@ -258,9 +238,9 @@ fun CheckCockpitScreen(
                     )
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
                     Text(
-                        text = tr("Limite máximo de transferência: até 10 MB (cerca de 30 segundos)."),
+                        text = tr("O teste usa até 10 MB de dados móveis."),
                         style = LagCheckTypography.Subtext,
-                        color = LagCheckColors.TextTertiary,
+                        color = LagCheckColors.TextSecondary,
                         textAlign = TextAlign.Center
                     )
 
@@ -292,6 +272,7 @@ fun CheckCockpitScreen(
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(percent = 50))
+                                .background(LagCheckColors.Surface)
                                 .clickable { onCancel() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -299,12 +280,119 @@ fun CheckCockpitScreen(
                                 text = tr("Cancelar"),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = LagCheckColors.TextMuted
+                                color = LagCheckColors.TextPrimary
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MeasurementStep(label: String, done: Boolean, active: Boolean, note: String? = null, unavailable: Boolean = false) {
+    val state = when {
+        unavailable -> tr("Não foi possível avaliar")
+        done -> tr("Concluído")
+        active -> tr("Em andamento")
+        else -> tr("A seguir")
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state },
+        horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
+    ) {
+        Text(
+            text = when { done -> "✓"; unavailable -> "–"; active -> "◉"; else -> "○" },
+            modifier = Modifier.width(LagCheckSpacing.space5).clearAndSetSemantics { },
+            color = when { done -> LagCheckColors.Good; active -> LagCheckColors.AccentPrimaryLight; else -> LagCheckColors.TextSecondary },
+            style = LagCheckTypography.BodySemibold
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)) {
+            Text(label, style = LagCheckTypography.BodySemibold, color = LagCheckColors.TextPrimary)
+            if (note != null) Text(note, style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+        }
+    }
+}
+
+@Composable
+internal fun MeasurementLayout(
+    gameName: String,
+    connection: String,
+    mode: CheckMode,
+    routeMap: RouteMapController?,
+    regionName: (String) -> String,
+    onCancel: () -> Unit,
+    locating: Boolean = false,
+    destination: String = "",
+    regionId: String? = null,
+    underLoad: Boolean = false,
+    ping: Double? = null,
+    progress: Float = 0f,
+    wifiStatus: WifiStageStatus = WifiStageStatus.NOT_WIFI,
+    wifiReading: CheckReadingResult? = null
+) {
+    val quick = mode == CheckMode.QUICK
+    val accent = LagCheckColors.AccentPrimaryLight
+    val title = when {
+        locating -> tr("Buscando a melhor rota")
+        quick -> tr("Medindo o ping")
+        underLoad -> tr("2 de 2 · Rede ocupada")
+        else -> tr("1 de 2 · Rede em repouso")
+    }
+    val region = destination.ifBlank { regionId?.let(regionName).orEmpty() }
+    val wifi = connection.contains("Wi-Fi", ignoreCase = true)
+    Column(Modifier.fillMaxSize().background(LagCheckColors.Background).padding(horizontal = LagCheckSpacing.space6)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = LagCheckSpacing.space3),
+            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text((if (quick) tr("Rápido") else tr("Completo")).uppercase(), style = LagCheckTypography.MonoKicker, color = accent)
+                Text(if (quick) "20 s" else tr("Cerca de 1 min + preparo"), style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+            }
+            Text(title.uppercase(), style = LagCheckTypography.PageTitle, color = LagCheckColors.TextPrimary)
+            Text(listOf(gameName, if (wifi) "Wi-Fi" else tr("Dados móveis"), region).filter { it.isNotBlank() }.joinToString(" · "),
+                style = LagCheckTypography.BodyMedium, color = LagCheckColors.TextSecondary)
+            if (routeMap != null && (locating || RouteMapSupport.canDraw(regionId))) {
+                LagCheckRouteMap(controller = routeMap, regionName = regionName, framed = false, modifier = Modifier.fillMaxWidth().aspectRatio(1.95f))
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(vertical = LagCheckSpacing.space4),
+                verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
+            ) {
+                Text((if (underLoad) tr("Ping típico em repouso") else tr("Ping até agora")).uppercase(),
+                    style = LagCheckTypography.MonoKicker, color = LagCheckColors.TextSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2), verticalAlignment = Alignment.Bottom) {
+                    Text(ping?.roundToInt()?.toString() ?: "—", style = LagCheckTypography.MetricHero, color = LagCheckColors.TextPrimary)
+                    if (ping != null) Text("ms", modifier = Modifier.padding(bottom = LagCheckSpacing.space1), style = LagCheckTypography.BodySemibold, color = LagCheckColors.TextSecondary)
+                }
+                Box(Modifier.fillMaxWidth().height(LagCheckSpacing.space1).clip(RoundedCornerShape(50)).background(LagCheckColors.Border)) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(LagCheckSpacing.space1).background(accent))
+                }
+                Text(when {
+                    locating -> tr("Comparando as rotas disponíveis.")
+                    underLoad -> tr("Verificando se o ping sobe com a rede em uso.")
+                    else -> tr("Aguardando mais respostas da rota.")
+                }, style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+            }
+            if (wifi) {
+                val unavailable = wifiStatus == WifiStageStatus.COMPLETED && wifiReading == null
+                val note = when {
+                    wifiReading != null -> trf("Tempo de resposta local · %d a %d ms", wifiReading.minimum.roundToInt(), wifiReading.peak.roundToInt())
+                    unavailable -> tr("Não foi possível avaliar")
+                    locating -> tr("A seguir")
+                    else -> tr("Medindo…")
+                }
+                MeasurementStep("Wi-Fi", wifiReading != null, !locating && wifiReading == null, note, unavailable)
+            }
+            MeasurementStep(if (locating || region.isBlank()) tr("Região de referência") else trf("Rota até %s", region), !locating, locating)
+            MeasurementStep(tr("Rede em repouso"), underLoad, !locating && !underLoad)
+            if (!quick) MeasurementStep(tr("Rede ocupada"), false, underLoad)
+        }
+        androidx.compose.material3.TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
+            Text(tr("Cancelar"), style = LagCheckTypography.BodySemibold, color = accent)
         }
     }
 }

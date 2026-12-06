@@ -85,6 +85,7 @@ import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.NetworkFinding
 import com.lagcheck.domain.presentation.RouteReport
 import com.lagcheck.domain.rules.BufferbloatGrade
+import com.lagcheck.domain.rules.CheckReadingResult
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -120,6 +121,8 @@ fun VerdictScreen(
     lastDuelResolution: Pair<com.lagcheck.domain.model.HostDuelPayload, com.lagcheck.domain.model.HostDuelPayload>? = null,
     onViewDuelVersus: (() -> Unit)? = null,
     onShareChannel: (String) -> Unit = {},
+    wifiReading: CheckReadingResult? = null,
+    isWiFiConnection: Boolean = evaluation.connectionType.contains("Wi-Fi", ignoreCase = true),
     modifier: Modifier = Modifier
 ) {
     val nativeAd = if (showNativeAd) com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.RESULT) else null
@@ -564,6 +567,50 @@ fun VerdictScreen(
                 style = LagCheckTypography.Subtext,
                 color = LagCheckColors.TextSecondary
             )
+        }
+
+        if (isWiFiConnection) {
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(LagCheckRadius.md))
+                    .background(LagCheckColors.Surface)
+                    .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3_5),
+                verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
+            ) {
+                Text(
+                    text = "Wi-Fi",
+                    style = LagCheckTypography.MonoSmall,
+                    color = LagCheckColors.TextMuted
+                )
+                if (wifiReading != null) {
+                    val minMs = wifiReading.minimum.roundToInt()
+                    val peakMs = wifiReading.peak.roundToInt()
+                    val variationMs = (wifiReading.peak - wifiReading.minimum).coerceAtLeast(0.0).roundToInt()
+                    Text(
+                        text = trf("Faixa observada: %d–%d ms", minMs, peakMs),
+                        style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
+                        color = LagCheckColors.TextPrimary
+                    )
+                    Text(
+                        text = trf("Variação de %d ms em %d consultas locais, separada do ping da rota.", variationMs, wifiReading.count),
+                        style = LagCheckTypography.Subtext,
+                        color = LagCheckColors.TextSecondary
+                    )
+                } else {
+                    Text(
+                        text = tr("Sem respostas locais suficientes"),
+                        style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
+                        color = LagCheckColors.TextPrimary
+                    )
+                    Text(
+                        text = tr("Não foi possível avaliar o Wi-Fi."),
+                        style = LagCheckTypography.Subtext,
+                        color = LagCheckColors.TextSecondary
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space6))

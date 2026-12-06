@@ -13,6 +13,7 @@ import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.model.WiFiLocalTelemetry
 import com.lagcheck.domain.model.IgdbClassificationSignals
 import com.lagcheck.domain.rules.AutomaticProfileClassifier
+import com.lagcheck.domain.rules.CheckReading
 import com.lagcheck.domain.rules.DeepCheckEvaluation
 import com.lagcheck.domain.rules.DeepCheckEvaluator
 import com.lagcheck.domain.rules.DeepCheckLoadImpactRuleV4
@@ -131,6 +132,13 @@ object LagCheckEngine {
 
     /** Nota descritiva de bufferbloat (`bufferbloat-grade-v1`) para um aumento de P50 sob carga, em ms. */
     fun bufferbloatGrade(increaseMilliseconds: Double): String = BufferbloatGrade.fromIncrease(increaseMilliseconds).value
+
+    fun readingDurationSeconds(): Double = CheckReading.DURATION_MILLIS / 1000.0
+
+    fun checkReading(samplesJson: String, local: Boolean): String = runCatching {
+        val values = json.decodeFromString<List<Double>>(samplesJson)
+        json.encodeToString(CheckReading.evaluate(values, local))
+    }.getOrDefault("null")
 
     /** Série de evolução da estabilidade e os 4 anéis de resumo (`stability-summary-v2`, Decisão 143). */
     fun stabilitySummary(requestJson: String): String = runCatching {

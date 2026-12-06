@@ -42,6 +42,13 @@ enum MeasurementTransportFactory {
         ))
     }
 
+    static func quickReadingCoordinator() -> QuickReadingSessionCoordinator {
+        QuickReadingSessionCoordinator(
+            transport: quickCheckTransport(),
+            pathObserver: pathObserver()
+        )
+    }
+
     static func deepCheckCoordinator(historyRepository: any MeasurementHistoryRepository) -> DeepCheckSessionCoordinator {
         if UITestFixtures.isEnabled("-ui-fixture-cellular-consent") {
             return DeepCheckSessionCoordinator(

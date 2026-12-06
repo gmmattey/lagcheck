@@ -25,6 +25,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
     @AppStorage(AppLocalization.selectedLanguageKey) private var selectedLanguage: String = AppLanguage.system.rawValue
+    @AppStorage(CheckMode.preferenceKey) private var preferredMode: CheckMode = .complete
     @ObservedObject private var adConsent = IOSAdConsent.shared
 
     @State private var showingLanguageSheet: Bool = false
@@ -101,6 +102,14 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("settings-language")
+
+                        VStack(alignment: .leading, spacing: NLSpacing.sm) {
+                            Text("check_mode.default")
+                                .font(NLTypography.bodyEmphasis)
+                                .foregroundStyle(NLColor.textPrimary)
+                            CheckModeOptions(selection: $preferredMode, identifier: "settings")
+                        }
+                        .padding(.vertical, NLSpacing.sm)
 
                         if !regionCandidates.isEmpty {
                             Menu {

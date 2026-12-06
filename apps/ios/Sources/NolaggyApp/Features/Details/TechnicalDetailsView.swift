@@ -19,6 +19,8 @@ public struct TechnicalDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private let localResponse: String?
+
     public init(
         result: DeepCheckResult?,
         evaluation: GameReadinessEvaluation,
@@ -26,9 +28,11 @@ public struct TechnicalDetailsView: View {
         regionName: String,
         measuredAt: Date? = nil,
         confidence: MeasurementConfidence? = nil,
+        localResponse: String? = nil,
         trace: FinalDeepCheckTrace? = nil,
         onDismiss: @escaping () -> Void = {}
     ) {
+        self.localResponse = localResponse
         self.result = result
         self.evaluation = evaluation
         self.gameName = gameName
@@ -65,6 +69,14 @@ public struct TechnicalDetailsView: View {
                     // 2. Score Numérico e Grade 2x2
                     scoreAndMetricsSection(result: result, evaluation: evaluation)
                         .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+
+                    if let localResponse {
+                        Text(verbatim: localResponse)
+                            .font(NLTypography.statusLine)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .padding(.top, NLSpacing.md)
+                            .accessibilityIdentifier("result-wifi")
+                    }
 
                     // 3. Gráfico de Latência durante o Check (escondido sem traçado)
                     if hasRenderableTrace {

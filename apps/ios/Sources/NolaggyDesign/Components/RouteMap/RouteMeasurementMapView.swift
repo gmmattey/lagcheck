@@ -11,6 +11,7 @@ public struct RouteMeasurementMapView: View {
     private let regionName: (String) -> String
     private let accessibilityText: String
     private let backdropMode: Bool
+    private let framed: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var idle = true
@@ -21,6 +22,7 @@ public struct RouteMeasurementMapView: View {
         unavailableLabel: String,
         accessibilityText: String,
         backdropMode: Bool = false,
+        framed: Bool = true,
         regionName: @escaping (String) -> String
     ) {
         self.controller = controller
@@ -28,6 +30,7 @@ public struct RouteMeasurementMapView: View {
         self.unavailableLabel = unavailableLabel
         self.accessibilityText = accessibilityText
         self.backdropMode = backdropMode
+        self.framed = framed
         self.regionName = regionName
     }
 
@@ -48,10 +51,10 @@ public struct RouteMeasurementMapView: View {
             }
         }
         .background(NLColor.deep)
-        .clipShape(RoundedRectangle(cornerRadius: backdropMode ? 0 : NLRadius.md, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: backdropMode || !framed ? 0 : NLRadius.md, style: .continuous))
         .overlay(
             Group {
-                if !backdropMode {
+                if !backdropMode && framed {
                     RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
                         .stroke(NLColor.borderHairline, lineWidth: 1)
                 }

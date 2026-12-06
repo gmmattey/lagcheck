@@ -1,5 +1,7 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
+**Modos de teste em 06/12/2026** · [Decisão 168](DECISOES.md#decisão-168) · Desenvolvimento local no iOS e Android. O Rápido mede a rota em repouso por até 20 segundos e fica fora do Histórico. O Completo continua como padrão, com repouso, carga e veredito. Ambos mantêm o mapa e exibem a faixa de resposta do Wi-Fi quando medida. Ajustes salva o padrão. Uma troca no Início ou na confirmação do jogo vale para aquela sessão. Validação em simulador e emulador. Falta homologar em aparelhos físicos. Sem publicação.
+
 **Atualização de governança em 06/12/2026** · Bruno assume a direção de experiência, voz e arte. [Decisão 165](DECISOES.md#decisão-165) · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
 
 **Fonte de diagnóstico:** Auditoria da Missão 00 (fatos verificados no repositório e suítes locais)

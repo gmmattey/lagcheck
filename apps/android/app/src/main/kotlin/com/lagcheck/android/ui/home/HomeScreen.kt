@@ -1,5 +1,10 @@
 package com.lagcheck.android.ui.home
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import com.lagcheck.android.ui.games.GameCheckConfirmationDialog
+import com.lagcheck.session.CheckMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,7 +84,10 @@ fun HomeScreen(
     favoriteGames: List<CatalogGame> = emptyList(),
     popularGames: List<CatalogGame> = emptyList(),
     onStartCheck: () -> Unit,
+    onStartGeneralWithMode: (CheckMode) -> Unit = { onStartCheck() },
     onStartGameCheck: (CatalogGame) -> Unit = {},
+    onStartGameCheckWithMode: (CatalogGame, CheckMode) -> Unit = { game, _ -> onStartGameCheck(game) },
+    defaultCheckMode: CheckMode = CheckMode.COMPLETE,
     onOpenGames: () -> Unit,
     onOpenLatestResult: () -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit = { onOpenLatestResult() },
@@ -88,6 +96,21 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val nativeAd = if (showNativeAd) com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.HOME) else null
+
+    var heroMode by remember(defaultCheckMode) { mutableStateOf(defaultCheckMode) }
+    var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
+
+    pendingGameToCheck?.let { game ->
+        GameCheckConfirmationDialog(
+            game = game,
+            defaultMode = defaultCheckMode,
+            onConfirm = { chosenMode ->
+                pendingGameToCheck = null
+                onStartGameCheckWithMode(game, chosenMode)
+            },
+            onDismiss = { pendingGameToCheck = null }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -103,8 +126,10 @@ fun HomeScreen(
             HomeHeroCarousel(
                 recentGameChecks = recentGameChecks,
                 fallbackLatestCheck = latestCheck,
-                onStartGeneralCheck = onStartCheck,
-                onStartGameCheck = onStartGameCheck,
+                defaultCheckMode = heroMode,
+                onChooseMode = { heroMode = it },
+                onStartGeneralCheck = { onStartGeneralWithMode(heroMode) },
+                onStartGameCheck = { onStartGameCheckWithMode(it, heroMode) },
                 onOpenHistoryItem = onOpenHistoryItem
             )
 
@@ -233,7 +258,7 @@ fun HomeScreen(
                                     rowGames.forEach { game ->
                                         HomeGameCard(
                                             game = game,
-                                            onClick = { onStartGameCheck(game) },
+                                            onClick = { pendingGameToCheck = game },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .aspectRatio(0.75f)
@@ -414,6 +439,8 @@ private fun AddFavoriteGameCard(
 private fun HomeHeroCarousel(
     recentGameChecks: List<Pair<CatalogGame, CheckHistoryItem>>,
     fallbackLatestCheck: CheckHistoryItem?,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
     onStartGeneralCheck: () -> Unit,
     onStartGameCheck: (CatalogGame) -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit
@@ -425,6 +452,7 @@ private fun HomeHeroCarousel(
         HomeHeroSlideCard(
             title = tr("PRONTO PRA RANKED?"),
             latestCheck = fallbackLatestCheck,
+            defaultCheckMode = defaultCheckMode, onChooseMode = onChooseMode,
             onStartClick = onStartGeneralCheck,
             onOpenCheck = { fallbackLatestCheck?.let(onOpenHistoryItem) },
             modifier = Modifier
@@ -467,6 +495,7 @@ private fun HomeHeroCarousel(
             HomeHeroGameSlideCard(
                 game = game,
                 latestCheck = check,
+                defaultCheckMode = defaultCheckMode, onChooseMode = onChooseMode,
                 onStartClick = { onStartGameCheck(game) },
                 onOpenCheck = { onOpenHistoryItem(check) },
                 modifier = Modifier
@@ -501,6 +530,8 @@ private fun HomeHeroCarousel(
 private fun HomeHeroSlideCard(
     title: String,
     latestCheck: CheckHistoryItem?,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
     onStartClick: () -> Unit,
     onOpenCheck: () -> Unit,
     modifier: Modifier = Modifier,
@@ -548,10 +579,10 @@ private fun HomeHeroSlideCard(
                 ),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            HeroLastCheckPill(
-                latestCheck = latestCheck,
-                onClick = onOpenCheck
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { HeroLastCheckPill(latestCheck, onOpenCheck) }
+                HeroModeBadge(defaultCheckMode, onChooseMode)
+            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
@@ -583,6 +614,8 @@ private fun HomeHeroSlideCard(
 private fun HomeHeroGameSlideCard(
     game: CatalogGame,
     latestCheck: CheckHistoryItem,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
     onStartClick: () -> Unit,
     onOpenCheck: () -> Unit,
     modifier: Modifier = Modifier
@@ -596,6 +629,9 @@ private fun HomeHeroGameSlideCard(
             )
         )
     ) {
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(LagCheckSpacing.space3)) {
+            HeroModeBadge(defaultCheckMode, onChooseMode)
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -736,5 +772,33 @@ private fun HeroLastCheckPill(
             fontWeight = FontWeight.SemiBold,
             color = LagCheckColors.TextMuted
         )
+    }
+}
+
+@Composable
+private fun HeroModeBadge(mode: CheckMode, choose: (CheckMode) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val quick = tr("Rápido · 20 s")
+    val complete = tr("Completo · ~1 min")
+    Box {
+        Text(
+            text = (if (mode == CheckMode.QUICK) quick else complete) + " ▾",
+            style = LagCheckTypography.MonoSmall,
+            color = LagCheckColors.TextPrimary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(LagCheckColors.Background.copy(alpha = 0.72f))
+                .clickable { expanded = true }
+                .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space3)
+        )
+        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(tr("Vale só para este teste."), modifier = Modifier.padding(horizontal = LagCheckSpacing.space4))
+            listOf(CheckMode.QUICK to quick, CheckMode.COMPLETE to complete).forEach { (value, label) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = { choose(value); expanded = false }
+                )
+            }
+        }
     }
 }

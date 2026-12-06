@@ -18,11 +18,11 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
         let generated: (probes: [(sequence: Int, payload: Data)], validator: @Sendable (Data, Data) -> Bool)
         do {
             generated = try Self.generateProbes(
-                count: ProbeAcceptancePolicy.plannedProbeCount,
+                count: plan.probeCount,
                 protocolKind: protocolKind
             )
         } catch {
-            return (0..<ProbeAcceptancePolicy.plannedProbeCount).map {
+            return (0..<plan.probeCount).map {
                 ProbeSample(sequence: $0, outcome: .transportError)
             }
         }
@@ -48,7 +48,7 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
         return await withTaskCancellationHandler(operation: {
             guard await connection.start() else {
                 connection.cancel()
-                return (0..<ProbeAcceptancePolicy.plannedProbeCount).map {
+                return (0..<plan.probeCount).map {
                     ProbeSample(sequence: $0, outcome: .transportError)
                 }
             }
@@ -62,9 +62,9 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
                 }
             }
 
-            let intervalSeconds = ProbeAcceptancePolicy.sendWindowSeconds / Double(ProbeAcceptancePolicy.plannedProbeCount)
+            let intervalSeconds = plan.sendWindowSeconds / Double(plan.probeCount)
             let intervalNanoseconds = UInt64(intervalSeconds * 1_000_000_000)
-            let closureNanoseconds = UInt64(ProbeAcceptancePolicy.closureSeconds * 1_000_000_000)
+            let closureNanoseconds = UInt64(plan.closureSeconds * 1_000_000_000)
 
             // `t0` é obtido imediatamente antes do primeiro envio; os payloads já estão prontos.
             let start = DispatchTime.now().uptimeNanoseconds

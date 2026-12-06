@@ -49,7 +49,7 @@ A V1 inclui:
 - iOS: iPhone (iOS 17+); Android nativo (API 26+), conforme Decisões 67–69;
 - oito jogos populares no catálogo inicial: Fortnite, Call of Duty Mobile, Free Fire, PUBG Mobile, Brawl Stars, Roblox, Minecraft e Wild Rift;
 - escolha de plataforma: iPhone, PlayStation, Xbox, PC e Nintendo;
-- Check único com repouso e carga (Deep Check); Quick Check não é uma opção visível (Decisões 43 e 46);
+- Rápido de 20 segundos e Completo com repouso e carga (Decisão 168).
 - Lagcheck Score determinístico;
 - identificação de causa de lag e recomendação prática;
 - detecção de picos de latência;
@@ -169,7 +169,11 @@ O resultado é centrado na tomada de decisão imediata do jogador competitivo:
 
 ### 7.5 Unificação do Check e Validação sob Carga (Wi-Fi e Rede Móvel)
 
-A experiência de medição é unificada sob o nome único de **Check** (Decisões 43, 46 e 50):
+A Decisão 168 oferece dois modos no iOS e Android. O **Completo** é o padrão inicial. A preferência em Ajustes vale para Testar agora e os atalhos do Início. A escolha na confirmação de um jogo vale apenas para aquela sessão.
+
+O **Rápido** mede a rota em repouso por até 20 segundos, incluindo a escolha da região. Mostra o ping típico e o maior ping observado quando há respostas suficientes. Não gera veredito, nota, anúncio ou entrada no Histórico. Fazer teste completo inicia uma nova sessão. Em ambos os modos, o mapa acompanha a medição e a faixa de resposta local do Wi-Fi aparece quando há evidência suficiente.
+
+O **Completo** segue as regras de repouso e carga das Decisões 43, 46 e 50.
 - **Em Wi-Fi:** Executa rota em repouso por UDP e rota sob carga controlada (até 10 MB via endpoint seguro `/v1/load` do Cloudflare Worker).
 - **Em Rede Móvel:** Executa rota em repouso por UDP e rota sob carga controlada com o mesmo limite de 10 MB e até 15 s. Exige **confirmação explícita de uso de dados móveis** antes de iniciar (teto de 10 MB). Sem consentimento, a jornada é cancelada sem dados parciais.
 - **Integridade da Execução:** Durante o Check, a interface exibe feedback calmo e contínuo (sem antecipar score, números oscilantes ou explicações prematuras).

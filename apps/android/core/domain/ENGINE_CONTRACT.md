@@ -1,5 +1,7 @@
 # Contrato do motor LagCheck (`LagCheckEngine`)
 
+**Decisão 168 · mobile.** `CheckReading` (`check-reading-v1`) define a janela rápida de 20.000 ms. `checkReading(samplesJson, local)` recebe apenas RTTs aceitos na mesma medição. Descarta valores negativos e não finitos e devolve mediana, mínimo, máximo e contagem. Sem 20 respostas de rota ou 3 respostas locais, a leitura correspondente fica indisponível. Não infere potência do sinal nem modifica o score do Completo.
+
 Decisões 134 e 135. Única implementação das regras de score, veredito, causas, recomendações, carga, picos, watchdog e casos de uso, compartilhada por iOS (XCFramework `LagCheckEngine`), Android/desktop/Windows (JVM) e site (pacote JS `lagcheck-engine`). O estado da transferência de carga usa `load-transfer-v3`: distingue carga medida, tentativa insuficiente, falha sem bytes e etapa não iniciada.
 
 O transporte (UDP, HTTP de carga, gateway, rádio, upload do site) é nativo de cada plataforma. O motor só recebe amostras e devolve a avaliação.

@@ -219,6 +219,8 @@ O carregamento de assets é oportunista. Falha, cache ausente ou pressão de arm
 
 ## 5. Medição de rede
 
+**Modos mobile · Decisão 168.** O Rápido usa um prazo monotônico de 20 segundos desde o início autorizado, incluindo a escolha de região. A coleta UDP em repouso termina no prazo e considera apenas respostas aceitas da rota selecionada. A leitura local é independente. Não há carga HTTP, score, anúncio ou persistência. A ação de iniciar o Completo abre uma sessão nova e exige o consentimento aplicável. O Completo mantém as duas fases e as regras de veredito anteriores.
+
 ### 5.1 Observação do caminho
  
 `NWPathMonitor` começa antes da sessão e registra o caminho inicial. Uma alteração relevante de interface, por exemplo Wi-Fi para celular ou celular para Wi-Fi, cancela imediatamente a sessão e descarta integralmente todas as amostras parciais da memória sem persistência. A UI recebe o estado `cancelled(networkChanged)` e oferece reinício na rede atual.

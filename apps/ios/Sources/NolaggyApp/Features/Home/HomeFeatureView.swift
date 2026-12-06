@@ -183,10 +183,10 @@ extension QuickCheckFeatureView {
                                 verdictTitle: { latestResultSummaryText($0) },
                                 relativeTime: { relativeTimeString(for: $0) },
                                 metricsSummary: { homeMetricsSummary(for: $0) },
-                                onStartGeneralCheck: { handlePrimaryCTA() },
-                                onStartGameCheck: { game in
+                                onStartGeneralCheck: { startGeneralGamingCheckDirectly(mode: $0) },
+                                onStartGameCheck: { game, mode in
                                     selectedGameID = game.id
-                                    startCatalogCheckDirectly(for: game)
+                                    startCatalogCheckDirectly(for: game, mode: mode)
                                 },
                                 onOpenEntry: { entry in
                                     completedEntry = entry
@@ -241,8 +241,7 @@ extension QuickCheckFeatureView {
                                     popularGames: popularGamesList,
                                     selectedGameID: selectedGameID,
                                     onSelectGame: { game in
-                                        selectedGameID = game.id
-                                        startCatalogCheckDirectly(for: game)
+                                        requestCatalogCheckConfirmation(for: game)
                                     },
                                     onSeeAll: {
                                         openGamesFromHome()
@@ -433,9 +432,7 @@ extension QuickCheckFeatureView {
     }
 
     func selectGame(_ game: CatalogMeasurementJourney.Game) {
-        analyticsTracker.track(.gameSelected(gameID: game.id))
-        selectedGameID = game.id
-        startCheckDirectly(for: game)
+        requestCatalogCheckConfirmation(for: game)
     }
 
     func selectGenericGaming() {
@@ -556,14 +553,7 @@ extension QuickCheckFeatureView {
             },
             onIgdbSearch: searchIgdb,
             select: { game in
-                if game.id.hasPrefix("igdb-"),
-                   let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == game.id }),
-                   let classification = igdbClassifications[game.id] {
-                    startCheckDirectlyIgdb(for: entry, classification: classification)
-                    return
-                }
-                selectedGameID = game.id
-                startCatalogCheckDirectly(for: game)
+                requestCatalogCheckConfirmation(for: game)
             },
             onGameSearchStarted: { queryLength in
                 analyticsTracker.track(.gameSearchStarted(queryLength: queryLength))
@@ -805,8 +795,8 @@ private struct HomeHeroCarousel: View {
     let verdictTitle: (MeasurementHistoryEntry) -> String
     let relativeTime: (Date) -> String
     let metricsSummary: (MeasurementHistoryEntry) -> String?
-    let onStartGeneralCheck: () -> Void
-    let onStartGameCheck: (CatalogMeasurementJourney.Game) -> Void
+    let onStartGeneralCheck: (CheckMode) -> Void
+    let onStartGameCheck: (CatalogMeasurementJourney.Game, CheckMode) -> Void
     let onOpenEntry: (MeasurementHistoryEntry) -> Void
 
     @State private var currentPage: Int = 0
@@ -902,7 +892,7 @@ private struct HomeHeroCarousel: View {
                                 verdictTitle: verdictTitle(item.entry),
                                 relativeTimeText: relativeTime(item.entry.completedAt),
                                 metricsLine: metricsSummary(item.entry),
-                                onStart: { onStartGameCheck(item.game) },
+                                onStart: { onStartGameCheck(item.game, $0) },
                                 onOpenCheck: { onOpenEntry(item.entry) }
                             )
                             .frame(width: containerWidth, height: heroHeight)
@@ -968,7 +958,7 @@ private struct HomeHeroSlideCard: View {
     let verdictTitle: String?
     let relativeTimeText: String?
     let metricsLine: String?
-    let onStart: () -> Void
+    let onStart: (CheckMode) -> Void
     let onOpenCheck: () -> Void
 
     var body: some View {
@@ -1008,12 +998,7 @@ private struct HomeHeroSlideCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                PrimaryButton(
-                    title: LocalizedStringKey("home.gauge.test_now"),
-                    minHeight: 46,
-                    accessibilityIdentifier: "home-cta-start-lagcheck",
-                    action: onStart
-                )
+                HomeCheckAction(title: LocalizedStringKey("home.gauge.test_now"), start: onStart)
                 .padding(.top, 4)
             }
         }
@@ -1035,7 +1020,7 @@ private struct HomeHeroGameSlideCard: View {
     let verdictTitle: String
     let relativeTimeText: String
     let metricsLine: String?
-    let onStart: () -> Void
+    let onStart: (CheckMode) -> Void
     let onOpenCheck: () -> Void
 
     var body: some View {
@@ -1078,12 +1063,7 @@ private struct HomeHeroGameSlideCard: View {
             }
             .padding(.bottom, NLSpacing.sm)
 
-            PrimaryButton(
-                title: LocalizedStringKey(AppLocalization.format("home.test_game_cta %@", game.name.uppercased())),
-                minHeight: 46,
-                accessibilityIdentifier: "home-cta-start-lagcheck",
-                action: onStart
-            )
+            HomeCheckAction(title: LocalizedStringKey(AppLocalization.format("home.test_game_cta %@", game.name.uppercased())), start: onStart)
         }
         .padding(.top, topSafeArea + NLSpacing.sm)
         .padding(.horizontal, NLSpacing.screenMarginHorizontal)
@@ -1142,5 +1122,53 @@ private struct HomeHeroStatusLine: View {
             return "\(base) · \(relativeTimeText.uppercased())"
         }
         return base
+    }
+}
+
+/// Mudança pontual do CTA. Acesso Rápido sempre usa a preferência de Ajustes.
+private struct HomeCheckAction: View {
+    let title: LocalizedStringKey
+    let start: (CheckMode) -> Void
+    @AppStorage(CheckMode.preferenceKey) private var preference: CheckMode = .complete
+    @State private var overrideMode: CheckMode?
+
+    var body: some View {
+        let mode = overrideMode ?? preference
+        HStack(spacing: NLSpacing.sm) {
+            PrimaryButton(title: title, minHeight: 48, accessibilityIdentifier: "home-cta-start-lagcheck") {
+                overrideMode = nil
+                start(mode)
+            }
+            Menu {
+                Section("check_mode.once") {
+                    ForEach(CheckMode.allCases, id: \.rawValue) { choice in
+                        Button { overrideMode = choice } label: {
+                            let label = "\(choice.label) · \(choice.durationLabel)"
+                            if choice == mode { Label(label, systemImage: "checkmark") }
+                            else { Text(label) }
+                        }
+                        .accessibilityIdentifier("home-mode-\(choice.rawValue)")
+                    }
+                }
+            } label: {
+                HStack(spacing: NLSpacing.xs) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(mode.label).font(NLTypography.bodyEmphasis)
+                        Text(mode.durationLabel).font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+                    }
+                    Image(systemName: "chevron.down").font(NLTypography.footnote)
+                }
+                .foregroundStyle(NLColor.textPrimary)
+                .padding(.horizontal, NLSpacing.sm)
+                .frame(minHeight: 48)
+                .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel(Text("check_mode.once"))
+            .accessibilityValue("\(mode.label) · \(mode.durationLabel)")
+            .accessibilityIdentifier("home-mode")
+        }
+        .onDisappear { overrideMode = nil }
+        .onChange(of: preference) { _, _ in overrideMode = nil }
     }
 }

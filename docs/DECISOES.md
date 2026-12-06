@@ -168,6 +168,7 @@
 | [163](#decisão-163) | Quatro especialistas sob demanda e responsabilidades da pesquisa | **Vigente** | Organização da equipe | Luiz / Produto |
 | [164](#decisão-164) | Grafia Lagcheck e consulta estratégica por tema | **Vigente** | Atualiza a grafia da 25 e complementa 162 e 163 | Luiz / Produto |
 | [165](#decisão-165) | Bruno dirige a experiência, a voz gamer e a arte do Lagcheck | **Vigente** | Complementa 64, 163 e 164 | Luiz / Produto |
+| [168](#decisão-168) | Leitura rápida de 20 s e teste completo | **Vigente** | Refina 43, 46, 135, 166 e 167 | Luiz / Produto / Apps |
 
 
 
@@ -2003,6 +2004,18 @@ Luiz aprovou a [síntese da pesquisa por tema](INTELIGENCIA-DE-PRODUTO.md) para 
 O tom de resenha entre amigos tem mais espaço na divulgação e no compartilhamento voluntário. Diagnóstico, confiança e consentimento seguem o [guia de voz](07-voz-do-produto.md#22-humor-por-contexto). A persona é uma hipótese de criação. A avaliação distingue observação, hipótese e teste com jogadores.
 
 Para avaliar toque, adote 44 × 44 pt no iOS e 48 × 48 dp no Android, incluindo a área interativa de controles visualmente menores. Referências de [botões da Apple](https://developer.apple.com/design/human-interface-guidelines/buttons) e [acessibilidade no Compose](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A aprovação dessas diretrizes orienta o trabalho futuro. Mudanças de telas, vereditos, marca e publicação seguem o fluxo vigente.
+
+#### Decisão 168
+
+**Leitura rápida de 20 segundos e teste completo** · 06/12/2026 · Vigente para iOS e Android.
+
+Luiz aprovou dois modos, mapa nos dois, leitura de Wi-Fi e preferência persistente em Ajustes. O Completo é o padrão inicial. Alterar o modo na confirmação de um jogo vale só para aquele teste. Testar agora e os três atalhos do Início respeitam o padrão. Jogos, busca e Populares continuam exigindo confirmação. A preferência nunca substitui o consentimento para a carga de até 10 MB em dados móveis. O Rápido usa apenas sondas leves, sem a transferência de carga.
+
+O Rápido tem orçamento de 20 segundos desde o início autorizado, incluindo preparação da rota. A janela usa respostas UDP aceitas em repouso, com pelo menos 20 respostas válidas, e descreve ping típico e maior resposta observada. Sem base suficiente, informar que não foi possível medir. Nunca emitir nota, recomendação para ranked, evolução, anúncio ou registro de Histórico no Rápido. Oferecer iniciar um Completo, que mede as duas fases inteiras em sessão própria. Cancelamento, troca de rede e segundo plano descartam a sessão parcial. A regra de veredito do Completo permanece intacta.
+
+A etapa se chama Wi-Fi. Mostrar a variação observada nas consultas locais, separada do ping da rota, sem afirmar potência de sinal ou atribuir causa. Se faltarem respostas, informar a limitação. Manter o mapa e a leitura local na mesma jornada sem espera artificial. A pesquisa §09–10 e a comparação local de janelas demonstraram que a leitura curta pode omitir picos tardios e piora sob carga. Validar janelas, navegação, preferências, tempo e isolamento do Histórico. Prova física de rede e rádio pendente.
+
+A medição usa uma única tela desde a busca da rota. Modo, duração, etapa e contexto vêm antes do mapa. O ping, a barra de progresso e a lista de etapas ficam abaixo. A referência durante a carga é o ping típico em repouso. O ping aparece direto no fundo nos dois modos, sem card, faixa, contorno ou sombra. A tipografia e a barra de progresso dão destaque ao número. Cancelar permanece no rodapé.
 
 ## Como Registrar Novas Decisões
 

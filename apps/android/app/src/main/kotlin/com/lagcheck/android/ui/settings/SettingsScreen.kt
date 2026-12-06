@@ -53,6 +53,7 @@ import com.lagcheck.core.designsystem.theme.LagCheckBrandColors
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.android.ui.MainViewModel.RegionCandidate
+import com.lagcheck.session.CheckMode
 
 /**
  * 07 · Ajustes.
@@ -80,6 +81,8 @@ fun SettingsScreen(
     analyticsCollectionAvailable: Boolean = false,
     analyticsCollectionEnabled: Boolean = false,
     onAnalyticsCollectionEnabledChanged: (Boolean) -> Unit = {},
+    defaultCheckMode: CheckMode = CheckMode.COMPLETE,
+    onCheckModeSelected: (CheckMode) -> Unit = {},
     /** Só quando o UMP exigir (anúncios ligados). */
     privacyOptionsRequired: Boolean = false,
     onOpenPrivacyOptions: () -> Unit = {},
@@ -88,6 +91,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showCheckModeSheet by remember { mutableStateOf(false) }
     var showIconSheet by remember { mutableStateOf(false) }
     var currentIcon by remember { mutableStateOf(com.lagcheck.android.data.AppIconManager.current(context)) }
     var showDeleteConfirmSheet by remember { mutableStateOf(false) }
@@ -127,6 +131,12 @@ fun SettingsScreen(
                 title = tr("Idioma"),
                 value = currentLanguage,
                 onClick = { showLanguageSheet = true }
+            )
+
+            SettingRow(
+                title = tr("Modo padrão"),
+                value = if (defaultCheckMode == CheckMode.QUICK) tr("Rápido (20 s)") else tr("Completo · ~1 min"),
+                onClick = { showCheckModeSheet = true }
             )
 
             SettingRow(
@@ -347,6 +357,88 @@ fun SettingsScreen(
                                 Text(tr(icon.subtitle), fontSize = 12.sp, color = LagCheckColors.TextMuted)
                             }
                             if (selected) Text("✓", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LagCheckColors.AccentPrimary)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showCheckModeSheet) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showCheckModeSheet = false },
+                sheetState = sheetState,
+                containerColor = LagCheckColors.Surface,
+                dragHandle = {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = LagCheckSpacing.space2_5, bottom = LagCheckSpacing.space4_5)
+                            .size(width = 35.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(LagCheckRadius.sm))
+                            .background(LagCheckColors.Border)
+                    )
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LagCheckSpacing.space6)
+                        .padding(bottom = LagCheckSpacing.space8)
+                ) {
+                    Text(
+                        text = tr("Modo padrão"),
+                        style = LagCheckTypography.SectionHeader.copy(fontSize = 24.sp),
+                        color = LagCheckColors.TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
+                    listOf(
+                        Triple(
+                            CheckMode.COMPLETE,
+                            tr("Completo · ~1 min"),
+                            tr("Mede repouso e carga, com veredito para ranked")
+                        ),
+                        Triple(
+                            CheckMode.QUICK,
+                            tr("Rápido (20 s)"),
+                            tr("Veja o ping agora, sem veredito para ranked. Não entra no Histórico.")
+                        )
+                    ).forEach { (modeOption, title, subtitle) ->
+                        val isSelected = defaultCheckMode == modeOption
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .rowDivider()
+                                .clickable {
+                                    onCheckModeSelected(modeOption)
+                                    showCheckModeSheet = false
+                                }
+                                .padding(vertical = LagCheckSpacing.space2_5),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = LagCheckSpacing.space3)) {
+                                Text(
+                                    text = title,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) LagCheckColors.AccentPrimary else LagCheckColors.TextPrimary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 12.sp,
+                                    color = LagCheckColors.TextMuted
+                                )
+                            }
+                            if (isSelected) {
+                                Text(
+                                    text = "✓",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LagCheckColors.AccentPrimary
+                                )
+                            }
                         }
                     }
                 }

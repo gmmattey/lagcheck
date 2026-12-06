@@ -58,6 +58,11 @@ struct QuickCheckFeatureView: View {
     @State var isBackgroundMeasuring = false
     @State var backgroundMeasurementFailed = false
     @State var selectedGameForDetails: CatalogMeasurementJourney.Game?
+    /// Cartões também participam de rolagem. O Check só parte após a ação
+    /// explícita da confirmação, evitando uma medição por toque acidental.
+    @State var pendingCatalogGame: CatalogMeasurementJourney.Game?
+    @State private var confirmedCheck: (CatalogMeasurementJourney.Game, CheckMode)?
+    @AppStorage(CheckMode.preferenceKey) var preferredMode: CheckMode = .complete
     /// Contexto escolhido para uma nova leitura. No reteste ele preserva a
     /// plataforma e o vínculo externo declarados, mas nunca reutiliza a rota
     /// histórica: a região é resolvida novamente pelo catálogo atual.
@@ -413,8 +418,15 @@ struct QuickCheckFeatureView: View {
                     if let entry {
                         completedEntry = entry
                     }
-                }
+                },
+                mode: destination.mode
             )
+        }
+        .sheet(item: $pendingCatalogGame, onDismiss: startConfirmedCheck) { game in
+            CheckConfirmationSheet(game: game, mode: preferredMode) { mode in
+                confirmedCheck = (game, mode)
+                pendingCatalogGame = nil
+            }
         }
         .sheet(isPresented: $showingCockpit) {
             NetworkCockpitView()
@@ -622,9 +634,9 @@ struct QuickCheckFeatureView: View {
 
     var selectedRegionFriendlyName: String {
         guard let regionID = selectedRegionalContext?.regionID else {
-            return AppLocalization.string("quick_check.region.sao_paulo", comment: "")
+            return AppLocalization.string("quick_check.region.reference")
         }
-        return GlobalProbeRegistry.friendlyLabel(for: regionID, languageCode: regionLanguage)
+        return AppLocalization.regionName(regionID)
     }
 
     var selectedRegionRouteSubtitle: String {
@@ -735,19 +747,19 @@ struct QuickCheckFeatureView: View {
     }
 
     /// Inicia a medição de 1 toque diretamente para o jogo alvo sem abrir modal intermediário (Decisão 56).
-    func startCheckDirectly(for game: CatalogMeasurementJourney.Game, platform: Platform? = nil, declaredExternalLink: ExternalEquipmentLink? = nil) {
+    func startCheckDirectly(for game: CatalogMeasurementJourney.Game, platform: Platform? = nil, declaredExternalLink: ExternalEquipmentLink? = nil, mode: CheckMode? = nil) {
         analyticsTracker.track(.gameSelected(gameID: game.id))
         if let resolved = resolveGameContext(game, platform: platform, declaredExternalLink: declaredExternalLink) {
-            openDeepCheck(resolvedContext: resolved)
-        } else {
-            startGeneralGamingCheckDirectly()
+            openDeepCheck(resolvedContext: resolved, mode: mode)
+        } else if game.id != GameContext.genericGamingID {
+            startGeneralGamingCheckDirectly(mode: mode)
         }
     }
 
     /// A descoberta IGDB só libera o Check após o classificador automático
     /// declarar o jogo elegível. A medição continua usando exclusivamente as
     /// referências regionais homologadas no catálogo local.
-    func startCheckDirectlyIgdb(for entry: IgdbCatalogEntry, classification: IgdbProfileClassification) {
+    func startCheckDirectlyIgdb(for entry: IgdbCatalogEntry, classification: IgdbProfileClassification, mode: CheckMode) {
         guard classification.eligible,
               let remoteCatalog else { return }
 
@@ -766,17 +778,12 @@ struct QuickCheckFeatureView: View {
 
         analyticsTracker.track(.gameSelected(gameID: context.gameID))
         selectedGameID = context.gameID
-        regionalPresentation = .confirming
-        RouteMapPresentation.beginSession(routeMap)
-        showingRegionalSelection = true
-        Task { @MainActor in
-            let manualRegionID = await regionalPreferenceRepository.manualRegionID()
-            await performRegionalPreRead(
-                snapshot: snapshot,
-                manualRegionID: manualRegionID,
-                selectedGameName: entry.name
-            )
-        }
+        // A pré-leitura faz parte dos 20 s. A primeira região é só o contexto inicial.
+        guard let initial = snapshot.candidates.first?.resolvedContext else { return }
+        let preferences = regionalPreferenceRepository
+        openDeepCheck(resolvedContext: initial, selectedGameName: entry.name, mode: mode, snapshotOverride: {
+            RegionalSnapshotRequest(snapshot: snapshot, manualRegionID: await preferences.manualRegionID())
+        })
     }
 
     func searchIgdb(_ query: String) {
@@ -814,10 +821,30 @@ struct QuickCheckFeatureView: View {
     /// Ação de um toque da vitrine completa (Decisão 107). Usa somente o
     /// contexto publicado pelo catálogo, priorizando iPhone quando houver e
     /// nunca trocando silenciosamente para o Check Geral.
-    func startCatalogCheckDirectly(for game: CatalogMeasurementJourney.Game) {
+    func startCatalogCheckDirectly(for game: CatalogMeasurementJourney.Game, mode: CheckMode? = nil) {
         analyticsTracker.track(.gameSelected(gameID: game.id))
         guard let resolved = resolveGameContext(game) else { return }
-        openDeepCheck(resolvedContext: resolved)
+        openDeepCheck(resolvedContext: resolved, mode: mode)
+    }
+
+    /// Use somente em capas, linhas e resultados de busca. CTAs nomeados
+    /// continuam diretos, pois já descrevem claramente o início do Check.
+    func requestCatalogCheckConfirmation(for game: CatalogMeasurementJourney.Game) {
+        pendingCatalogGame = game
+    }
+
+    private func startConfirmedCheck() {
+        guard let (game, mode) = confirmedCheck else { return }
+        confirmedCheck = nil
+        guard scenePhase == .active, deepCheckDestination == nil else { return }
+        if game.id.hasPrefix("igdb-"),
+           let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == game.id }),
+           let classification = igdbClassifications[game.id] {
+            startCheckDirectlyIgdb(for: entry, classification: classification, mode: mode)
+            return
+        }
+        selectedGameID = game.id
+        startCatalogCheckDirectly(for: game, mode: mode)
     }
 
     /// Caminho exclusivo do Check Geral, cujo contexto é sempre o iPhone.
@@ -828,7 +855,7 @@ struct QuickCheckFeatureView: View {
     }
 
     /// Inicia a medição de 1 toque diretamente da rota genérica de referência (Decisão 56).
-    func startGeneralGamingCheckDirectly() {
+    func startGeneralGamingCheckDirectly(mode: CheckMode? = nil) {
         let market = remoteCatalog.map { CatalogMeasurementJourney.resolvedMarket(in: $0) } ?? "BR"
         let genericGame = CatalogMeasurementJourney.genericGamingGame(
             market: market,
@@ -836,7 +863,7 @@ struct QuickCheckFeatureView: View {
             declaredExternalLink: nil,
             localizedName: AppLocalization.string("generic_gaming.name", comment: "")
         )
-        startCheckDirectly(for: genericGame)
+        startCheckDirectly(for: genericGame, mode: mode)
     }
 
     func startGeneralGamingCheckFromGames() {
@@ -859,6 +886,7 @@ private extension RemoteCatalogResolution {
 }
 
 struct DeepCheckDestination: Identifiable {
+    let mode: CheckMode
     let id = UUID()
     let resolvedContext: ResolvedMeasurementContext
     let gameName: String
@@ -879,8 +907,10 @@ struct DeepCheckDestination: Identifiable {
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
-        regionalSnapshotProvider: RegionalSnapshotProvider? = nil
+        regionalSnapshotProvider: RegionalSnapshotProvider? = nil,
+        mode: CheckMode
     ) {
+        self.mode = mode
         self.routeMap = routeMap
         self.regionalSnapshotProvider = regionalSnapshotProvider
         self.resolvedContext = resolvedContext
@@ -889,5 +919,96 @@ struct DeepCheckDestination: Identifiable {
         self.assetBaseURL = assetBaseURL
         self.igdbArtworkCandidates = igdbArtworkCandidates
         self.incomingDuel = incomingDuel
+    }
+}
+
+extension CheckMode {
+    static let preferenceKey = "check_default_mode"
+    var label: String { AppLocalization.string(self == .quick ? "check_mode.quick" : "check_mode.complete") }
+    var durationLabel: String { AppLocalization.string(self == .quick ? "check_mode.quick.time" : "check_mode.complete.time") }
+    var explanation: String { AppLocalization.string(self == .quick ? "check_mode.quick.info" : "check_mode.complete.info") }
+}
+
+struct CheckModeOptions: View {
+    @Binding var selection: CheckMode
+    let identifier: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NLSpacing.sm) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: NLSpacing.sm)) : AnyLayout(HStackLayout(spacing: NLSpacing.sm))
+            layout {
+                ForEach(CheckMode.allCases, id: \.rawValue) { mode in
+                    let selected = selection == mode
+                    Button { selection = mode } label: {
+                        HStack(spacing: NLSpacing.xs) {
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(selected ? NLColor.gamerPurpleLight : NLColor.textSecondary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: NLSpacing.xxs) {
+                                Text(mode.label).font(NLTypography.bodyEmphasis)
+                                Text(mode.durationLabel).font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+                            }
+                        }
+                        .foregroundStyle(NLColor.textPrimary)
+                        .padding(.vertical, NLSpacing.sm)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? NLColor.panel : NLColor.deep, in: RoundedRectangle(cornerRadius: NLRadius.md))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("\(identifier)-mode-\(mode.rawValue)")
+                    .accessibilityHint(mode.explanation)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            Text(selection.explanation)
+                .font(NLTypography.callout)
+                .foregroundStyle(NLColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct CheckConfirmationSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let game: CatalogMeasurementJourney.Game
+    @State var mode: CheckMode
+    let start: (CheckMode) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NLSpacing.md) {
+                HStack(spacing: NLSpacing.md) {
+                    if game.id != GameContext.genericGamingID {
+                        VerifiedGameArtwork(game: game, aspectRatio: 0.75)
+                            .frame(width: 54, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm))
+                            .accessibilityHidden(true)
+                    }
+                    Text(verbatim: game.name)
+                        .font(NLTypography.headline)
+                        .foregroundStyle(NLColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("check_mode.once").font(NLTypography.sectionHeader).foregroundStyle(NLColor.textSecondary)
+                CheckModeOptions(selection: $mode, identifier: "catalog")
+                PrimaryButton(title: "home.gauge.test_now", accessibilityIdentifier: "catalog-confirm-test") {
+                    start(mode)
+                }
+                Button(role: .cancel) { dismiss() } label: {
+                    Text("common.cancel").font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityIdentifier("catalog-confirm-cancel")
+            }
+            .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+            .padding(.top, NLSpacing.xl)
+        }
+        .presentationBackground(NLColor.surface)
+        .presentationDetents([.height(432), .large])
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
     }
 }

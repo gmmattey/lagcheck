@@ -1,5 +1,18 @@
 package com.lagcheck.android.ui.games
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.window.Dialog
+import com.lagcheck.session.CheckMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +75,9 @@ fun GameSelectionScreen(
     allGames: List<CatalogGame>,
     showBackButton: Boolean = false,
     onBack: () -> Unit,
-    onGameSelected: (game: CatalogGame) -> Unit,
+    onGameSelected: (game: CatalogGame, mode: CheckMode) -> Unit,
     onStartGeneralCheck: () -> Unit,
+    defaultCheckMode: CheckMode = CheckMode.COMPLETE,
     recentChecks: List<CheckHistoryItem> = emptyList(),
     favorites: FavoriteGames = FavoriteGames.EMPTY,
     onToggleFavorite: (CatalogGame) -> Unit = {},
@@ -80,6 +94,13 @@ fun GameSelectionScreen(
     } else null
     var searchQuery by remember { mutableStateOf("") }
     var hasTrackedSearchSession by remember { mutableStateOf(false) }
+    var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
+    pendingGameToCheck?.let { game ->
+        GameCheckConfirmationDialog(game, defaultCheckMode, { chosenMode ->
+            pendingGameToCheck = null
+            onGameSelected(game, chosenMode)
+        }, { pendingGameToCheck = null })
+    }
     val content = remember(allGames, recentChecks, favorites, searchQuery) {
         gameSelectionContent(allGames, recentChecks, favorites, searchQuery)
     }
@@ -125,7 +146,7 @@ fun GameSelectionScreen(
             if (content.searchResults.isNotEmpty()) {
                 item { RailTitle(trf("RESULTADOS (%d)", content.searchResults.size)) }
                 items(content.searchResults, key = { "result-${it.id}" }) { game ->
-                    GameRow(game, game.id in favorites, onToggleFavorite, onGameSelected)
+                    GameRow(game, game.id in favorites, onToggleFavorite, { pendingGameToCheck = it })
                 }
                 item { Spacer(Modifier.height(LagCheckSpacing.space10)) }
             } else if (igdbSearchInFlight) {
@@ -133,7 +154,7 @@ fun GameSelectionScreen(
             } else if (igdbResults.isNotEmpty()) {
                 item { RailTitle(trf("RESULTADOS (%d)", igdbResults.size)) }
                 items(igdbResults, key = { "igdb-result-${it.id}" }) { game ->
-                    GameRow(game, game.id in favorites, onToggleFavorite, onGameSelected)
+                    GameRow(game, game.id in favorites, onToggleFavorite, { pendingGameToCheck = it })
                 }
                 item { Spacer(Modifier.height(LagCheckSpacing.space10)) }
             } else {
@@ -141,16 +162,16 @@ fun GameSelectionScreen(
             }
         } else {
             if (content.recentGames.isNotEmpty()) {
-                item { GameRail(tr("RECENTES"), content.recentGames, favorites, onToggleFavorite, onGameSelected) }
+                item { GameRail(tr("RECENTES"), content.recentGames, favorites, onToggleFavorite, { pendingGameToCheck = it }) }
             }
             if (content.favoriteGames.isNotEmpty()) {
-                item { GameRail(tr("FAVORITOS"), content.favoriteGames, favorites, onToggleFavorite, onGameSelected) }
+                item { GameRail(tr("FAVORITOS"), content.favoriteGames, favorites, onToggleFavorite, { pendingGameToCheck = it }) }
             }
             item { RailTitle(tr("TODOS OS JOGOS A–Z")) }
             items(content.allGames.chunked(3), key = { row -> "grid-${row.first().id}" }) { row ->
                 Row(Modifier.padding(bottom = LagCheckSpacing.space3), horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)) {
                     row.forEach { game ->
-                        GameCard(game, game.id in favorites, onToggleFavorite, onGameSelected, Modifier.weight(1f))
+                        GameCard(game, game.id in favorites, onToggleFavorite, { pendingGameToCheck = it }, Modifier.weight(1f))
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -375,4 +396,105 @@ private fun gameSelectionContent(
         favoriteGames = favorites.resolve(alphabetical),
         searchResults = results
     )
+}
+
+@Composable
+internal fun GameCheckConfirmationDialog(
+    game: CatalogGame,
+    defaultMode: CheckMode = CheckMode.COMPLETE,
+    onConfirm: (CheckMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedMode by remember(game.id, defaultMode) { mutableStateOf(defaultMode) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LagCheckRadius.lg))
+                .background(LagCheckColors.Surface)
+                .padding(LagCheckSpacing.space6),
+            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space4)
+        ) {
+            Text(
+                text = game.name,
+                style = LagCheckTypography.SectionHeader,
+                color = LagCheckColors.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
+            ) {
+                listOf(
+                    Triple(CheckMode.COMPLETE, tr("Completo · ~1 min"), tr("Repouso + carga · veredito")),
+                    Triple(CheckMode.QUICK, tr("Rápido (20 s)"), tr("Só repouso · sem nota"))
+                ).forEach { (modeOption, title, subtitle) ->
+                    val isSelected = selectedMode == modeOption
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(LagCheckRadius.md))
+                            .background(if (isSelected) LagCheckColors.AccentPrimarySubtle else LagCheckColors.Panel)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { selectedMode = modeOption }
+                            )
+                            .padding(horizontal = LagCheckSpacing.space3_5, vertical = LagCheckSpacing.space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = LagCheckSpacing.space2)) {
+                            Text(
+                                text = title,
+                                style = LagCheckTypography.BodySemibold.copy(fontSize = 14.sp),
+                                color = if (isSelected) LagCheckColors.AccentPrimaryLight else LagCheckColors.TextPrimary
+                            )
+                            Text(
+                                text = subtitle,
+                                style = LagCheckTypography.Subtext.copy(fontSize = 12.sp),
+                                color = LagCheckColors.TextMuted
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = LagCheckColors.AccentPrimaryLight,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = tr("Vale só para este teste."),
+                    style = LagCheckTypography.Subtext.copy(fontSize = 12.sp),
+                    color = LagCheckColors.TextMuted
+                )
+            }
+            PrimaryButton(
+                text = tr("Testar agora"),
+                onClick = { onConfirm(selectedMode) },
+                height = 48.dp,
+                contentColor = Color.White
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(LagCheckRadius.md))
+                    .background(LagCheckColors.Panel)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tr("Cancelar"),
+                    style = LagCheckTypography.BodySemibold,
+                    color = LagCheckColors.TextPrimary
+                )
+            }
+        }
+    }
 }
