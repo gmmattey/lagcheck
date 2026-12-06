@@ -61,8 +61,8 @@ No mobile (iOS e Android), a navegação tem **4 destinos** (`Início`, `Jogos`,
 
 ## Componentes
 
-- **Wordmark:** `wordmark-primary.svg` (Decisão 124), "Lagcheck" com o símbolo L + check: "Lag" branco e "check" em degradê roxo; usar em superfícies escuras. As variantes `wordmark-mono-*` e `lagcheck-wordmark-light.svg` ainda são da marca anterior.
-- **Símbolo:** `lagcheck-mark.svg`, "L" roxo com faixas de velocidade, check branco e órbita com dois nós.
+- **Wordmark:** `wordmark-primary.svg` (Decisão 162), "Lagcheck" com o símbolo L + check: "Lag" branco e "check" em roxo sólido; usar em superfícies escuras. As variantes `wordmark-mono-*` e `lagcheck-wordmark-light.svg` ainda são da marca anterior.
+- **Símbolo:** `lagcheck-mark.svg`, "L" inclinado roxo, check branco e arco orbital único.
 - **Ícone do app:** `app-icon-source.svg`, o símbolo oficial sobre o fundo grafite com brilho roxo embaixo, gerado por `shared/scripts/generate-brand-icons.py`.
 - **Botão primário:** Roxo Gamer (`#7C3AED`), cantos `12 px`, alto contraste e sombra de ação, sem halo ou anel externo duplo (Decisões 126 e 144). Um por viewport para a mesma ação.
 - **Botão secundário/atalho:** superfície neutra sem contorno marcado; nunca compete com o primário.

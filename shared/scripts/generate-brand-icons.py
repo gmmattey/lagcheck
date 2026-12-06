@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Gera ícones e wordmark dos apps a partir da logo oficial (Decisão 123).
+"""Gera ícones e wordmark dos apps a partir da marca Premium Gaming (Decisão 162).
 
-Fontes (não editar à mão, vêm do site):
+Fontes vetoriais compartilhadas com o site:
   shared/design-system/assets/brand/lagcheck-mark.svg    símbolo "L + check" com órbita
   shared/design-system/assets/brand/wordmark-primary.svg wordmark "Lagcheck"
 
 A composição do ícone só posiciona o símbolo oficial, sem redesenhá-lo, sobre o
 mesmo fundo grafite do ícone anterior (gradiente #1E232B → #0B0D10 com brilho
-Roxo Gamer embaixo). Requer `rsvg-convert` (librsvg).
+Roxo Gamer embaixo). Requer `rsvg-convert` (librsvg) e Pillow.
 
 Uso: python3 shared/scripts/generate-brand-icons.py
 """
@@ -132,6 +132,8 @@ def ios_wordmark() -> None:
         width = round(height * vb[2] / vb[3])
         render(text, IOS_WORDMARK / name, 0, width=width, height=height)
     shutil.copy(IOS_WORDMARK / "wordmark-primary@3x.png", IOS_BRAND_PNG)
+    clip_wordmark = IOS_APP_ICONS[1].parent / IOS_WORDMARK.name
+    shutil.copytree(IOS_WORDMARK, clip_wordmark, dirs_exist_ok=True)
 
 
 ANDROID_DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
@@ -187,10 +189,28 @@ def shared_assets() -> None:
     render(full_icon(), STORE / "google-play/icon-512.png", 512)
 
 
+def desktop_assets() -> None:
+    from PIL import Image
+
+    prototype = ROOT / "shared/design-system/prototypes/windows-premium/assets"
+    shutil.copy(MARK_SVG, prototype)
+    shutil.copy(WORDMARK_SVG, prototype)
+
+    icons = ROOT / "apps/android/desktop/src/main/resources/icon"
+    png = icons / "lagcheck.png"
+    ico = icons / "lagcheck.ico"
+    render(full_icon(), png, 512)
+    with Image.open(png) as image:
+        sizes = [(size, size) for size in (16, 24, 32, 48, 64, 128, 256)]
+        image.save(ico, sizes=sizes)
+    shutil.copy(ico, ROOT / "apps/windows/LagCheck.WinUI/Assets/lagcheck.ico")
+
+
 if __name__ == "__main__":
     ios_icons()
     ios_wordmark()
     android_icons()
     android_wordmark()
     shared_assets()
+    desktop_assets()
     print("ok")

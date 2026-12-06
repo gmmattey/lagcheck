@@ -13,8 +13,8 @@ python3 -m http.server 5200
 ## O que Há Nesta Atualização
 
 1. **Identidade Oficial Atualizada:**
-   - Wordmark canônica oficial em `assets/wordmark-primary.svg` (SVG canônico 1420×290, 19 KB, sem alterações);
-   - Símbolo oficial em `assets/lagcheck-mark.svg` (440×280, 2.9 KB) usado na barra de título nativa e como ícone do app;
+   - Wordmark canônica oficial em `assets/wordmark-primary.svg` (assinatura Premium Gaming da Decisão 162);
+   - Símbolo oficial em `assets/lagcheck-mark.svg` usado na barra de título nativa e como ícone do app;
    - Fontes auto-hospedadas WOFF2: **Barlow** (400, 500) para corpo, **Barlow Semi Condensed** (700, 800) para títulos/vereditos, **Chakra Petch** (600, tabular-nums) para telemetria numérica, e Cascadia Mono para dados técnicos.
 
 2. **Tokens Canônicos (DESIGN.md):**

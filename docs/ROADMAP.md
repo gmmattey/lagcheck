@@ -7,6 +7,8 @@
 
 ## 1. Estado Atual por Plataforma
 
+A marca Premium Gaming aprovada na Decisão 162 foi aplicada aos recursos do iOS, do App Clip, do Android e dos protótipos Windows em desenvolvimento.
+
 Diferenciação explícita entre o que existe no código (**Implementado**), o que tem cobertura automatizada (**Testado**), o que passou por prova em hardware/ambiente real (**Homologado**) e o que está entregue aos usuários (**Publicado**).
 
 | Plataforma | Implementado | Testado (automatizado) | Homologado (prova física / real) | Publicado / Tags |

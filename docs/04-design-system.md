@@ -8,7 +8,7 @@
 
 Este documento traduz as regras de produto em um sistema visual consistente para os apps nativos. Em caso de divergência entre seções históricas deste arquivo e `shared/design-system/DESIGN.md` ou `docs/DECISOES.md`, prevalecem `docs/DECISOES.md` e `shared/design-system/DESIGN.md`.
 
-> **Status dos ativos de marca (Decisão 124):** o símbolo oficial é `lagcheck-mark.svg` ("L + check" com órbita) e a wordmark oficial é `wordmark-primary.svg` (`Lagcheck`, substituindo a grafia em minúsculas da Decisão 25). O App Icon oficial é gerado a partir do mesmo símbolo em `shared/scripts/generate-brand-icons.py`.
+> **Status dos ativos de marca (Decisão 162):** o símbolo oficial é `lagcheck-mark.svg` ("L + check" com órbita) e a wordmark oficial é `wordmark-primary.svg` (`Lagcheck`, substituindo a grafia em minúsculas da Decisão 25). O App Icon oficial é gerado a partir do mesmo símbolo em `shared/scripts/generate-brand-icons.py`.
 >
 > **Direção Visual Vigente (Decisões 51, 66, 125–128, 143–145 — Dark Competitive UI):** fundo quase preto (`#0B0D10`), superfícies grafite (`#15181E` / `#1E232B`), profundidade por contraste tonal sem linhas de contorno em cards/busca/pílulas/anúncios (Decisão 128), tríade tipográfica **Barlow Semi Condensed** + **Barlow** + **Chakra Petch** (Decisão 125), raios `8 / 12 / 26 / pill` (Decisão 126), títulos de tela em caixa alta (Decisão 145) e **Roxo Gamer** (`#7C3AED`) restrito ao CTA principal; **Coral Solar** (`#FF5A36`) reservado a atenção, erro e ações destrutivas.
 
@@ -22,8 +22,8 @@ LagCheck fala a linguagem de jogadores competitivos: **impacto, foco, clareza e 
 
 ### 1.1 Wordmark e regras da marca
 
-- Marca oficial: **LagCheck** no texto e wordmark **Lagcheck** (`wordmark-primary.svg`, Decisão 124).
-- Símbolo oficial: `lagcheck-mark.svg` ("L" roxo com faixas de velocidade, check branco e órbita com dois nós), localizado em `shared/design-system/assets/brand/`.
+- Marca oficial: **LagCheck** no texto e wordmark **Lagcheck** (`wordmark-primary.svg`, Decisão 162).
+- Símbolo oficial: `lagcheck-mark.svg` ("L" inclinado roxo, check branco e arco orbital único), localizado em `shared/design-system/assets/brand/`.
 - Fundos aprovados: Quase preto profundo (`#0B0D10`).
 - Sem símbolo ™ ou ® nesta versão.
 
