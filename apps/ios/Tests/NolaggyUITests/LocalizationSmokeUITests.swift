@@ -23,6 +23,27 @@ final class LocalizationSmokeUITests: XCTestCase {
     }
 
     @MainActor
+    private func openHistory(count: Int, language: String = "pt-BR", ireland: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "pt_BR",
+                               "-app_selected_language", language, "-ui-fixture-history-tab",
+                               "-ui-fixture-confirmed-region", "-ui-history-count=\(count)"]
+        if ireland { app.launchArguments.append("-ui-history-ireland") }
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func captureHistory(_ app: XCUIApplication, _ name: String) {
+        let internalText = NSPredicate(format: "label MATCHES[c] %@", ".*(sa-east-1|eu-west-1|readiness-v|pilot-20|history[.]|details[.]|game_readiness[.]).*")
+        XCTAssertFalse(app.staticTexts.matching(internalText).firstMatch.exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "history-latest-" + name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testModePreferenceSurvivesRelaunchAndTemporaryChoice() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
@@ -62,6 +83,61 @@ final class LocalizationSmokeUITests: XCTestCase {
         XCTAssertTrue((mode.value as? String)?.contains("20 s") == true)
     }
 
+    @MainActor
+    func testHistoryShowsOneMeasurementWithoutDuplicatingIt() {
+        let app = openHistory(count: 1)
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-latest-"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertFalse(app.buttons["history-compare"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "São Paulo")).firstMatch.exists)
+        captureHistory(app, "single")
+        rows.firstMatch.tap()
+        XCTAssertTrue(app.buttons["measurement-details-back"].waitForExistence(timeout: 4))
+        captureHistory(app, "details")
+        XCTAssertFalse(app.buttons["deep-check-back"].exists)
+    }
+
+    @MainActor
+    func testHistoryEvolutionAndPeriod() {
+        let app = openHistory(count: 8)
+        let compare = app.buttons["history-compare"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 6))
+        captureHistory(app, "evolution")
+        let period = app.buttons["history-period"]
+        XCTAssertTrue(period.waitForExistence(timeout: 2))
+        period.tap()
+        let week = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "7 dias")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 3))
+        week.tap()
+        XCTAssertTrue(compare.waitForExistence(timeout: 3))
+        compare.tap()
+        XCTAssertTrue(app.staticTexts["history-compare-delta"].waitForExistence(timeout: 3))
+        captureHistory(app, "comparison")
+        XCTAssertFalse(app.buttons["deep-check-back"].exists)
+    }
+
+    @MainActor
+    func testHistoryUsesSavedRegionAndLanguage() {
+        for (language, city) in [("en", "Ireland"), ("es", "Irlanda")] {
+            let app = openHistory(count: 8, language: language, ireland: true)
+            XCTAssertTrue(app.buttons["history-compare"].waitForExistence(timeout: 6))
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", city)).firstMatch.exists)
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "São Paulo")).firstMatch.exists)
+            captureHistory(app, language)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testHistoryEmptyHasNoTrend() {
+        let app = openHistory(count: 0)
+        XCTAssertTrue(app.staticTexts["Nenhum teste ainda"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["history-compare"].exists)
+        captureHistory(app, "empty")
+    }
+
+    @MainActor
     func testGamesCatalogExposesFilterAndSortControls() {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -162,6 +238,24 @@ final class LocalizationSmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["deep-check-back"].waitForExistence(timeout: 3), expectation.language)
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testRecentHistoryOpensDetailsWithoutStartingMeasurement() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
+                               "-app_selected_language", "system", "-ui-fixture-history-tab",
+                               "-ui-fixture-inconclusive-history"]
+        app.launch()
+        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-latest-")).firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 6))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "history-latest"
+        shot.lifetime = .keepAlways
+        add(shot)
+        recent.tap()
+        XCTAssertTrue(app.buttons["measurement-details-back"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["deep-check-back"].exists)
     }
 
     @MainActor

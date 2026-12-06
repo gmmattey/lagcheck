@@ -2,465 +2,289 @@ import SwiftUI
 import NolaggyDesign
 import NolaggyDomain
 
-/// Bloco único de estabilidade de rede no Histórico (Decisão 143 / Dark Competitive UI).
-/// Mantém um único container de superfície sem bordas nem cards aninhados.
+private func historyDate(_ date: Date, time: Bool = true) -> String {
+    let format = Date.FormatStyle(date: .abbreviated, time: time ? .shortened : .omitted)
+        .locale(AppLocalization.locale)
+    return date.formatted(format)
+}
+
+private extension StabilityPointDTO {
+    var date: Date { Date(timeIntervalSince1970: Double(capturedAtEpochMs) / 1_000) }
+    var ping: Int { Int(pingMs.rounded()) }
+}
+
+private func verdict(_ value: GameReadinessVerdict) -> (title: String, color: Color) {
+    let key: String
+    let color: Color
+    switch value {
+    case .ready: (key, color) = ("game_readiness.verdict.ready.headline", NLColor.semanticReady)
+    case .caution: (key, color) = ("game_readiness.verdict.caution.headline", NLColor.semanticCaution)
+    case .notReady: (key, color) = ("game_readiness.verdict.not_ready.headline", NLColor.semanticNotReady)
+    case .inconclusive: (key, color) = ("game_readiness.verdict.inconclusive.headline", NLColor.textSecondary)
+    }
+    return (AppLocalization.string(key), color)
+}
+
+/// A curva de sessão usa as respostas em repouso. Ausência de resposta interrompe o traço.
+struct SessionPingCard: View {
+    let entry: MeasurementHistoryEntry
+    let gameName: String
+    let onOpenDetails: () -> Void
+
+    private var samples: [Double?] {
+        guard !entry.isInconclusive else { return [] }
+        return (entry.deepCheck?.restResult.samples ?? entry.result?.samples ?? [])
+            .sorted { $0.sequence < $1.sequence }
+            .map { sample in
+                guard sample.isValidResponse, let ms = sample.roundTripMilliseconds,
+                      ms.isFinite, ms >= 0 else { return nil }
+                return ms
+            }
+    }
+
+    var body: some View {
+        let status = entry.isInconclusive ? GameReadinessVerdict.inconclusive : entry.readinessVerdict ?? .inconclusive
+        let style = verdict(status)
+        let trace = samples
+        let values = trace.compactMap { $0 }
+        VStack(alignment: .leading, spacing: NLSpacing.space3) {
+            Text(AppLocalization.string("history.session.kicker") + " · " + historyDate(entry.completedAt))
+                .font(NLTypography.sectionHeader).foregroundStyle(NLColor.textSecondary)
+            VStack(alignment: .leading, spacing: NLSpacing.space3) {
+                Text(gameName).font(NLTypography.bodyEmphasis)
+                Text(style.title).font(NLTypography.displayTitle).foregroundStyle(style.color)
+                if status == .inconclusive {
+                    Text("history.session.no_samples").font(NLTypography.body)
+                } else {
+                    if let typical = entry.metrics?.p50Milliseconds, let peak = values.max() ?? entry.metrics?.worstSpikeMilliseconds {
+                        let key = status == .caution && (entry.metrics?.spikeCount ?? 0) > 0
+                            ? "result.observed.caution.peak" : "history.session.summary"
+                        Text(AppLocalization.format(key, Int(typical.rounded()), Int(peak.rounded())))
+                            .font(NLTypography.body)
+                    }
+                    if values.count > 1, let low = values.min(), let high = values.max() {
+                        Text("history.session.ping").font(NLTypography.sectionHeader).foregroundStyle(NLColor.textSecondary)
+                        PingTrace(values: trace, tint: style.color, session: true)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(AppLocalization.format("history.session.a11y", Int(low.rounded()), Int(high.rounded())))
+                        HStack {
+                            Text("history.session.start")
+                            Spacer()
+                            Text("history.session.end")
+                        }.font(NLTypography.captionStrong).foregroundStyle(NLColor.textSecondary)
+                    } else {
+                        Text("history.session.no_trace").font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+                    }
+                }
+                Button(action: onOpenDetails) {
+                    HistoryLink(title: "history.session.details")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("history-latest-\(entry.id)")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(NLSpacing.md)
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+        }
+        .foregroundStyle(NLColor.textPrimary)
+    }
+}
+
+private struct HistoryLink: View {
+    let title: LocalizedStringKey
+    var body: some View {
+        HStack {
+            Text(title).font(NLTypography.bodyEmphasis).foregroundStyle(NLColor.gamerPurpleLight)
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(NLColor.textSecondary)
+        }.frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+/// Índice horizontal por teste, sem interpolação entre contextos diferentes.
+private struct PingTrace: View {
+    let values: [Double?]
+    let tint: Color
+    let session: Bool
+    var breakBefore: Set<Int> = []
+    var onTap: ((Int) -> Void)? = nil
+
+    var body: some View {
+        Canvas { context, size in
+            let valid = values.compactMap { $0 }
+            guard let highest = valid.max(), let lowest = valid.min(), values.count > 1 else { return }
+            let floor = session ? 0 : max(0, lowest - 5)
+            let scale = max(10, highest - floor)
+            let step = (size.width - 44) / CGFloat(values.count - 1)
+            for level in [0.25, 0.55, 0.85] {
+                let y = size.height * level
+                var guide = Path()
+                guide.move(to: CGPoint(x: 0, y: y))
+                guide.addLine(to: CGPoint(x: size.width, y: y))
+                context.stroke(guide, with: .color(NLColor.textSecondary.opacity(0.23)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+            }
+            var previous: CGPoint?
+            let maxIndex = values.firstIndex(of: highest)
+            let labelStride = max(1, Int(ceil(50 / max(1, step))))
+            for (i, value) in values.enumerated() {
+                guard let value else { previous = nil; continue }
+                let pt = CGPoint(x: 22 + step * CGFloat(i), y: size.height - 6 - (size.height - 32) * (value - floor) / scale)
+                if let previous, !breakBefore.contains(i) {
+                    var line = Path()
+                    line.move(to: previous)
+                    line.addLine(to: pt)
+                    context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    line.addLine(to: CGPoint(x: pt.x, y: size.height))
+                    line.addLine(to: CGPoint(x: previous.x, y: size.height))
+                    line.closeSubpath()
+                    context.fill(line, with: .linearGradient(Gradient(colors: [tint.opacity(0.25), tint.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                }
+                previous = pt
+                if !session || i == maxIndex {
+                    context.fill(Path(ellipseIn: CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)), with: .color(tint))
+                }
+                let last = values.count - 1
+                if session ? i == maxIndex : (i == last || (i % labelStride == 0 && last - i >= labelStride)) {
+                    let label = String(Int(value.rounded())) + (session ? " ms" : "")
+                    context.draw(Text(label).font(NLTypography.captionStrong).foregroundColor(session ? tint : NLColor.textPrimary),
+                                 at: CGPoint(x: pt.x, y: pt.y - 14))
+                }
+            }
+        }
+        .frame(height: 115)
+        .contentShape(Rectangle())
+        .overlay {
+            if let onTap {
+                GeometryReader { geo in
+                    Color.clear.contentShape(Rectangle()).onTapGesture { location in
+                        let fraction = min(1, max(0, (location.x - 22) / max(1, geo.size.width - 44)))
+                        onTap(Int((fraction * CGFloat(max(0, values.count - 1))).rounded()))
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct StabilityEvolutionBlock: View {
     let summary: StabilitySummaryResponseDTO
     let isOverview: Bool
-
-    @State private var selectedPointIndex: Int? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var activePointIndex: Int? {
-        guard !summary.points.isEmpty else { return nil }
-        if let selectedPointIndex, selectedPointIndex >= 0, selectedPointIndex < summary.points.count {
-            return selectedPointIndex
-        }
-        return summary.points.count - 1
-    }
+    let latestPeak: Double?
+    let onSelect: (StabilityPointDTO) -> Void
+    @State private var comparing = false
+    @State private var pendingPoint: StabilityPointDTO?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NLSpacing.space4) {
-            headerSection
-
-            if summary.canDrawCurve {
-                pingEvolutionChart
+        VStack(alignment: .leading, spacing: NLSpacing.space3) {
+            if summary.canDrawCurve, let first = summary.points.first, let last = summary.points.last {
+                Text([isOverview ? nil : last.gameTitle, AppLocalization.string("history.trend.label")]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(NLTypography.sectionHeader).foregroundStyle(NLColor.textSecondary)
+                Text(AppLocalization.format("history.trend.count", summary.readyCount, summary.totalComparableCount))
+                    .font(NLTypography.displayTitle).foregroundStyle(NLColor.textPrimary)
+                    .accessibilityIdentifier("history-trend-count")
+                Text(observation(first, last)).font(NLTypography.body).foregroundStyle(NLColor.textPrimary)
+                if summary.points.count < summary.totalComparableCount {
+                    Text(AppLocalization.format("history.trend.shown", summary.points.count))
+                        .font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+                }
+                PingTrace(values: summary.points.map { $0.pingMs }, tint: NLColor.gamerPurpleLight, session: false,
+                          breakBefore: Set(summary.points.indices.filter { !summary.points[$0].connectToPrevious })) { index in
+                    guard summary.points.indices.contains(index) else { return }
+                    onSelect(summary.points[index])
+                }
+                .accessibilityRepresentation {
+                    ForEach(summary.points.indices, id: \.self) { index in
+                        let point = summary.points[index]
+                        Button("\(historyDate(point.date)), \(point.ping) ms") { onSelect(point) }
+                    }
+                }
+                HStack {
+                    Text(historyDate(first.date, time: false))
+                    Spacer()
+                    Text(historyDate(last.date, time: false))
+                }.font(NLTypography.captionStrong).foregroundStyle(NLColor.textSecondary)
+                Button { comparing = true } label: { HistoryLink(title: "history.compare") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history-compare")
             } else {
-                insufficientCurveView
+                let remaining = max(0, 3 - summary.totalComparableCount)
+                HStack(spacing: NLSpacing.space2) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Capsule().fill(i < summary.totalComparableCount ? NLColor.gamerPurpleLight : NLColor.borderStrong)
+                            .frame(height: 5)
+                    }
+                }.accessibilityHidden(true)
+                Text(remaining == 1 ? AppLocalization.string("history.trend.one_more")
+                     : AppLocalization.format("history.trend.more", remaining))
+                    .font(NLTypography.body).foregroundStyle(NLColor.textSecondary)
+                    .accessibilityIdentifier("history-trend-progress")
             }
-
-            if summary.hasSummary, let rings = summary.rings {
-                Rectangle()
-                    .fill(NLColor.borderHairline)
-                    .frame(height: 1)
-
-                ringsSection(rings)
-            }
-
-            if summary.inconclusiveCount > 0 {
-                inconclusiveFooter
+            if summary.inconclusiveCount > 0 && summary.canDrawCurve {
+                Text(AppLocalization.format("history.trend.inconclusive", summary.inconclusiveCount))
+                    .font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
             }
         }
-        .padding(NLSpacing.cardPadding)
-        .background(
-            RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-                .fill(NLColor.surface)
-        )
-        .shadow(color: NLShadow.cardColor, radius: 8, x: 0, y: 4)
-        .onChange(of: summary.points.count) { _, _ in
-            selectedPointIndex = nil
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(NLSpacing.md)
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+        .sheet(isPresented: $comparing, onDismiss: {
+            if let point = pendingPoint { pendingPoint = nil; onSelect(point) }
+        }) {
+            comparison.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
     }
 
-    // MARK: - Cabeçalho
+    private func observation(_ first: StabilityPointDTO, _ last: StabilityPointDTO) -> String {
+        var result = first.ping == last.ping ? AppLocalization.format("history.trend.equal", first.ping)
+            : AppLocalization.format("history.trend.range", first.ping, last.ping)
+        if last.verdict == "CAUTION", let latestPeak, latestPeak.isFinite, latestPeak.rounded() > Double(last.ping) {
+            result += " " + AppLocalization.format("history.trend.peak", Int(latestPeak.rounded()))
+        }
+        return result
+    }
 
-    private var headerSection: some View {
-        HStack(alignment: .top, spacing: NLSpacing.space3) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(headerKicker)
-                    .font(NLTypography.metricsLabel)
-                    .tracking(NLTypography.metricsLabelTracking)
-                    .foregroundStyle(NLColor.textTertiary)
-                    .lineLimit(1)
-
-                Text(localizedHeadline(summary.headlineKey))
-                    .font(NLTypography.heroGameTitle)
-                    .foregroundStyle(NLColor.textPrimary)
-                    .lineLimit(2)
-
-                if let contextSubtitle = contextLine {
-                    Text(contextSubtitle)
-                        .font(NLTypography.statusLine)
-                        .foregroundStyle(NLColor.textSecondary)
-                        .lineLimit(1)
+    private var comparison: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NLSpacing.md) {
+                HStack {
+                    Text("history.compare").font(NLTypography.heroGameTitle)
+                    Spacer()
+                    Button { comparing = false } label: {
+                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                    }.accessibilityLabel(Text("common.close"))
                 }
-            }
-
-            Spacer(minLength: NLSpacing.space2)
-
-            if summary.hasSummary, let percentage = summary.stabilityPercentage {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(percentage)%")
-                        .font(NLTypography.metricsNumber)
-                        .foregroundStyle(color(forTone: summary.stabilityTone))
-                    if let minPing = summary.minPingMs, let maxPing = summary.maxPingMs {
-                        Text("\(Int(minPing.rounded()))–\(Int(maxPing.rounded())) ms")
-                            .font(NLTypography.technicalEvidence)
-                            .foregroundStyle(NLColor.textTertiary)
-                    }
+                if let newest = summary.points.last, let previous = summary.points.dropLast().last {
+                    let delta = newest.ping - previous.ping
+                    Text(delta == 0 ? AppLocalization.string("history.trend.unchanged") :
+                            AppLocalization.format(delta < 0 ? "history.trend.lower" : "history.trend.higher", abs(delta)))
+                        .font(NLTypography.bodyEmphasis)
+                        .accessibilityIdentifier("history-compare-delta")
                 }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private var headerKicker: String {
-        let baseKey = isOverview ? "history.stability.title_overview" : "history.stability.title_game"
-        return AppLocalization.string(baseKey, comment: "")
-    }
-
-    private var contextLine: String? {
-        var parts: [String] = []
-        if let network = summary.summaryNetworkType {
-            parts.append(localizedNetworkLabel(network))
-        }
-        if let region = summary.summaryRegionId, !region.isEmpty {
-            let lang = AppLocalization.locale.identifier.lowercased()
-            let code = lang.hasPrefix("pt") ? "pt-BR" : (lang.hasPrefix("es") ? "es" : "en")
-            parts.append(GlobalProbeRegistry.friendlyLabel(for: region, languageCode: code))
-        }
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: " · ")
-    }
-
-    // MARK: - Gráfico de Ping (com segmentação rigorosa)
-
-    private var pingEvolutionChart: some View {
-        VStack(alignment: .leading, spacing: NLSpacing.space2) {
-            if let index = activePointIndex, summary.points.indices.contains(index) {
-                pointReadout(summary.points[index])
-            }
-
-            GeometryReader { proxy in
-                let size = proxy.size
-                let positions = chartPositions(for: summary.points, in: size)
-                let curveColor = chartLineColor
-
-                Canvas { context, canvasSize in
-                    let horizontalPadding: CGFloat = 8
-                    let topPadding: CGFloat = 10
-                    let bottomPadding: CGFloat = 10
-                    let plotWidth = max(1, canvasSize.width - horizontalPadding * 2)
-                    let plotHeight = max(1, canvasSize.height - topPadding - bottomPadding)
-
-                    for fraction in [0.0, 0.5, 1.0] {
-                        let y = topPadding + plotHeight * CGFloat(fraction)
-                        var gridPath = Path()
-                        gridPath.move(to: CGPoint(x: horizontalPadding, y: y))
-                        gridPath.addLine(to: CGPoint(x: horizontalPadding + plotWidth, y: y))
-                        context.stroke(
-                            gridPath,
-                            with: .color(Color.white.opacity(0.06)),
-                            style: StrokeStyle(lineWidth: 1, dash: [4, 4])
-                        )
-                    }
-
-                    // Desenha traços apenas onde connectToPrevious é true (nunca cruza redes/regiões)
-                    for idx in summary.points.indices {
-                        guard idx > 0, summary.points[idx].connectToPrevious else { continue }
-                        var seg = Path()
-                        seg.move(to: positions[idx - 1])
-                        seg.addLine(to: positions[idx])
-                        context.stroke(
-                            seg,
-                            with: .color(curveColor.opacity(0.85)),
-                            style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
-                        )
-                    }
-
-                    for idx in summary.points.indices {
-                        let center = positions[idx]
-                        let isSelected = idx == activePointIndex
-                        let dotColor = color(forVerdict: summary.points[idx].verdict)
-                        let radius: CGFloat = isSelected ? 5.5 : 3.5
-
-                        if isSelected {
-                            let halo = Path(ellipseIn: CGRect(x: center.x - 9, y: center.y - 9, width: 18, height: 18))
-                            context.fill(halo, with: .color(dotColor.opacity(0.22)))
-                        }
-
-                        let dot = Path(ellipseIn: CGRect(
-                            x: center.x - radius,
-                            y: center.y - radius,
-                            width: radius * 2,
-                            height: radius * 2
-                        ))
-                        context.fill(dot, with: .color(dotColor))
-                    }
-                }
-                .contentShape(Rectangle())
-                .gesture(
-                    SpatialTapGesture().onEnded { value in
-                        let closest = nearestPointIndex(to: value.location, positions: positions)
-                        if reduceMotion {
-                            selectedPointIndex = closest
-                        } else {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                selectedPointIndex = closest
+                ForEach(summary.points.indices.reversed(), id: \.self) { index in
+                    let point = summary.points[index]
+                    Button {
+                        pendingPoint = point
+                        comparing = false
+                    } label: {
+                        HStack(spacing: NLSpacing.space2) {
+                            VStack(alignment: .leading, spacing: NLSpacing.space1) {
+                                Text(historyDate(point.date)).font(NLTypography.body)
+                                let status = verdict(point.verdict == "READY" ? .ready : point.verdict == "CAUTION" ? .caution : .notReady)
+                                Text(status.title).font(NLTypography.captionStrong).foregroundStyle(status.color)
                             }
-                        }
-                    }
-                )
-            }
-            .frame(height: 112)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(chartAccessibilityText)
-        }
-    }
-
-    private func pointReadout(_ point: StabilityPointDTO) -> some View {
-        let date = Date(timeIntervalSince1970: Double(point.capturedAtEpochMs) / 1000.0)
-        var parts: [String] = ["\(Int(point.pingMs.rounded())) ms"]
-        if let jitter = point.jitterMs {
-            parts.append("Jitter \(Int(jitter.rounded())) ms")
-        }
-        if let loss = point.packetLossPercentage {
-            let lossText = formatLoss(loss)
-            parts.append("\(lossText) \(AppLocalization.string("history.stability.ring.loss", comment: "").lowercased())")
-        }
-        if let network = point.networkType {
-            parts.append(localizedNetworkLabel(network))
-        }
-        parts.append(date.formatted(date: .abbreviated, time: .shortened))
-
-        return HStack(spacing: 6) {
-            Circle()
-                .fill(color(forVerdict: point.verdict))
-                .frame(width: 7, height: 7)
-            Text(parts.joined(separator: " · "))
-                .font(NLTypography.monospaceMetrics)
-                .foregroundStyle(NLColor.textSecondary)
-                .lineLimit(2)
-        }
-    }
-
-    // MARK: - Estado sem curva (< 3 checks comparáveis no mesmo segmento)
-
-    private var missingChecksForCurve: Int {
-        let latestSegmentCount: Int
-        if let lastSegment = summary.points.last?.segmentIndex {
-            latestSegmentCount = summary.points.filter { $0.segmentIndex == lastSegment }.count
-        } else {
-            latestSegmentCount = 0
-        }
-        return max(1, min(3, 3 - latestSegmentCount))
-    }
-
-    private var insufficientCurveView: some View {
-        VStack(alignment: .leading, spacing: NLSpacing.space2) {
-            if let latest = summary.latest {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(color(forVerdict: latest.verdict))
-                        .frame(width: 8, height: 8)
-                    Text("\(AppLocalization.string("history.stability.latest_check", comment: "")): \(Int(latest.pingMs.rounded())) ms")
-                        .font(NLTypography.statusLine)
-                        .foregroundStyle(NLColor.textPrimary)
+                            Spacer()
+                            Text("\(point.ping) ms").font(NLTypography.monospaceMetrics)
+                            Image(systemName: "chevron.right").foregroundStyle(NLColor.textSecondary)
+                        }.frame(minHeight: 48).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
-            }
-
-            let missing = missingChecksForCurve
-            let message = missing == 1
-                ? AppLocalization.string("history.stability.minimum_checks_remaining_one", comment: "")
-                : AppLocalization.format("history.stability.minimum_checks_remaining %d", missing)
-            Text(verbatim: message)
-                .font(NLTypography.footnote)
-                .foregroundStyle(NLColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            }.padding(NLSpacing.lg)
         }
-    }
-
-    // MARK: - 4 Anéis de Telemetria
-
-    private func ringsSection(_ rings: StabilityRingsDTO) -> some View {
-        let useGrid = dynamicTypeSize.isAccessibilitySize
-        return Group {
-            if useGrid {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: NLSpacing.space3) {
-                    ringItems(rings)
-                }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: NLSpacing.space2) {
-                        ringItems(rings)
-                    }
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: NLSpacing.space3) {
-                        ringItems(rings)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func ringItems(_ rings: StabilityRingsDTO) -> some View {
-        StabilityRingGauge(
-            label: AppLocalization.string("history.stability.ring.ping", comment: ""),
-            metric: rings.ping,
-            valueText: formatMs(rings.ping.value)
-        )
-        StabilityRingGauge(
-            label: AppLocalization.string("history.stability.ring.jitter", comment: ""),
-            metric: rings.jitter,
-            valueText: formatMs(rings.jitter.value)
-        )
-        StabilityRingGauge(
-            label: AppLocalization.string("history.stability.ring.loss", comment: ""),
-            metric: rings.loss,
-            valueText: formatLoss(rings.loss.value)
-        )
-        StabilityRingGauge(
-            label: AppLocalization.string("history.stability.ring.load", comment: ""),
-            metric: rings.load,
-            valueText: formatSignedMs(rings.load.value)
-        )
-    }
-
-    private var inconclusiveFooter: some View {
-        let text: String = if summary.inconclusiveCount == 1 {
-            AppLocalization.string("history.stability.inconclusive.singular", comment: "")
-        } else {
-            String(format: AppLocalization.string("history.stability.inconclusive.plural %d", comment: ""), summary.inconclusiveCount)
-        }
-        return Text(text)
-            .font(NLTypography.footnote)
-            .foregroundStyle(NLColor.textTertiary)
-    }
-
-    // MARK: - Helpers de geometria & formato
-
-    private var chartLineColor: Color {
-        if summary.hasMixedContexts {
-            return NLColor.textSecondary
-        }
-        return color(forTone: summary.stabilityTone)
-    }
-
-    private func chartPositions(for points: [StabilityPointDTO], in size: CGSize) -> [CGPoint] {
-        guard !points.isEmpty else { return [] }
-        let horizontalPadding: CGFloat = 8
-        let verticalPadding: CGFloat = 12
-        let plotWidth = max(1, size.width - horizontalPadding * 2)
-        let plotHeight = max(1, size.height - verticalPadding * 2)
-
-        let pings = points.map(\.pingMs)
-        let minPing = pings.min() ?? 0
-        let maxPing = pings.max() ?? 0
-        let span = max(maxPing - minPing, 10.0)
-        let baseline = max(0, minPing - span * 0.15)
-        let top = maxPing + span * 0.15
-        let effectiveSpan = max(top - baseline, 1.0)
-
-        return points.enumerated().map { index, point in
-            let xFraction: CGFloat = points.count == 1 ? 0.5 : CGFloat(index) / CGFloat(points.count - 1)
-            let yNormalized = CGFloat((point.pingMs - baseline) / effectiveSpan)
-            let x = horizontalPadding + xFraction * plotWidth
-            let y = verticalPadding + (1.0 - min(max(yNormalized, 0), 1)) * plotHeight
-            return CGPoint(x: x, y: y)
-        }
-    }
-
-    private func nearestPointIndex(to location: CGPoint, positions: [CGPoint]) -> Int? {
-        positions.enumerated().min { lhs, rhs in
-            let d1 = hypot(lhs.element.x - location.x, lhs.element.y - location.y)
-            let d2 = hypot(rhs.element.x - location.x, rhs.element.y - location.y)
-            return d1 < d2
-        }?.offset
-    }
-
-    private var chartAccessibilityText: String {
-        let minStr = summary.minPingMs.map { "\(Int($0.rounded()))" } ?? "—"
-        let maxStr = summary.maxPingMs.map { "\(Int($0.rounded()))" } ?? "—"
-        let pctStr = summary.stabilityPercentage.map { "\($0)%" } ?? "—"
-        let detail = "\(summary.points.count) checks, \(minStr)–\(maxStr) ms, \(pctStr)"
-        return String(format: AppLocalization.string("history.stability.chart_a11y %@", comment: ""), detail)
-    }
-
-    private func formatMs(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        return "\(Int(value.rounded())) ms"
-    }
-
-    private func formatSignedMs(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        let rounded = Int(value.rounded())
-        return rounded >= 0 ? "+\(rounded) ms" : "\(rounded) ms"
-    }
-
-    private func formatLoss(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        if value <= 0.05 { return "0%" }
-        let formatter = NumberFormatter()
-        formatter.locale = AppLocalization.locale
-        formatter.minimumFractionDigits = 1
-        formatter.maximumFractionDigits = 1
-        let text = formatter.string(from: NSNumber(value: value)) ?? String(format: "%.1f", value)
-        return "\(text)%"
-    }
-
-    private func localizedHeadline(_ key: String) -> String {
-        switch key {
-        case "stability.headline.stable":
-            return AppLocalization.string("history.stability.headline.stable", comment: "")
-        case "stability.headline.never_ready":
-            return AppLocalization.string("history.stability.headline.never_ready", comment: "")
-        case "stability.headline.moderate":
-            return AppLocalization.string("history.stability.headline.moderate", comment: "")
-        case "stability.headline.unstable":
-            return AppLocalization.string("history.stability.headline.unstable", comment: "")
-        case "stability.headline.insufficient":
-            return AppLocalization.string("history.stability.headline.insufficient", comment: "")
-        default:
-            return AppLocalization.string("history.stability.headline.empty", comment: "")
-        }
-    }
-}
-
-private struct StabilityRingGauge: View {
-    let label: String
-    let metric: StabilityRingMetricDTO
-    let valueText: String
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.08), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: CGFloat(min(max(metric.fillRatio, 0), 1)))
-                    .stroke(
-                        color(forTone: metric.tone),
-                        style: StrokeStyle(lineWidth: 5, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-
-                Text(valueText)
-                    .font(NLTypography.statusLine)
-                    .foregroundStyle(metric.value == nil ? NLColor.textTertiary : NLColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .padding(.horizontal, 4)
-            }
-            .frame(width: 58, height: 58)
-
-            Text(label)
-                .font(NLTypography.metricsLabel)
-                .tracking(0.8)
-                .foregroundStyle(NLColor.textTertiary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(valueText)")
-    }
-}
-
-private func color(forTone tone: String) -> Color {
-    switch tone.uppercased() {
-    case "OK": return NLColor.semanticReady
-    case "WARN": return NLColor.semanticCaution
-    case "BAD": return NLColor.semanticNotReady
-    default: return NLColor.textSecondary
-    }
-}
-
-private func color(forVerdict verdict: String) -> Color {
-    switch verdict.uppercased() {
-    case "READY": return NLColor.semanticReady
-    case "CAUTION": return NLColor.semanticCaution
-    case "NOT_READY": return NLColor.semanticNotReady
-    default: return NLColor.textSecondary
+        .foregroundStyle(NLColor.textPrimary)
+        .background(NLColor.deep.ignoresSafeArea())
     }
 }
 

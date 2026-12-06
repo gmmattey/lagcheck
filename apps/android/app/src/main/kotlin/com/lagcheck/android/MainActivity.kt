@@ -620,8 +620,9 @@ class MainActivity : ComponentActivity() {
                             onHistoryFilterChanged = viewModel::onHistoryFilterChanged,
                             onHistoryGroupToggled = viewModel::onHistoryGroupToggled,
                             routeRegionName = viewModel::routeRegionName,
-                            onGoToHome = {
-                                viewModel.navigateTo(Screen.Home)
+                            onChooseGame = {
+                                gamesOpenedFromHome = false
+                                viewModel.navigateTo(Screen.GameSelection)
                             },
                             showNativeAd = showNativeAd
                         )

@@ -3,9 +3,7 @@ import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
 
-/// Histórico local do LagCheck (Mockup 06 · Dark Competitive UI).
-/// Agrupado por jogo, com veredito semântico, métricas monoespaçadas,
-/// confirmação de exclusão em bottom sheet e estados de carregamento/vazio.
+/// A lista mantém os registros antigos. A janela e o contexto limitam apenas a curva.
 struct HistoryView: View {
     private struct HistoryFilterOption: Identifiable, Equatable {
         let key: String?
@@ -19,6 +17,7 @@ struct HistoryView: View {
     var catalogGame: (MeasurementHistoryEntry) -> CatalogMeasurementJourney.Game? = { _ in nil }
     let retry: (MeasurementHistoryEntry) -> Void
     let returnToHome: () -> Void
+    let chooseGame: () -> Void
     var showsBackHeader: Bool = true
     var deleteHistory: (() async throws -> Void)? = nil
     var analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()
@@ -28,45 +27,16 @@ struct HistoryView: View {
     @State private var selectedWindowDays: Int = 14
     @State private var selectedGameID: String? = nil
     @State private var selectedNetworkFilter: String? = nil
-    @State private var expandedGameIDs: Set<String> = []
-
-    private var allGroupedGames: [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
-        groupedGames(from: entries)
-    }
-
-    private func groupedGames(from historyEntries: [MeasurementHistoryEntry]) -> [(gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])] {
-        let grouped = Dictionary(grouping: historyEntries, by: { $0.resolvedContext.context.gameID })
-        return grouped.compactMap { gameID, items in
-            guard let latest = items.max(by: { $0.completedAt < $1.completedAt }) else { return nil }
-            let sortedItems = items.sorted(by: { $0.completedAt > $1.completedAt })
-            return (gameID: gameID, name: gameName(latest), latest: latest, entries: sortedItems)
-        }
-        .sorted(by: { $0.latest.completedAt > $1.latest.completedAt })
-    }
-
-    private var effectiveGameID: String? {
-        guard let selectedGameID,
-              allGroupedGames.contains(where: { $0.gameID == selectedGameID }) else {
-            return nil
-        }
-        return selectedGameID
-    }
-
-    private func stabilitySummary(asOf now: Date) -> StabilitySummaryResponseDTO {
-        StabilityHistoryAdapter.evaluate(
-            entries: entries,
-            windowDays: selectedWindowDays,
-            gameIdFilter: effectiveGameID,
-            networkFilter: selectedNetworkFilter,
-            now: now,
-            maxPoints: 30,
-            gameName: gameName
-        )
-    }
+    @State private var showsAllEntries = false
 
     private var scopeOptions: [HistoryFilterOption] {
-        [HistoryFilterOption(key: nil, label: AppLocalization.string("history.scope.overview", comment: ""))]
-            + allGroupedGames.map { HistoryFilterOption(key: $0.gameID, label: $0.name) }
+        var seen = Set<String>()
+        let games = entries.sorted { $0.completedAt > $1.completedAt }.compactMap { entry -> HistoryFilterOption? in
+            let id = entry.resolvedContext.context.gameID
+            guard seen.insert(id).inserted else { return nil }
+            return HistoryFilterOption(key: id, label: gameName(entry))
+        }
+        return [HistoryFilterOption(key: nil, label: AppLocalization.string("history.filter.all"))] + games
     }
 
     private var windowOptions: [HistoryFilterOption] {
@@ -77,16 +47,6 @@ struct HistoryView: View {
         ]
     }
 
-    private func filteredEntries(asOf now: Date) -> [MeasurementHistoryEntry] {
-        let cutoff = now.addingTimeInterval(-Double(selectedWindowDays) * 86_400)
-        return entries.filter { entry in
-            guard entry.completedAt >= cutoff, entry.completedAt <= now else { return false }
-            guard effectiveGameID == nil || entry.resolvedContext.context.gameID == effectiveGameID else { return false }
-            guard let selectedNetworkFilter else { return true }
-            return entry.resolvedContext.observedPhoneNetwork?.rawValue.uppercased() == selectedNetworkFilter
-        }
-    }
-
     var body: some View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("history.title"),
@@ -95,11 +55,15 @@ struct HistoryView: View {
             hasTrailingAction: !entries.isEmpty,
             trailing: {
                 if !entries.isEmpty {
-                    Button(action: { showingClearConfirmation = true }) {
-                        Text(LocalizedStringKey("history.clear_all"))
-                            .font(.system(size: 13, weight: .regular))
+                    Menu {
+                        Button(role: .destructive, action: { showingClearConfirmation = true }) {
+                            Text(LocalizedStringKey("history.clear_all"))
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(NLColor.textSecondary)
-                            .frame(height: 44)
+                            .frame(width: 44, height: 44)
                     }
                     .accessibilityIdentifier("history-clear-all")
                 }
@@ -110,90 +74,18 @@ struct HistoryView: View {
                     emptyStateView
                         .padding(.horizontal, NLSpacing.md)
                         .padding(.top, 40)
+                } else {
+                    historyContent
                     NativeAdSlot(placement: .history)
                         .padding(.horizontal, NLSpacing.md)
-                } else {
-                    let now = Date()
-                    let summary = stabilitySummary(asOf: now)
-                    let visibleGroups = groupedGames(from: filteredEntries(asOf: now))
-                    let networkOptions = summary.availableNetworks
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: NLSpacing.space2) {
-                            if scopeOptions.count > 1 {
-                                historyFilterMenu(
-                                    options: scopeOptions,
-                                    selectedKey: effectiveGameID,
-                                    onSelected: { newGameID in
-                                        selectedGameID = newGameID
-                                        selectedNetworkFilter = nil
-                                        analyticsTracker.track(.historyFilterChanged(
-                                            filterType: "scope",
-                                            filterValue: newGameID ?? "all_games"
-                                        ))
-                                    }
-                                )
-                            }
-
-                            historyFilterMenu(
-                                options: windowOptions,
-                                selectedKey: String(selectedWindowDays),
-                                onSelected: { key in
-                                    if let key, let days = Int(key) {
-                                        selectedWindowDays = days
-                                        analyticsTracker.track(.historyFilterChanged(
-                                            filterType: "period_days",
-                                            filterValue: key
-                                        ))
-                                    }
-                                }
-                            )
-
-                            if networkOptions.count > 1 {
-                                let options = [
-                                    HistoryFilterOption(key: nil, label: AppLocalization.string("history.network.all", comment: ""))
-                                ] + networkOptions.map { net in
-                                    HistoryFilterOption(key: net, label: localizedNetworkLabel(net))
-                                }
-                                historyFilterMenu(
-                                    options: options,
-                                    selectedKey: selectedNetworkFilter,
-                                    onSelected: {
-                                        selectedNetworkFilter = $0
-                                        analyticsTracker.track(.historyFilterChanged(
-                                            filterType: "network",
-                                            filterValue: $0 ?? "all_networks"
-                                        ))
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    .padding(.horizontal, NLSpacing.md)
-
-                    StabilityEvolutionBlock(
-                        summary: summary,
-                        isOverview: effectiveGameID == nil
-                    )
-                    .padding(.horizontal, NLSpacing.md)
-
-                    // Grupos por jogo
-                    VStack(spacing: 24) {
-                        ForEach(visibleGroups, id: \.gameID) { group in
-                            gameGroupSection(group: group)
-                            if group.gameID == visibleGroups.first?.gameID {
-                                NativeAdSlot(placement: .history)
-                            }
-                        }
-
-                        Text(LocalizedStringKey("history.device_storage_note"))
-                            .font(.system(size: 10))
-                            .foregroundStyle(NLColor.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 8)
-                    }
-                    .padding(.horizontal, NLSpacing.md)
+                    Text(LocalizedStringKey("history.device_storage_note"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(NLColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, NLSpacing.md)
+                        .padding(.top, 8)
                 }
 
                 Spacer(minLength: NLSpacing.xl)
@@ -209,7 +101,82 @@ struct HistoryView: View {
         }
         .sheet(item: $selectedEntryForDetails) { entry in
             NavigationStack {
-                MeasurementDetailsView(entry: entry, samples: [], onRetry: { retry(entry) })
+                MeasurementDetailsView(entry: entry, samples: entry.deepCheck == nil ? (entry.result?.samples ?? []) : [], onRetry: { retry(entry) })
+            }
+        }
+    }
+
+    private var historyContent: some View {
+        let scopedGame = entries.contains { $0.resolvedContext.context.gameID == selectedGameID } ? selectedGameID : nil
+        let games = entries.filter { scopedGame == nil || $0.resolvedContext.context.gameID == scopedGame }
+            .sorted { $0.completedAt > $1.completedAt }
+        let networks = Set(games.compactMap { $0.resolvedContext.observedPhoneNetwork?.rawValue.uppercased() }).sorted()
+        let network = selectedNetworkFilter.flatMap { networks.contains($0) ? $0 : nil }
+        let visible = games.filter { network == nil || $0.resolvedContext.observedPhoneNetwork?.rawValue.uppercased() == network }
+        let focus = visible.first?.resolvedContext.context.gameID
+        let matching = visible.filter { $0.resolvedContext.context.gameID == focus }
+        let summary = StabilityHistoryAdapter.evaluate(entries: matching, windowDays: selectedWindowDays,
+            gameIdFilter: focus == GameContext.genericGamingID ? "__general__" : focus, networkFilter: network, now: Date(), maxPoints: 30, gameName: gameName)
+        let highlight = summary.canDrawCurve ? nil : visible.first
+        let remaining = highlight == nil ? visible : Array(visible.dropFirst())
+        let latestPointEntry = summary.latest.flatMap { point in matching.first { $0.matchesHistoryPoint(point) } }
+        let context = (highlight ?? latestPointEntry)?.resolvedContext
+        let options = scopeOptions
+        return VStack(alignment: .leading, spacing: NLSpacing.space3) {
+            if let context {
+                Text([context.observedPhoneNetwork.map { localizedNetworkLabel($0.rawValue) },
+                      AppLocalization.regionName(context.regionID), context.context.platform.displayName]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+            }
+            if let highlight {
+                SessionPingCard(entry: highlight, gameName: gameName(highlight)) { openDetails(highlight) }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack { evolutionTitle; Spacer(); periodControl }
+                VStack(alignment: .leading) { evolutionTitle; periodControl }
+            }
+            StabilityEvolutionBlock(summary: summary, isOverview: false,
+                                    latestPeak: latestPointEntry?.metrics?.worstSpikeMilliseconds) { point in
+                if let entry = matching.first(where: { $0.matchesHistoryPoint(point) }) { openDetails(entry) }
+            }
+            if options.count > 2 || networks.count > 1 {
+                VStack(alignment: .leading, spacing: NLSpacing.space1) {
+                    if options.count > 2 {
+                        historyFilterMenu(options: options, selectedKey: scopedGame, accessibilityIdentifier: "history-game-filter") { id in
+                            selectedGameID = id
+                            selectedNetworkFilter = nil
+                            showsAllEntries = false
+                            analyticsTracker.track(.historyFilterChanged(filterType: "scope", filterValue: id ?? "all_games"))
+                        }
+                    }
+                    if networks.count > 1 {
+                        let options = [HistoryFilterOption(key: nil, label: AppLocalization.string("history.network.all"))]
+                            + networks.map { HistoryFilterOption(key: $0, label: localizedNetworkLabel($0)) }
+                        historyFilterMenu(options: options, selectedKey: network, accessibilityIdentifier: "history-network-filter") { key in
+                            selectedNetworkFilter = key
+                            showsAllEntries = false
+                            analyticsTracker.track(.historyFilterChanged(filterType: "network", filterValue: key ?? "all_networks"))
+                        }
+                    }
+                }
+            }
+            if !remaining.isEmpty { chronologicalTestsSection(entries: remaining) }
+        }
+        .padding(.horizontal, NLSpacing.md)
+    }
+
+    private var evolutionTitle: some View {
+        Text("history.evolution.title").font(NLTypography.sectionHeader)
+            .foregroundStyle(NLColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var periodControl: some View {
+        if entries.count >= 3 || selectedWindowDays != 14 {
+            historyFilterMenu(options: windowOptions, selectedKey: String(selectedWindowDays), accessibilityIdentifier: "history-period") { key in
+                guard let key, let days = Int(key) else { return }
+                selectedWindowDays = days
+                analyticsTracker.track(.historyFilterChanged(filterType: "period_days", filterValue: key))
             }
         }
     }
@@ -217,6 +184,7 @@ struct HistoryView: View {
     private func historyFilterMenu(
         options: [HistoryFilterOption],
         selectedKey: String?,
+        accessibilityIdentifier: String,
         onSelected: @escaping (String?) -> Void
     ) -> some View {
         let selectedLabel = options.first(where: { $0.key == selectedKey })?.label ?? options[0].label
@@ -241,7 +209,7 @@ struct HistoryView: View {
         } label: {
             HStack(spacing: NLSpacing.space1) {
                 Text(selectedLabel)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
@@ -256,141 +224,105 @@ struct HistoryView: View {
             )
         }
         .accessibilityLabel(selectedLabel)
+        .accessibilityIdentifier(accessibilityIdentifier)
     }
 
-    // MARK: - Grupo por Jogo
-    private func gameGroupSection(group: (gameID: String, name: String, latest: MeasurementHistoryEntry, entries: [MeasurementHistoryEntry])) -> some View {
-        let isExpanded = expandedGameIDs.contains(group.gameID)
+    private func chronologicalTestsSection(entries chronological: [MeasurementHistoryEntry]) -> some View {
+        let visible = showsAllEntries ? chronological : Array(chronological.prefix(3))
+        return VStack(alignment: .leading, spacing: NLSpacing.sm) {
+            Text(LocalizedStringKey("history.latest_tests"))
+                .font(NLTypography.sectionHeader)
+                .foregroundStyle(NLColor.textSecondary)
+                .textCase(.uppercase)
 
-        return VStack(alignment: .leading, spacing: 0) {
-            // Cabeçalho do Jogo
-            HStack(spacing: 10) {
-                catalogCoverView(for: group.latest)
-                    .frame(width: 42, height: 42)
-                    .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
+            VStack(spacing: 0) {
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
+                    latestTestRow(entry: entry, hasSeparator: index < visible.count - 1)
+                }
+            }
+            .padding(.horizontal, NLSpacing.md)
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+            .shadow(color: NLShadow.cardColor, radius: 8, x: 0, y: 4)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(group.name)
-                        .font(.system(size: 15, weight: .bold))
+            if chronological.count > visible.count {
+                Button {
+                    showsAllEntries = true
+                } label: {
+                    Text(LocalizedStringKey("history.show_all"))
+                        .font(NLTypography.captionStrong)
                         .foregroundStyle(NLColor.textPrimary)
-                        .lineLimit(1)
-
-                    HStack(spacing: 5) {
-                        Image(systemName: networkSymbol(for: group.latest))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(NLColor.textSecondary)
-
-                        Text(verbatim: "·")
-                            .font(.system(size: 10))
-                            .foregroundStyle(NLColor.textTertiary)
-
-                        Text(verbatim: checkCountLabel(group.entries.count))
-                            .font(.system(size: 10))
-                            .foregroundStyle(NLColor.textTertiary)
-                    }
-                    .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-
-                Spacer()
-
-                HStack(spacing: NLSpacing.space2) {
-                    verdictIndicator(entry: group.latest)
-                        .lineLimit(1)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(NLColor.textTertiary)
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                }
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 10)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isExpanded {
-                    expandedGameIDs.remove(group.gameID)
-                } else {
-                    expandedGameIDs.insert(group.gameID)
-                }
-                analyticsTracker.track(.historyGroupToggled(
-                    gameID: group.gameID,
-                    isExpanded: !isExpanded
-                ))
-            }
-
-            // Lista de Medições do Jogo
-            if isExpanded {
-                VStack(spacing: 0) {
-                    ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                        historyItemRow(entry: entry, hasSeparator: index < group.entries.count - 1)
-                    }
-                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("history-show-all")
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 6)
-        .padding(.bottom, 4)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
-        .shadow(color: NLShadow.cardColor, radius: 8, x: 0, y: 4)
     }
 
-    private func historyItemRow(entry: MeasurementHistoryEntry, hasSeparator: Bool) -> some View {
-        Button(action: {
-            selectedEntryForDetails = entry
-            analyticsTracker.track(.historyCheckOpened(
-                gameID: entry.resolvedContext.context.gameID,
-                platform: entry.resolvedContext.context.platform.rawValue,
-                resultClass: analyticsResultClass(for: entry)
-            ))
-            analyticsTracker.track(.screenViewed(screenName: "history_details"))
-        }) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    verdictIndicator(entry: entry)
+    private func latestTestRow(entry: MeasurementHistoryEntry, hasSeparator: Bool) -> some View {
+        Button {
+            openDetails(entry)
+        } label: {
+            HStack(spacing: NLSpacing.sm) {
+                catalogCoverView(for: entry)
+                    .frame(width: 42, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
 
-                    Spacer()
-
-                    Text(entry.completedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.system(size: 12))
-                        .foregroundStyle(NLColor.textTertiary)
+                VStack(alignment: .leading, spacing: NLSpacing.xxs) {
+                    Text(gameName(entry))
+                        .font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(recentTimestamp(for: entry.completedAt)).font(NLTypography.caption).foregroundStyle(NLColor.textSecondary)
+                    HStack(spacing: NLSpacing.xs) {
+                        Text(symbolForEntry(entry))
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(colorForEntry(entry))
+                        Text(verdictTitleForEntry(entry))
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(colorForEntry(entry))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !entry.isInconclusive {
+                        evidenceText(entry)
+                            .font(NLTypography.caption)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
-                if entry.isInconclusive {
-                    Text(verbatim: "—")
-                        .font(NLTypography.technicalEvidence)
-                        .foregroundStyle(NLColor.textTertiary)
-                } else {
-                    Text(verbatim: "\(formatPing(entry)) ms · \(formatJitter(entry)) ms jitter · \(formatLoss(entry))% \(AppLocalization.string("game_readiness.telemetry.loss", comment: "").lowercased())")
-                        .font(NLTypography.technicalEvidence)
-                        .foregroundStyle(NLColor.textTertiary)
-                }
+                Spacer(minLength: NLSpacing.sm)
+                Image(systemName: "chevron.right").foregroundStyle(NLColor.textSecondary)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, NLSpacing.sm)
             .contentShape(Rectangle())
             .overlay(hasSeparator ? Rectangle().fill(NLColor.borderStrong).frame(height: 1) : nil, alignment: .bottom)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(verdictTitleForEntry(entry)), \(entry.completedAt.formatted(date: .abbreviated, time: .shortened))")
+        .accessibilityIdentifier("history-latest-\(entry.id)")
+        .accessibilityLabel("\(gameName(entry)), \(verdictTitleForEntry(entry)), \(recentTimestamp(for: entry.completedAt))")
     }
 
-    private func verdictIndicator(entry: MeasurementHistoryEntry) -> some View {
-        HStack(spacing: NLSpacing.space2) {
-            Circle()
-                .fill(colorForEntry(entry))
-                .frame(width: 7, height: 7)
-
-            Text(verdictTitleForEntry(entry))
-                .font(.system(size: 12, weight: .semibold))
-        }
-        .foregroundStyle(colorForEntry(entry))
+    private func openDetails(_ entry: MeasurementHistoryEntry) {
+        selectedEntryForDetails = entry
+        analyticsTracker.track(.historyCheckOpened(
+            gameID: entry.resolvedContext.context.gameID,
+            platform: entry.resolvedContext.context.platform.rawValue,
+            resultClass: analyticsResultClass(for: entry)
+        ))
+        analyticsTracker.track(.screenViewed(screenName: "history_details"))
     }
 
-    private func checkCountLabel(_ count: Int) -> String {
-        let key = count == 1 ? "history.check.singular" : "history.check.plural"
-        return String(format: AppLocalization.string(key, comment: ""), count)
+    private func evidenceText(_ entry: MeasurementHistoryEntry) -> Text {
+        let loss = AppLocalization.string("game_readiness.telemetry.loss", comment: "").lowercased()
+        return Text(verbatim: "\(formatPing(entry)) ms · \(formatJitter(entry)) ms jitter · \(formatLoss(entry))% \(loss)")
     }
 
-    // MARK: - Estado Vazio (Mockup 06)
+    private func recentTimestamp(for date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated,
+                                        time: .shortened).locale(AppLocalization.locale))
+    }
+
     private var emptyStateView: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -401,7 +333,7 @@ struct HistoryView: View {
 
                 Text(verbatim: "—")
                     .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(NLColor.textTertiary)
+                    .foregroundStyle(NLColor.textSecondary)
             }
             .padding(.bottom, 12)
 
@@ -416,8 +348,8 @@ struct HistoryView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 20)
 
-            Button(action: returnToHome) {
-                Text(LocalizedStringKey("history.empty.go_home"))
+            Button(action: chooseGame) {
+                Text(LocalizedStringKey("history.empty.choose_game"))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(NLColor.textPrimary)
                     .padding(.horizontal, 20)
@@ -429,7 +361,7 @@ struct HistoryView: View {
                     .shadow(color: NLShadow.cardColor, radius: 6, x: 0, y: 3)
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("history-empty-home")
+            .accessibilityIdentifier("history-empty-choose-game")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -496,14 +428,6 @@ struct HistoryView: View {
     }
 
     // MARK: - Helpers
-    private func networkSymbol(for entry: MeasurementHistoryEntry) -> String {
-        switch entry.resolvedContext.observedPhoneNetwork {
-        case .wifi: return "wifi"
-        case .cellular: return "antenna.radiowaves.left.and.right"
-        case .other, .none: return "network"
-        }
-    }
-
     private func symbolForEntry(_ entry: MeasurementHistoryEntry) -> String {
         if entry.isInconclusive { return "—" }
         switch entry.readinessVerdict {
@@ -514,16 +438,21 @@ struct HistoryView: View {
     }
 
     private func colorForEntry(_ entry: MeasurementHistoryEntry) -> Color {
-        if entry.isInconclusive { return NLColor.textTertiary }
+        if entry.isInconclusive { return NLColor.textSecondary }
         switch entry.readinessVerdict {
         case .ready: return NLColor.semanticReady
         case .caution: return NLColor.semanticCaution
         case .notReady: return NLColor.semanticNotReady
-        case .inconclusive, .none: return NLColor.textTertiary
+        case .inconclusive, .none: return NLColor.textSecondary
         }
     }
 
     private func verdictTitleForEntry(_ entry: MeasurementHistoryEntry) -> String {
+        let headline = verdictHeadline(entry)
+        return String(headline.drop(while: { "●▲— ".contains($0) }))
+    }
+
+    private func verdictHeadline(_ entry: MeasurementHistoryEntry) -> String {
         if entry.isInconclusive {
             return AppLocalization.string("game_readiness.verdict.inconclusive.headline", comment: "")
         }
@@ -539,7 +468,7 @@ struct HistoryView: View {
                 return AppLocalization.string("game_readiness.verdict.inconclusive.headline", comment: "")
             }
         }
-        return AppLocalization.string("game_readiness.verdict.ready.headline", comment: "")
+        return AppLocalization.string("game_readiness.verdict.inconclusive.headline", comment: "")
     }
 
     private func formatPing(_ entry: MeasurementHistoryEntry) -> String {
@@ -574,5 +503,13 @@ struct HistoryView: View {
             profileID: .battleRoyaleCompetitive
         )
         return VerifiedGameArtwork(game: game, aspectRatio: 38 / 46)
+    }
+}
+
+
+private extension MeasurementHistoryEntry {
+    func matchesHistoryPoint(_ point: StabilityPointDTO) -> Bool {
+        Int64((completedAt.timeIntervalSince1970 * 1000).rounded()) == point.capturedAtEpochMs
+            && (point.gameId == nil || resolvedContext.context.gameID == point.gameId) && !isInconclusive
     }
 }

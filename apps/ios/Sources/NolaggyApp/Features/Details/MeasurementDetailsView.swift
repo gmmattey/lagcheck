@@ -5,18 +5,12 @@ import NolaggyDomain
 struct MeasurementDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     let entry: MeasurementHistoryEntry
-    /// Só existe para a medição recém-concluída; o histórico não persiste série bruta.
+    /// Disponível em medições que conservaram a série da sessão.
     let samples: [ProbeSample]
     var onRetry: (() -> Void)? = nil
 
     private var regionName: String {
-        let language = AppLocalization.locale.identifier.lowercased()
-        let code = language.hasPrefix("pt") ? "pt-BR" : (language.hasPrefix("es") ? "es" : "en")
-        return GlobalProbeRegistry.friendlyLabel(for: entry.resolvedContext.regionID, languageCode: code)
-    }
-
-    private var referenceRegionLabel: String {
-        String(format: AppLocalization.string("quick_check.measuring.region_format %@", comment: ""), regionName)
+        AppLocalization.regionName(entry.resolvedContext.regionID)
     }
 
     /// `nil` quando a medição não guardou a contagem: nunca vira 0 na tela.
@@ -43,24 +37,9 @@ struct MeasurementDetailsView: View {
                     inconclusiveHeaderSection
                 }
 
-                VStack(alignment: .leading, spacing: NLSpacing.sm) {
-                    VStack(alignment: .leading, spacing: NLSpacing.xxs) {
-                        Text("details.reference_region")
-                            .font(NLTypography.footnote)
-                            .foregroundStyle(NLColor.textTertiary)
-                        Text(referenceRegionLabel)
-                            .font(NLTypography.callout)
-                            .foregroundStyle(NLColor.textSecondary)
-                    }
-                    VStack(alignment: .leading, spacing: NLSpacing.xxs) {
-                        Text("details.measured_target")
-                            .font(NLTypography.footnote)
-                            .foregroundStyle(NLColor.textTertiary)
-                        Text(strategyLabel)
-                            .font(NLTypography.callout)
-                            .foregroundStyle(NLColor.textSecondary)
-                    }
-                }
+                Text([regionName, entry.resolvedContext.context.platform.displayName].joined(separator: " · "))
+                    .font(NLTypography.callout)
+                    .foregroundStyle(NLColor.textSecondary)
 
                 if samples.count >= 2 {
                     LatencyGraph(
@@ -181,9 +160,6 @@ struct MeasurementDetailsView: View {
             detailRow("quick_check.result.spikes", valid ? (metrics.map { String($0.spikeCount) } ?? "—") : "—")
             detailRow("details.worst_spike", valid ? milliseconds(metrics?.worstSpikeMilliseconds) : "—")
             detailRow("details.spike_rate", valid ? percentage(metrics?.spikeRatePercentage) : "—")
-            // Sem respostas válidas não há estimativa: confiança vira "—". O perfil interno não aparece pra pessoa.
-            detailRow("details.confidence", valid ? confidenceLabel : "—")
-            detailRow("details.rule_version", entry.profileRuleVersion)
         }
         .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
@@ -230,10 +206,6 @@ struct MeasurementDetailsView: View {
         }
     }
 
-    private var strategyKey: String { "details.target.generic_region" }
-    private var confidenceKey: String { "details.confidence.medium" }
-    private var strategyLabel: String { AppLocalization.string(strategyKey, comment: "") }
-    private var confidenceLabel: String { AppLocalization.string(confidenceKey, comment: "") }
     private var graphAccessibilitySummary: String {
         guard let metrics = entry.metrics else {
             return AppLocalization.string("details.history_graph_unavailable", comment: "")

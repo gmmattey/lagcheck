@@ -18,6 +18,10 @@ struct NolaggyApp: App {
     @State private var catalogState: CatalogState
     @Environment(\.scenePhase) private var scenePhase
 
+    private static func localHistory() -> any MeasurementHistoryRepository {
+        (try? SwiftDataMeasurementHistoryRepository()) ?? NoopMeasurementHistoryRepository()
+    }
+
     private var currentLanguage: AppLanguage {
         AppLanguage(rawValue: selectedLanguage) ?? .system
     }
@@ -33,7 +37,16 @@ struct NolaggyApp: App {
         if UITestFixtures.isEnabled(UITestFixtures.resetLanguageArgument) {
             UserDefaults.standard.removeObject(forKey: AppLocalization.selectedLanguageKey)
         }
-        historyRepository = (try? SwiftDataMeasurementHistoryRepository()) ?? NoopMeasurementHistoryRepository()
+        #if DEBUG
+        if let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-ui-history-count=") }),
+           let count = Int(argument.dropFirst("-ui-history-count=".count)), (0...8).contains(count) {
+            historyRepository = HistoryPreviewRepository(count: count)
+        } else {
+            historyRepository = Self.localHistory()
+        }
+        #else
+        historyRepository = Self.localHistory()
+        #endif
         regionalPreferenceRepository = UserDefaultsRegionalPreferenceRepository()
         let analyticsCollectionPreference = AnalyticsCollectionPreference()
         self.analyticsCollectionPreference = analyticsCollectionPreference

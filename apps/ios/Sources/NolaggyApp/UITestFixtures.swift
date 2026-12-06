@@ -1,4 +1,5 @@
 import Foundation
+import NolaggyApplication
 import NolaggyDomain
 
 /// Dados exclusivos de revisão visual no simulador. Não são rota, transporte ou fallback de rede.
@@ -74,3 +75,40 @@ enum UITestFixtures {
         )
     }
 }
+
+#if DEBUG
+/// Somente para XCUITest. Os testes de navegação e limpeza nunca tocam o histórico do aparelho.
+actor HistoryPreviewRepository: MeasurementHistoryRepository {
+    private var entries: [MeasurementHistoryEntry]
+
+    init(count: Int) {
+        let base = UITestFixtures.validEntry.resolvedContext
+        let region = ProcessInfo.processInfo.arguments.contains("-ui-history-ireland") ? "eu-west-1" : base.regionID
+        let context = ResolvedMeasurementContext(
+            context: base.context, catalogVersion: base.catalogVersion, profileID: base.profileID,
+            regionID: region, destination: GlobalProbeRegistry.definition(for: region)?.probeDestination ?? base.destination,
+            strategy: base.strategy, confidence: base.confidence, observedPhoneNetwork: .wifi
+        )
+        let now = Date()
+        entries = [16, 25, 23, 30, 27, 38, 31, 34].prefix(count).enumerated().compactMap { index, ping in
+            let samples = (0..<60).map { sequence in
+                let spike = index == 0 && (48...51).contains(sequence)
+                return ProbeSample(
+                    sequence: sequence, roundTripMilliseconds: spike ? 82 : Double(ping),
+                    outcome: .received
+                )
+            }
+            guard case let .completed(result) = QualityEvaluator.evaluate(samples: samples, profile: context.profileID)
+            else { return nil }
+            return .completedQuickCheck(
+                resolvedContext: context, result: result,
+                completedAt: now.addingTimeInterval(-Double(index) * 36 * 3600)
+            )
+        }
+    }
+
+    func save(_ entry: MeasurementHistoryEntry) { entries.insert(entry, at: 0) }
+    func loadHistory() -> [MeasurementHistoryEntry] { entries }
+    func deleteAll() { entries.removeAll() }
+}
+#endif

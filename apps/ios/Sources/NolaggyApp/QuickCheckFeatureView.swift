@@ -249,18 +249,7 @@ struct QuickCheckFeatureView: View {
             // Tab 3: Histórico. É um destino principal, não uma tela escondida
             // atrás da Home ou de Ajustes.
             NavigationStack {
-                HistoryView(
-                    entries: history,
-                    gameName: gameName(for:),
-                    catalogGame: { entry in
-                        availableGames.first(where: { $0.id == entry.resolvedContext.context.gameID })
-                    },
-                    retry: retryFromHistory,
-                    returnToHome: { selectedTab = .home },
-                    showsBackHeader: false,
-                    deleteHistory: deleteHistory,
-                    analyticsTracker: analyticsTracker
-                )
+                historyTabContent
                 .background(NolaggyScreenBackground())
                 .toolbarBackground(.hidden, for: .navigationBar)
                 .toolbarColorScheme(.dark, for: .navigationBar)
@@ -579,6 +568,24 @@ struct QuickCheckFeatureView: View {
                 statusView(kind: .cancelled(reason))
             }
         }
+    }
+
+    private var historyTabContent: some View {
+        HistoryView(
+            entries: history,
+            gameName: { entry in gameName(for: entry) },
+            catalogGame: catalogGameForHistory,
+            retry: { entry in retryFromHistory(entry) },
+            returnToHome: { selectedTab = .home },
+            chooseGame: { selectedTab = .games },
+            showsBackHeader: false,
+            deleteHistory: deleteHistory,
+            analyticsTracker: analyticsTracker
+        )
+    }
+
+    private func catalogGameForHistory(_ entry: MeasurementHistoryEntry) -> CatalogMeasurementJourney.Game? {
+        availableGames.first(where: { $0.id == entry.resolvedContext.context.gameID })
     }
 
     var isMeasurementHapticsActive: Bool {
