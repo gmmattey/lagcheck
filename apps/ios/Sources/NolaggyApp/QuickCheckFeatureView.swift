@@ -173,7 +173,51 @@ struct QuickCheckFeatureView: View {
         ))
     }
 
+    @AppStorage(GamingWelcome.preferenceKey) private var sawWelcome = false
+    @State private var deferredURL: URL?
+
     var body: some View {
+        Group {
+            if !sawWelcome && !GamingWelcome.bypassForFixture {
+                GamingWelcome { sawWelcome = true }
+            } else {
+                mainJourney
+                    .task {
+                        IOSAdConsent.shared.updateForLaunchOrForeground()
+                        if let url = deferredURL {
+                            deferredURL = nil
+                            handleIncomingURL(url)
+                        }
+                    }
+            }
+        }
+        .onOpenURL(perform: receiveURL)
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { userActivity in
+            guard let url = userActivity.webpageURL else { return }
+            receiveURL(url)
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { userActivity in
+            guard let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            let prefix = "lagcheck.game."
+            if identifier.hasPrefix(prefix) {
+                let gameID = String(identifier.dropFirst(prefix.count))
+                let encodedID = gameID.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? gameID
+                if let url = URL(string: "lagcheck://check?game=\(encodedID)") {
+                    receiveURL(url)
+                }
+            }
+        }
+    }
+
+    private func receiveURL(_ url: URL) {
+        if !sawWelcome && !GamingWelcome.bypassForFixture {
+            if DeepLinkParser.parse(url: url) != nil { deferredURL = url }
+        } else {
+            handleIncomingURL(url)
+        }
+    }
+
+    private var mainJourney: some View {
         TabView(selection: $selectedTab) {
             // Tab 1: Início
             NavigationStack {
@@ -317,6 +361,7 @@ struct QuickCheckFeatureView: View {
         }
         .onChange(of: scenePhase, initial: false) { _, phase in
             if phase == .active {
+                IOSAdConsent.shared.updateForLaunchOrForeground()
                 Task { @MainActor in
                     await refreshLiveNetworkSignal()
                     _ = await PreMatchReminderStore.shared.revalidatePermission()
@@ -442,9 +487,6 @@ struct QuickCheckFeatureView: View {
                 )
             }
         }
-        .onOpenURL { url in
-            handleIncomingURL(url)
-        }
         .onReceive(NotificationCenter.default.publisher(for: .lagCheckReminderOpened)) { note in
             guard let gameID = note.userInfo?["gameID"] as? String,
                   let game = availableGames.first(where: { $0.id == gameID }) else { return }
@@ -460,21 +502,7 @@ struct QuickCheckFeatureView: View {
             if reminder.enabled, let gameID = reminder.gameID, !ids.contains(gameID) { PreMatchReminderStore.shared.disable() }
             consumePendingPreMatchReminder()
         }
-        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { userActivity in
-            guard let url = userActivity.webpageURL else { return }
-            handleIncomingURL(url)
-        }
-        .onContinueUserActivity(CSSearchableItemActionType) { userActivity in
-            guard let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-            let prefix = "lagcheck.game."
-            if identifier.hasPrefix(prefix) {
-                let gameID = String(identifier.dropFirst(prefix.count))
-                let encodedID = gameID.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? gameID
-                if let url = URL(string: "lagcheck://check?game=\(encodedID)") {
-                    handleIncomingURL(url)
-                }
-            }
-        }
+
     }
 
     /// Trata chamadas de deep link externas (esquema nativo ou Universal Links).

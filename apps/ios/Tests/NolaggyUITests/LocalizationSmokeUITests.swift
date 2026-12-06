@@ -315,3 +315,46 @@ final class LocalizationSmokeUITests: XCTestCase {
     }
 }
 
+
+final class GamingWelcomeUITests: XCTestCase {
+    @MainActor
+    func testWelcomeAndSkipStayDismissed() {
+        for (language, skip, lastPage) in [("pt-BR", "Pular", 3), ("en", "Skip", 1), ("es", "Omitir", 2)] {
+            let app = XCUIApplication()
+            let args = ["-ui-fixture-onboarding", "-ui-fixture-confirmed-region", "-app_selected_language", language]
+            app.launchArguments = args + ["-ui-fixture-onboarding-reset"]
+            app.launch()
+            for page in 1...lastPage {
+                let skipButton = app.buttons["welcome-skip"]
+                XCTAssertTrue(skipButton.waitForExistence(timeout: 6))
+                XCTAssertEqual(skipButton.label, skip)
+                XCTAssertFalse(app.tabBars.firstMatch.exists)
+                XCTAssertFalse(app.otherElements["native-ad-home"].exists)
+                if language == "pt-BR" {
+                    let text = ["ANTES DA RANKED, TESTE A CONEXÃO.", "QUAL TESTE FAZER?", "ACESSO RÁPIDO"][page - 1]
+                    XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 4))
+                    let capture = XCTAttachment(screenshot: app.screenshot())
+                    capture.name = "welcome-\(page)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+                if page < lastPage { app.buttons["welcome-next"].tap() }
+            }
+            if lastPage == 3 {
+                app.buttons["welcome-back"].tap()
+                XCTAssertTrue(app.staticTexts["Rápido · 20 s"].waitForExistence(timeout: 3))
+                app.buttons["welcome-next"].tap()
+                app.buttons["welcome-done"].tap()
+            } else {
+                app.buttons["welcome-skip"].tap()
+            }
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 6))
+            app.terminate()
+            app.launchArguments = args
+            app.launch()
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["welcome-skip"].exists)
+            app.terminate()
+        }
+    }
+}

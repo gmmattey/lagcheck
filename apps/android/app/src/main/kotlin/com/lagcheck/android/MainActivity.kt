@@ -70,6 +70,7 @@ import com.lagcheck.android.ui.details.TechnicalDetailsScreen
 import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
+import com.lagcheck.android.ui.onboarding.GamingOnboardingScreen
 import com.lagcheck.android.ui.settings.SettingsScreen
 import com.lagcheck.android.ui.verdict.QuickResultScreen
 import com.lagcheck.android.ui.verdict.VerdictScreen
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val ads by lazy { com.lagcheck.android.ads.AdsController(this) }
     private var enableReminderAfterPermission = false
+    private var deferredLaunchIntent: android.content.Intent? = null
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && enableReminderAfterPermission) viewModel.enableReminder()
         else if (enableReminderAfterPermission) viewModel.reminderPermissionDenied()
@@ -119,14 +121,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
-        consumeWidgetCheck(intent)
-        consumeDeepLink(intent)
+        if (savedInstanceState == null || !viewModel.onboardingCompleted.value) {
+            deferredLaunchIntent = intent
+            if (viewModel.onboardingCompleted.value) consumeDeferredLaunchIntent()
+        }
 
         // Idioma inicial já na primeira composição (sem piscar em PT-BR antes de trocar).
         AppLocale.language = viewModel.language.value.toAppLanguage()
 
         setContent {
+            val onboardingCompleted by viewModel.onboardingCompleted.collectAsState()
+            val language by viewModel.language.collectAsState()
+            if (!onboardingCompleted) {
+                GamingOnboardingScreen(
+                    language = language.toAppLanguage(),
+                    onDismiss = {
+                        viewModel.completeGamingOnboarding()
+                        consumeDeferredLaunchIntent()
+                    }
+                )
+                return@setContent
+            }
             var gamesOpenedFromHome by rememberSaveable { mutableStateOf(false) }
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
@@ -137,7 +152,6 @@ class MainActivity : ComponentActivity() {
             val selectedConnectionType by viewModel.selectedConnectionType.collectAsState()
             val historyItems by viewModel.historyItems.collectAsState()
             val latestCheck by viewModel.latestCheck.collectAsState()
-            val language by viewModel.language.collectAsState()
             val defaultCheckMode by viewModel.defaultCheckMode.collectAsState()
             SideEffect { AppLocale.language = language.toAppLanguage() }
             val radioSnapshot by viewModel.liveRadioTelemetry.collectAsState()
@@ -679,9 +693,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
-        consumeWidgetCheck(intent)
-        consumeDeepLink(intent)
+        deferredLaunchIntent = intent
+        if (viewModel.onboardingCompleted.value) consumeDeferredLaunchIntent()
+    }
+
+    private fun consumeDeferredLaunchIntent() {
+        val launchIntent = deferredLaunchIntent ?: return
+        deferredLaunchIntent = null
+        launchIntent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
+        consumeWidgetCheck(launchIntent)
+        consumeDeepLink(launchIntent)
     }
 
     private fun consumeWidgetCheck(intent: android.content.Intent) {

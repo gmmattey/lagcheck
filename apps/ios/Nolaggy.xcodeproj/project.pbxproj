@@ -156,6 +156,7 @@
 		6A1EBB1B2D660C088FD85C72 /* SharedNetworkTelemetryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9947AFBDAD5F9A011BFF73C2 /* SharedNetworkTelemetryService.swift */; };
 		6A3CC6E9F35C65C5271150AE /* NWPathMonitorNetworkPathObserverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C373FEDFBAADE3C4FE8F32F /* NWPathMonitorNetworkPathObserverTests.swift */; };
 		6A61F91AA7E34DC7DE4EE356 /* GlobalProbeRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F59ABE1787BB4E9581AFF31 /* GlobalProbeRegistry.swift */; };
+		6B01D3C5E457C782CF087108 /* GamingWelcome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7093B9F539E6E99B0CC9FA6D /* GamingWelcome.swift */; };
 		6B8C183E3BA0538F3FDDE57E /* RootCauseEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789057EA697BA384AF7A21B5 /* RootCauseEvaluatorTests.swift */; };
 		6DCCA911D6938126898DD8CB /* AnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2352C11B8B90DB278A8D6FD1 /* AnalyticsTests.swift */; };
 		6E45FB6289766FE031B07071 /* LagCheckWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 227994C1882233F804F2B775 /* LagCheckWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -707,6 +708,7 @@
 		6D8D320F08D5BE7BA01CDBD0 /* WiFiBandEvaluatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiBandEvaluatorTests.swift; sourceTree = "<group>"; };
 		7060104C8385880BFD63A3CF /* PingBeaconPayloadCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingBeaconPayloadCodecTests.swift; sourceTree = "<group>"; };
 		706E62AEBD5A087AA8631F00 /* Oxanium-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Oxanium-OFL.txt"; sourceTree = "<group>"; };
+		7093B9F539E6E99B0CC9FA6D /* GamingWelcome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamingWelcome.swift; sourceTree = "<group>"; };
 		70B5F324554E44A25BEC38DE /* RegionalSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionalSelection.swift; sourceTree = "<group>"; };
 		72D75A5F848FA54C0BB15ED2 /* barlow_semicondensed_bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = barlow_semicondensed_bold.ttf; sourceTree = "<group>"; };
 		730D34FE088EF7E77A7543B7 /* LagCheckWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LagCheckWidget.entitlements; sourceTree = "<group>"; };
@@ -1087,6 +1089,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		2A785ED85F7344F38618454E /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				7093B9F539E6E99B0CC9FA6D /* GamingWelcome.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
 		2FA0F99685B5629256231CD2 /* PlatformHealth */ = {
 			isa = PBXGroup;
 			children = (
@@ -1303,6 +1313,7 @@
 				D576C2E1F8E9A78A380175D8 /* Home */,
 				90ED2EF6BACD356199FD8D00 /* HostDuel */,
 				EF0BCC1088023BF12730D6F2 /* Measurement */,
+				2A785ED85F7344F38618454E /* Onboarding */,
 				E7F7BA9C63602F90F41128E8 /* Result */,
 				96520359DBB1640682D24345 /* Settings */,
 				FC2F7630713D819B95E20D11 /* Status */,
@@ -2234,6 +2245,7 @@
 				A627CDE51F5030D9755A9868 /* GameDetailView.swift in Sources */,
 				5989D54CC62B8EA9C36678C6 /* GamePlatformIcons.swift in Sources */,
 				CEE7CE9AB2F43C7CB0E18C76 /* GamePosterArtworkView.swift in Sources */,
+				6B01D3C5E457C782CF087108 /* GamingWelcome.swift in Sources */,
 				86032A36D170BA5A4EBF2A09 /* HistoryFeatureView.swift in Sources */,
 				B0B1CFC93427072E4DA34ACA /* HomeFavoriteGamesRail.swift in Sources */,
 				56FD1E977E9B123BA6D6ABDE /* HomeFeatureView.swift in Sources */,

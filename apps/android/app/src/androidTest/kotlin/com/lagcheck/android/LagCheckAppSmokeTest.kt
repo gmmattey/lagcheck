@@ -8,6 +8,11 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.lagcheck.android.ui.onboarding.GamingOnboardingScreen
+import com.lagcheck.domain.presentation.ReadinessLanguage
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -18,6 +23,12 @@ class LagCheckAppSmokeTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun enterApp() {
+        val skip = composeRule.onNodeWithTag("onboarding-skip")
+        if (skip.isDisplayed()) skip.performClick()
+    }
 
     @Test
     fun launchesHomeAndNavigatesAcrossAllFourTabs() {
@@ -77,5 +88,43 @@ class LagCheckAppSmokeTest {
             activity.onBackPressedDispatcher.onBackPressed()
         }
         composeRule.onNodeWithText("Início").assertIsDisplayed()
+    }
+}
+
+class GamingWelcomeTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun showsBothModesAndQuickAccessBeforeFinishing() {
+        var dismissed = false
+        rule.setContent { GamingOnboardingScreen(ReadinessLanguage.PT_BR) { dismissed = true } }
+        rule.onNodeWithText("Pular").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding-next").performClick()
+        rule.onNodeWithText("Rápido · 20 s").assertIsDisplayed()
+        rule.onNodeWithText("Completo").assertIsDisplayed()
+        rule.onNodeWithText("Pular").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding-next").performClick()
+        rule.onNodeWithText("ACESSO RÁPIDO").assertIsDisplayed()
+        rule.onNodeWithText("Pular").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding-back").performClick()
+        rule.onNodeWithText("Completo").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding-next").performClick()
+        rule.runOnIdle { check(!dismissed) }
+        rule.onNodeWithTag("onboarding-understood").performClick()
+        rule.runOnIdle { check(dismissed) }
+    }
+
+    @Test fun skipFromFirstPage() {
+        var dismissed = false
+        rule.setContent { GamingOnboardingScreen(ReadinessLanguage.EN) { dismissed = true } }
+        rule.onNodeWithText("Skip").performClick()
+        rule.runOnIdle { check(dismissed) }
+    }
+
+    @Test fun skipFromSecondPage() {
+        var dismissed = false
+        rule.setContent { GamingOnboardingScreen(ReadinessLanguage.ES) { dismissed = true } }
+        rule.onNodeWithTag("onboarding-next").performClick()
+        rule.onNodeWithText("Omitir").performClick()
+        rule.runOnIdle { check(dismissed) }
     }
 }

@@ -22,6 +22,18 @@ class PreferencesRepository internal constructor(private val prefs: SharedPrefer
     )
     val language: StateFlow<String> = _language.asStateFlow()
 
+    private val _onboardingCompleted = MutableStateFlow(
+        prefs.getBoolean("onboarding_gaming_v1", false)
+    )
+    val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
+
+    fun completeGamingOnboarding() {
+        if (_onboardingCompleted.value) return
+        _onboardingCompleted.value = true
+        // Marcador de produto, intencionalmente sem vínculo com versão/build.
+        prefs.edit().putBoolean("onboarding_gaming_v1", true).apply()
+    }
+
     private val _selectedGameId = MutableStateFlow(
         prefs.getString("pref_game_id", "fortnite") ?: "fortnite"
     )

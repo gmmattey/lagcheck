@@ -432,6 +432,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value.firstOrNull())
 
     val language: StateFlow<String> = preferencesRepository.language
+    val onboardingCompleted: StateFlow<Boolean> = preferencesRepository.onboardingCompleted
+
+    fun completeGamingOnboarding() = preferencesRepository.completeGamingOnboarding()
 
     /** Só existe no Release: Debug não inclui configuração Firebase. */
     val analyticsCollectionAvailable: Boolean = BuildConfig.FIREBASE_ANALYTICS_ENABLED

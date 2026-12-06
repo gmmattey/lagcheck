@@ -171,6 +171,7 @@
 | [166](#decisão-166) | Jornada, navegação e voz comuns no iOS e Android | **Em implementação** | Complementa 64, 154, 159 e 165 | Luiz / Produto / Apps |
 | [167](#decisão-167) | Histórico com evolução aberta e lista única | **Vigente** | Refina 143 e 166 | Luiz / Produto / Apps |
 | [168](#decisão-168) | Leitura rápida de 20 s e teste completo | **Vigente** | Refina 43, 46, 135, 166 e 167 | Luiz / Produto / Apps |
+| [169](#decisão-169) | Boas-vindas na atualização mobile | **Vigente** | Complementa 165 e 168 | Luiz / Produto / Apps |
 
 
 
@@ -2044,6 +2045,14 @@ O Rápido tem orçamento de 20 segundos desde o início autorizado, incluindo pr
 A etapa se chama Wi-Fi. Mostrar a variação observada nas consultas locais, separada do ping da rota, sem afirmar potência de sinal ou atribuir causa. Se faltarem respostas, informar a limitação. Manter o mapa e a leitura local na mesma jornada sem espera artificial. A pesquisa §09–10 e a comparação local de janelas demonstraram que a leitura curta pode omitir picos tardios e piora sob carga. Validar janelas, navegação, preferências, tempo e isolamento do Histórico. Prova física de rede e rádio pendente.
 
 A medição usa uma única tela desde a busca da rota. Modo, duração, etapa e contexto vêm antes do mapa. O ping, a barra de progresso e a lista de etapas ficam abaixo. A referência durante a carga é o ping típico em repouso. O ping aparece direto no fundo nos dois modos, sem card, faixa, contorno ou sombra. A tipografia e a barra de progresso dão destaque ao número. Cancelar permanece no rodapé.
+
+#### Decisão 169
+
+**Boas-vindas para quem instala ou atualiza** · 06/12/2026 · iOS e Android.
+
+Na primeira abertura desta atualização, apresentar três etapas curtas a todos, inclusive a quem já tem histórico. Apresentar o app, comparar Rápido e Completo e mostrar como adicionar até três jogos no Acesso Rápido pelo + da capa. Explicar que o teste mede a rota até um servidor de referência para jogos e que a partida pode usar outra rota. A ilustração é local, sem leitura de posição ou resultado simulado. Não pedir permissões, mostrar publicidade ou iniciar medições nessa tela.
+
+Pular fica visível em todas as etapas. Avançar e voltar não concluem a apresentação. Tanto Pular quanto Entendi dispensam a apresentação e salvam a escolha localmente, sem alterar jogos, preferências ou histórico. O marcador é próprio desta apresentação e independe da versão do aplicativo. Conferir ambos os botões, nova abertura, entradas por link, três idiomas e texto ampliado.
 
 ## Como Registrar Novas Decisões
 

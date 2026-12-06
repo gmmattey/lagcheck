@@ -38,6 +38,9 @@ struct NolaggyApp: App {
             UserDefaults.standard.removeObject(forKey: AppLocalization.selectedLanguageKey)
         }
         #if DEBUG
+        if UITestFixtures.isEnabled("-ui-fixture-onboarding-reset") {
+            UserDefaults.standard.removeObject(forKey: GamingWelcome.preferenceKey)
+        }
         if let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-ui-history-count=") }),
            let count = Int(argument.dropFirst("-ui-history-count=".count)), (0...8).contains(count) {
             historyRepository = HistoryPreviewRepository(count: count)
@@ -101,10 +104,8 @@ struct NolaggyApp: App {
             .onOpenURL { url in
                 handleInternalAnalyticsControl(url)
             }
-            .task { IOSAdConsent.shared.updateForLaunchOrForeground() }
             .onChange(of: scenePhase, initial: false) { _, phase in
                 if phase == .active {
-                    IOSAdConsent.shared.updateForLaunchOrForeground()
                     Task { await loadCatalogForHome() }
                 }
             }

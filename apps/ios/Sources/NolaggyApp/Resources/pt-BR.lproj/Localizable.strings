@@ -1119,3 +1119,20 @@
 "measure.local_pending" = "Medindo…";
 "measure.region" = "Região de referência";
 "measure.comparing" = "Comparando as rotas disponíveis.";
+
+/* Boas-vindas */
+"welcome.gaming.skip" = "Pular";
+"welcome.gaming.next" = "CONTINUAR";
+"welcome.gaming.done" = "ENTENDI";
+"welcome.gaming.back" = "Voltar";
+"welcome.gaming.title" = "ANTES DA RANKED, TESTE A CONEXÃO.";
+"welcome.gaming.body" = "Escolha um jogo e veja se a conexão aguenta a partida. O Lagcheck testa a rota até um servidor de referência para jogos. A sua partida pode usar outra rota.";
+"welcome.gaming.modes" = "QUAL TESTE FAZER?";
+"welcome.gaming.quick" = "Rápido · 20 s";
+"welcome.gaming.quick_body" = "Veja o ping agora e se ele deu algum pico.";
+"welcome.gaming.full" = "Completo";
+"welcome.gaming.full_body" = "Veja como a conexão reage com a rede ocupada e se vale entrar na ranked. Acompanhe a evolução no Histórico.";
+"welcome.gaming.default" = "Escolha o modo padrão nos Ajustes.";
+"welcome.gaming.access" = "ACESSO RÁPIDO";
+"welcome.gaming.access_body" = "Em Jogos, toque no + da capa para adicionar até três jogos. No Início, um toque na capa já começa o teste no modo padrão.";
+"welcome.gaming.step" = "Etapa %d de 3";

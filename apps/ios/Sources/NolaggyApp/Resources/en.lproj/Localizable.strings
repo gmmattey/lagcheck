@@ -1119,3 +1119,20 @@
 "measure.local_pending" = "Measuring…";
 "measure.region" = "Reference region";
 "measure.comparing" = "Comparing available routes.";
+
+/* Boas-vindas */
+"welcome.gaming.skip" = "Skip";
+"welcome.gaming.next" = "CONTINUE";
+"welcome.gaming.done" = "GOT IT";
+"welcome.gaming.back" = "Back";
+"welcome.gaming.title" = "CHECK YOUR CONNECTION BEFORE RANKED.";
+"welcome.gaming.body" = "Pick a game to see how your connection holds up. Lagcheck tests the route to a reference server for gaming. Your match may use a different route.";
+"welcome.gaming.modes" = "WHICH TEST SHOULD I RUN?";
+"welcome.gaming.quick" = "Quick · 20 s";
+"welcome.gaming.quick_body" = "Check your ping and spot any spikes.";
+"welcome.gaming.full" = "Full";
+"welcome.gaming.full_body" = "See how your connection holds up on a busy network and whether to queue for ranked. Track changes in History.";
+"welcome.gaming.default" = "Set your default mode in Settings.";
+"welcome.gaming.access" = "QUICK ACCESS";
+"welcome.gaming.access_body" = "In Games, tap the + on a cover to add up to three games. On Home, tap a cover to start a test in your default mode.";
+"welcome.gaming.step" = "Step %d of 3";

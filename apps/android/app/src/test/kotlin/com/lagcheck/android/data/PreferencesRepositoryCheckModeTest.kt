@@ -31,6 +31,22 @@ class PreferencesRepositoryCheckModeTest {
         assertThat(repo.checkMode.value).isEqualTo(CheckMode.COMPLETE)
     }
 
+    @Test
+    fun welcomeIsOfferedOnceToNewAndReturningPlayersWithoutChangingTheirMode() {
+        for (returning in listOf(false, true)) {
+            val prefs = InMemorySharedPreferences()
+            val before = PreferencesRepository(prefs)
+            if (returning) before.setCheckMode(CheckMode.QUICK)
+            val repo = PreferencesRepository(prefs)
+            assertThat(repo.onboardingCompleted.value).isFalse()
+            repo.completeGamingOnboarding()
+            repo.completeGamingOnboarding()
+            val reopened = PreferencesRepository(prefs)
+            assertThat(reopened.onboardingCompleted.value).isTrue()
+            assertThat(reopened.checkMode.value).isEqualTo(before.checkMode.value)
+        }
+    }
+
     private class InMemorySharedPreferences(
         private val data: MutableMap<String, Any?> = mutableMapOf()
     ) : SharedPreferences {
