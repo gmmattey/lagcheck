@@ -1,6 +1,6 @@
 ---
-name: marcelo-produto-e-aceite
-description: Análise de produto, aquisição, retenção, sustentabilidade e aceite do LagCheck por Marcelo.
+name: product-acceptance-review
+description: Avalie decisões e entregas de produto com dados de aquisição, retenção, receita e critérios de aceite.
 ---
 
 # Produto e negócio
@@ -9,7 +9,7 @@ description: Análise de produto, aquisição, retenção, sustentabilidade e ac
 
 Comece pela dúvida de Marco ou Luiz. Identifique público, plataforma, versão e período. Consulte somente as fontes necessárias e autorizadas. Para recomendações de pesquisa, aplique `research-validation`.
 
-- Aquisição e conversão. Compare busca, visita, início e conclusão por canal. Avalie a web como porta de entrada. Uma visita resolvida no site pode ter valor mesmo sem instalação. Para ASO, consulte `loja-e-aso`.
+- Aquisição e conversão. Compare busca, visita, início e conclusão por canal. Avalie a web como porta de entrada. Uma visita resolvida no site pode ter valor mesmo sem instalação. Para ASO, consulte `app-store-optimization`.
 - Ativação e retorno. Diferencie abertura, abandono, inconclusivo, primeiro resultado conclusivo, ação e novo Check em outro dia. Verifique compreensão com Bruno. Informe denominador e janela completa para cada grupo comparado.
 - Sustentabilidade. Compare receita, custo, confiança e retorno. Trate preço, demanda paga e vantagem de uma plataforma como hipóteses. Não extrapole dados de uma loja para outra.
 

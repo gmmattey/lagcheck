@@ -1,9 +1,9 @@
 ---
-name: camillo-engenharia-e-arquitetura
-description: Padrões de arquitetura, motores de rede determinísticos, contratos e implementação full-stack (mobile nativo e web) do Camillo.
+name: network-diagnostics-architecture
+description: Projete e revise medições de rede, contratos do motor compartilhado e integração com os aplicativos do LagCheck.
 ---
 
-# Skill: camillo-engenharia-e-arquitetura
+# Skill: network-diagnostics-architecture
 
 Esta skill guia o **Camillo** na engenharia de software de ponta a ponta: do motor de rede à montagem das telas.
 

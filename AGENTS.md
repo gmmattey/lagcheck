@@ -85,13 +85,13 @@ Edite as instruções de cada especialista em `.codex/agents/<nome>.toml`. O Cod
 Na raiz do projeto, confira `agy agents` e `agy --print /skills`. Para abrir um perfil, use por exemplo `agy --agent bruno`. Em testes de leitura, mantenha as permissões padrão.
 
 ### Suíte Canônica de Skills (7 Procedimentos Essenciais)
-1. **`conversar-com-o-luiz`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
-2. **`matar-cheiro-de-ia`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
-3. **`marcelo-produto-e-aceite`** *(Marcelo)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
-4. **`bruno-design-system-ux`** *(Bruno)*: Padrões visuais 1:1, Design System **Dark Competitive UI**, tokens semânticos, ergonomia mobile e acessibilidade WCAG AA.
-5. **`camillo-engenharia-e-arquitetura`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
-6. **`renan-qa-e-prova-real`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
-7. **`loja-e-aso`** *(Marcelo, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
+1. **`product-communication`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
+2. **`plain-language-editing`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
+3. **`product-acceptance-review`** *(Marcelo)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
+4. **`ux-design-audit`** *(Bruno)*: Padrões visuais 1:1, Design System **Dark Competitive UI**, tokens semânticos, ergonomia mobile e acessibilidade WCAG AA.
+5. **`network-diagnostics-architecture`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
+6. **`real-device-qa`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
+7. **`app-store-optimization`** *(Marcelo, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
 
 ### Delegação a agentes externos (Codex e Antigravity)
 

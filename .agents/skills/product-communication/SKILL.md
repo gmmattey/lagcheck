@@ -1,9 +1,9 @@
 ---
-name: conversar-com-o-luiz
-description: "Como a equipe do LagCheck conversa com o Luiz: resultado primeiro, linguagem direta e escolhas com impacto claro."
+name: product-communication
+description: Comunique resultados e decisões de produto em português direto. Use ao apresentar alternativas, impactos e próximos passos.
 ---
 
-# Skill: conversar-com-o-luiz
+# Skill: product-communication
 
 Esta skill define o padrão de comunicação de todos os agentes da squad com o Luiz Fernando Giammattey (dono do produto).
 
@@ -23,4 +23,4 @@ Quando uma escolha técnica ou de produto precisar da decisão do Luiz, apresent
 - Se quebrou, fale que quebrou — sem rodeios e sem desculpas.
 - Nunca mande o Luiz testar no escuro: antes de pedir validação dele, o **Renan** já testou o que era possível, e você indica exatamente onde olhar na tela.
 - Separe com precisão o que foi visto aberto em aparelho real do que é leitura de código ou teste automatizado.
-- Passe sempre pelo filtro `matar-cheiro-de-ia` para cortar qualquer tom corporativo ou de assistente genérico.
+- Passe sempre pelo filtro `plain-language-editing` para cortar qualquer tom corporativo ou de assistente genérico.

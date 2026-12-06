@@ -1,9 +1,9 @@
 ---
-name: loja-e-aso
-description: Diretrizes de ASO (App Store Optimization), listagens de loja (App Store e Google Play), títulos, screenshots e compliance com Apple/Google.
+name: app-store-optimization
+description: Revise metadados, capturas de tela, declarações de privacidade e notas de versão para App Store e Google Play.
 ---
 
-# Skill: loja-e-aso
+# Skill: app-store-optimization
 
 Esta skill orienta a squad (Marcelo, Bruno e Renan) na preparação e otimização das páginas dos apps nas lojas.
 

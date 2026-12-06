@@ -1,9 +1,9 @@
 ---
-name: bruno-design-system-ux
-description: Diretrizes de design, UX/UI, tokens semânticos, acessibilidade e auditoria visual do Bruno para plataformas Apple (iOS), Android, Windows e Web.
+name: ux-design-audit
+description: Audite interfaces e jornadas com o design system do LagCheck. Verifique compreensão, acessibilidade e fidelidade visual em cada plataforma.
 ---
 
-# Skill: bruno-design-system-ux
+# Skill: ux-design-audit
 
 Esta skill guia o **Bruno** na definição de jornadas, fidelidade de protótipos e auditoria visual.
 

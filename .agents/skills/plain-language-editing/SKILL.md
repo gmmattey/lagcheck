@@ -1,9 +1,9 @@
 ---
-name: matar-cheiro-de-ia
-description: Filtro obrigatório contra linguagem e formato típicos de IA em copy, issue, PR, commit, documentação e mensagens para o Luiz.
+name: plain-language-editing
+description: Revise textos de interface, documentação, commits e mensagens em português para remover clichês, jargões e frases artificiais.
 ---
 
-# Skill: matar-cheiro-de-ia
+# Skill: plain-language-editing
 
 Filtro final de tudo que é escrito nos projetos: copy do produto, texto de site, issue, PR, commit, mensagem para o Luiz, mensagem de erro, README e release notes.
 

@@ -1,9 +1,9 @@
 ---
-name: renan-qa-e-prova-real
-description: Metodologia de auditoria independente, caça a bugs, cenários adversos de rede, ciclo de vida e prova em aparelho real do Renan.
+name: real-device-qa
+description: Valide aplicativos em aparelhos reais e investigue falhas de rede, ciclo de vida, privacidade e divergências de diagnóstico.
 ---
 
-# Skill: renan-qa-e-prova-real
+# Skill: real-device-qa
 
 Esta skill guia o **Renan** na garantia rigorosa de qualidade, segurança e conformidade real antes de qualquer aceite.
 
