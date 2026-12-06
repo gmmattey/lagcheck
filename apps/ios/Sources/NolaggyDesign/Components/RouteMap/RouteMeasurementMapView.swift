@@ -10,6 +10,7 @@ public struct RouteMeasurementMapView: View {
     private let unavailableLabel: String
     private let regionName: (String) -> String
     private let accessibilityText: String
+    private let backdropMode: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var idle = true
@@ -19,12 +20,14 @@ public struct RouteMeasurementMapView: View {
         userLabel: String,
         unavailableLabel: String,
         accessibilityText: String,
+        backdropMode: Bool = false,
         regionName: @escaping (String) -> String
     ) {
         self.controller = controller
         self.userLabel = userLabel
         self.unavailableLabel = unavailableLabel
         self.accessibilityText = accessibilityText
+        self.backdropMode = backdropMode
         self.regionName = regionName
     }
 
@@ -45,10 +48,14 @@ public struct RouteMeasurementMapView: View {
             }
         }
         .background(NLColor.deep)
-        .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: backdropMode ? 0 : NLRadius.md, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-                .stroke(NLColor.borderHairline, lineWidth: 1)
+            Group {
+                if !backdropMode {
+                    RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+                        .stroke(NLColor.borderHairline, lineWidth: 1)
+                }
+            }
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -168,30 +175,37 @@ public struct RouteMeasurementMapView: View {
             context.stroke(circle(userPt, 5), with: .color(NLColor.deep), lineWidth: 2)
         }
 
-        // 5) Rótulos: sempre inteiros dentro do mapa e sem se sobrepor
-        var placed: [CGRect] = []
-        if let userPt {
+        // 5) Rótulos: no modo backdrop sem servidor escolhido, mostra apenas "Você · Cidade";
+        // quando há servidor medido e capa por cima, omite rótulos para não colidir com título/capa.
+        if !backdropMode {
+            var placed: [CGRect] = []
+            if let userPt {
+                let youText = s.userCity.map { "\(userLabel) · \($0)" } ?? userLabel
+                let text = Text(youText).font(.system(size: 12, weight: .semibold)).foregroundColor(NLColor.textPrimary)
+                placed.append(drawLabel(text, anchor: userPt, above: true, others: placed, width: w, height: h, context: &context))
+            }
+            let labelId = s.selectedId ?? s.leaderId
+            let labelPt = selectedPt ?? s.leaderId.flatMap { id in
+                RouteMapProjection.regionPoint(id: id).map { RouteMapProjection.project(lat: $0.lat, lon: $0.lon, camera: cam, width: w, height: h) }
+            }
+            if let labelId, let labelPt {
+                let ms = s.selectedId != nil ? s.selectedMs : s.regions[labelId]?.ms
+                var text = Text(regionName(labelId)).font(.system(size: 12, weight: .semibold)).foregroundColor(NLColor.textPrimary)
+                if let ms {
+                    text = text + Text(" · \(Int(ms.rounded())) ms")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundColor(NLColor.gamerPurpleLight)
+                }
+                placed.append(drawLabel(text, anchor: labelPt, above: false, others: placed, width: w, height: h, context: &context))
+            }
+        } else if s.selectedId == nil, let userPt {
             let youText = s.userCity.map { "\(userLabel) · \($0)" } ?? userLabel
             let text = Text(youText).font(.system(size: 12, weight: .semibold)).foregroundColor(NLColor.textPrimary)
-            placed.append(drawLabel(text, anchor: userPt, above: true, others: placed, width: w, height: h, context: &context))
-        }
-        let labelId = s.selectedId ?? s.leaderId
-        let labelPt = selectedPt ?? s.leaderId.flatMap { id in
-            RouteMapProjection.regionPoint(id: id).map { RouteMapProjection.project(lat: $0.lat, lon: $0.lon, camera: cam, width: w, height: h) }
-        }
-        if let labelId, let labelPt {
-            let ms = s.selectedId != nil ? s.selectedMs : s.regions[labelId]?.ms
-            var text = Text(regionName(labelId)).font(.system(size: 12, weight: .semibold)).foregroundColor(NLColor.textPrimary)
-            if let ms {
-                text = text + Text(" · \(Int(ms.rounded())) ms")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundColor(NLColor.gamerPurpleLight)
-            }
-            placed.append(drawLabel(text, anchor: labelPt, above: false, others: placed, width: w, height: h, context: &context))
+            _ = drawLabel(text, anchor: userPt, above: true, others: [], width: w, height: h, context: &context)
         }
 
         // 6) Sem localização: nota discreta
-        if s.locationUnavailable && s.animate {
+        if !backdropMode && s.locationUnavailable && s.animate {
             let note = context.resolve(Text(unavailableLabel).font(.system(size: 11)).foregroundColor(NLColor.textTertiary))
             context.draw(note, at: CGPoint(x: 14, y: h - 12), anchor: .bottomLeading)
         }

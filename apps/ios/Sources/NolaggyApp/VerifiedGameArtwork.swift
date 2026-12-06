@@ -14,7 +14,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Arte remota oportunista (Decisão 71), com fallback local imediato.
+/// Arte remota verificada, sem fallback para ilustrações locais antigas (usa placa neutra escura).
 struct VerifiedGameArtwork: View {
     let game: CatalogMeasurementJourney.Game
     var aspectRatio: CGFloat? = nil
@@ -24,7 +24,7 @@ struct VerifiedGameArtwork: View {
 
     var body: some View {
         GameArtwork(
-            image: verifiedImage ?? localAssetImage,
+            image: verifiedImage,
             title: game.name,
             aspectRatio: aspectRatio
         )
@@ -36,12 +36,6 @@ struct VerifiedGameArtwork: View {
             ), !Task.isCancelled, let image = UIImage(data: data) else { return }
             verifiedImage = Image(uiImage: image)
         }
-    }
-
-    private var localAssetImage: Image? {
-        guard let assetName = GameArtworkAssetResolver.assetName(for: game.id),
-              UIImage(named: assetName, in: .main, with: nil) != nil else { return nil }
-        return Image(assetName, bundle: .main)
     }
 
     private var artworkIdentity: String {

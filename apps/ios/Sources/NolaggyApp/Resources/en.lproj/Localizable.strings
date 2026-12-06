@@ -243,7 +243,7 @@
 "home.network.inconclusive" = "— INCONCLUSIVE";
 "home.network.awaiting_result" = "Waiting for result";
 "home.featured" = "Featured";
-"home.popular" = "POPULAR";
+"home.popular" = "MOST PLAYED";
 "home.popular.hint" = "Tap a game to start the test";
 "home.all_games" = "All games";
 "home.score" = "Score";
@@ -533,6 +533,11 @@
 
 /* Dark Competitive UI & Game Readiness (Decisões 50 e 51) */
 "home.hero.ready_for_ranked" = "READY FOR RANKED?";
+"home.hero.route_hint %@" = "Measures ping, jitter, and loss to %@ before you queue.";
+"home.hero.cockpit_subtitle" = "Test ping, jitter, and loss. See if your network holds under pressure.";
+"home.test_game_cta %@" = "TEST %@";
+"home.hero.metrics_summary %lld %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld/%lld loss";
+"home.hero.metrics_summary_pct %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld%% loss";
 "home.cta.start_check" = "START CHECK";
 "home.quick_rail.title" = "Your Games";
 "home.quick_rail.see_all" = "See all";
@@ -629,10 +634,10 @@
 "home.gauge.test" = "TEST";
 "home.gauge.test_now" = "TEST NOW";
 "home.gauge.measuring" = "MEASURING...";
-"home.favorite_games.title" = "YOUR GAMES";
+"home.favorite_games.title" = "QUICK ACCESS";
 "home.favorite_games.edit" = "Edit";
 "home.favorite_games.add" = "Add";
-"home.favorite_games.selection_hint" = "Select up to %d of %d favorite games for Home";
+"home.favorite_games.selection_hint" = "Select up to %d of %d games for Quick Access";
 
 /* Otimização de Maior Impacto & Export PDF */
 "game_readiness.single_optimization.header" = "HIGHEST IMPACT OPPORTUNITY";
@@ -669,14 +674,14 @@
 "home.shortcuts.history" = "History";
 "games.title" = "Games";
 "games.subtitle" = "change whenever needed";
-"games.favorites" = "Favorites";
+"games.favorites" = "Quick Access";
 "games.recent" = "Recent";
 "games.all.title" = "All games A–Z";
 "games.results" = "Results (%d)";
 "games.igdb_searching" = "Searching the online catalog...";
 "games.empty.cta" = "Run General Check";
-"games.favorite.add" = "Add to favorites";
-"games.favorite.remove" = "Remove from favorites";
+"games.favorite.add" = "Add to Quick Access";
+"games.favorite.remove" = "Remove from Quick Access";
 "games.select.accessibility_hint" = "Starts Check on iPhone";
 "games.catalog_title" = "Most played in Brazil";
 "games.assist.title" = "Can't find your game?";

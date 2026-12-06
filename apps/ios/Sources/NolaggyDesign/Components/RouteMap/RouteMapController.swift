@@ -72,6 +72,8 @@ public final class RouteMapController {
 
     /// `false`: desenha direto no enquadramento final, sem pacotes.
     public let animate: Bool
+    /// Quando `true` e nenhuma região foi escolhida, enquadra a região ao redor do usuário.
+    public let focusUserWhenUnselected: Bool
     public private(set) var user: MapGeoPoint?
     /// Cidade da localização aproximada (rótulo "Você · Cidade"), quando conhecida.
     public private(set) var userCity: String?
@@ -92,8 +94,9 @@ public final class RouteMapController {
     /// Regiões que já receberam sonda enquanto "Você" ainda não tinha posição.
     @ObservationIgnored private var pendingSweep: [String] = []
 
-    public init(animate: Bool = true) {
+    public init(animate: Bool = true, focusUserWhenUnselected: Bool = false) {
         self.animate = animate
+        self.focusUserWhenUnselected = focusUserWhenUnselected
     }
 
     public static var now: TimeInterval { Date().timeIntervalSinceReferenceDate }
@@ -120,6 +123,14 @@ public final class RouteMapController {
         user = nil
         userCity = nil
         locationUnavailable = false
+        retarget(now)
+    }
+
+    /// Limpa apenas a região escolhida, mantendo a localização do usuário.
+    public func clearSelection(at now: TimeInterval = RouteMapController.now) {
+        guard selectedId != nil || selectedMs != nil else { return }
+        selectedId = nil
+        selectedMs = nil
         retarget(now)
     }
 
@@ -232,6 +243,17 @@ public final class RouteMapController {
             return RouteMapProjection.fitCamera(
                 points: points, width: width, height: height,
                 padX: min(110, width * 0.2), padY: 52,
+                maxZoom: RouteMapProjection.routeMaxZoom
+            )
+        }
+        if focusUserWhenUnselected, let user {
+            let framingPoints = [
+                MapGeoPoint(lat: user.lat - 18.0, lon: user.lon - 28.0),
+                MapGeoPoint(lat: user.lat + 8.0, lon: user.lon + 28.0)
+            ]
+            return RouteMapProjection.fitCamera(
+                points: framingPoints, width: width, height: height,
+                padX: 28, padY: 24,
                 maxZoom: RouteMapProjection.routeMaxZoom
             )
         }

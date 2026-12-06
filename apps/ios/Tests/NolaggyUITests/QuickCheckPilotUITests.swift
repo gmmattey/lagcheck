@@ -459,19 +459,19 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
-        // Decisão 113: sem favoritos salvos, a Home mostra o slot de adicionar;
+        // Sem favoritos salvos, ATALHO RÁPIDO fica oculto na Home;
         // após favoritar Fortnite em Jogos, tocar nele na Home mede direto.
-        let addSlot = app.buttons["home-favorite-game-add-slot"]
-        XCTAssertTrue(addSlot.waitForExistence(timeout: 4))
-        addSlot.tap()
+        let gamesTab = app.tabBars.buttons["Jogos"]
+        XCTAssertTrue(gamesTab.waitForExistence(timeout: 4))
+        gamesTab.tap()
 
         let favoriteToggle = app.buttons["catalog-favorite-toggle-fortnite"]
         XCTAssertTrue(favoriteToggle.waitForExistence(timeout: 4))
         favoriteToggle.tap()
 
-        let backHome = app.buttons["games-return-home"]
-        XCTAssertTrue(backHome.waitForExistence(timeout: 3))
-        backHome.tap()
+        let homeTab = app.tabBars.buttons["Início"]
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 3))
+        homeTab.tap()
 
         let favorite = app.buttons["home-favorite-game-fortnite"]
         XCTAssertTrue(favorite.waitForExistence(timeout: 4))

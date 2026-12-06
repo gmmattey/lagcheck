@@ -254,7 +254,7 @@
 "home.network.inconclusive" = "— INCONCLUSIVO";
 "home.network.awaiting_result" = "Aguardando resultado";
 "home.featured" = "Em destaque";
-"home.popular" = "POPULARES";
+"home.popular" = "MAIS JOGADOS";
 "home.popular.hint" = "Toque no jogo para iniciar o teste";
 "home.all_games" = "Todos os jogos";
 "home.score" = "Score";
@@ -544,6 +544,11 @@
 
 /* Dark Competitive UI & Game Readiness (Decisões 50 e 51) */
 "home.hero.ready_for_ranked" = "PRONTO PRA RANKED?";
+"home.hero.route_hint %@" = "Mede ping, jitter e perda até %@ antes de puxar fila.";
+"home.hero.cockpit_subtitle" = "Teste ping, jitter e perda. Veja se a rede aguenta a pressão.";
+"home.test_game_cta %@" = "TESTAR %@";
+"home.hero.metrics_summary %lld %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld/%lld perda";
+"home.hero.metrics_summary_pct %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld%% perda";
 "home.cta.start_check" = "FAZER CHECK";
 "home.quick_rail.title" = "Seus Jogos";
 "home.quick_rail.see_all" = "Ver todos";
@@ -640,10 +645,10 @@
 "home.gauge.test" = "TESTAR";
 "home.gauge.test_now" = "TESTAR AGORA";
 "home.gauge.measuring" = "MEDINDO...";
-"home.favorite_games.title" = "SEUS JOGOS";
+"home.favorite_games.title" = "ATALHO RÁPIDO";
 "home.favorite_games.edit" = "Editar";
 "home.favorite_games.add" = "Adicionar";
-"home.favorite_games.selection_hint" = "Selecione até %d de %d jogos favoritos para a Home";
+"home.favorite_games.selection_hint" = "Selecione até %d de %d jogos para o Atalho Rápido";
 
 /* Otimização de Maior Impacto & Export PDF */
 "game_readiness.single_optimization.header" = "OPORTUNIDADE DE MAIOR IMPACTO";
@@ -680,14 +685,14 @@
 "home.shortcuts.history" = "Histórico";
 "games.title" = "Jogos";
 "games.subtitle" = "trocar quando precisar";
-"games.favorites" = "Favoritos";
+"games.favorites" = "Atalho Rápido";
 "games.recent" = "Recentes";
 "games.all.title" = "Todos os jogos A–Z";
 "games.results" = "Resultados (%d)";
 "games.igdb_searching" = "Procurando no catálogo online...";
 "games.empty.cta" = "Fazer Check Geral";
-"games.favorite.add" = "Favoritar";
-"games.favorite.remove" = "Remover dos favoritos";
+"games.favorite.add" = "Adicionar ao Atalho Rápido";
+"games.favorite.remove" = "Remover do Atalho Rápido";
 "games.select.accessibility_hint" = "Inicia o Check no iPhone";
 "games.catalog_title" = "Mais jogados no Brasil";
 "games.assist.title" = "Não encontrou o jogo?";

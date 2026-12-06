@@ -41,6 +41,8 @@ struct QuickCheckFeatureView: View {
     @State var showingRegionalSelection = false
     /// Mapa de medição compartilhado entre a escolha do servidor e o Check, como no site.
     @State var routeMap = RouteMapController()
+    /// Mapa estático de fundo do Hero na Home (centralizado na localização do usuário até haver rota medida).
+    @State var homeHeroRouteMap = RouteMapController(animate: false, focusUserWhenUnselected: true)
     @State var manualRegionID: String?
     /// `nil` até o usuário escolher explicitamente um jogo (toque na vitrine
     /// ou reteste). Sem escolha explícita e com histórico, a Home não define
@@ -291,7 +293,7 @@ struct QuickCheckFeatureView: View {
             .tag(AppTab.settings)
         }
         .tint(NLColor.accentPrimary)
-        .toolbarBackground(NLColor.backgroundRaised.opacity(0.9), for: .tabBar)
+        .toolbarBackground(NLColor.backgroundBase.opacity(0.96), for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(.dark, for: .tabBar)
         .preferredColorScheme(.dark)
@@ -311,6 +313,11 @@ struct QuickCheckFeatureView: View {
             // uma abertura anterior feita pela Home.
             if tab != .games {
                 gamesReturnToHome = false
+            }
+            if tab == .home {
+                Task { @MainActor in
+                    await loadRegionalPreference()
+                }
             }
         }
         .onChange(of: scenePhase, initial: false) { _, phase in

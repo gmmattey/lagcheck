@@ -79,6 +79,7 @@
 		35F4353CA22B4C05AECFFF61 /* VoiceChatSuitabilityEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF0B03E419B721F37EDCCCA /* VoiceChatSuitabilityEvaluator.swift */; };
 		3799BCBBCB822AE535C0E4D1 /* MeasurementHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CB88BE6374E5B27EE81215E /* MeasurementHistoryRepository.swift */; };
 		37D401813372231FA91C49F2 /* InMemoryAnalyticsTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD10F339F713470FFB0C9F7 /* InMemoryAnalyticsTracker.swift */; };
+		38C607A523CC7EF2592FB631 /* SiteIgdbCoverRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD0633609E8D27422F21FF4 /* SiteIgdbCoverRegistry.swift */; };
 		392E2A849538B8E4283A4889 /* NolaggyApplication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49B00F528B6024D0DCC0CA19 /* NolaggyApplication.framework */; };
 		3AC6614740DEAB0B049B6EDF /* ConsolidatedRouteTrailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A851C4F84E48F3540D70CD /* ConsolidatedRouteTrailView.swift */; };
 		3B1D0D823F7818519773A602 /* NolaggyDomain.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7DD19CF2D2E32FA67C19D9BB /* NolaggyDomain.framework */; };
@@ -201,6 +202,7 @@
 		9399AF0CE1845AA30A2592E9 /* PingBeaconPayloadCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7060104C8385880BFD63A3CF /* PingBeaconPayloadCodecTests.swift */; };
 		943428C7497403D7D197D225 /* WiFiBandModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599DCEB5C40F3BD33F2A643E /* WiFiBandModels.swift */; };
 		94B9DE8BE04EB9AE20BA006E /* ShareMediaImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87054ECD370923D7BEF3A3E0 /* ShareMediaImages.swift */; };
+		95C50A114024E1064BE3E5AD /* CatalogIgdbArtworkResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8279B9C061273B9C8DFE8758 /* CatalogIgdbArtworkResolver.swift */; };
 		96C4C87792B47EE839900ED0 /* GameArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B1AFA9A71ADA2E6D1DBE75 /* GameArtwork.swift */; };
 		972C51602A56645966B6C759 /* ResultFeatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD3A5462D81B3554DEFD4D6 /* ResultFeatureView.swift */; };
 		98CBA2B4305A2CB5BA520503 /* MeasurementLiveTrail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3808948A9F1315C4A2A29F /* MeasurementLiveTrail.swift */; };
@@ -264,6 +266,7 @@
 		CCDBF68C61A41115E49738E3 /* NolaggyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51691B9C7D5F278315F11757 /* NolaggyApp.swift */; };
 		CD0F77981D281A6EFA9CC5A1 /* SocialBrandIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83D81ABAC1C5443FA58C9170 /* SocialBrandIcons.swift */; };
 		CE35E0CC8F67730A30FFE99D /* NolaggyDesign.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5E32F5C986CB613D2B21ED68 /* NolaggyDesign.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		CEE7CE9AB2F43C7CB0E18C76 /* GamePosterArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F392AAA55CDD8B30C31CB9DB /* GamePosterArtworkView.swift */; };
 		CF9B1F2F39E231D4ED29B509 /* GamePopularityRanking.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8D72D37FC2C9AC33CC470A /* GamePopularityRanking.swift */; };
 		D049C169E9F3608DD624A912 /* PlayFabQoSPayloadCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370FDD9C9EEB8EC25A40B21F /* PlayFabQoSPayloadCodecTests.swift */; };
 		D0C74838206FAB17ECADE939 /* NolaggyDomain.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7DD19CF2D2E32FA67C19D9BB /* NolaggyDomain.framework */; };
@@ -721,6 +724,7 @@
 		7FEEA3DAE618704096C022F6 /* NWConnectionMeasurementTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NWConnectionMeasurementTransport.swift; sourceTree = "<group>"; };
 		8053C55816AED6B3210D6C53 /* PlayFabQoSPayloadCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayFabQoSPayloadCodec.swift; sourceTree = "<group>"; };
 		81B8CB6B8E764A7D22DD1D9D /* DirectPlatformHealthClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectPlatformHealthClientTests.swift; sourceTree = "<group>"; };
+		8279B9C061273B9C8DFE8758 /* CatalogIgdbArtworkResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogIgdbArtworkResolver.swift; sourceTree = "<group>"; };
 		83D81ABAC1C5443FA58C9170 /* SocialBrandIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialBrandIcons.swift; sourceTree = "<group>"; };
 		840852A30063DBC03846AAFF /* EvidenceRecommendationEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvidenceRecommendationEngineTests.swift; sourceTree = "<group>"; };
 		84A5BCCF9EE4CA9B389923E2 /* MeasurementProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementProgressView.swift; sourceTree = "<group>"; };
@@ -784,6 +788,7 @@
 		BAF02E7AEB1E14DAC4749586 /* QualityEvaluatorPilotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityEvaluatorPilotTests.swift; sourceTree = "<group>"; };
 		BB4F6FA557BB871F89C0BC2E /* MeasurementModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementModels.swift; sourceTree = "<group>"; };
 		BBD10F339F713470FFB0C9F7 /* InMemoryAnalyticsTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryAnalyticsTracker.swift; sourceTree = "<group>"; };
+		BDD0633609E8D27422F21FF4 /* SiteIgdbCoverRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteIgdbCoverRegistry.swift; sourceTree = "<group>"; };
 		C06CF63E8A62E65C646FF39E /* VerifiedRemoteArtworkLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifiedRemoteArtworkLoader.swift; sourceTree = "<group>"; };
 		C07F76E6CB6AABDDC047CBB9 /* StunProbeClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StunProbeClientTests.swift; sourceTree = "<group>"; };
 		C13B733DC0854BF2E87705DA /* DarkCompetitiveHomeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkCompetitiveHomeComponents.swift; sourceTree = "<group>"; };
@@ -841,6 +846,7 @@
 		EFBB3CF9C358156CE862B40D /* DeepCheckEvaluatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepCheckEvaluatorTests.swift; sourceTree = "<group>"; };
 		F0B5A05B0B5BAC4E41C7A109 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F15DE17D559A9DD694687B49 /* GameReadinessDomainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameReadinessDomainTests.swift; sourceTree = "<group>"; };
+		F392AAA55CDD8B30C31CB9DB /* GamePosterArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePosterArtworkView.swift; sourceTree = "<group>"; };
 		F3C05C4D81C9F42993C7887D /* SpotlightIndexCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightIndexCoordinator.swift; sourceTree = "<group>"; };
 		F3D81BC495C6923FCD1A2BFB /* GameEditorialModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEditorialModels.swift; sourceTree = "<group>"; };
 		F3DA5AAA0EF9AC0CCFC1B230 /* NolaggyDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NolaggyDesign.swift; sourceTree = "<group>"; };
@@ -1025,6 +1031,7 @@
 				3978615912067C61EB69B21B /* Assets.xcassets */,
 				32E06656CCE33B9961FA608B /* CascadingCatalogArtworkView.swift */,
 				138A6AC1F43869E0471AA92C /* DeepCheckFeatureView.swift */,
+				F392AAA55CDD8B30C31CB9DB /* GamePosterArtworkView.swift */,
 				8E8315C93542EEF83E273FEF /* Info.plist */,
 				EA4CFF2FC2849653DE99298A /* LagCheckPDFExporter.swift */,
 				A7F7142D9A3FB6DC2E5BE0F1 /* Nolaggy.entitlements */,
@@ -1233,6 +1240,7 @@
 				8AE117DF43ACEB43DCD58B7A /* ApproxLocationClient.swift */,
 				1B3E3F671A11F7C858663F79 /* BSDGatewayProbingAdapter.swift */,
 				45AFD555FACD1F42388D5B7F /* CascadingCatalogArtworkLoader.swift */,
+				8279B9C061273B9C8DFE8758 /* CatalogIgdbArtworkResolver.swift */,
 				EC676BE693DB3D5EC3DB19DF /* IgdbCatalogClient.swift */,
 				D0DC1060C91FAA2456F23ADD /* LocalNetworkTelemetrySnapshot.swift */,
 				7FEEA3DAE618704096C022F6 /* NWConnectionMeasurementTransport.swift */,
@@ -1242,6 +1250,7 @@
 				CDC26C17EAC2A1936129A8AA /* RemoteCatalogRepository.swift */,
 				BAA321C12A829099CC7735EE /* SharedAppGroupStore.swift */,
 				9947AFBDAD5F9A011BFF73C2 /* SharedNetworkTelemetryService.swift */,
+				BDD0633609E8D27422F21FF4 /* SiteIgdbCoverRegistry.swift */,
 				7F9AED95DAAD26B854B85E5E /* SSIDBandPatternMatcher.swift */,
 				C9E7880A8A3918D259977078 /* SwiftDataMeasurementHistoryRepository.swift */,
 				B210DEADB7088D5FC2685AE1 /* URLSessionLoadTransport.swift */,
@@ -2192,6 +2201,7 @@
 				9C21255D8A870D9C8D168DE1 /* GameDetailComponents.swift in Sources */,
 				A627CDE51F5030D9755A9868 /* GameDetailView.swift in Sources */,
 				5989D54CC62B8EA9C36678C6 /* GamePlatformIcons.swift in Sources */,
+				CEE7CE9AB2F43C7CB0E18C76 /* GamePosterArtworkView.swift in Sources */,
 				86032A36D170BA5A4EBF2A09 /* HistoryFeatureView.swift in Sources */,
 				B0B1CFC93427072E4DA34ACA /* HomeFavoriteGamesRail.swift in Sources */,
 				56FD1E977E9B123BA6D6ABDE /* HomeFeatureView.swift in Sources */,
@@ -2274,6 +2284,7 @@
 				5AE27246D7EA9E38E47755DF /* ApproxLocationClient.swift in Sources */,
 				114795F4F8A8D751E0829001 /* BSDGatewayProbingAdapter.swift in Sources */,
 				B0AAB99C712F64C648139A3E /* CascadingCatalogArtworkLoader.swift in Sources */,
+				95C50A114024E1064BE3E5AD /* CatalogIgdbArtworkResolver.swift in Sources */,
 				DE8C97A67F68C8AED2F58319 /* CloudflareWorkerAnalyticsTracker.swift in Sources */,
 				3B31CDB545967A75FDCCAB53 /* DirectPlatformHealthClient.swift in Sources */,
 				A67091F5F2E371126E17948E /* IgdbCatalogClient.swift in Sources */,
@@ -2290,6 +2301,7 @@
 				F44F55ACD876DF9321808063 /* SSIDBandPatternMatcher.swift in Sources */,
 				C2C1F29EA20C51C317690FDE /* SharedAppGroupStore.swift in Sources */,
 				6A1EBB1B2D660C088FD85C72 /* SharedNetworkTelemetryService.swift in Sources */,
+				38C607A523CC7EF2592FB631 /* SiteIgdbCoverRegistry.swift in Sources */,
 				B0B33572E502FB8ACA7A7EF6 /* SteamQueryA2SPayloadCodec.swift in Sources */,
 				5D39130A37CAE895380D5078 /* StunPacketCodec.swift in Sources */,
 				53B639B98E1AC9C9E288858D /* StunProbeClient.swift in Sources */,
@@ -2557,7 +2569,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/NolaggyApp/Nolaggy.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/NolaggyApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = LagCheck;
@@ -2658,7 +2670,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGNING_ALLOWED = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 2Z4T8228GR;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -2758,7 +2770,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/LagCheckWidget/LagCheckWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/LagCheckWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -2850,7 +2862,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/LagCheckWidget/LagCheckWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/LagCheckWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -2926,7 +2938,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/LagCheckClip/LagCheckClip.entitlements;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "LagCheck Clip";
 				INFOPLIST_KEY_CFBundleName = "LagCheck Clip";
@@ -3021,7 +3033,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGNING_ALLOWED = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 2Z4T8228GR;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -3060,7 +3072,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/LagCheckClip/LagCheckClip.entitlements;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "LagCheck Clip";
 				INFOPLIST_KEY_CFBundleName = "LagCheck Clip";
@@ -3083,7 +3095,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/NolaggyApp/Nolaggy.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/NolaggyApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = LagCheck;

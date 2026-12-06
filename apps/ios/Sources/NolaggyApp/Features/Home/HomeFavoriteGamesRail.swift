@@ -24,68 +24,43 @@ public struct HomeFavoriteGamesRail: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: NLSpacing.sm) {
-            // Cabeçalho da Seção com Ação "Ver todos ›"
-            HStack {
-                Text(LocalizedStringKey("home.favorite_games.title"))
-                    .font(NLTypography.sectionHeader)
-                    .foregroundStyle(NLColor.textSecondary)
-                    .textCase(.uppercase)
+        if !favoriteGames.isEmpty {
+            VStack(alignment: .leading, spacing: NLSpacing.sm) {
+                // Cabeçalho da Seção com Ação "Ver todos ›"
+                HStack {
+                    Text(LocalizedStringKey("home.favorite_games.title"))
+                        .font(NLTypography.sectionHeader)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .textCase(.uppercase)
 
-                Spacer()
+                    Spacer()
 
-                Button(action: onManageFavorites) {
-                    HStack(spacing: 2) {
-                        Text(LocalizedStringKey("home.quick_rail.see_all"))
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(verbatim: "›")
-                            .font(.system(size: 15, weight: .bold))
+                    Button(action: onManageFavorites) {
+                        HStack(spacing: 2) {
+                            Text(LocalizedStringKey("home.quick_rail.see_all"))
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(verbatim: "›")
+                                .font(.system(size: 15, weight: .bold))
+                        }
+                        .foregroundStyle(NLColor.textSecondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
                     }
-                    .foregroundStyle(NLColor.textSecondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home-favorite-games-manage")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home-favorite-games-manage")
-            }
-            .padding(.horizontal, NLSpacing.screenMarginHorizontal)
-
-            // Estado vazio compacto igual ao Android ("+ Adicionar favorito") ou trilho 3:4
-            if favoriteGames.isEmpty {
-                Button(action: onManageFavorites) {
-                    HStack(spacing: NLSpacing.xs) {
-                        Text(verbatim: "+")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(NLColor.textSecondary)
-
-                        Text(LocalizedStringKey("home.favorite_games.add_favorite"))
-                            .font(NLTypography.subheadlineSecondary)
-                            .foregroundStyle(NLColor.textSecondary)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, NLSpacing.md)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .background(
-                        NLColor.surface,
-                        in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-                    )
-                }
-                .buttonStyle(.plain)
                 .padding(.horizontal, NLSpacing.screenMarginHorizontal)
-                .accessibilityIdentifier("home-favorite-game-add-slot")
-            } else {
+
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: NLSpacing.sm) {
+                    HStack(alignment: .top, spacing: 12) {
                         ForEach(favoriteGames) { game in
                             HomePosterGameCard(
                                 game: game,
                                 isSelected: game.id == selectedGameID,
+                                accessibilityID: "home-favorite-game-\(game.id)",
+                                toggleAccessibilityID: "home-favorite-toggle-\(game.id)",
                                 onTap: { onSelectGame(game) }
                             )
-                            .accessibilityIdentifier("home-favorite-game-\(game.id)")
                         }
 
                         if favoriteGames.count < FavoriteGamesStore.maxFavorites {
@@ -103,7 +78,7 @@ public struct HomeFavoriteGamesRail: View {
                                 .frame(width: 114, height: 152)
                                 .background(
                                     NLColor.surface,
-                                    in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+                                    in: RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -125,7 +100,7 @@ public struct HomePopularGamesRail: View {
     let onSeeAll: () -> Void
 
     private let columns = Array(
-        repeating: GridItem(.flexible(), spacing: NLSpacing.sm),
+        repeating: GridItem(.flexible(), spacing: 12, alignment: .top),
         count: 3
     )
 
@@ -167,15 +142,16 @@ public struct HomePopularGamesRail: View {
             }
             .padding(.horizontal, NLSpacing.screenMarginHorizontal)
 
-            LazyVGrid(columns: columns, spacing: NLSpacing.sm) {
+            LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(Array(popularGames.prefix(6))) { game in
                     HomePosterGameCard(
                         game: game,
                         isSelected: game.id == selectedGameID,
                         fillsWidth: true,
+                        accessibilityID: "home-popular-game-\(game.id)",
+                        toggleAccessibilityID: "home-popular-toggle-\(game.id)",
                         onTap: { onSelectGame(game) }
                     )
-                    .accessibilityIdentifier("home-popular-game-\(game.id)")
                 }
             }
             .padding(.horizontal, NLSpacing.screenMarginHorizontal)
@@ -183,40 +159,71 @@ public struct HomePopularGamesRail: View {
     }
 }
 
+/// Botão "+" / "✓" compartilhado entre Home (Atalho Rápido / Mais Jogados) e Jogos.
+struct QuickAccessToggleButton: View {
+    let game: CatalogMeasurementJourney.Game
+    let accessibilityIdentifier: String
+    var onChanged: ((CatalogMeasurementJourney.Game, Bool) -> Void)? = nil
+
+    @ObservedObject private var store = FavoriteGamesStore.shared
+
+    var body: some View {
+        let isPinned = store.isFavorite(gameID: game.id)
+        Button {
+            let nextValue = !isPinned
+            store.toggleFavorite(gameID: game.id)
+            onChanged?(game, nextValue)
+        } label: {
+            Image(systemName: isPinned ? "checkmark" : "plus")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(NLColor.textPrimary)
+                .frame(width: 28, height: 28)
+                .background(
+                    isPinned ? NLColor.accentPrimary : Color.black.opacity(0.62),
+                    in: Circle()
+                )
+                .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LocalizedStringKey(isPinned ? "games.favorite.remove" : "games.favorite.add"))
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
 private struct HomePosterGameCard: View {
     let game: CatalogMeasurementJourney.Game
     let isSelected: Bool
     var fillsWidth: Bool = false
+    let accessibilityID: String
+    let toggleAccessibilityID: String
     let onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
-            ZStack(alignment: .bottomLeading) {
-                VerifiedGameArtwork(game: game, aspectRatio: 0.75)
+        ZStack(alignment: .topTrailing) {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 6) {
+                    GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                        .modifier(PosterCardSizingModifier(fillsWidth: fillsWidth))
+                        .background(NLColor.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
 
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .clear, location: 0.4),
-                        .init(color: NLColor.backgroundBase.opacity(0.85), location: 0.75),
-                        .init(color: NLColor.backgroundBase, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                Text(game.name)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(NLColor.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .padding(10)
+                    Text(game.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(NLColor.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: fillsWidth ? .infinity : 114, alignment: .leading)
+                }
             }
-            .modifier(PosterCardSizingModifier(fillsWidth: fillsWidth))
-            .background(NLColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(accessibilityID)
+
+            QuickAccessToggleButton(
+                game: game,
+                accessibilityIdentifier: toggleAccessibilityID
+            )
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -292,9 +299,9 @@ public struct FavoriteGamesSelectionSheet: View {
                             store.toggleFavorite(gameID: game.id)
                         }) {
                             HStack(spacing: NLSpacing.sm) {
-                                VerifiedGameArtwork(game: game, aspectRatio: 1)
-                                    .frame(width: 48, height: 48)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                                    .frame(width: 39, height: 52)
+                                    .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm))
 
                                 Text(game.name)
                                     .font(NLTypography.bodyEmphasis)

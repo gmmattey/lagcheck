@@ -243,7 +243,7 @@
 "home.network.inconclusive" = "— INCONCLUSO";
 "home.network.awaiting_result" = "Esperando resultado";
 "home.featured" = "Destacados";
-"home.popular" = "POPULARES";
+"home.popular" = "MÁS JUGADOS";
 "home.popular.hint" = "Toca un juego para iniciar el test";
 "home.all_games" = "Todos los juegos";
 "home.score" = "Score";
@@ -526,6 +526,11 @@
 
 /* Dark Competitive UI & Game Readiness (Decisões 50 e 51) */
 "home.hero.ready_for_ranked" = "¿LISTO PARA RANKED?";
+"home.hero.route_hint %@" = "Mide ping, jitter y pérdida hasta %@ antes de entrar a cola.";
+"home.hero.cockpit_subtitle" = "Prueba ping, jitter y pérdida. Comprueba si tu red aguanta la presión.";
+"home.test_game_cta %@" = "PROBAR %@";
+"home.hero.metrics_summary %lld %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld/%lld pérdida";
+"home.hero.metrics_summary_pct %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld%% pérdida";
 "home.cta.start_check" = "HACER CHECK";
 "home.quick_rail.title" = "Tus Juegos";
 "home.quick_rail.see_all" = "Ver todos";
@@ -622,10 +627,10 @@
 "home.gauge.test" = "PROBAR";
 "home.gauge.test_now" = "PROBAR AHORA";
 "home.gauge.measuring" = "MIDIENDO...";
-"home.favorite_games.title" = "TUS JUEGOS";
+"home.favorite_games.title" = "ATAJO RÁPIDO";
 "home.favorite_games.edit" = "Editar";
 "home.favorite_games.add" = "Añadir";
-"home.favorite_games.selection_hint" = "Selecciona hasta %d de %d juegos favoritos para el Inicio";
+"home.favorite_games.selection_hint" = "Selecciona hasta %d de %d juegos para Atajo Rápido";
 
 /* Otimização de Maior Impacto & Export PDF */
 "game_readiness.single_optimization.header" = "OPORTUNIDAD DE MAYOR IMPACTO";
@@ -662,14 +667,14 @@
 "home.shortcuts.history" = "Historial";
 "games.title" = "Juegos";
 "games.subtitle" = "cambia cuando lo necesites";
-"games.favorites" = "Favoritos";
+"games.favorites" = "Atajo Rápido";
 "games.recent" = "Recientes";
 "games.all.title" = "Todos los juegos A–Z";
 "games.results" = "Resultados (%d)";
 "games.igdb_searching" = "Buscando en el catálogo en línea...";
 "games.empty.cta" = "Hacer Check General";
-"games.favorite.add" = "Agregar a favoritos";
-"games.favorite.remove" = "Quitar de favoritos";
+"games.favorite.add" = "Agregar a Atajo Rápido";
+"games.favorite.remove" = "Quitar de Atajo Rápido";
 "games.select.accessibility_hint" = "Inicia el Check en iPhone";
 "games.catalog_title" = "Más jugados en Brasil";
 "games.assist.title" = "¿No encuentras tu juego?";

@@ -1263,36 +1263,24 @@ struct HomeCatalogView: View {
         }
     }
 
-    /// Estrela de favorito: alvo de 44 pt próprio, separado do toque que inicia o Check.
+    /// Botão "+" de atalho rápido: alvo de 44 pt próprio, separado do toque que inicia o Check.
     private func favoriteToggle(_ game: CatalogMeasurementJourney.Game) -> some View {
-        let isFavorite = favoritesStore.isFavorite(gameID: game.id)
-        return Button {
-            let nextValue = !isFavorite
-            favoritesStore.toggleFavorite(gameID: game.id)
-            onFavoriteChanged(game, nextValue)
-        } label: {
-            Image(systemName: isFavorite ? "star.fill" : "star")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(isFavorite ? NLColor.gamerPurpleLight : NLColor.textPrimary)
-                .frame(width: 30, height: 30)
-                .background(Color.black.opacity(0.48), in: Circle())
-                .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(LocalizedStringKey(isFavorite ? "games.favorite.remove" : "games.favorite.add"))
-        .accessibilityIdentifier("catalog-favorite-toggle-\(game.id)")
+        QuickAccessToggleButton(
+            game: game,
+            accessibilityIdentifier: "catalog-favorite-toggle-\(game.id)",
+            onChanged: onFavoriteChanged
+        )
     }
 
     private func gameCard(_ game: CatalogMeasurementJourney.Game, fixedWidth: CGFloat?) -> some View {
         ZStack(alignment: .topTrailing) {
             Button { select(game) } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
-                        .frame(width: fixedWidth, height: fixedWidth.map { $0 * 3 / 4 })
+                    GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                        .frame(width: fixedWidth, height: fixedWidth.map { $0 * 4 / 3 })
                         .frame(maxWidth: fixedWidth == nil ? .infinity : nil)
-                        .aspectRatio(4 / 3, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+                        .aspectRatio(0.75, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
                     Text(game.name)
                         .font(NLTypography.footnote.weight(.semibold))
                         .foregroundStyle(NLColor.textPrimary)
@@ -1320,17 +1308,9 @@ struct HomeCatalogView: View {
         HStack(spacing: 0) {
             Button { select(game) } label: {
                 HStack(spacing: 12) {
-                    Group {
-                        if game.igdbArtworkCandidates.isEmpty {
-                            VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
-                        } else {
-                            CascadingCatalogArtworkView(candidates: game.igdbArtworkCandidates) {
-                                GameArtwork(title: game.name, aspectRatio: 4 / 3)
-                            }
-                        }
-                    }
-                    .frame(width: 80, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                        .frame(width: 48, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
                     Text(game.name)
                         .font(NLTypography.bodyEmphasis)
                         .foregroundStyle(NLColor.textPrimary)
