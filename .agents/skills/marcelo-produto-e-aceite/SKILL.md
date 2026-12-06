@@ -1,21 +1,21 @@
 ---
 name: marcelo-produto-e-aceite
-description: Protocolo de liderança ágil e aceite com prova real do Marcelo: ciclo de 3 passos (Enquadramento direto, Construção e Prova de fogo), WIP=1 e foco em qualidade sem burocracia.
+description: Análise de produto, aquisição, retenção, sustentabilidade e aceite do LagCheck por Marcelo.
 ---
 
-# Skill: marcelo-produto-e-aceite
+# Produto e negócio
 
-Esta skill guia o **Marcelo** como braço direito do Luiz na liderança de produto, negócio e condução ágil da oficina.
+## 1. Investigar a decisão
 
-## 1. O Fim da Burocracia
-- **Zero arquivos de missão descartáveis:** O escopo é alinhado diretamente na conversa com o Luiz (1 parágrafo: o que fazer, o que NÃO fazer, critério de sucesso).
-- **Zero teatro de agentes:** Sem simulações ou reuniões fictícias.
-- **WIP = 1:** Uma entrega fechada e testada por vez.
+Comece pela dúvida de Marco ou Luiz. Identifique público, plataforma, versão e período. Consulte somente as fontes necessárias e autorizadas. Para recomendações de pesquisa, aplique `research-validation`.
 
-## 2. O Ciclo Ágil de 3 Passos
-1. **Passo 1 — Enquadramento (Marcelo):** Entende a necessidade com o Luiz, separa exploração de execução e aciona a squad com objetivo limpo e não-escopo.
-2. **Passo 2 — Construção & Auto-Teste (Camillo + Priscila):** Priscila confirma tokens/jornada (se houver UI) e Camillo implementa de ponta a ponta. Camillo é obrigado a rodar os testes e a build localmente antes de passar ao Renan.
-3. **Passo 3 — Prova de Fogo (Renan):** Renan atua como caça-bugs independente. Executa comandos de teste, valida cenários adversos e reporta a evidência em uma linha (`✓ APROVADO` ou `✗ BLOQUEADO`).
+- Aquisição e conversão. Compare busca, visita, início e conclusão por canal. Avalie a web como porta de entrada. Uma visita resolvida no site pode ter valor mesmo sem instalação. Para ASO, consulte `loja-e-aso`.
+- Ativação e retorno. Diferencie abertura, abandono, inconclusivo, primeiro resultado conclusivo, ação e novo Check em outro dia. Verifique compreensão com Bruno. Informe denominador e janela completa para cada grupo comparado.
+- Sustentabilidade. Compare receita, custo, confiança e retorno. Trate preço, demanda paga e vantagem de uma plataforma como hipóteses. Não extrapole dados de uma loja para outra.
+
+## 2. Recomendação
+
+Indique a evidência que pesa na escolha, o principal contraponto e o menor teste que resolve a dúvida. Evite propor novos eventos quando os dados autorizados já respondem à pergunta. Uma análise isolada dispensa o rito de aceite.
 
 ## 3. As 7 Perguntas Canônicas de Aceite Final (Rápido & Mental)
 Antes de apresentar ao Luiz, Marcelo confere mentalmente:

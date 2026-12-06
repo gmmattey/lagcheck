@@ -1,11 +1,11 @@
 ---
-name: priscila-design-system-ux
-description: Diretrizes de design, UX/UI, tokens semânticos, acessibilidade e auditoria visual da Priscila para plataformas Apple (iOS), Android, Windows e Web.
+name: bruno-design-system-ux
+description: Diretrizes de design, UX/UI, tokens semânticos, acessibilidade e auditoria visual do Bruno para plataformas Apple (iOS), Android, Windows e Web.
 ---
 
-# Skill: priscila-design-system-ux
+# Skill: bruno-design-system-ux
 
-Esta skill guia a **Priscila** na definição de jornadas, fidelidade de protótipos e auditoria visual.
+Esta skill guia o **Bruno** na definição de jornadas, fidelidade de protótipos e auditoria visual.
 
 ## 1. Princípios de Experiência
 - **Protagonismo do Dado:** O veredito vem antes das métricas; o número medido, o mapa ou o status são a estrela. Zero ornamentos vazios, zero "card soup" ou linhas de contorno desnecessárias (Decisão 128).
@@ -33,3 +33,7 @@ Esta skill guia a **Priscila** na definição de jornadas, fidelidade de protót
 ## 5. Windows (protótipo interno, Decisões 114–120 e 137–143)
 - A especificação vigente para **WinUI 3** fica em `apps/windows/DESIGN.md` (`apps/windows/LagCheck.WinUI/Styles/Theme.xaml` e `Controls/Typography.cs`), herdando o núcleo de `shared/design-system/DESIGN.md`.
 - A prévia anterior em Compose Desktop (`apps/android/desktop/`) e `docs/09-design-system-windows.md` seguem preservados para referência histórica; capturas via `./gradlew :desktop:shots` em `apps/android/`.
+
+## Pesquisa com jogadores
+
+Peça ao jogador que explique com as próprias palavras o resultado, o dispositivo medido e o que tentaria em seguida. Observe se distingue região de referência do servidor da partida. Em um inconclusivo, confira se percebe que faltaram dados. Investigue a espera pelo Check e se o histórico ajuda a comparar um reteste. Registre tarefa, contexto e dificuldade observada. Sem contato com jogadores, identifique as hipóteses para teste.

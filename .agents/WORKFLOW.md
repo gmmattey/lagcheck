@@ -1,38 +1,17 @@
-# Workflow Ágil da Squad (Processo Simplificado & Qualidade com Prova Real)
+# Trabalho sob demanda no LagCheck
 
-Este documento estabelece o fluxo operacional definitivo para **Marcelo**, **Priscila**, **Camillo** e **Renan**. O foco é **eliminar burocracia, acelerar a entrega e blindar a qualidade** com validação automatizada e prova real.
+## 1. Escolha de especialistas
 
----
+Marco conduz a conversa, preserva o trabalho existente e mantém uma entrega por vez. Uma pergunta exploratória pode ser respondida diretamente. Compartilhe apenas a questão em aberto, os arquivos relevantes e os achados já disponíveis. Cada especialista devolve conclusão, evidência e pendência relevante. Sem reuniões simuladas ou cartões em disco.
 
-## 1. O Fim da Burocracia Cerimonial
+- Marcelo avalia valor, dados, aquisição, receita e aceite de produto.
+- Bruno investiga compreensão e revisa a experiência quando a interface entra no escopo.
+- Camillo assume arquitetura, medições, implementação, build e testes.
+- Renan revisa de forma independente mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Pode ser chamado para investigar qualquer falha.
 
-Para garantir velocidade e foco no código:
-- **Zero arquivos descartáveis:** Não crie arquivos de "missão" ou "plano de arquitetura" que poluem o repositório. O escopo é alinhado diretamente na conversa com o Luiz.
-- **Zero diálogos simulados:** Proibido simular reuniões, handoffs teatrais ou fingir que agentes conversaram entre si.
-- **Uma entrega por vez (WIP = 1):** Uma demanda é concebida, codificada, testada e encerrada antes de iniciar a próxima.
+## 2. Execução
 
----
-
-## 2. Fluxo Operacional por Missões (9 Etapas + Ciclo da Squad)
-
-Toda evolução do LagCheck segue o **modelo orientado a missões** (adaptado na Missão 01) integrado ao ciclo ágil de 3 passos da squad:
-
-```text
-[1. Enquadramento] ➔ [2. Construção & Auto-Teste] ➔ [3. Prova de Fogo (QA)] ➔ Entrega
-    Marcelo                 Camillo (+ Priscila)                Renan
-```
-
-1. **Definição do objetivo** *(Marcelo)*: 1 parágrafo curto com o que fazer, o que NÃO fazer e critérios de aceite objetivos.
-2. **Reconhecimento do estado existente** *(Camillo)*: ler código, testes e `git status` sem presumir que algo funciona só porque existe código.
-3. **Verificação de componentes reutilizáveis** *(Camillo + Priscila)*: priorizar `:core:domain` (KMP), tokens de `shared/design-system/` e componentes existentes.
-4. **Registro de decisões (se aplicável)** *(Marcelo)*: atualizar `docs/DECISOES.md` antes de codar quando houver regra nova.
-5. **Implementação incremental** *(Camillo)*: mudança cirúrgica com WIP = 1, sem alterar escopo combinado.
-6. **Testes** *(Camillo)*: **NUNCA** entregar sem rodar localmente a build e a suíte unitária/contrato aplicável.
-7. **Validação funcional** *(Renan)*: validar cenários de borda, fidelidade visual e prova em aparelho físico quando tocar rede, rádio, ciclo de vida ou anúncios; emitir veredito em 1 linha (`✓ APROVADO` ou `✗ BLOQUEADO`).
-8. **Atualização do status** *(Marcelo)*: atualizar `docs/ROADMAP.md` e `Obsidian/GMMATTEY/Lagcheck/`.
-9. **Entrega de evidências** *(Marcelo + Renan)*: separar **fatos verificados** (implementado × testado × homologado × publicado), **hipóteses** e **próximos passos**.
-
----
+Combine o comportamento esperado e a prova necessária. Reutilize o que existe. Registre decisões aprovadas em `docs/DECISOES.md`. Camillo verifica o diff, compila e testa antes da auditoria. Preserve os requisitos de prova física e rastreabilidade do AGENTS.md. Quando houver aceite de produto, Marcelo aplica as sete perguntas. Marco comunica o que foi implementado, testado, homologado e publicado e cuida dos registros da missão no roadmap e no Obsidian.
 
 ## 3. Estratégia de Validação Rápida (3 Níveis) e Comandos Canônicos
 
@@ -65,7 +44,7 @@ Para evitar burocracia e saber exatamente o que rodar após cada alteração:
 
 ## 5. Delegação a Codex e Antigravity
 
-O Luiz pode pedir que Marcelo delegue partes da missão a agentes externos. O orquestrador divide por especialidade, mantém **donos de pasta disjuntos** e continua responsável pela entrega.
+O Luiz pode pedir que Marco delegue partes da missão a agentes externos. O orquestrador divide por especialidade, mantém **donos de pasta disjuntos** e continua responsável pela entrega.
 
 1. **Brief curto e fechado** por agente: objetivo, leitura obrigatória, pastas permitidas e proibidas, contrato público entre as partes, critérios de aceite, formato do relatório (verificado × não verificado). Briefs são temporários e **não entram no repositório**.
 2. **Regras fixas:** sem `commit`, `branch`, `push`, deploy, instalação ou segredo; trabalho alheio no working tree é preservado.

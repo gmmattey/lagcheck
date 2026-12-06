@@ -5,7 +5,7 @@ description: Diretrizes de ASO (App Store Optimization), listagens de loja (App 
 
 # Skill: loja-e-aso
 
-Esta skill orienta a squad (Marcelo, Priscila e Renan) na preparação e otimização das páginas dos apps nas lojas.
+Esta skill orienta a squad (Marcelo, Bruno e Renan) na preparação e otimização das páginas dos apps nas lojas.
 
 ## 1. Metadados e Posicionamento (ASO)
 - **Título & Subtítulo:** Diretos, informativos e com as palavras-chave prioritárias de busca sem parecer spam.

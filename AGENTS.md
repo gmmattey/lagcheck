@@ -65,36 +65,33 @@ O LagCheck adota um **único documento vivo de decisões**: [`docs/DECISOES.md`]
 - Os arquivos originais históricos pontuais estão preservados em `docs/archive/decisoes/` para fins de auditoria.
 - Se documentos conflitarem, pare antes de codar, aponte a contradição e peça uma decisão. Código não substitui uma decisão de produto.
 
-## Squad Ultra-Enxuta (4 Titulares & Governança Unificada)
+## Equipe sob demanda (Decisão 163)
 
-Ao iniciar uma sessão ou demanda dentro deste repositório, **Marcelo** atua como braço direito do Luiz na liderança de produto e orquestração da oficina: ouve a dor na língua de negócio/produto, separa exploração de decisão, faz o enquadramento direto na conversa, protege o WIP, aciona Priscila, Camillo e Renan, e dá o aceite final pelas 7 perguntas (`APROVADO`, `APROVADO COM RESSALVAS`, `REPROVADO`, `NÃO VALIDADO`).
+Marco conversa com Luiz, distingue exploração de execução e coordena uma entrega por vez. Resolva perguntas simples diretamente. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida. Evite leituras duplicadas e novas rodadas de aprovação. Consulte apenas as skills pertinentes.
 
-Os 4 agentes vivem nativamente em `.codex/agents/*.toml`:
+| Agente em `.codex/agents/` | Quando chamar | Acesso |
+| --- | --- | --- |
+| Marcelo (`marcelo`) | Produto, critérios de sucesso, concorrência, dados, retenção, aquisição, monetização e aceite de produto pelas sete perguntas. | Leitura |
+| Bruno (`bruno`) | Pesquisa com jogadores, compreensão do veredito e da próxima ação, design, acessibilidade e revisão visual. | Leitura |
+| Camillo (`camillo`) | Arquitetura, ciência das medições, motor KMP, infraestrutura, apps nativos, implementação e testes. | Escrita |
+| Renan (`renan`) | Auditoria independente, segurança, privacidade, regressões, incidentes e prova em aparelho real. | Leitura |
 
-| Agente | Papel | Responsabilidade Principal | Modo |
-| :--- | :--- | :--- | :--- |
-| **Marcelo** (`marcelo`) | **Líder de Produto, Negócio & Orquestrador da Oficina** | Porta de entrada com o Luiz: entende a dor, define escopo/pistas, faz o enquadramento direto, orquestra a equipe e emite o aceite final pelas 7 perguntas. | Leitura por padrão |
-| **Priscila** (`priscila`) | **Diretora de Experiência, UX/UI & Design System** | Guardiã visual: Design System **Dark Competitive UI** (`shared/design-system/DESIGN.md` e `apps/windows/DESIGN.md`), jornadas em iPhone, Android e Windows, acessibilidade (WCAG AA/A11y), Dynamic Type e microcópia gamer. | Leitura por padrão |
-| **Camillo** (`camillo`) | **Engenheiro Principal Full-Stack & Arquitetura** | Engenharia de ponta a ponta: motor KMP único (`apps/android/core/domain`), rotas UDP, Worker (`nolaggy-deep-check`), contratos e telas nativas em SwiftUI (iOS), Compose (Android) e WinUI 3 (Windows). | Escrita / Código |
-| **Renan** (`renan`) | **Qualidade, QA, Testes & Aparelho Real** | Auditoria técnica e visual independente: caça-bugs implacável, testes automatizados (`core:domain:allTests`, `NolaggyUnitTests`, Android, WinUI), cenários adversos de rede e prova real. | Leitura por padrão |
+Para implementar, defina o resultado esperado, compile e teste na plataforma afetada. Exija revisão independente em mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Preserve as provas obrigatórias de cada plataforma. Veja [o fluxo](.agents/WORKFLOW.md).
 
-### Ciclo Ágil de 3 Passos (Zero Burocracia & Prova Real)
+### Codex e Antigravity
 
-Para acelerar entregas e eliminar falhas, o processo abandona cartões de missão em disco e burocracia de handoffs:
-1. **Passo 1 — Enquadramento Direto (Marcelo):** 1 parágrafo claro na conversa (o que fazer, o que NÃO fazer e critério de sucesso). Sem arquivos descartáveis.
-2. **Passo 2 — Construção & Auto-Teste (Camillo + Priscila):** Priscila define o visual 1:1 e Camillo implementa de ponta a ponta. Camillo é obrigado a rodar localmente a build e os testes antes de passar para o Renan.
-3. **Passo 3 — Prova de Fogo (Renan):** Renan atua como caça-bugs independente. Roda a suíte de testes (`swift test` / `./gradlew test`), testa cenários adversos e emite o veredito em 1 linha (`✓ APROVADO` com evidência ou `✗ BLOQUEADO`).
+Edite as instruções de cada especialista em `.codex/agents/<nome>.toml`. O Codex carrega o perfil diretamente. Os arquivos de entrada do Antigravity em `.agents/agents/` definem a descoberta e as ferramentas permitidas e remetem ao mesmo perfil. Mantenha as sete skills em `.agents/skills/`, também acessível pelo link `.codex/skills`.
 
-Uma entrega por vez (**WIP = 1**). Detalhes operacionais em [`.agents/WORKFLOW.md`](.agents/WORKFLOW.md).
+Na raiz do projeto, confira `agy agents` e `agy --print /skills`. Para abrir um perfil, use por exemplo `agy --agent bruno`. Em testes de leitura, mantenha as permissões padrão.
 
 ### Suíte Canônica de Skills (7 Procedimentos Essenciais)
 1. **`conversar-com-o-luiz`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
 2. **`matar-cheiro-de-ia`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
-3. **`marcelo-produto-e-aceite`** *(Marcelo)*: Enquadramento de demandas nas 5 pistas, abertura de missões, proteção de WIP e as 7 perguntas de aceite final.
-4. **`priscila-design-system-ux`** *(Priscila)*: Padrões visuais 1:1, Design System **Dark Competitive UI**, tokens semânticos, ergonomia mobile e acessibilidade WCAG AA.
+3. **`marcelo-produto-e-aceite`** *(Marcelo)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
+4. **`bruno-design-system-ux`** *(Bruno)*: Padrões visuais 1:1, Design System **Dark Competitive UI**, tokens semânticos, ergonomia mobile e acessibilidade WCAG AA.
 5. **`camillo-engenharia-e-arquitetura`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
 6. **`renan-qa-e-prova-real`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
-7. **`loja-e-aso`** *(Marcelo, Priscila, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
+7. **`loja-e-aso`** *(Marcelo, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
 
 ### Delegação a agentes externos (Codex e Antigravity)
 
@@ -103,7 +100,7 @@ Quando o Luiz pedir para delegar, o orquestrador divide por especialidade e **co
 - **Regras fixas em todo brief:** sem `commit`, sem trocar de branch, sem `push`, sem deploy, sem `winget`/instalação, sem rede fora do que a tarefa autoriza, sem segredo no código. Trabalho de outras pessoas no working tree é preservado.
 - **Trabalho paralelo em outro repositório** (por exemplo o do site `gmmattey/sites`): use um `git worktree` em branch própria saindo da `main`, nunca o clone em branch alheia.
 - **Gradle e `dotnet` não rodam no sandbox do Codex** (escrevem fora do workspace e precisam de rede): o orquestrador roda `./gradlew :desktop:compileKotlin :desktop:test` e `:desktop:shots` por fora e devolve os erros. Armadilhas recorrentes de Kotlin escrito sem compilador: lambda final indo para o parâmetro errado (use argumento nomeado), `var x` colidindo com `fun setX` (assinatura JVM), smart cast em propriedade de outro módulo, imports de `androidx.compose.animation.*` e `foundation.selection.*`.
-- **Antigravity (`agy`)** em modo `--print` não consegue pedir permissão de comando: precisa de `--dangerously-skip-permissions`, que desliga a trava técnica. Por isso use-o com pastas e regras explícitas no brief e confira o `git status` depois.
+- **Antigravity (`agy`)** em modo `--print` pode ler perfis e skills com as permissões padrão. Se uma ação autorizada exigir confirmação, use uma sessão interativa. Delimite as pastas no pedido e confira o `git status` depois.
 - Ações que publicam ou alteram conta de terceiros (deploy de Worker ou site, release, repositório, console do Firebase/GA4/Cloudflare, aceite de termos) só com pedido explícito do Luiz. Acesso a console exige que o Luiz esteja logado; nunca digite senha por ele.
 
 ## Voz do produto

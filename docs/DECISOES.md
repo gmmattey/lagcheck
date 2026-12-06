@@ -165,6 +165,7 @@
 | [160](#decisão-160) | IGDB como catálogo oficial de descoberta Android/iOS, com classificação de perfil 100% automática e avaliação conservadora por perfis candidatos (substitui a curadoria humana da Decisão 159) | **Vigente (em especificação; implementação por fatias pendente)** | Escopo exclusivo Android e iOS. Substitui o item 4 e o critério 5 da Decisão 159 ("profileID curado por pessoa") por `AutomaticProfileClassifier v1` no motor KMP: nenhum humano decide perfil jogo a jogo, mas ambiguidade nunca produz veredito permissivo — quando a classificação não é inequívoca, o Check é avaliado contra todos os perfis candidatos e vale o resultado mais rigoroso. **Corrigido em 29/11/2026:** não existe fila de validação humana nem catálogo de descoberta que bloqueie o Check — jogo elegível (base + multiplayer em rede comprovado) é medível imediatamente após a busca, sem segunda etapa. Corpus dos 54 jogos (gravado em 29/11/2026) vira vetor fixo de regressão: CS2, VALORANT e Rainbow Six Siege são casos obrigatórios de teste. Rejeita explicitamente usar telemetria/histórico de medição real para corrigir a classificação (evitaria um loop circular, já que o próprio perfil interpreta a medição) e não adota tags da Steam como fonte de classificação nesta versão (só como fallback de arte, já autorizado pela Decisão 159) | Luiz / Marcelo / Camillo / Renan |
 | [161](#decisão-161) | Capas verticais do IGDB na biblioteca web | **Vigente para a prévia** | Refina o escopo de arte do site da Decisão 159 | Produto Web |
 | [162](#decisão-162) | Símbolo e wordmark Premium Gaming no app e no site | **Vigente** | Refina o desenho da Decisão 124 | Luiz / Produto |
+| [163](#decisão-163) | Quatro especialistas sob demanda e responsabilidades da pesquisa | **Vigente** | Organização da equipe | Luiz / Produto |
 
 
 
@@ -1980,6 +1981,12 @@
 #### Decisão 162
 
 **Símbolo e wordmark Premium Gaming.** Luiz aprovou a proposta com o L inclinado, check branco, arco único e a escrita “Lagcheck” em branco e roxo sólido. O desenho substitui os rastros, nós luminosos e sublinhado da Decisão 124. A mesma geometria serve à assinatura do site, à marca dentro do app e aos ícones derivados. A validação compara as silhuetas com a proposta aprovada e confere a assinatura em tamanho de uso e o símbolo nas máscaras dos ícones.
+
+#### Decisão 163
+
+**Equipe do LagCheck (06/12/2026).** A pedido de Luiz, os quatro perfis são masculinos. Bruno assume design e pesquisa com jogadores. Marco conduz a conversa e chama apenas os especialistas necessários para evitar trabalho repetido. Marcelo responde por produto, dados, aquisição e sustentabilidade, Camillo por engenharia e metodologia de medição, Renan por auditoria independente, segurança e privacidade. Os registros anteriores preservam a autoria original.
+
+**Aplicação da pesquisa de mercado, produto, aquisição e sustentabilidade de 05/12/2026.** Diretrizes adaptadas às responsabilidades da equipe. O relatório não teve acesso às métricas internas. Marcelo verifica retorno com dados autorizados e Bruno investiga compreensão diretamente com jogadores. A conclusão de um Check por si só não demonstra entendimento. Camillo e Renan verificam protocolo, rota e suficiência da amostra para evitar extrapolar observações do site aos apps. Duração ideal, preço e expansão do Windows seguem como hipóteses que exigem evidência e decisão própria.
 
 ## Como Registrar Novas Decisões
 
