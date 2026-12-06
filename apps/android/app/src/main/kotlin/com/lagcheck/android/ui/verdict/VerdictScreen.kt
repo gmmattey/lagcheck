@@ -66,6 +66,7 @@ import com.lagcheck.android.share.PreparedShareCardSnapshot
 import com.lagcheck.android.share.ShareMediaScene
 import com.lagcheck.android.share.ShareNetworkBar
 import com.lagcheck.android.share.openCardChooser
+import com.lagcheck.android.data.GameCover
 import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.components.LagCheckRouteMap
 import com.lagcheck.android.ui.components.RouteMapSupport
@@ -136,7 +137,7 @@ fun VerdictScreen(
             artDrawableName = if (isGeneric) "" else game.drawableResName,
             evaluation = evaluation,
             locale = AppLocale.javaLocale,
-            artworkUrl = if (isGeneric) null else game.artworkUrl,
+            artworkUrl = GameCover.url(game),
             artworkRevision = if (isGeneric) "" else game.artworkRevision
         )
     }
@@ -180,13 +181,12 @@ fun VerdictScreen(
     val regionLabel = evaluation.regionLabel
     val effectiveRegion = regionLabel.ifBlank { tr("Região de referência") }
 
-    // null quando nenhuma fonte trouxe a contagem: nunca vira 0 na tela.
+    // null quando nenhuma fonte trouxe a contagem: nunca vira 0 ou 30 inventado na tela.
     val resolvedValid: Int? = validResponseCount ?: evaluation.metrics?.rest?.validResponseCount
-    val resolvedTotal = totalResponseCount?.takeIf { it > 0 }
+    val resolvedTotal: Int? = totalResponseCount?.takeIf { it > 0 }
         ?: evaluation.metrics?.rest?.let { m ->
             (m.validResponseCount + m.timeoutCount + m.invalidResponseCount).takeIf { it > 0 }
         }
-        ?: 30
 
     fun formatMsInt(value: Double?): String = value?.roundToInt()?.toString() ?: "—"
 
@@ -381,11 +381,18 @@ fun VerdictScreen(
 
             Spacer(modifier = Modifier.height(LagCheckSpacing.space3_5))
 
+            val inconclusiveMessage = if (resolvedValid == 0) {
+                trf("A rota até %s não respondeu. Sem nota desta vez.", effectiveRegion)
+            } else {
+                trf("A rota até %s quase não respondeu. Sem nota desta vez.", effectiveRegion)
+            }
             Text(
-                text = trf("A rota até %s quase não respondeu. Sem nota desta vez.", effectiveRegion),
+                text = inconclusiveMessage,
                 style = LagCheckTypography.BodySemibold.copy(fontSize = 17.sp, lineHeight = 24.sp),
                 color = LagCheckColors.TextPrimary
             )
+
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
 
             Spacer(modifier = Modifier.height(LagCheckSpacing.space7))
 
@@ -397,12 +404,28 @@ fun VerdictScreen(
 
             Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
 
-            if (resolvedValid != null) {
-                Text(
-                    text = trf("%d de %d respostas", resolvedValid, resolvedTotal),
-                    style = LagCheckTypography.MonoData,
-                    color = LagCheckColors.TextSecondary
-                )
+            when {
+                resolvedValid != null && resolvedTotal != null -> {
+                    Text(
+                        text = trf("%d de %d respostas", resolvedValid, resolvedTotal),
+                        style = LagCheckTypography.MonoData,
+                        color = LagCheckColors.TextSecondary
+                    )
+                }
+                resolvedValid == 0 -> {
+                    Text(
+                        text = tr("0 respostas válidas"),
+                        style = LagCheckTypography.MonoData,
+                        color = LagCheckColors.TextSecondary
+                    )
+                }
+                resolvedValid != null -> {
+                    Text(
+                        text = trf("%d respostas válidas", resolvedValid),
+                        style = LagCheckTypography.MonoData,
+                        color = LagCheckColors.TextSecondary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
@@ -453,10 +476,18 @@ fun VerdictScreen(
         // 3. Linha observada curta com a região real
         val observedText = when (evaluation.verdict) {
             GameReadinessVerdict.READY -> trf("Rota estável até %s.", effectiveRegion)
-            GameReadinessVerdict.CAUTION -> if (evaluation.isUnderLoadAffected) {
-                trf("Ping subiu sob carga até %s.", effectiveRegion)
-            } else {
-                trf("A rota até %s oscilou no teste.", effectiveRegion)
+            GameReadinessVerdict.CAUTION -> {
+                val typical = evaluation.pingMs?.takeIf { it.isFinite() }?.roundToInt()
+                val peak = evaluation.worstSpikeMs?.takeIf { it.isFinite() }?.roundToInt()
+                val spikes = evaluation.findings.any {
+                    it.kind == NetworkFinding.Kind.LATENCY_SPIKES && it.severity == NetworkFinding.Severity.WARNING
+                }
+                when {
+                    evaluation.isUnderLoadAffected -> trf("Ping subiu sob carga até %s.", effectiveRegion)
+                    spikes && typical != null && peak != null && peak > typical ->
+                        trf("Seu ping típico foi de %d ms, mas chegou a %d ms. Alguns comandos podem demorar a responder.", typical, peak)
+                    else -> trf("A rota até %s oscilou no teste.", effectiveRegion)
+                }
             }
             GameReadinessVerdict.NOT_READY -> if ((evaluation.packetLossPercentage ?: 0.0) > 0.05) {
                 trf("Houve perda de pacotes na rota até %s.", effectiveRegion)
@@ -473,6 +504,18 @@ fun VerdictScreen(
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space7))
 
+        val loadDelta = evaluation.metrics?.loadImpact?.increaseMilliseconds
+            ?.takeIf { evaluation.isUnderLoadAffected && it.isFinite() }
+            ?.roundToInt()?.takeIf { it > 0 }
+        if (loadDelta != null) {
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
+            Text(
+                text = trf("Com a rede ocupada, o ping subiu %d ms. Pause os downloads e teste de novo.", loadDelta),
+                style = LagCheckTypography.BodyMedium,
+                color = LagCheckColors.TextSecondary
+            )
+        }
+
         // 4. Três métricas grandes lado a lado: PING, JITTER, PERDA (40sp Chakra Petch)
         HeroMetricsRow(
             pingValue = formatMsInt(evaluation.pingMs),
@@ -482,7 +525,7 @@ fun VerdictScreen(
 
         // 5. Até dois achados curtos com ponto de cor (substitui SOB CARGA: A+ e O QUE MAIS PESOU)
         val shortFindings = buildList<Pair<String, Color>> {
-            evaluation.metrics?.loadImpact?.let { impact ->
+            evaluation.metrics?.loadImpact?.takeIf { loadDelta == null }?.let { impact ->
                 // Queda de latência sob carga é ruído de medição: mostra +0, nunca valor negativo.
                 val delta = impact.increaseMilliseconds.roundToInt().coerceAtLeast(0)
                 val signed = "+$delta"
@@ -615,7 +658,7 @@ fun VerdictScreen(
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
-        // 7, 8, 9. Ações Principais
+        // 7, 8, 9. Ações Principais (Ordem: Testar de novo, Ver detalhes, Mandar pro squad)
         val secondaryShape = RoundedCornerShape(LagCheckRadius.md)
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -628,7 +671,24 @@ fun VerdictScreen(
                 height = 56.dp
             )
 
-            // 8. Botão secundário: Mandar pro squad (abre sheet com card + redes)
+            // 8. Ver detalhes
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(secondaryShape)
+                    .background(LagCheckColors.Surface)
+                    .clickable { onDetails() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tr("Ver detalhes"),
+                    style = LagCheckTypography.CtaPrimary,
+                    color = LagCheckColors.TextPrimary
+                )
+            }
+
+            // 9. Botão secundário: Mandar pro squad (abre sheet com card + redes)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -679,23 +739,6 @@ fun VerdictScreen(
                     }
                 }
             }
-
-            // 9. Ver detalhes
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(secondaryShape)
-                    .background(LagCheckColors.Surface)
-                    .clickable { onDetails() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tr("Ver detalhes"),
-                    style = LagCheckTypography.CtaPrimary,
-                    color = LagCheckColors.TextPrimary
-                )
-            }
         }
 
         // 9b. Mapa da rota medida abaixo de "Ver detalhes"
@@ -709,7 +752,7 @@ fun VerdictScreen(
             Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
             LagCheckRouteMap(
                 controller = resultMap,
-                regionName = { id -> if (id == regionId) regionLabel.ifBlank { id } else id },
+                regionName = { effectiveRegion },
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 10f)

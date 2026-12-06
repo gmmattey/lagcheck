@@ -54,8 +54,6 @@ struct DeepCheckFeatureView: View {
     /// Nome localizado do jogo, resolvido pelo catálogo em quem inicia esta
     /// tela — o Deep Check nunca deve hardcodar ou inferir o jogo sozinho.
     private let gameName: String
-    private let catalogArtwork: RemoteCatalogArtwork?
-    private let assetBaseURL: String?
     private let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
     private let historyRepository: any MeasurementHistoryRepository
     private let analyticsTracker: any AnalyticsTracker
@@ -69,8 +67,6 @@ struct DeepCheckFeatureView: View {
     init(
         resolvedContext: ResolvedMeasurementContext,
         gameName: String,
-        catalogArtwork: RemoteCatalogArtwork? = nil,
-        assetBaseURL: String? = nil,
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         historyRepository: any MeasurementHistoryRepository = NoopMeasurementHistoryRepository(),
         analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker(),
@@ -86,8 +82,6 @@ struct DeepCheckFeatureView: View {
         _activeContext = State(initialValue: resolvedContext)
         _routeMap = State(initialValue: routeMap ?? RouteMapController())
         self.gameName = gameName
-        self.catalogArtwork = catalogArtwork
-        self.assetBaseURL = assetBaseURL
         self.igdbArtworkCandidates = igdbArtworkCandidates
         self.historyRepository = historyRepository
         self.analyticsTracker = analyticsTracker
@@ -621,8 +615,6 @@ struct DeepCheckFeatureView: View {
             regionFriendlyName: friendlyRegion,
             destinationKind: destinationKind,
             isWiFi: activeContext.observedPhoneNetwork == .wifi,
-            catalogArtwork: catalogArtwork,
-            assetBaseURL: assetBaseURL,
             igdbArtworkCandidates: igdbArtworkCandidates,
             validResponseCount: validCount,
             totalResponseCount: totalCount,

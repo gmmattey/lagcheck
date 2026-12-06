@@ -234,7 +234,10 @@ class MainActivity : ComponentActivity() {
             val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             val showBottomBar = isHomeOrGames && !imeVisible
 
-            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection || currentScreen is Screen.History)
+            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
+                currentScreen is Screen.History || (currentScreen as? Screen.Verdict)?.evaluation?.let {
+                    it.verdict != com.lagcheck.domain.model.GameReadinessVerdict.INCONCLUSIVE
+                } == true)
             androidx.compose.runtime.SideEffect {
                 com.lagcheck.android.data.RemoteArtworkRepository.setDownloadsEnabled(artworkAllowed)
             }

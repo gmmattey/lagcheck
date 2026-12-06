@@ -240,6 +240,15 @@ public struct TechnicalDetailsView: View {
                 .accessibilityLabel(traceAccessibilityLabel)
 
                 HStack {
+                    Text(verbatim: "0 ms")
+                    Spacer()
+                    Text("≤ \(Int(maximumRTT.rounded())) ms")
+                }
+                .font(NLTypography.monospaceSubtitle)
+                .foregroundStyle(NLColor.textSecondary)
+                .accessibilityHidden(true)
+
+                HStack {
                     Text(LocalizedStringKey("deep_check.graph.rest"))
                         .font(NLTypography.monospaceMetrics)
                         .foregroundStyle(NLColor.textTertiary)
@@ -375,9 +384,6 @@ public struct TechnicalDetailsView: View {
                 .font(NLTypography.footnote.weight(.semibold))
                 .foregroundStyle(NLColor.textPrimary)
 
-            Text(verbatim: "\(GameReadinessEvaluator.version)")
-                .font(NLTypography.monospaceMetrics)
-                .foregroundStyle(NLColor.textTertiary)
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)

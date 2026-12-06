@@ -395,8 +395,6 @@ struct QuickCheckFeatureView: View {
             DeepCheckFeatureView(
                 resolvedContext: destination.resolvedContext,
                 gameName: destination.gameName,
-                catalogArtwork: destination.catalogArtwork,
-                assetBaseURL: destination.assetBaseURL,
                 igdbArtworkCandidates: destination.igdbArtworkCandidates,
                 historyRepository: historyRepository,
                 analyticsTracker: analyticsTracker,
@@ -898,8 +896,6 @@ struct DeepCheckDestination: Identifiable {
     let id = UUID()
     let resolvedContext: ResolvedMeasurementContext
     let gameName: String
-    let catalogArtwork: RemoteCatalogArtwork?
-    let assetBaseURL: String?
     let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
     let incomingDuel: HostDuelPayload?
     /// Mapa que já fez a varredura da escolha do servidor; nil quando o check abre direto.
@@ -910,8 +906,6 @@ struct DeepCheckDestination: Identifiable {
     init(
         resolvedContext: ResolvedMeasurementContext,
         gameName: String,
-        catalogArtwork: RemoteCatalogArtwork? = nil,
-        assetBaseURL: String? = nil,
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
@@ -923,8 +917,6 @@ struct DeepCheckDestination: Identifiable {
         self.regionalSnapshotProvider = regionalSnapshotProvider
         self.resolvedContext = resolvedContext
         self.gameName = gameName
-        self.catalogArtwork = catalogArtwork
-        self.assetBaseURL = assetBaseURL
         self.igdbArtworkCandidates = igdbArtworkCandidates
         self.incomingDuel = incomingDuel
     }

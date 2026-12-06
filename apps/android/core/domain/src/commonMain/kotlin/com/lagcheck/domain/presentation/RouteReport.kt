@@ -47,7 +47,7 @@ object RouteReport {
         val summary = buildList {
             add(tr("Jogo") to gameName)
             add(tr("Plataforma") to evaluation.platform)
-            add(tr("Conexão") to evaluation.connectionType)
+            add(tr("Conexão") to tr(evaluation.connectionType))
             if (evaluation.regionLabel.isNotBlank()) add(tr("Região") to evaluation.regionLabel)
         }
         return RouteReportDocument(

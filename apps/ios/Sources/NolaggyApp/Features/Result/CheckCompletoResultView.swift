@@ -25,8 +25,6 @@ public struct CheckCompletoResultView: View {
     public let regionID: String?
     public let destinationKind: RouteDestinationKind
     public let isWiFi: Bool
-    public let catalogArtwork: RemoteCatalogArtwork?
-    public let assetBaseURL: String?
     public let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
     public let validResponseCount: Int?
     public let totalResponseCount: Int?
@@ -66,6 +64,7 @@ public struct CheckCompletoResultView: View {
     @State private var preparedShareCardURL: URL? = nil
     @State private var shareCardPreparationFailed = false
     @State private var shareCardPreparationAttempt = 0
+    @State private var preparedCoverData: Data?
     @State private var preparedSharePreview: UIImage? = nil
     @AppStorage("lagcheck_gamer_nick") private var savedNick: String = ""
     @State private var showingNickSheet = false
@@ -86,8 +85,6 @@ public struct CheckCompletoResultView: View {
         destinationKind: RouteDestinationKind = .regionalReference,
         isWiFi: Bool = true,
         localResponse: String? = nil,
-        catalogArtwork: RemoteCatalogArtwork? = nil,
-        assetBaseURL: String? = nil,
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         validResponseCount: Int? = nil,
         totalResponseCount: Int? = nil,
@@ -108,8 +105,6 @@ public struct CheckCompletoResultView: View {
         self.regionID = regionID
         self.destinationKind = destinationKind
         self.isWiFi = isWiFi
-        self.catalogArtwork = catalogArtwork
-        self.assetBaseURL = assetBaseURL
         self.igdbArtworkCandidates = igdbArtworkCandidates
         self.validResponseCount = validResponseCount
         self.totalResponseCount = totalResponseCount
@@ -134,6 +129,12 @@ public struct CheckCompletoResultView: View {
         regionFriendlyName.isEmpty
             ? AppLocalization.string("quick_check.region.reference", comment: "")
             : regionFriendlyName
+    }
+
+    private func shareCoverCandidates() async -> [RemoteCatalogArtworkCandidate] {
+        guard let gameID, gameID != GameContext.genericGamingID else { return [] }
+        if !igdbArtworkCandidates.isEmpty { return igdbArtworkCandidates }
+        return await CatalogIgdbArtworkResolver.shared.candidates(forGameID: gameID, name: gameName)
     }
 
     /// `nil` quando nenhuma fonte trouxe a contagem: nunca vira 0 na tela.
@@ -165,14 +166,7 @@ public struct CheckCompletoResultView: View {
                             .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("check-completo-back")
-                    .background(
-                        Button(action: exit) {
-                            Text("measurement-back")
-                        }
-                        .frame(width: 0, height: 0)
-                        .opacity(0.001)
-                        .accessibilityIdentifier("measurement-back")
-                    )
+                    .accessibilityLabel(Text("quick_check.back"))
 
                     Spacer()
 
@@ -235,24 +229,28 @@ public struct CheckCompletoResultView: View {
         .task(id: "\(shareCardSnapshot(evaluation: evaluation)?.cacheKey ?? "inconclusive"):\(shareCardPreparationAttempt)") {
             preparedShareCardURL = nil
             preparedSharePreview = nil
+            preparedCoverData = nil
             shareCardPreparationFailed = false
             guard let snapshot = shareCardSnapshot(evaluation: evaluation) else { return }
             // Deixa a manchete do veredito chegar à tela antes de ocupar CPU com o renderer.
             await Task.yield()
             guard !Task.isCancelled else { return }
 
-            var remoteArtData: Data? = nil
-            if !igdbArtworkCandidates.isEmpty {
-                remoteArtData = await CascadingCatalogArtworkLoader.shared.loadFirstValidImage(candidates: igdbArtworkCandidates)
-            } else if let catalogArtwork, let assetBaseURL {
-                remoteArtData = await VerifiedRemoteArtworkLoader.shared.imageData(artwork: catalogArtwork, assetBaseURL: assetBaseURL)
-            }
+            let candidates = await shareCoverCandidates()
             guard !Task.isCancelled else { return }
+            let remoteArtData = await CascadingCatalogArtworkLoader.shared.loadFirstValidImage(candidates: candidates)
+            guard !Task.isCancelled else { return }
+            let artworkCacheKey = candidates.map { "\($0.source)|\($0.url)" }.joined(separator: "||")
 
             let cardURL = await Task.detached(priority: .userInitiated) {
-                PreparedShareCard.prepare(snapshot: snapshot, remoteArtData: remoteArtData)
+                PreparedShareCard.prepare(
+                    snapshot: snapshot,
+                    remoteArtData: remoteArtData,
+                    artworkCacheKey: artworkCacheKey
+                )
             }.value
             guard !Task.isCancelled else { return }
+            preparedCoverData = remoteArtData
             preparedShareCardURL = cardURL
             shareCardPreparationFailed = cardURL == nil
             preparedSharePreview = cardURL.flatMap { UIImage(contentsOfFile: $0.path) }
@@ -284,6 +282,15 @@ public struct CheckCompletoResultView: View {
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
+
+            if let nextStep = loadNextStep(for: evaluation) {
+                Text(verbatim: nextStep)
+                    .font(NLTypography.body)
+                    .foregroundStyle(NLColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("check-completo-next-step")
+            }
         }
 
         // 4. Três métricas grandes lado a lado: PING, JITTER, PERDA (~40pt Chakra Petch)
@@ -374,7 +381,7 @@ public struct CheckCompletoResultView: View {
                 .accessibilityIdentifier("check-completo-verdict")
                 .padding(.top, 28)
 
-            Text(verbatim: AppLocalization.format("result.inconclusive.observed %@", effectiveRegionName))
+            Text(verbatim: inconclusiveObservedLine)
                 .font(NLTypography.bodyEmphasis)
                 .foregroundStyle(NLColor.textPrimary)
                 .lineSpacing(3)
@@ -476,22 +483,6 @@ public struct CheckCompletoResultView: View {
             )
             .accessibilityIdentifier("check-completo-primary-action")
 
-            // 8. Botão secundário: Mandar pro squad (abre sheet com card + redes)
-            Button(action: { showingShareSheet = true }) {
-                HStack(spacing: 8) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(LocalizedStringKey("result.send_to_squad"))
-                        .font(NLTypography.ctaButton)
-                }
-                .foregroundStyle(NLColor.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 54)
-                .background(NLColor.surface, in: secondaryShape)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("check-completo-send-squad")
-
             if incomingDuel != nil {
                 Button(action: { showingVersusScreen = true }) {
                     HStack(spacing: 8) {
@@ -520,6 +511,23 @@ public struct CheckCompletoResultView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("check-completo-details")
+
+            // Compartilhar fica após o detalhe. Em resultado de cautela, a
+            // pessoa entende a evidência antes de transformar isso em post.
+            Button(action: { showingShareSheet = true }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(LocalizedStringKey("result.send_to_squad"))
+                        .font(NLTypography.ctaButton)
+                }
+                .foregroundStyle(NLColor.textPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(NLColor.surface, in: secondaryShape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("check-completo-send-squad")
         }
     }
 
@@ -535,6 +543,7 @@ public struct CheckCompletoResultView: View {
                         ShareNetworkBar(
                             scene: scene,
                             linkCardURL: preparedShareCardURL,
+                            coverData: preparedCoverData,
                             onDeliver: { items in
                                 showingShareSheet = false
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -663,6 +672,11 @@ public struct CheckCompletoResultView: View {
             if evaluation.isUnderLoadAffected {
                 return AppLocalization.format("result.observed.caution.load %@", effectiveRegionName)
             }
+            if evaluation.findings.contains(where: { $0.kind == .latencySpikes && $0.severity == .warning }),
+               let typical = evaluation.pingMs, let peak = evaluation.worstSpikeMs,
+               typical.isFinite, peak.isFinite, peak.rounded() > typical.rounded() {
+                return AppLocalization.format("result.observed.caution.peak", Int(typical.rounded()), Int(peak.rounded()))
+            }
             return AppLocalization.format("result.observed.caution.general %@", effectiveRegionName)
         case .notReady:
             if let loss = evaluation.packetLossPercentage, loss > 0.05 {
@@ -674,10 +688,18 @@ public struct CheckCompletoResultView: View {
         }
     }
 
+    private var inconclusiveObservedLine: String {
+        if resolvedValidResponses == 0 {
+            return AppLocalization.format("result.inconclusive.zero %@", effectiveRegionName)
+        }
+        return AppLocalization.format("result.inconclusive.observed %@", effectiveRegionName)
+    }
+
     private func shortFindings(for evaluation: GameReadinessEvaluation) -> [ShortFinding] {
         var items: [ShortFinding] = []
 
-        if let loadImpact = evaluation.metrics?.loadImpact {
+        if let loadImpact = evaluation.metrics?.loadImpact,
+           loadNextStep(for: evaluation) == nil {
             // Queda de latência sob carga é ruído de medição: mostra +0, nunca valor negativo.
             let delta = max(0, Int(loadImpact.increaseMilliseconds.rounded()))
             let signed = "+\(delta)"
@@ -722,6 +744,16 @@ public struct CheckCompletoResultView: View {
         }
 
         return Array(items.prefix(2))
+    }
+
+    /// Só recomenda reduzir o uso da rede quando o resultado mediu uma
+    /// degradação sob carga. Outros vereditos mantêm sua causa observada.
+    private func loadNextStep(for evaluation: GameReadinessEvaluation) -> String? {
+        guard evaluation.isUnderLoadAffected,
+              let impact = evaluation.metrics?.loadImpact else { return nil }
+        let delta = max(0, Int(impact.increaseMilliseconds.rounded()))
+        guard delta > 0 else { return nil }
+        return AppLocalization.format("result.recommendation.load %@", "\(delta)")
     }
 
     // MARK: - Exportação PDF & Duelo
@@ -773,7 +805,15 @@ public struct CheckCompletoResultView: View {
             verdict: evaluation.verdict,
             challengerNick: nick
         )
-        let shareText = payload.generateDiscordShareText(gameTitle: gameName)
+        let challengerName = nick.isEmpty ? AppLocalization.string("host_duel.name.challenger", comment: "") : nick
+        let shareText = AppLocalization.format(
+            "host_duel.invitation.discord %@ %@ %d %d %@",
+            gameName,
+            challengerName,
+            Int(payload.p50Ms.rounded()),
+            Int(payload.packetLossPercent.rounded()),
+            payload.toWebURL()?.absoluteString ?? "https://lagcheck.signallq.com/vs"
+        )
         activeShareDestination = .link(items: [shareText])
     }
 

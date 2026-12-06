@@ -20,7 +20,7 @@ internal data class PreparedShareCardSnapshot(
 ) {
     val cacheKey: String
         get() = buildString {
-            append(gameName).append('|').append(artDrawableName).append('|').append(artworkUrl.orEmpty()).append('|').append(tone.name)
+            append(gameName).append('|').append(artDrawableName).append('|').append(artworkUrl.orEmpty()).append('|').append(artworkRevision).append('|').append(tone.name)
             append('|').append(headline).append('|').append(regionName).append('|').append(localeTag).append('|').append(measurementIdentity)
             metrics.forEach { append('|').append(it.kind.name).append(':').append(it.value).append(':').append(it.unit) }
         }
@@ -41,19 +41,20 @@ internal data class PreparedShareCardSnapshot(
  */
 internal object PreparedShareCard {
     private val lock = Any()
+    private const val FILE_PREFIX = "lagcheck-link-v3-"
 
     fun fileFor(context: Context, snapshot: PreparedShareCardSnapshot): File = File(
         context.cacheDir,
-        "share/lagcheck-link-${digest(snapshot.cacheKey)}.jpg"
+        "share/$FILE_PREFIX${digest(snapshot.cacheKey)}.jpg"
     )
 
-    fun prepare(context: Context, snapshot: PreparedShareCardSnapshot): File {
+    suspend fun prepare(context: Context, snapshot: PreparedShareCardSnapshot): File {
+        val scene = snapshot.scene()
+        val images = ShareMediaImages.load(context, scene, AppLocale.language, withTiles = false)
         return synchronized(lock) {
             val file = fileFor(context, snapshot)
-            if (file.isFile && file.length() > 0L) return@synchronized file
+            if (snapshot.artworkUrl == null && file.isFile && file.length() > 0L) return@synchronized file
 
-            val scene = snapshot.scene()
-            val images = ShareMediaImages.load(context, scene, AppLocale.language, withTiles = false)
             val bytes = ShareMediaRenderer.jpeg(ShareMediaRenderer.Kind.PREVIEW, scene, images)
             val temporary = File(file.parentFile, "${file.name}.tmp")
             file.parentFile?.mkdirs()

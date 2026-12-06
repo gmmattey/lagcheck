@@ -130,6 +130,20 @@ final class LocalizationSmokeUITests: XCTestCase {
     }
 
     @MainActor
+    func testResultDetailsKeepInternalCodesHidden() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-app_selected_language", "pt-BR", "-ui-fixture-deep-standalone", "-ui-fixture-deep-result"]
+        app.launch()
+        let details = app.buttons["check-completo-details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 6))
+        details.tap()
+        XCTAssertTrue(app.buttons["technical-details-close"].waitForExistence(timeout: 4))
+        captureHistory(app, "result-details")
+        app.swipeUp()
+        captureHistory(app, "findings")
+    }
+
+    @MainActor
     func testHistoryEmptyHasNoTrend() {
         let app = openHistory(count: 0)
         XCTAssertTrue(app.staticTexts["Nenhum teste ainda"].waitForExistence(timeout: 6))

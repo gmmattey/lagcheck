@@ -48,7 +48,7 @@ public enum ShareMediaRenderer {
         switch metric.kind {
         case .ping:
             let s = AppLocalization.string("share.card.metric.response", comment: "")
-            return (s.isEmpty ? "RESPOSTA" : s).uppercased()
+            return (s.isEmpty ? "PING" : s).uppercased()
         case .jitter:
             let s = AppLocalization.string("share.card.metric.jitter", comment: "")
             return (s.isEmpty ? "JITTER" : s).uppercased()
@@ -193,19 +193,6 @@ public enum ShareMediaRenderer {
                 ShareCanvas.drawImage(c: c, image: mark, height: markH, x: markX, y: markY)
             }
         }
-        let deep = ShareCanvas.deep
-
-        // Selo do veredito (canto inferior esquerdo)
-        let tone = ShareCanvas.toneColor(scene.tone)
-        let verdict = scene.headline.uppercased()
-        let vw = ShareCanvas.width(verdict, size: 20, weight: .semibold, kern: 2.5, mono: true)
-        let pill = CGRect(x: 56, y: 518, width: 18 + 16 + 14 + vw + 22, height: 56)
-
-        ShareCanvas.roundRect(c: c, rect: pill, radius: 28, color: ShareCanvas.withAlpha(deep, 0.72))
-        ShareCanvas.roundRect(c: c, rect: pill, radius: 28, color: ShareCanvas.withAlpha(UIColor.white, 0.14), stroke: true)
-        ShareCanvas.circle(c: c, cx: 56 + 18 + 8, cy: 546, r: 8, color: tone, glow: 18)
-        ShareCanvas.draw(c: c, text: verdict, x: 56 + 18 + 16 + 14, y: 554, size: 20, weight: .semibold, color: tone, kern: 2.5, mono: true)
-
         // Coluna direita
         let left: CGFloat = 610
         let right: CGFloat = w - 60

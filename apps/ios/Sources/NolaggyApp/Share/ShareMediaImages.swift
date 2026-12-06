@@ -1,7 +1,7 @@
 import NolaggyDesign
 import UIKit
 
-/// Imagens dos cards e do vídeo. Usa a capa oficial/autoral do jogo testado quando disponível,
+/// Imagens dos cards e do vídeo. Usa a capa publicada pelo catálogo quando disponível,
 /// ou o símbolo oficial `lagcheck-mark` sobre grafite quando não houver capa.
 /// Paridade com ShareMediaImages.kt do Android, com STORE_URL apontando para a App Store.
 public final class ShareMediaImages: @unchecked Sendable {
@@ -26,18 +26,7 @@ public final class ShareMediaImages: @unchecked Sendable {
     ]
 
     public static func load(scene: ShareMediaScene, withTiles: Bool, remoteArtData: Data? = nil) -> ShareMediaImages {
-        let resolvedArt: UIImage?
-        if let remoteArtData, let remoteImg = UIImage(data: remoteArtData) {
-            resolvedArt = remoteImg
-        } else if !scene.artAssetName.isEmpty, let img = findImage(named: scene.artAssetName) {
-            resolvedArt = img
-        } else if !scene.artAssetName.isEmpty,
-                  let assetName = GameArtworkAssetResolver.assetName(for: scene.gameName),
-                  let img = findImage(named: assetName) {
-            resolvedArt = img
-        } else {
-            resolvedArt = nil
-        }
+        let resolvedArt = remoteArtData.flatMap { UIImage(data: $0) }
 
         let brandMarkImg = findImage(named: "LagCheckMark")
         let wordmarkImg = findImage(named: "WordmarkPrimary")

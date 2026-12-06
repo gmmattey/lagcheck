@@ -42,6 +42,14 @@ class RouteReportTest {
         assertThat(r.footer).contains("Não é o ping real do jogo")
     }
 
+    @Test fun translatesSavedMobileConnectionWhenLanguageChanges() {
+        val saved = eval().copy(connectionType = "Dados móveis")
+        val en = RouteReport.build(saved, "Fortnite", "x", ReadinessLanguage.EN)
+        val es = RouteReport.build(saved, "Fortnite", "x", ReadinessLanguage.ES)
+        assertThat(en.summary.map { it.second }).contains("Mobile data")
+        assertThat(es.summary.map { it.second }).contains("Datos móviles")
+    }
+
     @Test fun translatesLabels() {
         val en = RouteReport.build(eval(), "Fortnite", "x", ReadinessLanguage.EN)
         assertThat(en.title).isEqualTo("LAGCHECK · ROUTE REPORT")

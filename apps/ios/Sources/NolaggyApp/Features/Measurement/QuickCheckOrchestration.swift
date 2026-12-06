@@ -190,8 +190,6 @@ extension QuickCheckFeatureView {
         deepCheckDestination = DeepCheckDestination(
             resolvedContext: context,
             gameName: selectedGameName ?? gameName(forGameID: context.context.gameID),
-            catalogArtwork: matchedGame?.artwork,
-            assetBaseURL: matchedGame?.assetBaseURL,
             igdbArtworkCandidates: igdbCandidates,
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.

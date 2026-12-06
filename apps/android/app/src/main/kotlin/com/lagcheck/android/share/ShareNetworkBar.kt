@@ -92,7 +92,7 @@ fun ShareNetworkBar(
     var generating by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var cachedVideo by remember(scene) { mutableStateOf<File?>(null) }
+    var cachedVideo by remember(scene, AppLocale.language) { mutableStateOf<File?>(null) }
     var failed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 

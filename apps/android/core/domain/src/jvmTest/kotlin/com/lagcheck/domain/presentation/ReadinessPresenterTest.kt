@@ -22,7 +22,7 @@ class ReadinessPresenterTest {
             connectionType = "Wi-Fi",
             destinationName = "—"
         )
-        assertEquals("Amostras UDP insuficientes", evaluation.primaryWeight)
+        assertEquals("Poucas respostas para avaliar a conexão", evaluation.primaryWeight)
         assertEquals(GameReadinessVerdict.INCONCLUSIVE, evaluation.verdict)
     }
 

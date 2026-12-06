@@ -65,6 +65,10 @@ final class CheckCompletoResultUITests: XCTestCase {
         XCTAssertGreaterThan(app.buttons["share-network-whatsapp"].frame.minY, sharePreview.frame.maxY)
         XCTAssertTrue(app.buttons["check-completo-export-pdf"].exists)
 
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["share-network-whatsapp"]
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
         saveScreenshot(named: "check_completo_valid_pt_br")
     }
 
