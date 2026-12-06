@@ -208,7 +208,9 @@ struct HistoryView: View {
             deleteConfirmationSheet
         }
         .sheet(item: $selectedEntryForDetails) { entry in
-            MeasurementDetailsView(entry: entry, samples: [])
+            NavigationStack {
+                MeasurementDetailsView(entry: entry, samples: [], onRetry: { retry(entry) })
+            }
         }
     }
 
@@ -353,9 +355,15 @@ struct HistoryView: View {
                         .foregroundStyle(NLColor.textTertiary)
                 }
 
-                Text(verbatim: "\(formatPing(entry)) ms · \(formatJitter(entry)) ms jitter · \(formatLoss(entry))% \(AppLocalization.string("game_readiness.telemetry.loss", comment: ""))")
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(NLColor.textTertiary)
+                if entry.isInconclusive {
+                    Text(verbatim: "—")
+                        .font(NLTypography.technicalEvidence)
+                        .foregroundStyle(NLColor.textTertiary)
+                } else {
+                    Text(verbatim: "\(formatPing(entry)) ms · \(formatJitter(entry)) ms jitter · \(formatLoss(entry))% \(AppLocalization.string("game_readiness.telemetry.loss", comment: "").lowercased())")
+                        .font(NLTypography.technicalEvidence)
+                        .foregroundStyle(NLColor.textTertiary)
+                }
             }
             .padding(.vertical, 12)
             .contentShape(Rectangle())
@@ -551,7 +559,11 @@ struct HistoryView: View {
     private func formatLoss(_ entry: MeasurementHistoryEntry) -> String {
         guard let loss = entry.metrics?.packetLossPercentage else { return "—" }
         if loss <= 0.05 { return "0" }
-        return String(format: "%.1f", loss)
+        let formatter = NumberFormatter()
+        formatter.locale = AppLocalization.locale
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        return formatter.string(from: NSNumber(value: loss)) ?? String(format: "%.1f", loss)
     }
 
     private func catalogCoverView(for entry: MeasurementHistoryEntry) -> some View {

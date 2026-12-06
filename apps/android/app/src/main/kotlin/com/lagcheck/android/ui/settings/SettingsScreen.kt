@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -635,8 +636,10 @@ private fun SettingRowDestructive(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clickable { onClick() },
+            // Altura mínima, não fixa: com fonte grande o subtítulo cresce em vez de cortar.
+            .heightIn(min = 64.dp)
+            .clickable { onClick() }
+            .padding(vertical = LagCheckSpacing.space2),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

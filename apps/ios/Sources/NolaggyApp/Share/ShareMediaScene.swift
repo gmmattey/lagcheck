@@ -93,7 +93,7 @@ public struct ShareMediaScene: Sendable, Equatable {
             regionName: regionName,
             metrics: [
                 metric(kind: .ping, value: pingMs, decimals: 0, unit: "ms", locale: locale),
-                metric(kind: .jitter, value: jitterMs, decimals: 1, unit: "ms", locale: locale),
+                metric(kind: .jitter, value: jitterMs, decimals: 0, unit: "ms", locale: locale),
                 metric(kind: .packetLoss, value: lossPercentage, decimals: 1, unit: "%", locale: locale)
             ]
         )

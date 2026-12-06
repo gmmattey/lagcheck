@@ -32,17 +32,23 @@ data class ShareMediaScene(
     /** Veredito no idioma do app (ex.: "PRONTO PARA RANKED"). */
     val headline: String,
     val regionName: String,
-    val metrics: List<ShareMetric>
+    val metrics: List<ShareMetric>,
+    /** URL opcional da capa oficial/remota do jogo (Decisão 159), quando disponível. */
+    val artworkUrl: String? = null,
+    val artworkRevision: String = ""
 ) {
     companion object {
         fun from(
             gameName: String,
             artDrawableName: String,
             evaluation: GameReadinessEvaluation,
-            locale: Locale = Locale.getDefault()
+            locale: Locale = Locale.getDefault(),
+            artworkUrl: String? = null,
+            artworkRevision: String = ""
         ): ShareMediaScene? = from(
             gameName, artDrawableName, evaluation.verdict, evaluation.headline, evaluation.regionLabel,
-            evaluation.pingMs, evaluation.jitterMs, evaluation.packetLossPercentage, locale
+            evaluation.pingMs, evaluation.jitterMs, evaluation.packetLossPercentage, locale,
+            artworkUrl = artworkUrl, artworkRevision = artworkRevision
         )
 
         fun from(
@@ -54,7 +60,9 @@ data class ShareMediaScene(
             pingMs: Double?,
             jitterMs: Double?,
             lossPercentage: Double?,
-            locale: Locale = Locale.getDefault()
+            locale: Locale = Locale.getDefault(),
+            artworkUrl: String? = null,
+            artworkRevision: String = ""
         ): ShareMediaScene? {
             val tone = when (verdict) {
                 GameReadinessVerdict.READY -> ShareTone.READY
@@ -71,9 +79,11 @@ data class ShareMediaScene(
                 regionName = regionName,
                 metrics = listOf(
                     metric(ShareMetricKind.PING, pingMs, 0, "ms", locale),
-                    metric(ShareMetricKind.JITTER, jitterMs, 1, "ms", locale),
+                    metric(ShareMetricKind.JITTER, jitterMs, 0, "ms", locale),
                     metric(ShareMetricKind.PACKET_LOSS, lossPercentage, 1, "%", locale)
-                )
+                ),
+                artworkUrl = artworkUrl,
+                artworkRevision = artworkRevision
             )
         }
 

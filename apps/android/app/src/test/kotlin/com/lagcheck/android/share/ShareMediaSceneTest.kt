@@ -22,7 +22,7 @@ class ShareMediaSceneTest {
         assertThat(s.metrics.map { it.kind }).containsExactly(ShareMetricKind.PING, ShareMetricKind.JITTER, ShareMetricKind.PACKET_LOSS).inOrder()
         assertThat(s.metrics[0].value).isEqualTo("18")
         assertThat(s.metrics[0].unit).isEqualTo("ms")
-        assertThat(s.metrics[1].value).isEqualTo("2,5")
+        assertThat(s.metrics[1].value).isEqualTo("2")
         assertThat(s.metrics[2].number).isEqualTo(0.0)
     }
 

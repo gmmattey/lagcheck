@@ -191,7 +191,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         ) {
             if (query.isEmpty()) {
                 Text(
-                    text = tr("Buscar jogo..."),
+                    text = tr("Buscar jogo"),
                     style = LagCheckTypography.BodyMedium.copy(fontSize = 14.sp),
                     color = LagCheckColors.TextMuted,
                     maxLines = 1,

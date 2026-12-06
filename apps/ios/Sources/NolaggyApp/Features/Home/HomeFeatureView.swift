@@ -242,6 +242,7 @@ extension QuickCheckFeatureView {
 
     var popularGamesList: [CatalogMeasurementJourney.Game] {
         let favoriteIDs = Set(favoriteGamesList.map(\.id))
+        let heroIDs = Set(recentGameHeroSlides.map(\.game.id))
         let preferredOrder = [
             "valorant",
             "cs2",
@@ -257,7 +258,7 @@ extension QuickCheckFeatureView {
             availableGames.filter { !preferredOrder.contains($0.id) }
         return Array(
             prioritized
-                .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) }
+                .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) && !heroIDs.contains($0.id) }
                 .prefix(6)
         )
     }
@@ -780,8 +781,8 @@ private struct HomeHeroCarousel: View {
             VStack(spacing: NLSpacing.xs) {
                 TabView(selection: $currentPage) {
                     ForEach(Array(recentGameChecks.enumerated()), id: \.element.game.id) { index, item in
-                        HomeHeroSlideCard(
-                            gameTitle: item.game.name.uppercased(),
+                        HomeHeroGameSlideCard(
+                            game: item.game,
                             latestEntry: item.entry,
                             topSafeArea: topSafeArea,
                             verdictSymbol: verdictSymbol(item.entry),
@@ -789,9 +790,7 @@ private struct HomeHeroCarousel: View {
                             verdictTitle: verdictTitle(item.entry),
                             onStart: { onStartGameCheck(item.game) },
                             onOpenCheck: { onOpenEntry(item.entry) }
-                        ) {
-                            VerifiedGameArtwork(game: item.game, aspectRatio: 16.0 / 9.0)
-                        }
+                        )
                         .frame(width: containerWidth, height: heroHeight)
                         .clipped()
                         .tag(index)
@@ -909,12 +908,102 @@ private struct HomeHeroSlideCard<Background: View>: View {
     }
 }
 
+/// Hero com jogo testado recentemente: capa inteira 3:4 à direita do nome em Barlow Semi Condensed 800,
+/// pílula de status acima do nome (nunca sobrepõe o rosto/arte), sobre gradiente grafite (#1E232B → #15181E → #0B0D10).
+private struct HomeHeroGameSlideCard: View {
+    let game: CatalogMeasurementJourney.Game
+    let latestEntry: MeasurementHistoryEntry
+    let topSafeArea: CGFloat
+    let verdictSymbol: String
+    let verdictColor: Color
+    let verdictTitle: String
+    let onStart: () -> Void
+    let onOpenCheck: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            LinearGradient(
+                stops: [
+                    .init(color: NLColor.panel, location: 0.0),
+                    .init(color: NLColor.surface, location: 0.48),
+                    .init(color: NLColor.backgroundBase, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: NLSpacing.md) {
+                Spacer(minLength: 0)
+
+                HStack(alignment: .bottom, spacing: NLSpacing.md) {
+                    VStack(alignment: .leading, spacing: NLSpacing.sm) {
+                        HeroLastCheckPill(
+                            latestHistoryEntry: latestEntry,
+                            verdictSymbol: verdictSymbol,
+                            verdictColor: verdictColor,
+                            verdictTitle: verdictTitle,
+                            onTap: onOpenCheck
+                        )
+
+                        Text(verbatim: game.name.uppercased())
+                            .font(NLTypography.competitiveHero)
+                            .tracking(NLTypography.heroTracking)
+                            .foregroundStyle(NLColor.textPrimary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    heroCover3x4
+                        .frame(width: 108, height: 144)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+                        .shadow(color: NLShadow.cardColor, radius: 10, x: 0, y: 6)
+                }
+
+                PrimaryButton(
+                    title: LocalizedStringKey("home.gauge.test_now"),
+                    minHeight: 46,
+                    accessibilityIdentifier: "home-cta-start-lagcheck",
+                    action: onStart
+                )
+            }
+            .padding(.top, topSafeArea + NLSpacing.sm)
+            .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+            .padding(.bottom, NLSpacing.md)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .background(NLColor.backgroundBase)
+    }
+
+    @ViewBuilder
+    private var heroCover3x4: some View {
+        if game.igdbArtworkCandidates.isEmpty {
+            VerifiedGameArtwork(game: game, aspectRatio: 0.75)
+        } else {
+            CascadingCatalogArtworkView(candidates: game.igdbArtworkCandidates) {
+                VerifiedGameArtwork(game: game, aspectRatio: 0.75)
+            }
+        }
+    }
+}
+
 private struct HeroLastCheckPill: View {
     let latestHistoryEntry: MeasurementHistoryEntry?
     let verdictSymbol: String
     let verdictColor: Color
     let verdictTitle: String?
     let onTap: () -> Void
+
+    private func cleanTitle(_ raw: String) -> String {
+        var value = raw
+        for prefix in ["— ", "● ", "▲ "] {
+            if value.hasPrefix(prefix) {
+                value = String(value.dropFirst(prefix.count))
+            }
+        }
+        return value.uppercased()
+    }
 
     var body: some View {
         if latestHistoryEntry != nil, let verdictTitle {
@@ -924,7 +1013,7 @@ private struct HeroLastCheckPill: View {
                         .font(NLTypography.statusLine)
                         .foregroundStyle(verdictColor)
 
-                    Text(verbatim: verdictTitle.uppercased())
+                    Text(verbatim: cleanTitle(verdictTitle))
                         .font(NLTypography.statusLine)
                         .foregroundStyle(NLColor.textPrimary)
                         .lineLimit(1)

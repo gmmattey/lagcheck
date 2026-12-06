@@ -2,7 +2,6 @@ package com.lagcheck.android.ui.details
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,8 +47,10 @@ import com.lagcheck.domain.model.GameReadinessEvaluation
 import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.NetworkFinding
 import com.lagcheck.domain.model.RadioTelemetrySnapshot
+import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
+import kotlin.math.roundToInt
 
 /**
  * 05 · Detalhes Técnicos.
@@ -77,8 +78,8 @@ fun TechnicalDetailsScreen(
     val verdictName = when (evaluation.verdict) {
         GameReadinessVerdict.READY -> tr("Pronto para Ranked")
         GameReadinessVerdict.CAUTION -> tr("Condições Instáveis")
-        GameReadinessVerdict.NOT_READY -> tr("Evitaria Ranked Agora")
-        GameReadinessVerdict.INCONCLUSIVE -> tr("Dados Insuficientes")
+        GameReadinessVerdict.NOT_READY -> tr("Eu Evitaria Ranked Agora")
+        GameReadinessVerdict.INCONCLUSIVE -> tr("— INCONCLUSIVO")
     }
 
     val dateFormatted = com.lagcheck.android.ui.AppLocale.dayAndClock(evaluation.timestamp)
@@ -124,7 +125,7 @@ fun TechnicalDetailsScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(LagCheckRadius.xl))
+                .clip(RoundedCornerShape(LagCheckRadius.md))
                 .background(LagCheckColors.Surface)
                 .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space3)
         ) {
@@ -133,10 +134,12 @@ fun TechnicalDetailsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
                 ) {
-                    VerdictIndicatorBadge(verdict = evaluation.verdict, size = 12.dp)
+                    if (evaluation.verdict != GameReadinessVerdict.INCONCLUSIVE) {
+                        VerdictIndicatorBadge(verdict = evaluation.verdict, size = 12.dp)
+                    }
                     Text(
                         text = verdictName.uppercase(),
-                        fontSize = 13.sp,
+                        style = LagCheckTypography.StatusCopy,
                         fontWeight = FontWeight.Bold,
                         color = verdictColor
                     )
@@ -144,7 +147,7 @@ fun TechnicalDetailsScreen(
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
                 Text(
                     text = "${game.name} · Mobile · $dateFormatted",
-                    style = LagCheckTypography.MonoSmall,
+                    style = LagCheckTypography.Subtext,
                     color = LagCheckColors.TextMuted
                 )
             }
@@ -152,28 +155,23 @@ fun TechnicalDetailsScreen(
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
 
-        // 3. Seção Score (Lagcheck Score 86) + Grid de Métricas (2x2)
+        // 3. Seção Score + Grid de Métricas (2x2)
+        val isInconclusive = evaluation.verdict == GameReadinessVerdict.INCONCLUSIVE
         Column {
-            Text(
-                text = tr("SCORE"),
-                style = LagCheckTypography.MonoSmall,
-                color = LagCheckColors.TextMuted
-            )
-            Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Lagcheck Score",
-                    fontSize = 13.sp,
+                    text = tr("SCORE"),
+                    style = LagCheckTypography.MonoSmall,
                     color = LagCheckColors.TextMuted
                 )
                 Text(
-                    text = if (evaluation.verdict == GameReadinessVerdict.INCONCLUSIVE) "—" else "${evaluation.score}",
+                    text = if (isInconclusive) "—" else "${evaluation.score}",
                     style = LagCheckTypography.ScoreNumber,
-                    color = LagCheckColors.TextPrimary
+                    color = if (isInconclusive) LagCheckColors.TextMuted else LagCheckColors.TextPrimary
                 )
             }
 
@@ -186,13 +184,13 @@ fun TechnicalDetailsScreen(
             ) {
                 MetricBox(
                     label = tr("Latência P50"),
-                    value = (evaluation.metrics?.rest?.p50Milliseconds ?: evaluation.pingMs)
-                        ?.let { "%.0f ms".format(java.util.Locale.ROOT, it) } ?: "— ms",
+                    value = if (isInconclusive) "—" else (evaluation.metrics?.rest?.p50Milliseconds ?: evaluation.pingMs)
+                        ?.let { "${it.roundToInt()} ms" } ?: "—",
                     modifier = Modifier.weight(1f)
                 )
                 MetricBox(
                     label = "Jitter",
-                    value = evaluation.jitterMs?.let { "%.0f ms".format(java.util.Locale.ROOT, it) } ?: "— ms",
+                    value = if (isInconclusive) "—" else evaluation.jitterMs?.let { "${it.roundToInt()} ms" } ?: "—",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -205,79 +203,86 @@ fun TechnicalDetailsScreen(
             ) {
                 MetricBox(
                     label = tr("Perda"),
-                    value = evaluation.packetLossPercentage?.let { "%.1f%%".format(java.util.Locale.ROOT, it) } ?: "— %",
+                    value = if (isInconclusive) "—" else evaluation.packetLossPercentage?.let {
+                        if (it <= 0.05) "0%" else String.format(AppLocale.javaLocale, "%.1f%%", it)
+                    } ?: "—",
                     modifier = Modifier.weight(1f)
                 )
                 val p99Rest = evaluation.metrics?.rest?.p99Milliseconds
                 MetricBox(
                     label = if (p99Rest != null) "P99" else tr("Pior spike"),
-                    value = (p99Rest ?: evaluation.worstSpikeMs)
-                        ?.let { "%.0f ms".format(java.util.Locale.ROOT, it) } ?: "— ms",
+                    value = if (isInconclusive) "—" else (p99Rest ?: evaluation.worstSpikeMs)
+                        ?.let { "${it.roundToInt()} ms" } ?: "—",
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
+        val metrics = evaluation.metrics
+        val p50Rest = metrics?.rest?.p50Milliseconds
+        val p95Rest = metrics?.rest?.p95Milliseconds
+        val p50Load = metrics?.load?.p50Milliseconds
+        val p95Load = metrics?.load?.p95Milliseconds
+        val p99Load = metrics?.load?.p99Milliseconds
+        val hasPercentileTrace = p50Rest != null && p95Rest != null && p50Load != null && p95Load != null && p99Load != null
+        val hasSeriesTrace = evaluation.latencySeries.size >= 2
 
-        // 4. Gráfico de Latência durante o Check (Canvas nativo com Repouso e Sob Carga)
-        Column {
-            Text(
-                text = tr("LATÊNCIA DURANTE O CHECK"),
-                style = LagCheckTypography.MonoSmall,
-                color = LagCheckColors.TextMuted
-            )
-            Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+        // 4. Gráfico de Latência durante o Check — escondido quando não há traçado
+        if (!isInconclusive && (hasPercentileTrace || hasSeriesTrace)) {
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
 
-            val metrics = evaluation.metrics
-            val p50Rest = metrics?.rest?.p50Milliseconds
-            val p95Rest = metrics?.rest?.p95Milliseconds
-            val p50Load = metrics?.load?.p50Milliseconds
-            val p95Load = metrics?.load?.p95Milliseconds
-            val p99Load = metrics?.load?.p99Milliseconds
-            if (p50Rest != null && p95Rest != null && p50Load != null && p95Load != null && p99Load != null) {
-                val hasSpike = metrics.rest.spikeCount > 0 || (metrics.load?.spikeCount ?: 0) > 0
-
-                PercentileChartView(
-                    p50Rest = p50Rest,
-                    p95Rest = p95Rest,
-                    p50Load = p50Load,
-                    p95Load = p95Load,
-                    p99Load = p99Load,
-                    hasSpike = hasSpike,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(118.dp)
+            Column {
+                Text(
+                    text = tr("LATÊNCIA DURANTE O CHECK"),
+                    style = LagCheckTypography.MonoSmall,
+                    color = LagCheckColors.TextMuted
                 )
+                Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = LagCheckSpacing.space2, bottom = LagCheckSpacing.space2_5),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = tr("Repouso"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
-                    Text(text = tr("Sob carga"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
-                }
-            } else {
-                LatencyChart(
-                    series = evaluation.latencySeries,
-                    worstSpike = evaluation.worstSpikeMs,
-                    loadStartIndex = evaluation.loadStartIndex,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(118.dp)
-                )
+                if (hasPercentileTrace) {
+                    val hasSpike = (metrics?.rest?.spikeCount ?: 0) > 0 || (metrics?.load?.spikeCount ?: 0) > 0
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = LagCheckSpacing.space2, bottom = LagCheckSpacing.space2_5),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = tr("Repouso"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
-                    if (evaluation.loadStartIndex != null) {
+                    PercentileChartView(
+                        p50Rest = p50Rest!!,
+                        p95Rest = p95Rest!!,
+                        p50Load = p50Load!!,
+                        p95Load = p95Load!!,
+                        p99Load = p99Load!!,
+                        hasSpike = hasSpike,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(118.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = LagCheckSpacing.space2, bottom = LagCheckSpacing.space2_5),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = tr("Repouso"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
                         Text(text = tr("Sob carga"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
+                    }
+                } else {
+                    LatencyChart(
+                        series = evaluation.latencySeries,
+                        worstSpike = evaluation.worstSpikeMs,
+                        loadStartIndex = evaluation.loadStartIndex,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(118.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = LagCheckSpacing.space2, bottom = LagCheckSpacing.space2_5),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = tr("Repouso"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
+                        if (evaluation.loadStartIndex != null) {
+                            Text(text = tr("Sob carga"), style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
+                        }
                     }
                 }
             }
@@ -285,7 +290,7 @@ fun TechnicalDetailsScreen(
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
 
-        // 5. Origem da Evidência (Enlace local vs Rota externa)
+        // 5. Origem da Evidência (Wi-Fi e roteador vs Rota externa)
         Column {
             Text(
                 text = tr("ORIGEM DA EVIDÊNCIA"),
@@ -299,7 +304,7 @@ fun TechnicalDetailsScreen(
             // não se atribui a causa do lag ao Wi-Fi (Decisão 50).
             val localStatus = if (wifi != null) {
                 if (wifi.isSignalCritical) "Sinal fraco" else "Sinal bom"
-            } else "Não observável"
+            } else "Não testado nesta medição"
 
             val localStatusColor = when (localStatus) {
                 "Sinal bom" -> LagCheckColors.Good
@@ -322,7 +327,7 @@ fun TechnicalDetailsScreen(
             }
 
             EvidenceRow(
-                title = tr("Enlace local"),
+                title = tr("Wi-Fi e roteador"),
                 status = tr(localStatus),
                 statusColor = localStatusColor,
                 detail = localDetail
@@ -343,10 +348,10 @@ fun TechnicalDetailsScreen(
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
 
-        // 6. O que encontramos (Checklist de Achados)
+        // 6. O que apareceu (Checklist de Achados)
         Column {
             Text(
-                text = tr("O QUE ENCONTRAMOS"),
+                text = tr("O que apareceu").uppercase(),
                 style = LagCheckTypography.MonoSmall,
                 color = LagCheckColors.TextMuted
             )
@@ -355,7 +360,7 @@ fun TechnicalDetailsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(LagCheckRadius.xl))
+                    .clip(RoundedCornerShape(LagCheckRadius.md))
                     .background(LagCheckColors.Surface)
                     .padding(horizontal = LagCheckSpacing.space4)
             ) {
@@ -374,14 +379,14 @@ fun TechnicalDetailsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LagCheckRadius.md))
-                .border(1.dp, LagCheckColors.Border, RoundedCornerShape(LagCheckRadius.md))
+                .background(LagCheckColors.Surface)
                 .padding(LagCheckSpacing.space3)
         ) {
             Column {
                 Text(
                     text = trf("Confiança: %s", evaluation.confidence),
-                    style = LagCheckTypography.MonoData,
-                    fontWeight = FontWeight.Bold,
+                    style = LagCheckTypography.Subtext,
+                    fontWeight = FontWeight.SemiBold,
                     color = LagCheckColors.TextPrimary
                 )
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space1))
@@ -409,14 +414,14 @@ fun TechnicalDetailsScreen(
                             .fillMaxWidth()
                             .padding(bottom = LagCheckSpacing.space2_5)
                             .clip(RoundedCornerShape(LagCheckRadius.md))
-                            .border(1.dp, LagCheckColors.Border, RoundedCornerShape(LagCheckRadius.md))
+                            .background(LagCheckColors.Surface)
                             .padding(LagCheckSpacing.space3)
                     ) {
-                        Text(text = rec.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LagCheckColors.TextPrimary)
+                        Text(text = rec.title, style = LagCheckTypography.BodyMedium, fontWeight = FontWeight.Bold, color = LagCheckColors.TextPrimary)
                         Spacer(modifier = Modifier.height(LagCheckSpacing.space1))
-                        Text(text = rec.instruction, fontSize = 13.sp, color = LagCheckColors.TextMuted)
+                        Text(text = rec.instruction, style = LagCheckTypography.Subtext, color = LagCheckColors.TextMuted)
                         Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
-                        Text(text = rec.badge, style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextSecondary)
+                        Text(text = rec.badge, style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
                     }
                 }
             }
@@ -464,7 +469,7 @@ private fun EvidenceRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LagCheckRadius.xl))
+            .clip(RoundedCornerShape(LagCheckRadius.md))
             .background(LagCheckColors.Surface)
             .padding(LagCheckSpacing.space3)
     ) {
@@ -474,11 +479,12 @@ private fun EvidenceRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LagCheckColors.TextPrimary)
-                Text(text = status, style = LagCheckTypography.MonoSmall, color = statusColor)
+                Text(text = title, style = LagCheckTypography.BodyMedium, fontWeight = FontWeight.Bold, color = LagCheckColors.TextPrimary)
+                Spacer(modifier = Modifier.width(LagCheckSpacing.space2))
+                Text(text = status, style = LagCheckTypography.Subtext, color = statusColor)
             }
             Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
-            Text(text = detail, style = LagCheckTypography.MonoSmall, color = LagCheckColors.TextMuted)
+            Text(text = detail, style = LagCheckTypography.Subtext, color = LagCheckColors.TextMuted)
         }
     }
 }
@@ -536,8 +542,8 @@ private fun LatencyChart(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(LagCheckRadius.sm))
-            .border(1.dp, LagCheckColors.Border, RoundedCornerShape(LagCheckRadius.sm)),
+            .clip(RoundedCornerShape(LagCheckRadius.md))
+            .background(LagCheckColors.Surface),
         contentAlignment = Alignment.Center
     ) {
         if (series.size < 2) {
@@ -644,8 +650,8 @@ private fun PercentileChartView(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(LagCheckRadius.sm))
-            .border(1.dp, LagCheckColors.Border, RoundedCornerShape(LagCheckRadius.sm)),
+            .clip(RoundedCornerShape(LagCheckRadius.md))
+            .background(LagCheckColors.Surface),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

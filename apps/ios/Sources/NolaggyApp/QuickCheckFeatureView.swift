@@ -378,10 +378,14 @@ struct QuickCheckFeatureView: View {
         .sheet(isPresented: $showingDetails) {
             if let completedEntry {
                 NavigationStack {
-                    MeasurementDetailsView(entry: completedEntry, samples: partialSamples)
-                        .onAppear {
-                            analyticsTracker.track(.screenViewed(screenName: "technical_details"))
-                        }
+                    MeasurementDetailsView(
+                        entry: completedEntry,
+                        samples: partialSamples,
+                        onRetry: { retryFromHistory(completedEntry) }
+                    )
+                    .onAppear {
+                        analyticsTracker.track(.screenViewed(screenName: "technical_details"))
+                    }
                 }
             }
         }
@@ -389,6 +393,9 @@ struct QuickCheckFeatureView: View {
             DeepCheckFeatureView(
                 resolvedContext: destination.resolvedContext,
                 gameName: destination.gameName,
+                catalogArtwork: destination.catalogArtwork,
+                assetBaseURL: destination.assetBaseURL,
+                igdbArtworkCandidates: destination.igdbArtworkCandidates,
                 historyRepository: historyRepository,
                 analyticsTracker: analyticsTracker,
                 incomingDuel: destination.incomingDuel,
@@ -524,7 +531,25 @@ struct QuickCheckFeatureView: View {
         case .measuring:
             measurementView
         case let .result(result):
-            resultView(result: result)
+            if usesUIFixture {
+                CheckCompletoResultView(
+                    result: UITestFixtures.validDeepResult,
+                    profileID: selectedRegionalContext?.profileID ?? .battleRoyaleCompetitive,
+                    gameID: selectedRegionalContext?.context.gameID ?? "fortnite",
+                    gameName: selectedGameName == "—" ? "Fortnite" : selectedGameName,
+                    platform: .iphone,
+                    regionFriendlyName: selectedRegionFriendlyName,
+                    regionID: selectedRegionalContext?.regionID ?? "sa-east-1",
+                    destinationKind: .regionalReference,
+                    isWiFi: true,
+                    showDetails: { showingDetails = true },
+                    retry: restart,
+                    exit: back
+                )
+                .toolbar(.hidden, for: .tabBar)
+            } else {
+                resultView(result: result)
+            }
         case .inconclusive:
             statusView(kind: .inconclusive)
         case let .cancelled(reason):
@@ -830,6 +855,9 @@ struct DeepCheckDestination: Identifiable {
     let id = UUID()
     let resolvedContext: ResolvedMeasurementContext
     let gameName: String
+    let catalogArtwork: RemoteCatalogArtwork?
+    let assetBaseURL: String?
+    let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
     let incomingDuel: HostDuelPayload?
     /// Mapa que já fez a varredura da escolha do servidor; nil quando o check abre direto.
     let routeMap: RouteMapController?
@@ -839,6 +867,9 @@ struct DeepCheckDestination: Identifiable {
     init(
         resolvedContext: ResolvedMeasurementContext,
         gameName: String,
+        catalogArtwork: RemoteCatalogArtwork? = nil,
+        assetBaseURL: String? = nil,
+        igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
         regionalSnapshotProvider: RegionalSnapshotProvider? = nil
@@ -847,6 +878,9 @@ struct DeepCheckDestination: Identifiable {
         self.regionalSnapshotProvider = regionalSnapshotProvider
         self.resolvedContext = resolvedContext
         self.gameName = gameName
+        self.catalogArtwork = catalogArtwork
+        self.assetBaseURL = assetBaseURL
+        self.igdbArtworkCandidates = igdbArtworkCandidates
         self.incomingDuel = incomingDuel
     }
 }

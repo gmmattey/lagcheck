@@ -177,15 +177,15 @@ fun CheckCockpitScreen(
                     gameName = game.name,
                     isWiFi = isWiFi,
                     connectionLabel = connectionType,
-                    textStatusRest = tr("Medindo rota em repouso…"),
+                    textStatusRest = if (destinationName.isNotBlank()) trf("Testando a rota até %s", destinationName) else tr("Medindo rota em repouso…"),
                     textStatusLoad = tr("Avaliando sob carga…"),
-                    textDetailRest = tr("O check preserva uma leitura estável."),
-                    textDetailLoad = tr("Simulando tráfego simultâneo para detectar oscilações."),
-                    textPhaseRest = tr("Fase 1 de 2 · Repouso"),
-                    textPhaseLoad = tr("Fase 2 de 2 · Carga"),
+                    textDetailRest = "",
+                    textDetailLoad = tr("Ocupando a rede pra ver se o ping aguenta."),
+                    textPhaseRest = tr("1 de 2 · Parado"),
+                    textPhaseLoad = tr("2 de 2 · Rede ocupada"),
                     textNodeDevice = tr("Seu Celular"), // o aparelho que mede é sempre o celular (Decisão 80)
                     textNodeLocalSubtitle = tr("Rede local"),
-                    textNodeServer = tr("Região Gamer"),
+                    textNodeServer = tr("referência"),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!isPhaseRest && restBaseline != null) {

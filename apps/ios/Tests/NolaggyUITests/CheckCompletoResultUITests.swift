@@ -28,41 +28,42 @@ final class CheckCompletoResultUITests: XCTestCase {
             "PRONTO PARA RANKED",
             "CONDIÇÕES INSTÁVEIS",
             "EU EVITARIA RANKED AGORA",
-            "DADOS INSUFICIENTES"
+            "— INCONCLUSIVO"
         ]
         XCTAssertTrue(validVerdicts.contains(verdictLabel), "Veredito inesperado: \(verdictLabel)")
 
-        // 3. Telemetria compacta (Ping, Jitter, Perda)
+        // 3. Telemetria grande (Ping, Jitter, Perda)
         XCTAssertTrue(app.staticTexts["PING"].exists)
         XCTAssertTrue(app.staticTexts["JITTER"].exists)
         XCTAssertTrue(app.staticTexts["PERDA"].exists)
 
-        // A prévia Link vem antes da telemetria, como na composição Android.
-        let sharePreview = app.buttons["check-completo-share-preview"]
-        XCTAssertTrue(sharePreview.waitForExistence(timeout: 3))
-        XCTAssertLessThan(sharePreview.frame.minY, app.staticTexts["PING"].frame.minY)
-
         // 4. O score numérico sai do hero (está na folha técnica secundária)
         XCTAssertFalse(app.staticTexts["check-completo-score"].exists)
 
-        // 5. Ações
+        // 5. Ações principais na tela (card e ícones saíram do corpo e vão na sheet "Mandar pro squad")
         let primaryAction = app.buttons["check-completo-primary-action"]
         XCTAssertTrue(primaryAction.exists)
 
+        let sendSquad = app.buttons["check-completo-send-squad"]
+        XCTAssertTrue(sendSquad.exists)
+        XCTAssertFalse(app.buttons["check-completo-share-preview"].exists)
+
         XCTAssertTrue(app.buttons["check-completo-details"].exists)
-        for network in ["whatsapp", "telegram", "x", "tiktok", "instagram", "discord"] {
-            XCTAssertTrue(app.buttons["share-network-\(network)"].exists, network)
-        }
-        // A barra de redes fica logo abaixo do card.
-        XCTAssertGreaterThan(app.buttons["share-network-whatsapp"].frame.minY, sharePreview.frame.maxY)
 
         // A jornada completa mantém uma única affordance de retorno na barra.
         let back = app.buttons["check-completo-back"]
-        let export = app.buttons["check-completo-export-pdf"]
         XCTAssertTrue(back.exists)
-        XCTAssertTrue(export.exists)
         XCTAssertEqual(app.buttons.matching(identifier: "check-completo-back").count, 1)
-        XCTAssertGreaterThan(export.frame.minY, back.frame.maxY)
+
+        // Abre a sheet de compartilhamento e valida card + ícones sociais + exportar PDF
+        sendSquad.tap()
+        let sharePreview = app.buttons["check-completo-share-preview"]
+        XCTAssertTrue(sharePreview.waitForExistence(timeout: 3))
+        for network in ["whatsapp", "telegram", "x", "tiktok", "instagram", "discord"] {
+            XCTAssertTrue(app.buttons["share-network-\(network)"].exists, network)
+        }
+        XCTAssertGreaterThan(app.buttons["share-network-whatsapp"].frame.minY, sharePreview.frame.maxY)
+        XCTAssertTrue(app.buttons["check-completo-export-pdf"].exists)
 
         saveScreenshot(named: "check_completo_valid_pt_br")
     }
@@ -88,9 +89,8 @@ final class CheckCompletoResultUITests: XCTestCase {
         let validEnglishVerdicts = [
             "READY FOR RANKED",
             "UNSTABLE CONDITIONS",
-            "I'D AVOID RANKED NOW",
-            "AVOID RANKED FOR NOW",
-            "INSUFFICIENT DATA"
+            "I'D AVOID RANKED RIGHT NOW",
+            "— INCONCLUSIVE"
         ]
         XCTAssertTrue(validEnglishVerdicts.contains(verdictLabel), "Unexpected English verdict: \(verdictLabel)")
 
@@ -121,7 +121,7 @@ final class CheckCompletoResultUITests: XCTestCase {
 
         // 1. Inconclusive semantic verdict
         XCTAssertTrue(app.staticTexts["check-completo-verdict"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.staticTexts["check-completo-verdict"].label, "DADOS INSUFICIENTES")
+        XCTAssertEqual(app.staticTexts["check-completo-verdict"].label, "— INCONCLUSIVO")
 
         // 2. Score must NOT exist
         XCTAssertFalse(app.staticTexts["check-completo-score"].exists)
@@ -154,6 +154,11 @@ final class CheckCompletoResultUITests: XCTestCase {
         ]
         app.launch()
 
+        // Abre a sheet de compartilhamento "Mandar pro squad"
+        let sendSquad = app.buttons["check-completo-send-squad"]
+        XCTAssertTrue(sendSquad.waitForExistence(timeout: 5))
+        sendSquad.tap()
+
         // Ícones abaixo do card: WhatsApp, Telegram, X, TikTok e Instagram.
         let networks = ["whatsapp", "telegram", "x", "tiktok", "instagram", "discord"]
         for network in networks {
@@ -167,11 +172,22 @@ final class CheckCompletoResultUITests: XCTestCase {
         whatsapp.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 5))
         saveScreenshot(named: "check_completo_share_card_menu_pt_br")
-        app.buttons["Fechar"].firstMatch.tap()
+        // O menu do sistema abre por cima da sheet; o rótulo do botão de fechar varia por versão do iOS.
+        let closeLabels = ["Fechar", "Close"]
+        if let close = closeLabels.map({ app.buttons[$0].firstMatch }).first(where: { $0.exists }) {
+            close.tap()
+        } else {
+            app.otherElements["ActivityListView"].swipeDown(velocity: .fast)
+        }
 
         // Vídeo: pop-up de progresso com Cancelar; ao cancelar, volta ao resultado.
         let tiktok = app.buttons["share-network-tiktok"]
-        XCTAssertTrue(tiktok.waitForExistence(timeout: 5))
+        // Fechar o menu do sistema pode fechar junto a sheet "Mandar pro squad": reabre se precisar.
+        if !tiktok.waitForExistence(timeout: 3) {
+            XCTAssertTrue(sendSquad.waitForExistence(timeout: 5))
+            sendSquad.tap()
+        }
+        XCTAssertTrue(tiktok.waitForExistence(timeout: 10))
         tiktok.tap()
         let cancel = app.buttons["share-video-cancel"]
         if cancel.waitForExistence(timeout: 3) {

@@ -60,6 +60,16 @@ object LagCheckTypography {
         letterSpacing = (-0.8).sp
     )
 
+    // Métricas protagonistas no Resultado (40sp Chakra Petch tabular)
+    val MetricHero = TextStyle(
+        fontFamily = ChakraPetch,
+        fontFeatureSettings = TABULAR,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 40.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-1.0).sp
+    )
+
     // Detalhes Score (Lagcheck Score 86)
     val ScoreNumber = TextStyle(
         fontFamily = ChakraPetch,

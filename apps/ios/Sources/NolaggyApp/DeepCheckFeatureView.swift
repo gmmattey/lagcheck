@@ -50,6 +50,9 @@ struct DeepCheckFeatureView: View {
     /// Nome localizado do jogo, resolvido pelo catálogo em quem inicia esta
     /// tela — o Deep Check nunca deve hardcodar ou inferir o jogo sozinho.
     private let gameName: String
+    private let catalogArtwork: RemoteCatalogArtwork?
+    private let assetBaseURL: String?
+    private let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
     private let historyRepository: any MeasurementHistoryRepository
     private let analyticsTracker: any AnalyticsTracker
     private let reviewPromptCoordinator: ReviewPromptCoordinator
@@ -61,6 +64,9 @@ struct DeepCheckFeatureView: View {
     init(
         resolvedContext: ResolvedMeasurementContext,
         gameName: String,
+        catalogArtwork: RemoteCatalogArtwork? = nil,
+        assetBaseURL: String? = nil,
+        igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         historyRepository: any MeasurementHistoryRepository = NoopMeasurementHistoryRepository(),
         analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker(),
         reviewPromptCoordinator: ReviewPromptCoordinator = ReviewPromptCoordinator(),
@@ -74,6 +80,9 @@ struct DeepCheckFeatureView: View {
         _activeContext = State(initialValue: resolvedContext)
         _routeMap = State(initialValue: routeMap ?? RouteMapController())
         self.gameName = gameName
+        self.catalogArtwork = catalogArtwork
+        self.assetBaseURL = assetBaseURL
+        self.igdbArtworkCandidates = igdbArtworkCandidates
         self.historyRepository = historyRepository
         self.analyticsTracker = analyticsTracker
         self.reviewPromptCoordinator = reviewPromptCoordinator
@@ -177,6 +186,8 @@ struct DeepCheckFeatureView: View {
                     evaluation: evaluation,
                     gameName: gameName,
                     regionName: friendlyRegion,
+                    measuredAt: Date(),
+                    confidence: activeContext.confidence,
                     onDismiss: { showingDetails = false }
                 )
             }
@@ -385,6 +396,7 @@ struct DeepCheckFeatureView: View {
             Spacer(minLength: NLSpacing.xs)
 
             ServerMeasurementStatus(
+                regionName: friendlyRegion,
                 samples: samples,
                 progress: displayProgress,
                 isUnderLoad: phase == .load
@@ -444,7 +456,9 @@ struct DeepCheckFeatureView: View {
     }
 
     private func resultView(_ result: DeepCheckResult, availability: DeepCheckLoadAvailability) -> some View {
-        CheckCompletoResultView(
+        let restMetrics = result.restResult.metrics
+        let restTotal = restMetrics.validResponseCount + restMetrics.timeoutCount + restMetrics.invalidResponseCount
+        return CheckCompletoResultView(
             result: result,
             profileID: activeContext.profileID,
             candidateProfileIds: activeContext.candidateProfileIds,
@@ -455,6 +469,11 @@ struct DeepCheckFeatureView: View {
             regionID: activeContext.regionID,
             destinationKind: destinationKind,
             isWiFi: activeContext.observedPhoneNetwork == .wifi,
+            catalogArtwork: catalogArtwork,
+            assetBaseURL: assetBaseURL,
+            igdbArtworkCandidates: igdbArtworkCandidates,
+            validResponseCount: restMetrics.validResponseCount,
+            totalResponseCount: restTotal > 0 ? restTotal : ProbeAcceptancePolicy.plannedProbeCount,
             showDetails: {
                 let evaluation = readinessEvaluation(for: result)
                 analyticsTracker.track(.detailsViewed(
@@ -507,7 +526,10 @@ struct DeepCheckFeatureView: View {
     }
 
     private var inconclusiveResultView: some View {
-        CheckCompletoResultView(
+        let observed = restSamples.isEmpty ? samples : restSamples
+        let validCount = observed.filter(\.isValidResponse).count
+        let totalCount = observed.isEmpty ? ProbeAcceptancePolicy.plannedProbeCount : observed.count
+        return CheckCompletoResultView(
             result: nil,
             profileID: activeContext.profileID,
             candidateProfileIds: activeContext.candidateProfileIds,
@@ -517,6 +539,11 @@ struct DeepCheckFeatureView: View {
             regionFriendlyName: friendlyRegion,
             destinationKind: destinationKind,
             isWiFi: activeContext.observedPhoneNetwork == .wifi,
+            catalogArtwork: catalogArtwork,
+            assetBaseURL: assetBaseURL,
+            igdbArtworkCandidates: igdbArtworkCandidates,
+            validResponseCount: validCount,
+            totalResponseCount: totalCount,
             retry: restart,
             exit: cancelOrDismiss
         )
@@ -569,20 +596,22 @@ struct DeepCheckFeatureView: View {
     }
 
     private var titleHeader: some View {
-        HStack {
+        HStack(spacing: NLSpacing.sm) {
+            Text(gameName)
+                .font(NLTypography.subheadline)
+                .foregroundStyle(NLColor.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: NLSpacing.sm)
+
             Button(action: cancelOrDismiss) {
                 Text(LocalizedStringKey("check.cancel"))
-                    .font(.system(size: 14, weight: .regular))
+                    .font(NLTypography.body)
                     .foregroundStyle(NLColor.textSecondary)
                     .frame(minHeight: 44)
             }
             .accessibilityIdentifier("deep-check-back")
-
-            Spacer()
-
-            Text(gameName)
-                .font(NLTypography.monospaceMetrics)
-                .foregroundStyle(NLColor.textTertiary)
         }
         .frame(height: 52)
     }
@@ -1229,6 +1258,7 @@ private struct GatewayMeasurementTrail: View {
 /// A segunda cena substitui a trilha de três nós: o mapa permanece protagonista
 /// e as métricas recebidas da rota de referência aparecem sem criar uma pilha.
 private struct ServerMeasurementStatus: View {
+    let regionName: String
     let samples: [ProbeSample]
     let progress: Double
     let isUnderLoad: Bool
@@ -1244,7 +1274,7 @@ private struct ServerMeasurementStatus: View {
 
     var body: some View {
         VStack(spacing: NLSpacing.md) {
-            Text("deep_check.server.measuring")
+            Text(verbatim: AppLocalization.format("deep_check.server.measuring_region %@", regionName))
                 .font(NLTypography.statusCopy)
                 .foregroundStyle(NLColor.textPrimary)
                 .multilineTextAlignment(.center)
@@ -1269,6 +1299,11 @@ private struct ServerMeasurementStatus: View {
             }
             .frame(height: 4)
             .padding(.horizontal, NLSpacing.md)
+
+            Text(isUnderLoad ? LocalizedStringKey("check.phase.load") : LocalizedStringKey("check.phase.rest"))
+                .font(NLTypography.monospaceMetrics)
+                .foregroundStyle(NLColor.textTertiary)
+                .accessibilityIdentifier("phase")
         }
         .accessibilityElement(children: .combine)
     }

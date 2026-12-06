@@ -123,6 +123,14 @@ public struct MeasurementLiveTrail: View {
         return 0.7 + (clampedRTT - 10) / 240.0 * 1.3
     }
 
+    /// Fase parada mostra a região de referência quando ela já é conhecida.
+    private var statusKey: LocalizedStringKey {
+        guard isPhaseRest else { return "check.status.load" }
+        let name = destinationName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, name != "…" else { return "check.status.rest" }
+        return "check.status.rest_region \(name)"
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
             // Trilha de Rota com 3 nós e pingo vivo percorrendo a rota
@@ -131,19 +139,21 @@ public struct MeasurementLiveTrail: View {
                 .padding(.bottom, 48)
 
             // Cópia de Status do Check (25pt display bold)
-            Text(isPhaseRest ? LocalizedStringKey("check.status.rest") : LocalizedStringKey("check.status.load"))
+            Text(statusKey)
                 .font(NLTypography.statusCopy)
                 .foregroundStyle(NLColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("check-status")
 
-            // Subtítulo de Apoio
-            Text(isPhaseRest ? LocalizedStringKey("check.detail.rest") : LocalizedStringKey("check.detail.load"))
-                .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(NLColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 11)
-                .accessibilityIdentifier("check-detail")
+            // Subtítulo de Apoio (somente na fase sob carga)
+            if (!isPhaseRest) {
+                Text(LocalizedStringKey("check.detail.load"))
+                    .font(NLTypography.footnote)
+                    .foregroundStyle(NLColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 11)
+                    .accessibilityIdentifier("check-detail")
+            }
 
             // Barra de Progresso Gradual do início ao fim (4px altura)
             GeometryReader { proxy in
@@ -330,10 +340,10 @@ public struct MeasurementLiveTrail: View {
                     )
                     .frame(maxWidth: .infinity)
 
-                    // Nó 3: Região Gamer (Destino)
+                    // Nó 3: Região de referência (Destino)
                     nodeItem(
                         icon: "server.rack",
-                        title: Text(String(format: String(localized: "check.node.gamer_region %@", defaultValue: "Região Gamer\n%@"), destinationName)),
+                        title: Text(String(format: String(localized: "check.node.gamer_region %@", defaultValue: "%@\nreferência"), destinationName)),
                         isFinished: false,
                         isCurrent: !isPhaseRest,
                         isHit: isHitNode3

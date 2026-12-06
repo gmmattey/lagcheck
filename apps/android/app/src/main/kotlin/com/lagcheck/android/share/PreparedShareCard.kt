@@ -14,20 +14,23 @@ internal data class PreparedShareCardSnapshot(
     val regionName: String,
     val metrics: List<ShareMetric>,
     val localeTag: String,
-    val measurementIdentity: String
+    val measurementIdentity: String,
+    val artworkUrl: String? = null,
+    val artworkRevision: String = ""
 ) {
     val cacheKey: String
         get() = buildString {
-            append(gameName).append('|').append(artDrawableName).append('|').append(tone.name)
+            append(gameName).append('|').append(artDrawableName).append('|').append(artworkUrl.orEmpty()).append('|').append(tone.name)
             append('|').append(headline).append('|').append(regionName).append('|').append(localeTag).append('|').append(measurementIdentity)
             metrics.forEach { append('|').append(it.kind.name).append(':').append(it.value).append(':').append(it.unit) }
         }
 
-    fun scene() = ShareMediaScene(gameName, artDrawableName, tone, headline, regionName, metrics)
+    fun scene() = ShareMediaScene(gameName, artDrawableName, tone, headline, regionName, metrics, artworkUrl, artworkRevision)
 
     companion object {
         fun from(scene: ShareMediaScene, localeTag: String, measurementIdentity: String) = PreparedShareCardSnapshot(
-            scene.gameName, scene.artDrawableName, scene.tone, scene.headline, scene.regionName, scene.metrics, localeTag, measurementIdentity
+            scene.gameName, scene.artDrawableName, scene.tone, scene.headline, scene.regionName, scene.metrics, localeTag, measurementIdentity,
+            scene.artworkUrl, scene.artworkRevision
         )
     }
 }

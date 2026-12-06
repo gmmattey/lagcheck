@@ -106,7 +106,9 @@ struct StabilityEvolutionBlock: View {
             parts.append(localizedNetworkLabel(network))
         }
         if let region = summary.summaryRegionId, !region.isEmpty {
-            parts.append(region)
+            let lang = AppLocalization.locale.identifier.lowercased()
+            let code = lang.hasPrefix("pt") ? "pt-BR" : (lang.hasPrefix("es") ? "es" : "en")
+            parts.append(GlobalProbeRegistry.friendlyLabel(for: region, languageCode: code))
         }
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: " · ")
@@ -204,7 +206,7 @@ struct StabilityEvolutionBlock: View {
             parts.append("Jitter \(Int(jitter.rounded())) ms")
         }
         if let loss = point.packetLossPercentage {
-            let lossText = loss <= 0.05 ? "0%" : String(format: "%.1f%%", loss)
+            let lossText = formatLoss(loss)
             parts.append("\(lossText) \(AppLocalization.string("history.stability.ring.loss", comment: "").lowercased())")
         }
         if let network = point.networkType {
@@ -225,6 +227,16 @@ struct StabilityEvolutionBlock: View {
 
     // MARK: - Estado sem curva (< 3 checks comparáveis no mesmo segmento)
 
+    private var missingChecksForCurve: Int {
+        let latestSegmentCount: Int
+        if let lastSegment = summary.points.last?.segmentIndex {
+            latestSegmentCount = summary.points.filter { $0.segmentIndex == lastSegment }.count
+        } else {
+            latestSegmentCount = 0
+        }
+        return max(1, min(3, 3 - latestSegmentCount))
+    }
+
     private var insufficientCurveView: some View {
         VStack(alignment: .leading, spacing: NLSpacing.space2) {
             if let latest = summary.latest {
@@ -238,7 +250,11 @@ struct StabilityEvolutionBlock: View {
                 }
             }
 
-            Text(LocalizedStringKey("history.stability.minimum_checks"))
+            let missing = missingChecksForCurve
+            let message = missing == 1
+                ? AppLocalization.string("history.stability.minimum_checks_remaining_one", comment: "")
+                : AppLocalization.format("history.stability.minimum_checks_remaining %d", missing)
+            Text(verbatim: message)
                 .font(NLTypography.footnote)
                 .foregroundStyle(NLColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -365,7 +381,12 @@ struct StabilityEvolutionBlock: View {
     private func formatLoss(_ value: Double?) -> String {
         guard let value else { return "—" }
         if value <= 0.05 { return "0%" }
-        return String(format: "%.1f%%", value)
+        let formatter = NumberFormatter()
+        formatter.locale = AppLocalization.locale
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        let text = formatter.string(from: NSNumber(value: value)) ?? String(format: "%.1f", value)
+        return "\(text)%"
     }
 
     private func localizedHeadline(_ key: String) -> String {

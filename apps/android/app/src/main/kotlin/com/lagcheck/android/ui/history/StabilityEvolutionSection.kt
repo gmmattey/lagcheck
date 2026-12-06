@@ -70,6 +70,7 @@ import kotlin.math.roundToInt
 internal fun StabilityEvolutionBlock(
     summary: StabilitySummaryEvaluator.Result,
     selectedGameTitle: String?,
+    regionName: (String) -> String = { it },
     modifier: Modifier = Modifier
 ) {
     if (summary.points.isEmpty() && summary.inconclusiveCount == 0) return
@@ -93,7 +94,7 @@ internal fun StabilityEvolutionBlock(
     }
     val contextTag = listOfNotNull(
         networkDisplayLabel(summary.summaryNetworkType),
-        summary.summaryRegionId
+        summary.summaryRegionId?.let(regionName)
     ).joinToString(" · ").takeIf { it.isNotBlank() }
 
     val a11ySummary = buildString {
@@ -214,9 +215,17 @@ internal fun StabilityEvolutionBlock(
                     overflow = TextOverflow.Ellipsis
                 )
             } else if (!summary.canDrawCurve) {
+                val latestSegmentCount = summary.points.lastOrNull()?.segmentIndex?.let { seg ->
+                    summary.points.count { it.segmentIndex == seg }
+                } ?: 0
+                val missingChecks = (3 - latestSegmentCount).coerceIn(1, 3)
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
                 Text(
-                    text = tr("Faça pelo menos 3 checks na mesma rede para ver a evolução."),
+                    text = if (missingChecks == 1) {
+                        tr("Mais 1 check nesta rede e o gráfico aparece.")
+                    } else {
+                        trf("Mais %d checks nesta rede e o gráfico aparece.", missingChecks)
+                    },
                     style = LagCheckTypography.Subtext,
                     color = LagCheckColors.TextSecondary
                 )

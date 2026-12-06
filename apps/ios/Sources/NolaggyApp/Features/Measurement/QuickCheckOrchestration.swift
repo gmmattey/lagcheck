@@ -175,9 +175,22 @@ extension QuickCheckFeatureView {
             context = baseContext
         }
         selectedRegionalContext = context
+        let matchedGame = availableGames.first(where: { $0.id == context.context.gameID })
+        let igdbCandidates: [RemoteCatalogArtworkCandidate]
+        if context.context.gameID.hasPrefix("igdb-"),
+           let entry = igdbSearchResults.first(where: { "igdb-\($0.igdbId)" == context.context.gameID }) {
+            igdbCandidates = entry.artworkCandidates.map {
+                RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
+            }
+        } else {
+            igdbCandidates = matchedGame?.igdbArtworkCandidates ?? []
+        }
         deepCheckDestination = DeepCheckDestination(
             resolvedContext: context,
             gameName: selectedGameName ?? gameName(forGameID: context.context.gameID),
+            catalogArtwork: matchedGame?.artwork,
+            assetBaseURL: matchedGame?.assetBaseURL,
+            igdbArtworkCandidates: igdbCandidates,
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,

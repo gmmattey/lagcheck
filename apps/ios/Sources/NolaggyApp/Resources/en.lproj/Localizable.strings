@@ -1,7 +1,7 @@
 "quick_check.context.title" = "Fortnite";
 "quick_check.context.back_to_games" = "Back to games";
 "quick_check.catalog.available_games" = "Available games";
-"catalog.search.placeholder" = "Search games";
+"catalog.search.placeholder" = "Search game";
 "catalog.search.accessibility" = "Search available games";
 "catalog.search.close" = "Close search";
 "catalog.category.all" = "All";
@@ -149,7 +149,7 @@
 "game_detail.verdict.unstable.title" = "Variation detected";
 "game_detail.verdict.lag_risk.title" = "Lag risk";
 "game_detail.verdict.measuring.title" = "Checking stability";
-"game_detail.verdict.inconclusive.title" = "Check inconclusive";
+"game_detail.verdict.inconclusive.title" = "— INCONCLUSIVE";
 "game_detail.verdict.healthy.message %@" = "Your connection was stable in this check for %@ on iPhone.";
 "game_detail.verdict.unstable.message %@" = "The route to %@ varied in this check and may cause short delays while playing on iPhone.";
 "game_detail.verdict.lag_risk.message %@" = "The latency or loss observed on the route to %@ may affect your match on iPhone.";
@@ -189,13 +189,13 @@
 "deep_check.phase.remaining" = "About %d seconds remaining";
 "deep_check.phase.current_rtt" = "Current ping";
 "deep_check.gateway.measuring" = "Measuring your connection to the router";
-"deep_check.gateway.complete" = "Connection to the router measured";
+"deep_check.gateway.complete" = "Wi-Fi responded";
 "deep_check.gateway.unavailable" = "We didn't receive enough responses from the router.";
 "deep_check.gateway.progress" = "MEASURING LOCAL CONNECTION";
 "deep_check.gateway.complete_progress" = "LOCAL CONNECTION MEASURED";
 "deep_check.gateway.router" = "Router";
 "deep_check.server.locating" = "Locating server";
-"deep_check.server.measuring" = "Measuring connection to the server";
+"deep_check.server.measuring" = "Testing the route";
 "deep_check.metric.ping" = "PING";
 "deep_check.metric.jitter" = "JITTER";
 "deep_check.metric.load" = "LOAD";
@@ -240,17 +240,17 @@
 "home.refresh.accessibility" = "Refresh measurement";
 "home.network.measuring" = "Checking route";
 "home.network.measured" = "Measurement complete";
-"home.network.inconclusive" = "Measurement inconclusive";
+"home.network.inconclusive" = "— INCONCLUSIVE";
 "home.network.awaiting_result" = "Waiting for result";
 "home.featured" = "Featured";
-"home.popular" = "Most Popular";
+"home.popular" = "POPULAR";
 "home.popular.hint" = "Tap a game to start the test";
 "home.all_games" = "All games";
 "home.score" = "Score";
 "home.hero.detail" = "Tap for details and to test your connection.";
 "home.status.measuring" = "Checking";
 "home.status.measured" = "Measurement available";
-"home.status.inconclusive" = "No result";
+"home.status.inconclusive" = "— INCONCLUSIVE";
 "quick_check.result.context" = "Fortnite · iPhone";
 "quick_check.result.score_accessibility" = "LagCheck Score %d, %@";
 "quick_check.result.headline.excellent" = "Excellent";
@@ -274,7 +274,7 @@
 "quick_check.result.explanation.out_of_order" = "Packets were delivered out of order during the test.";
 "quick_check.result.insight.stable_connection" = "Route is consistent and ready for your match.";
 "quick_check.result.insight.packet_loss" = "Packet loss causes teleporting and unregistered hits in game.";
-"quick_check.result.insight.high_latency" = "High latency causes perceptible delays to your actions.";
+"quick_check.result.insight.high_latency" = "High latency may cause noticeable delay in your inputs.";
 "quick_check.result.insight.severe_spikes" = "Sudden spikes cause freezes during critical match moments.";
 "quick_check.result.insight.high_jitter" = "Route jitter causes irregular and choppy input responses.";
 "quick_check.result.insight.out_of_order" = "Disordered packet delivery causes micro-stutters in game.";
@@ -317,7 +317,7 @@
 "score.classification.lag_risk" = "Lag risk";
 "score.outcome.inconclusive" = "Inconclusive";
 "score.outcome.cancelled" = "Cancelled";
-"score.accessibility.title" = "LagCheck score";
+"score.accessibility.title" = "LagCheck Score";
 "score.accessibility.inconclusive" = "Inconclusive result";
 "score.accessibility.cancelled" = "Check cancelled";
 "platform_health.affected_services %@" = "Affects: %@";
@@ -330,7 +330,7 @@
 "game_detail.context.connection_required" = "Choose Wi-Fi or cable to continue.";
 "game_detail.context.connection_selected" = "Selected.";
 "game_detail.context.connection_hint" = "Selects this connection for the equipment.";
-"game_detail.context.start_hint" = "Starts the check with this context.";
+"game_detail.context.start_hint" = "Tests this game's route.";
 "game_detail.scope.external_wifi %@" = "An estimate of the internet route for %@. It is closer to the match when the equipment uses the same Wi-Fi as this iPhone.";
 "game_detail.scope.external_cable %@" = "An estimate of the internet route for %@. This iPhone does not measure the equipment's cable directly.";
 "quick_check.measuring.progress" = "Checking stability…";
@@ -354,8 +354,8 @@
 "home.hero.estimate_note" = "Estimate based on iPhone route to reference region";
 "home.hero.no_game_selected" = "No game selected";
 "home.hero.ready_title" = "Ready to verify your route";
-"home.hero.ready_subtitle" = "Measure network route and lag risk before joining a match.";
-"home.hero.inconclusive_title" = "Inconclusive check";
+"home.hero.ready_subtitle" = "Test before you queue.";
+"home.hero.inconclusive_title" = "— INCONCLUSIVE";
 "home.hero.inconclusive_subtitle" = "Insufficient UDP responses to accurately assess route quality.";
 "home.hero.last_check_format %@" = "Last check: %@";
 "home.condition.excellent" = "Excellent connection";
@@ -384,7 +384,7 @@
 
 /* Game Details - Netflix Cinema Hero */
 "game_detail.section.history" = "Your Checks for this Game";
-"game_detail.section.latest_measurement" = "Latest check in this context";
+"game_detail.section.latest_measurement" = "Latest check for this game";
 "game_detail.section.open_history" = "View history";
 "game_detail.section.latest_empty" = "There is no valid check for this platform and connection yet.";
 "game_detail.section.history_count %lld" = "%lld checks";
@@ -458,7 +458,7 @@
 "check_completo.verdict.oscillated" = "Unstable connection";
 "check_completo.verdict.load_heavy" = "The network worsened under load";
 "check_completo.verdict.delivery_failed" = "Lag risk";
-"check_completo.verdict.inconclusive" = "Inconclusive measurement";
+"check_completo.verdict.inconclusive" = "— INCONCLUSIVE";
 
 "check_completo.context.estimate_footnote" = "Estimate made by iPhone on this network.";
 
@@ -503,7 +503,7 @@
 "live_trail.status.rest.evaluating" = "Evaluating command responsiveness…";
 "live_trail.status.rest.evaluating.detail" = "Measuring response time at rest";
 "live_trail.status.rest.stability" = "Checking route stability…";
-"live_trail.status.rest.stability.detail" = "Ensuring smooth flow with zero stutter";
+"live_trail.status.rest.stability.detail" = "Checking for swings during the measurement";
 "live_trail.status.load.simulating" = "Simulating intense match traffic…";
 "live_trail.status.load.simulating.detail" = "Testing connection holding capacity";
 "live_trail.status.load.resistance" = "Testing resistance under load…";
@@ -537,16 +537,16 @@
 "home.quick_rail.title" = "Your Games";
 "home.quick_rail.see_all" = "See all";
 "home.quick_rail.more" = "More";
-"home.last_check.empty" = "No recent check";
+"home.last_check.empty" = "No checks yet";
 
 "game_readiness.verdict.ready.headline" = "READY FOR RANKED";
 "game_readiness.verdict.caution.headline" = "UNSTABLE CONDITIONS";
-"game_readiness.verdict.not_ready.headline" = "I'D AVOID RANKED NOW";
-"game_readiness.verdict.inconclusive.headline" = "INSUFFICIENT DATA";
+"game_readiness.verdict.not_ready.headline" = "I'D AVOID RANKED RIGHT NOW";
+"game_readiness.verdict.inconclusive.headline" = "— INCONCLUSIVE";
 
 "game_readiness.verdict.ready.stable" = "Your connection is stable. Green light for ranked matches.";
 "game_readiness.verdict.not_ready.packet_loss" = "High packet loss detected. Risk of unregistered hits and match freezes.";
-"game_readiness.verdict.not_ready.high_latency" = "Latency is above competitive target. Your actions will suffer noticeable delay.";
+"game_readiness.verdict.not_ready.high_latency" = "Latency was above the competitive target in this check. You may notice delayed inputs.";
 "game_readiness.verdict.not_ready.severe_spikes" = "Severe latency spikes observed. High risk of sudden freezes and teleporting.";
 "game_readiness.verdict.caution.jitter" = "Moderate route jitter detected with response time variance.";
 "game_readiness.verdict.caution.load" = "Bufferbloat under concurrent load. Pause downloads or enable QoS/SQM.";
@@ -585,7 +585,7 @@
 /* Technical Details */
 "technical_details.title" = "Technical Details";
 "technical_details.close" = "Close";
-"technical_details.quality_score" = "QUALITY SCORE";
+"technical_details.quality_score" = "SCORE";
 "technical_details.score_explanation" = "Deterministic score weighted by latency, stability, packet loss, and bufferbloat.";
 "technical_details.percentiles_title" = "LATENCY PERCENTILES";
 "technical_details.p50_label" = "P50 (Median)";
@@ -629,7 +629,7 @@
 "home.gauge.test" = "TEST";
 "home.gauge.test_now" = "TEST NOW";
 "home.gauge.measuring" = "MEASURING...";
-"home.favorite_games.title" = "Your Games";
+"home.favorite_games.title" = "YOUR GAMES";
 "home.favorite_games.edit" = "Edit";
 "home.favorite_games.add" = "Add";
 "home.favorite_games.selection_hint" = "Select up to %d of %d favorite games for Home";
@@ -689,9 +689,9 @@
 "measurement.node.iphone" = "Your iPhone";
 "measurement.node.local_network" = "Wi-Fi\nLocal network";
 "measurement.node.cellular_network" = "Cellular\nLocal";
-"measurement.node.gamer_region %@" = "Gaming Region\n%@";
+"measurement.node.gamer_region %@" = "%@\nreference";
 "measurement.status.rest" = "Measuring route at rest…";
-"measurement.detail.rest" = "The check preserves a stable reading.";
+"measurement.detail.rest" = "";
 "measurement.status.load" = "Testing under load…";
 "measurement.detail.load" = "Keeping the route under controlled pressure.";
 "measurement.status.finishing" = "Finalizing…";
@@ -721,8 +721,8 @@
 "details.chart.rest" = "Rest";
 "details.chart.load" = "Under load";
 "details.evidence.title" = "Evidence Origin";
-"details.evidence.local_link" = "Local link";
-"details.evidence.local_unobservable" = "Not observable";
+"details.evidence.local_link" = "Wi-Fi and router";
+"details.evidence.local_unobservable" = "Not tested in this check";
 "details.evidence.local_unobservable_copy" = "No direct Wi-Fi or gateway measurement in this session.";
 "details.evidence.external_route" = "External route";
 "details.evidence.stable" = "Stable";
@@ -775,26 +775,27 @@
 // Screen 03 & 04 Canonical additions
 "check.cancel" = "Cancel";
 "check.status.rest" = "Measuring route at rest…";
+"check.status.rest_region %@" = "Testing the route to %@";
 "check.status.load" = "Testing under load…";
-"check.detail.rest" = "The check preserves a stable reading.";
-"check.detail.load" = "Holding route under controlled pressure.";
-"check.phase.rest" = "Phase 1 of 2 · At rest";
-"check.phase.load" = "Phase 2 of 2 · Under load";
+"check.detail.rest" = "";
+"check.detail.load" = "Loading the network to see if ping holds up.";
+"check.phase.rest" = "1 of 2 · Idle";
+"check.phase.load" = "2 of 2 · Busy network";
 "check.node.iphone" = "Your iPhone";
 "check.node.wifi" = "Wi-Fi\nLocal network";
 "check.node.cellular" = "Cellular\nLocal";
-"check.node.gamer_region %@" = "Gamer Region\n%@";
+"check.node.gamer_region %@" = "%@\nreference";
 "check.alert.network_changed.title" = "Connection changed.";
 "check.alert.network_changed.message" = "The test was cancelled.";
 "check.alert.retry" = "Try again";
 "result.details_button" = "View details";
-"result.retest_button" = "Test again";
+"result.retest_button" = "TEST AGAIN";
 "result.weight_card.title" = "Main impact";
 
 // Missing keys fix
 "navigation.settings" = "Settings";
-"technical_details.findings_title" = "Measurement findings";
-"technical_details.inconclusive_title" = "Inconclusive measurement";
+"technical_details.findings_title" = "What showed up";
+"technical_details.inconclusive_title" = "— INCONCLUSIVE";
 "technical_details.inconclusive_message" = "Insufficient UDP responses to accurately evaluate the route.";
 "history.clear_all" = "Clear history";
 "history.device_storage_note" = "Results are stored only on this iPhone.";
@@ -836,7 +837,7 @@
 
 "quick_check.result.cause.load_degradation" = "Degradation under load";
 "quick_check.result.explanation.load_degradation" = "Route latency increased noticeably when network demand went up.";
-"quick_check.result.insight.load_degradation" = "Concurrent downloads, streaming, or other users on the network will cause perceptible input delay.";
+"quick_check.result.insight.load_degradation" = "Downloads, streaming, or other people on the network may cause noticeable input delay.";
 
 "quick_check.result.cause.load_instability" = "Instability under load";
 "quick_check.result.explanation.load_instability" = "The route lost stability and showed sharp variations under traffic.";
@@ -863,8 +864,8 @@
 "network_cockpit.double_nat.detected" = "Detected (2 Routers)";
 
 "technical_details.evidence_origin" = "EVIDENCE ORIGIN";
-"technical_details.local_hop" = "Local link";
-"technical_details.unobservable" = "Not observable";
+"technical_details.local_hop" = "Wi-Fi and router";
+"technical_details.unobservable" = "Not tested in this check";
 "technical_details.local_hop_unobservable_detail" = "No direct Wi-Fi or gateway measurement in this session.";
 "technical_details.external_route" = "External route";
 "technical_details.status_stable" = "Stable";
@@ -916,7 +917,7 @@
 "share.card.metric.jitter" = "JITTER";
 "share.card.metric.loss" = "LOSS";
 "share.card.udp_proof" = "Measured with real UDP packets.";
-"share.card.cta" = "Test your connection with Lagcheck.";
+"share.card.cta" = "Test your connection with LagCheck.";
 "technical_details.chart_unavailable" = "The trace is unavailable for this measurement.";
 
 "technical_details.score_heading" = "SCORE";
@@ -956,3 +957,23 @@
 "history.stability.inconclusive.plural %d" = "%d inconclusive";
 "history.stability.latest_check" = "Latest check";
 "history.stability.chart_a11y %@" = "Stability chart: %@";
+"history.stability.minimum_checks_remaining_one" = "1 more check on this network and the chart appears.";
+"history.stability.minimum_checks_remaining %d" = "%d more checks on this network and the chart appears.";
+"home.favorite_games.add_favorite" = "Add favorite";
+"deep_check.server.measuring_region %@" = "Testing route to %@";
+"result.observed.ready %@" = "Stable route to %@.";
+"result.observed.caution.load %@" = "Ping rose under load to %@.";
+"result.observed.caution.general %@" = "The route to %@ fluctuated in the test.";
+"result.observed.not_ready.loss %@" = "Packet loss on the route to %@.";
+"result.observed.not_ready.general %@" = "High delay or spikes on the route to %@.";
+"result.finding.busy_network %@" = "Busy network: %@ ms";
+"result.finding.no_packet_loss" = "No packet loss";
+"result.finding.packet_loss %@" = "Packet loss: %@";
+"result.limit.route_format %@" = "Reference route · %@";
+"result.limit.body" = "Measures the path from your iPhone to the region. Not the match server.";
+"result.send_to_squad" = "Send to squad";
+"result.duel_scoreboard" = "View duel scoreboard";
+"result.inconclusive.headline" = "— INCONCLUSIVE";
+"result.inconclusive.observed %@" = "The route to %@ barely replied. No rating this time.";
+"result.inconclusive.replies %d %d" = "%d of %d replies";
+"result.inconclusive.limit" = "This says nothing about the game server.";

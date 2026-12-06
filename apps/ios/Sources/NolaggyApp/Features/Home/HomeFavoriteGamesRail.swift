@@ -41,7 +41,7 @@ public struct HomeFavoriteGamesRail: View {
                         Text(verbatim: "›")
                             .font(.system(size: 15, weight: .bold))
                     }
-                    .foregroundStyle(NLColor.gamerPurpleLight)
+                    .foregroundStyle(NLColor.textSecondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                 }
@@ -50,41 +50,68 @@ public struct HomeFavoriteGamesRail: View {
             }
             .padding(.horizontal, NLSpacing.screenMarginHorizontal)
 
-            // Trilho horizontal de pôsteres 3:4
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: NLSpacing.sm) {
-                    ForEach(favoriteGames) { game in
-                        HomePosterGameCard(
-                            game: game,
-                            isSelected: game.id == selectedGameID,
-                            onTap: { onSelectGame(game) }
-                        )
-                        .accessibilityIdentifier("home-favorite-game-\(game.id)")
-                    }
+            // Estado vazio compacto igual ao Android ("+ Adicionar favorito") ou trilho 3:4
+            if favoriteGames.isEmpty {
+                Button(action: onManageFavorites) {
+                    HStack(spacing: NLSpacing.xs) {
+                        Text(verbatim: "+")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(NLColor.textSecondary)
 
-                    if favoriteGames.count < FavoriteGamesStore.maxFavorites {
-                        Button(action: onManageFavorites) {
-                            VStack(spacing: NLSpacing.xs) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 20, weight: .bold))
-                                    .foregroundStyle(NLColor.gamerPurpleLight)
+                        Text(LocalizedStringKey("home.favorite_games.add_favorite"))
+                            .font(NLTypography.subheadlineSecondary)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .lineLimit(1)
 
-                                Text(LocalizedStringKey("home.favorite_games.add"))
-                                    .font(NLTypography.captionStrong)
-                                    .foregroundStyle(NLColor.textSecondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 114, height: 152)
-                            .background(
-                                NLColor.surface,
-                                in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("home-favorite-game-add-slot")
+                        Spacer(minLength: 0)
                     }
+                    .padding(.horizontal, NLSpacing.md)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(
+                        NLColor.surface,
+                        in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+                    )
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                .accessibilityIdentifier("home-favorite-game-add-slot")
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: NLSpacing.sm) {
+                        ForEach(favoriteGames) { game in
+                            HomePosterGameCard(
+                                game: game,
+                                isSelected: game.id == selectedGameID,
+                                onTap: { onSelectGame(game) }
+                            )
+                            .accessibilityIdentifier("home-favorite-game-\(game.id)")
+                        }
+
+                        if favoriteGames.count < FavoriteGamesStore.maxFavorites {
+                            Button(action: onManageFavorites) {
+                                VStack(spacing: NLSpacing.xs) {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 20, weight: .bold))
+                                        .foregroundStyle(NLColor.textSecondary)
+
+                                    Text(LocalizedStringKey("home.favorite_games.add"))
+                                        .font(NLTypography.captionStrong)
+                                        .foregroundStyle(NLColor.textSecondary)
+                                        .lineLimit(1)
+                                }
+                                .frame(width: 114, height: 152)
+                                .background(
+                                    NLColor.surface,
+                                    in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("home-favorite-game-add-slot")
+                        }
+                    }
+                    .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                }
             }
         }
     }
@@ -116,33 +143,27 @@ public struct HomePopularGamesRail: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NLSpacing.sm) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(LocalizedStringKey("home.popular"))
-                        .font(NLTypography.sectionHeader)
-                        .foregroundStyle(NLColor.textSecondary)
-                        .textCase(.uppercase)
-
-                    Spacer()
-
-                    Button(action: onSeeAll) {
-                        HStack(spacing: 2) {
-                            Text(LocalizedStringKey("home.quick_rail.see_all"))
-                                .font(.system(size: 13, weight: .semibold))
-                            Text(verbatim: "›")
-                                .font(.system(size: 15, weight: .bold))
-                        }
-                        .foregroundStyle(NLColor.gamerPurpleLight)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home-popular-games-see-all")
-                }
-
-                Text(LocalizedStringKey("home.popular.hint"))
-                    .font(NLTypography.caption)
+            HStack {
+                Text(LocalizedStringKey("home.popular"))
+                    .font(NLTypography.sectionHeader)
                     .foregroundStyle(NLColor.textSecondary)
+                    .textCase(.uppercase)
+
+                Spacer()
+
+                Button(action: onSeeAll) {
+                    HStack(spacing: 2) {
+                        Text(LocalizedStringKey("home.quick_rail.see_all"))
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(verbatim: "›")
+                            .font(.system(size: 15, weight: .bold))
+                    }
+                    .foregroundStyle(NLColor.textSecondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home-popular-games-see-all")
             }
             .padding(.horizontal, NLSpacing.screenMarginHorizontal)
 

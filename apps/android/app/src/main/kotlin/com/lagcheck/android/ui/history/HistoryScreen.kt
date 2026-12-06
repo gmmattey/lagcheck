@@ -87,6 +87,7 @@ fun HistoryScreen(
     onGoToHome: () -> Unit,
     onHistoryFilterChanged: (filterType: String, filterValue: String) -> Unit = { _, _ -> },
     onHistoryGroupToggled: (gameId: String, isExpanded: Boolean) -> Unit = { _, _ -> },
+    routeRegionName: (String) -> String = { it },
     showNativeAd: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -305,7 +306,8 @@ fun HistoryScreen(
                         Spacer(modifier = Modifier.height(LagCheckSpacing.space3_5))
                         StabilityEvolutionBlock(
                             summary = stabilityResult,
-                            selectedGameTitle = selectedGameTitle
+                            selectedGameTitle = selectedGameTitle,
+                            regionName = routeRegionName
                         )
                     }
                 }
@@ -671,15 +673,17 @@ private fun HistoryVerdictIndicator(item: CheckHistoryItem) {
     val verdictText = when (item.verdict) {
         GameReadinessVerdict.READY -> tr("Pronto para Ranked")
         GameReadinessVerdict.CAUTION -> tr("Condições Instáveis")
-        GameReadinessVerdict.NOT_READY -> tr("Evitaria Ranked Agora")
-        GameReadinessVerdict.INCONCLUSIVE -> tr("Inconclusivo")
+        GameReadinessVerdict.NOT_READY -> tr("Eu Evitaria Ranked Agora")
+        GameReadinessVerdict.INCONCLUSIVE -> tr("— INCONCLUSIVO")
     }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(verdictColor))
+        if (item.verdict != GameReadinessVerdict.INCONCLUSIVE) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(verdictColor))
+        }
         Text(
             text = verdictText,
             fontSize = 12.sp,

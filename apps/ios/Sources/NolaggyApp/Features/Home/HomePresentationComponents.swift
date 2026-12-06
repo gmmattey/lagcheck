@@ -964,7 +964,7 @@ struct HomeGamesListSection: View {
                 Button(action: onSeeAllGames) {
                     Text("home.explore.see_all")
                         .font(NLTypography.footnote.weight(.semibold))
-                        .foregroundStyle(NLColor.accentPrimary)
+                        .foregroundStyle(NLColor.textSecondary)
                         .frame(minHeight: NLSizing.touchTarget)
                 }
                 .buttonStyle(.plain)

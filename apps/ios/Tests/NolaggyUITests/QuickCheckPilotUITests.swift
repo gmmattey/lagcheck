@@ -134,8 +134,8 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
-        XCTAssertTrue(app.buttons["measurement-details"].waitForExistence(timeout: 2))
-        app.buttons["measurement-details"].tap()
+        XCTAssertTrue(app.buttons["check-completo-details"].waitForExistence(timeout: 2))
+        app.buttons["check-completo-details"].tap()
         XCTAssertTrue(app.staticTexts["Detalhes"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["P50"].exists)
         XCTAssertTrue(app.staticTexts["P99"].exists)
@@ -145,7 +145,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Média"].exists)
         captureScreenshot(of: app, named: "details-valid-result")
         app.buttons["measurement-details-back"].tap()
-        XCTAssertTrue(app.buttons["measurement-details"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["check-completo-details"].waitForExistence(timeout: 2))
     }
 
     @MainActor
@@ -158,8 +158,8 @@ final class DeepCheckJourneyUITests: XCTestCase {
         ]
         app.launchWithSystemLanguage()
 
-        XCTAssertTrue(app.buttons["measurement-details"].waitForExistence(timeout: 2))
-        app.buttons["measurement-details"].tap()
+        XCTAssertTrue(app.buttons["check-completo-details"].waitForExistence(timeout: 2))
+        app.buttons["check-completo-details"].tap()
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["Worst spike"].exists)
         captureScreenshot(of: app, named: "details-accessibility-en")
@@ -171,7 +171,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
-        app.buttons["measurement-back"].tap()
+        app.buttons["check-completo-back"].tap()
         XCTAssertTrue(app.buttons["Histórico"].waitForExistence(timeout: 2))
         app.buttons["Histórico"].tap()
         XCTAssertTrue(app.staticTexts["Histórico"].waitForExistence(timeout: 2))
@@ -185,7 +185,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
-        app.buttons["measurement-back"].tap()
+        app.buttons["check-completo-back"].tap()
         XCTAssertTrue(app.tabBars.buttons["Início"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.tabBars.buttons["Jogos"].exists)
         XCTAssertTrue(app.tabBars.buttons["Histórico"].exists)
@@ -322,7 +322,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
-        app.buttons["measurement-back"].tap()
+        app.buttons["check-completo-back"].tap()
         app.tabBars.buttons["Ajustes"].tap()
         let regionRow = app.buttons["settings-region"]
         XCTAssertTrue(regionRow.waitForExistence(timeout: 2))
@@ -431,8 +431,8 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
-        if app.buttons["measurement-back"].waitForExistence(timeout: 2) {
-            app.buttons["measurement-back"].tap()
+        if app.buttons["check-completo-back"].waitForExistence(timeout: 2) {
+            app.buttons["check-completo-back"].tap()
         }
 
         XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 4))

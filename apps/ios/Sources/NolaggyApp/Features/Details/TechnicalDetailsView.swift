@@ -66,9 +66,11 @@ public struct TechnicalDetailsView: View {
                     scoreAndMetricsSection(result: result, evaluation: evaluation)
                         .padding(.horizontal, NLSpacing.screenMarginHorizontal)
 
-                    // 3. Gráfico de Latência durante o Check
-                    latencyChartSection
-                        .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                    // 3. Gráfico de Latência durante o Check (escondido sem traçado)
+                    if hasRenderableTrace {
+                        latencyChartSection
+                            .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                    }
 
                     // 4. Origem da evidência
                     evidenceOriginSection(evaluation: evaluation)
@@ -105,21 +107,17 @@ public struct TechnicalDetailsView: View {
             HStack(spacing: 8) {
                 VerdictIndicatorBadge(verdict: verdict, size: 12)
                 Text(verbatim: label)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(NLTypography.statusLine)
                     .foregroundStyle(colorForVerdict(verdict))
             }
 
             Text(verbatim: contextLabel)
-                .font(NLTypography.monospaceMetrics)
+                .font(NLTypography.footnote)
                 .foregroundStyle(NLColor.textTertiary)
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(NLColor.borderStrong, lineWidth: 1)
-        )
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     private var contextLabel: String {
@@ -147,16 +145,11 @@ public struct TechnicalDetailsView: View {
     // MARK: - 2. Score e Grade 2x2
     private func scoreAndMetricsSection(result: DeepCheckResult, evaluation: GameReadinessEvaluation) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(LocalizedStringKey("technical_details.score_heading"))
-                        .font(NLTypography.captionMonoUppercase)
-                        .foregroundStyle(NLColor.textTertiary)
-
-                    Text(LocalizedStringKey("technical_details.quality_score"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(NLColor.textSecondary)
-                }
+            HStack(alignment: .center) {
+                Text(LocalizedStringKey("technical_details.score_heading"))
+                    .font(NLTypography.metricsLabel)
+                    .tracking(NLTypography.metricsLabelTracking)
+                    .foregroundStyle(NLColor.textTertiary)
 
                 Spacer()
 
@@ -192,47 +185,46 @@ public struct TechnicalDetailsView: View {
     private func metricBox(title: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 10))
+                .font(NLTypography.metricsLabel)
                 .foregroundStyle(NLColor.textTertiary)
 
             Text(verbatim: value)
-                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .font(NLTypography.monospaceMetrics)
                 .foregroundStyle(NLColor.textPrimary)
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .stroke(NLColor.borderStrong, lineWidth: 1)
-        )
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     // MARK: - 3. Gráfico de Latência
-    private var latencyChartSection: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            Text(LocalizedStringKey("technical_details.percentiles_title"))
-                .font(NLTypography.captionMonoUppercase)
-                .foregroundStyle(NLColor.textTertiary)
+    private var hasRenderableTrace: Bool {
+        guard let trace else { return false }
+        let validSamples = (trace.restSamples + trace.loadSamples).filter(\.isValidResponse)
+        return validSamples.count >= 2
+    }
 
-            if let trace {
+    @ViewBuilder
+    private var latencyChartSection: some View {
+        if let trace, hasRenderableTrace {
+            VStack(alignment: .leading, spacing: 11) {
+                Text(LocalizedStringKey("technical_details.percentiles_title"))
+                    .font(NLTypography.captionMonoUppercase)
+                    .foregroundStyle(NLColor.textTertiary)
+
                 let maximumRTT = max(
                     100,
                     ((trace.restSamples + trace.loadSamples).filter(\.isValidResponse).compactMap(\.roundTripMilliseconds).max() ?? 100) * 1.15
                 )
                 HStack(spacing: NLSpacing.sm) {
                     TracePhaseChart(samples: trace.restSamples, maximumRTT: maximumRTT, color: NLColor.semanticReady)
-                    Divider().overlay(NLColor.borderStrong)
+                    Divider().overlay(NLColor.borderHairline)
                     TracePhaseChart(samples: trace.loadSamples, maximumRTT: maximumRTT, color: NLColor.semanticReady)
                         .background(NLColor.panel.opacity(0.55))
                 }
                 .frame(height: 118)
                 .padding(NLSpacing.sm)
                 .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous)
-                        .stroke(NLColor.hairline, lineWidth: 1)
-                }
                 .accessibilityLabel(traceAccessibilityLabel)
 
                 HStack {
@@ -244,17 +236,6 @@ public struct TechnicalDetailsView: View {
                         .font(NLTypography.monospaceMetrics)
                         .foregroundStyle(NLColor.textTertiary)
                 }
-            } else {
-                Text(LocalizedStringKey("technical_details.chart_unavailable"))
-                    .font(NLTypography.footnote)
-                    .foregroundStyle(NLColor.textSecondary)
-                    .padding(NLSpacing.md)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous)
-                            .stroke(NLColor.hairline, lineWidth: 1)
-                    }
             }
         }
     }
@@ -306,33 +287,30 @@ public struct TechnicalDetailsView: View {
 
     private func evidenceRow(title: String, statusText: String, statusColor: Color, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(alignment: .firstTextBaseline, spacing: NLSpacing.sm) {
                 Text(verbatim: title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(NLTypography.bodyEmphasis)
                     .foregroundStyle(NLColor.textPrimary)
 
                 Spacer()
 
                 Text(verbatim: statusText)
-                    .font(NLTypography.monospaceMetrics)
+                    .font(NLTypography.footnote)
                     .foregroundStyle(statusColor)
+                    .multilineTextAlignment(.trailing)
             }
 
             Text(verbatim: detail)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(NLColor.textTertiary)
+                .font(NLTypography.footnote)
+                .foregroundStyle(NLColor.textSecondary)
                 .lineSpacing(2)
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(NLColor.borderStrong, lineWidth: 1)
-        )
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
-    // MARK: - 5. O Que Encontramos
+    // MARK: - 5. O Que Apareceu
     private func findingsSection(evaluation: GameReadinessEvaluation) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             Text(LocalizedStringKey("technical_details.findings_title"))
@@ -351,10 +329,6 @@ public struct TechnicalDetailsView: View {
             }
             .padding(.horizontal, NLSpacing.md)
             .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: NLRadius.card, style: .continuous)
-                    .stroke(NLColor.hairline, lineWidth: 1)
-            }
         }
     }
 
@@ -386,20 +360,16 @@ public struct TechnicalDetailsView: View {
     private var technicalNoteSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: confidenceText)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .font(NLTypography.footnote.weight(.semibold))
                 .foregroundStyle(NLColor.textPrimary)
 
             Text(verbatim: "\(GameReadinessEvaluator.version)")
-                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .font(NLTypography.monospaceMetrics)
                 .foregroundStyle(NLColor.textTertiary)
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(NLColor.borderStrong, lineWidth: 1)
-        )
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     private var confidenceText: String {
@@ -408,17 +378,24 @@ public struct TechnicalDetailsView: View {
     }
 
     private var inconclusiveSection: some View {
-        VStack(spacing: NLSpacing.sm) {
-            Text(LocalizedStringKey("technical_details.inconclusive_title"))
-                .font(NLTypography.headline)
+        VStack(alignment: .leading, spacing: NLSpacing.sm) {
+            Text(LocalizedStringKey("result.inconclusive.headline"))
+                .font(NLTypography.verdictHeroHeadline)
+                .tracking(NLTypography.verdictTracking)
+                .foregroundStyle(NLColor.textSecondary)
+                .textCase(.uppercase)
+
+            Text(verbatim: AppLocalization.format("result.inconclusive.observed %@", regionName))
+                .font(NLTypography.body)
                 .foregroundStyle(NLColor.textPrimary)
 
-            Text(LocalizedStringKey("technical_details.inconclusive_message"))
-                .font(NLTypography.body)
+            Text(LocalizedStringKey("result.inconclusive.limit"))
+                .font(NLTypography.footnote)
                 .foregroundStyle(NLColor.textSecondary)
-                .multilineTextAlignment(.center)
         }
         .padding(NLSpacing.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     // MARK: - Formatadores

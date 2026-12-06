@@ -3,6 +3,7 @@ package com.lagcheck.android
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,7 +59,7 @@ class VerdictAndHistorySmokeTest {
         }
 
         composeRule.onNodeWithText("PRONTO PARA RANKED").assertIsDisplayed()
-        composeRule.onNodeWithText("Testar novamente").performClick()
+        composeRule.onNodeWithText("TESTAR DE NOVO").performClick()
         composeRule.onNodeWithText("Ver detalhes").performClick()
         assertTrue(retried)
         assertTrue(openedDetails)
@@ -68,7 +69,7 @@ class VerdictAndHistorySmokeTest {
     fun rendersInconclusiveVerdictSafely() {
         val evaluation = GameReadinessEvaluation(
             verdict = GameReadinessVerdict.INCONCLUSIVE,
-            headline = "DADOS INSUFICIENTES",
+            headline = "— INCONCLUSIVO",
             subtitle = "Não houve respostas suficientes para avaliar a conexão.",
             pingMs = null,
             jitterMs = null,
@@ -93,8 +94,8 @@ class VerdictAndHistorySmokeTest {
             }
         }
 
-        composeRule.onNodeWithText("DADOS INSUFICIENTES").assertIsDisplayed()
-        composeRule.onNodeWithText("Testar novamente").assertIsDisplayed()
+        composeRule.onNodeWithText("— INCONCLUSIVO").assertIsDisplayed()
+        composeRule.onNodeWithText("TESTAR DE NOVO").assertIsDisplayed()
     }
 
     @Test
@@ -132,6 +133,9 @@ class VerdictAndHistorySmokeTest {
         }
 
         composeRule.onNodeWithText("HISTÓRICO").assertIsDisplayed()
+        // O grupo do jogo começa recolhido: abre o grupo e toca no check.
+        composeRule.onAllNodesWithText("Fortnite").onFirst().performClick()
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithText("22 ms", substring = true).onLast().assertIsDisplayed().performClick()
         assertTrue(selectedItem?.gameId == "fortnite")
     }

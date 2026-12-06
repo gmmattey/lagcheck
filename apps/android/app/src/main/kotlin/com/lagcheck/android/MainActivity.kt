@@ -342,10 +342,15 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .take(3)
                         }
+                        val heroGameIds = recentGameChecks.map { it.first.id }.toSet()
                         val orderedPopular = preferredPopularOrder.mapNotNull { catalogById[it] } +
                             catalogGames.filter { it.id !in preferredPopularOrder }
                         val popularGames = orderedPopular
-                            .filter { !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) && it.id !in favoriteIds }
+                            .filter {
+                                !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) &&
+                                    it.id !in favoriteIds &&
+                                    it.id !in heroGameIds
+                            }
                             .take(6)
 
                         HomeScreen(
@@ -456,6 +461,8 @@ class MainActivity : ComponentActivity() {
                             game = screen.game,
                             evaluation = screen.evaluation,
                             routeRegionId = screen.routeRegionId,
+                            validResponseCount = screen.validResponseCount,
+                            totalResponseCount = screen.totalResponseCount,
                             onRetry = {
                                 viewModel.retryCheck()
                             },
@@ -514,8 +521,19 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is Screen.HistoryDetails -> {
+                        val itemRegion = screen.item.regionId?.let(viewModel::routeRegionName).orEmpty()
+                        val itemGame = catalogGames.firstOrNull { it.id == screen.item.gameId }
+                            ?: OfficialGameCatalog.findById(screen.item.gameId)
                         com.lagcheck.android.ui.details.CheckHistoryItemDetailsScreen(
                             item = screen.item,
+                            regionName = itemRegion,
+                            onRetry = {
+                                if (com.lagcheck.session.PlatformLabels.isGenericGameId(screen.item.gameId)) {
+                                    viewModel.startGeneralCheck()
+                                } else {
+                                    viewModel.startCheck(targetGame = itemGame)
+                                }
+                            },
                             onClose = {
                                 viewModel.navigateTo(if (screen.fromHome) Screen.Home else Screen.History)
                             }
@@ -537,6 +555,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onHistoryFilterChanged = viewModel::onHistoryFilterChanged,
                             onHistoryGroupToggled = viewModel::onHistoryGroupToggled,
+                            routeRegionName = viewModel::routeRegionName,
                             onGoToHome = {
                                 viewModel.navigateTo(Screen.Home)
                             },
@@ -722,16 +741,26 @@ private fun FloatingNavItem(
     ) {
         icon(contentColor)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = LagCheckTypography.BodyMedium.copy(
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-            ),
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val labelDensity = androidx.compose.ui.unit.Density(
+            density = density.density,
+            fontScale = density.fontScale.coerceAtMost(1.0f)
         )
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides labelDensity
+        ) {
+            Text(
+                text = label,
+                style = LagCheckTypography.BodyMedium.copy(
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

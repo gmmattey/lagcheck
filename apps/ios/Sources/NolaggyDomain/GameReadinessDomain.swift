@@ -27,7 +27,7 @@ public enum GameReadinessVerdict: String, Codable, CaseIterable, Equatable, Send
         case .ready: return "PRONTO PARA RANKED"
         case .caution: return "CONDIÇÕES INSTÁVEIS"
         case .notReady: return "EU EVITARIA RANKED AGORA"
-        case .inconclusive: return "DADOS INSUFICIENTES"
+        case .inconclusive: return "— INCONCLUSIVO"
         }
     }
 

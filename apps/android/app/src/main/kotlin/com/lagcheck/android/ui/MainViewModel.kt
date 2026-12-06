@@ -107,7 +107,9 @@ sealed class Screen {
         val game: CatalogGame,
         val evaluation: GameReadinessEvaluation,
         /** Região medida, para o mapa estático da rota. Nulo quando não há região conhecida. */
-        val routeRegionId: String? = null
+        val routeRegionId: String? = null,
+        val validResponseCount: Int? = null,
+        val totalResponseCount: Int? = null
     ) : Screen()
     data class HostDuelVersus(
         val challenger: com.lagcheck.domain.model.HostDuelPayload,
@@ -1062,7 +1064,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _currentScreen.value = Screen.HostDuelVersus(duelChallenger, opponent, targetGame.name)
                 } else {
                     activeDuelChallenger = null
-                    _currentScreen.value = Screen.Verdict(targetGame, evaluation, routeRegionId = selectedContext.regionId)
+                    _currentScreen.value = Screen.Verdict(
+                        game = targetGame,
+                        evaluation = evaluation,
+                        routeRegionId = selectedContext.regionId,
+                        validResponseCount = result.restSamples.count { it.isValidResponse },
+                        totalResponseCount = result.restSamples.size.takeIf { it > 0 } ?: 30
+                    )
                 }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error

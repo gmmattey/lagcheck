@@ -135,7 +135,7 @@ fun HomeScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = tr("Buscar jogo..."),
+                        text = tr("Buscar jogo"),
                         style = LagCheckTypography.BodyMedium.copy(fontSize = 14.sp),
                         color = LagCheckColors.TextMuted,
                         maxLines = 1,
@@ -150,14 +150,14 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
-                // 3. Trilho 1: SEUS FAVORITOS (pôsteres 3:4)
+                // 3. Trilho 1: SEUS JOGOS (pôsteres 3:4)
                 val gamesList = favoriteGames.take(FavoriteGames.MAX)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                 ) {
                     HomeSectionHeader(
-                        title = tr("SEUS FAVORITOS"),
+                        title = tr("SEUS JOGOS"),
                         onSeeAll = onOpenGames
                     )
 
@@ -216,19 +216,10 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
-                        ) {
-                            HomeSectionHeader(
-                                title = tr("POPULARES"),
-                                onSeeAll = onOpenGames
-                            )
-                            Text(
-                                text = tr("Toque no jogo para iniciar o teste"),
-                                style = LagCheckTypography.Subtext,
-                                color = LagCheckColors.TextMuted
-                            )
-                        }
+                        HomeSectionHeader(
+                            title = tr("POPULARES"),
+                            onSeeAll = onOpenGames
+                        )
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -310,13 +301,13 @@ private fun HomeSectionHeader(
                 text = tr("Ver todos"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = LagCheckColors.AccentPrimaryLight
+                color = LagCheckColors.TextSecondary
             )
             Text(
                 text = " ›",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = LagCheckColors.AccentPrimaryLight
+                color = LagCheckColors.TextSecondary
             )
         }
     }
@@ -363,15 +354,24 @@ private fun HomeGameCard(
                 .padding(LagCheckSpacing.space2_5),
             verticalArrangement = Arrangement.Bottom
         ) {
-            Text(
-                text = game.name,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = LagCheckColors.TextPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            // Nome do jogo na grade: limita a escala da fonte para não quebrar palavra no meio ("Counter-Strik/e").
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    density = density.density,
+                    fontScale = density.fontScale.coerceAtMost(1.1f)
+                )
+            ) {
+                Text(
+                    text = game.name,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = LagCheckColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -464,20 +464,14 @@ private fun HomeHeroCarousel(
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             val (game, check) = recentGameChecks[page]
-            HomeHeroSlideCard(
-                title = game.name.uppercase(),
+            HomeHeroGameSlideCard(
+                game = game,
                 latestCheck = check,
                 onStartClick = { onStartGameCheck(game) },
                 onOpenCheck = { onOpenHistoryItem(check) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(heroHeight),
-                backgroundContent = {
-                    RemoteGameArtwork(
-                        game = game,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                    .height(heroHeight)
             )
         }
 
@@ -581,6 +575,90 @@ private fun HomeHeroSlideCard(
     }
 }
 
+/**
+ * Hero com jogo testado recentemente: capa inteira 3:4 à direita do nome em Barlow Semi Condensed 800,
+ * sobre gradiente grafite (#1E232B → #15181E → #0B0D10), pílula de status acima do nome (nunca sobrepõe a arte).
+ */
+@Composable
+private fun HomeHeroGameSlideCard(
+    game: CatalogGame,
+    latestCheck: CheckHistoryItem,
+    onStartClick: () -> Unit,
+    onOpenCheck: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                0.00f to LagCheckColors.Panel,
+                0.48f to LagCheckColors.Surface,
+                1.00f to LagCheckColors.Background
+            )
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(
+                    start = LagCheckSpacing.space6,
+                    end = LagCheckSpacing.space6,
+                    top = LagCheckSpacing.space3,
+                    bottom = LagCheckSpacing.space4
+                ),
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space4)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2_5)
+                ) {
+                    HeroLastCheckPill(
+                        latestCheck = latestCheck,
+                        onClick = onOpenCheck
+                    )
+
+                    Text(
+                        text = game.name.uppercase(),
+                        style = LagCheckTypography.VerdictHero.copy(fontSize = 30.sp, lineHeight = 32.sp),
+                        color = LagCheckColors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(108.dp)
+                        .aspectRatio(0.75f)
+                        .clip(RoundedCornerShape(LagCheckRadius.md))
+                        .background(LagCheckColors.Surface)
+                ) {
+                    RemoteGameArtwork(
+                        game = game,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
+
+            PrimaryButton(
+                text = tr("TESTAR AGORA"),
+                onClick = onStartClick,
+                height = 46.dp,
+                contentColor = Color.White
+            )
+        }
+    }
+}
+
 @Composable
 private fun HeroLastCheckPill(
     latestCheck: CheckHistoryItem?,
@@ -593,10 +671,16 @@ private fun HeroLastCheckPill(
                 .clip(pillShape)
                 .background(LagCheckColors.Background.copy(alpha = 0.72f))
                 .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space1_5),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1_5)
         ) {
             Text(
-                text = tr("— Nenhum check ainda"),
+                text = "—",
+                style = LagCheckTypography.MonoSmall,
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = tr("Nenhum check ainda"),
                 style = LagCheckTypography.MonoSmall,
                 color = LagCheckColors.TextMuted,
                 maxLines = 1,
@@ -614,7 +698,7 @@ private fun HeroLastCheckPill(
     val verdictName = when (latestCheck.verdict) {
         GameReadinessVerdict.READY -> tr("PRONTO PARA RANKED")
         GameReadinessVerdict.CAUTION -> tr("CONDIÇÕES INSTÁVEIS")
-        GameReadinessVerdict.NOT_READY -> tr("EVITARIA RANKED AGORA")
+        GameReadinessVerdict.NOT_READY -> tr("EU EVITARIA RANKED AGORA")
         GameReadinessVerdict.INCONCLUSIVE -> tr("INCONCLUSIVO")
     }
     val verdictColor = when (latestCheck.verdict) {
@@ -642,7 +726,7 @@ private fun HeroLastCheckPill(
             text = verdictName,
             style = LagCheckTypography.MonoSmall,
             color = LagCheckColors.TextPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
