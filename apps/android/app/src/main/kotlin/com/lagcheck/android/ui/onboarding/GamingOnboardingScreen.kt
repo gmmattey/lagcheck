@@ -62,7 +62,7 @@ fun GamingOnboardingScreen(language: ReadinessLanguage, onDismiss: () -> Unit) {
                 if (page == 2) QuickAccessCovers()
                 Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(S.screenMarginHorizontal),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(S.space4)) {
-                    val title = when (page) { 0 -> copy.title; 1 -> copy.modes; else -> copy.access }
+                    val title = when (page) { 0 -> copy.overviewTitle; 1 -> copy.modes; else -> copy.access }
                     Text(title, style = T.VerdictHero, lineHeight = 45.sp, color = C.TextPrimary,
                         textAlign = TextAlign.Center, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
                     when (page) {
@@ -174,7 +174,7 @@ private data class OnboardingCopy(
     val next: String,
     val done: String,
     val back: String,
-    val title: String,
+    val overviewTitle: String,
     val body: String,
     val modes: String,
     val quick: String,
@@ -193,7 +193,7 @@ private fun onboardingCopy(language: ReadinessLanguage) = when (language) {
         next = "Continuar",
         done = "Entendi",
         back = "Voltar",
-        title = "ANTES DA RANKED, TESTE A CONEXÃO.",
+        overviewTitle = "ANTES DA RANKED, TESTE A CONEXÃO.",
         body = "Escolha um jogo e veja se a conexão aguenta a partida. O Lagcheck testa a rota até um servidor de referência para jogos. A sua partida pode usar outra rota.",
         modes = "QUAL TESTE FAZER?",
         quick = "Rápido · 20 s",
@@ -210,7 +210,7 @@ private fun onboardingCopy(language: ReadinessLanguage) = when (language) {
         next = "Continue",
         done = "Got it",
         back = "Back",
-        title = "CHECK YOUR CONNECTION BEFORE RANKED.",
+        overviewTitle = "CHECK YOUR CONNECTION BEFORE RANKED.",
         body = "Pick a game to see how your connection holds up. Lagcheck tests the route to a reference server for gaming. Your match may use a different route.",
         modes = "WHICH TEST SHOULD I RUN?",
         quick = "Quick · 20 s",
@@ -227,7 +227,7 @@ private fun onboardingCopy(language: ReadinessLanguage) = when (language) {
         next = "Continuar",
         done = "Entendido",
         back = "Volver",
-        title = "ANTES DE JUGAR RANKED, PRUEBA TU CONEXIÓN.",
+        overviewTitle = "ANTES DE JUGAR RANKED, PRUEBA TU CONEXIÓN.",
         body = "Elige un juego para ver cómo responde tu conexión. Lagcheck prueba la ruta hasta un servidor de referencia para juegos. Tu partida puede usar otra ruta.",
         modes = "¿QUÉ PRUEBA ELEGIR?",
         quick = "Rápido · 20 s",
