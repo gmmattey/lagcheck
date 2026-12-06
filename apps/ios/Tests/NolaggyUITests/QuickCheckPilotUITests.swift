@@ -9,12 +9,12 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
         // Trocar jogo é uma troca de contexto, não uma etapa extra: escolher o
         // título inicia a medição sem voltar à Home ou abrir seletor de console.
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 3))
         app.tabBars.buttons["Jogos"].tap()
         selectCatalogGame("fortnite", matching: "Fortnite", in: app)
         XCTAssertTrue(app.buttons["deep-check-back"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["Onde você joga?"].exists)
-        XCTAssertFalse(app.buttons["home-cta-start-lagcheck"].exists)
+        XCTAssertFalse(app.buttons["home-circular-gauge-hero"].exists)
     }
 
     @MainActor
@@ -89,7 +89,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         captureScreenshot(of: app, named: "deep-check-measuring")
         app.buttons["deep-check-back"].tap()
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.staticTexts["Excelente"].exists)
         XCTAssertFalse(app.staticTexts["Risco de lag"].exists)
     }
@@ -215,7 +215,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["history-back"].exists)
 
         app.tabBars.buttons["Início"].tap()
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 2))
     }
 
     @MainActor
@@ -242,7 +242,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Uso de dados móveis"].waitForExistence(timeout: 3))
         app.buttons["cellular-consent-cancel"].tap()
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["check-completo-back"].exists)
         XCTAssertFalse(app.buttons["measurement-retry"].exists)
     }
@@ -387,7 +387,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["regional-selection-back-home"].waitForExistence(timeout: 2))
         app.buttons["regional-selection-back-home"].tap()
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 2))
     }
 
     @MainActor
@@ -418,7 +418,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         sleep(1)
         app.activate()
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["check-completo-score"].exists)
     }
 
@@ -428,7 +428,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 4))
         captureScreenshot(of: app, named: "home-new-user-ready")
 
         app.tabBars.buttons["Jogos"].tap()
@@ -449,7 +449,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
             app.buttons["check-completo-back"].tap()
         }
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["home-last-result"].exists)
         XCTAssertFalse(app.buttons["home-decision-history"].exists)
         captureScreenshot(of: app, named: "home-valid-result-hero")
@@ -461,7 +461,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-inconclusive-history"]
         app.launchWithSystemLanguage()
 
-        XCTAssertTrue(app.buttons["home-cta-start-lagcheck"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["home-last-result"].exists)
         XCTAssertFalse(app.buttons["home-decision-history"].exists)
         captureScreenshot(of: app, named: "home-inconclusive-hero")
@@ -470,26 +470,27 @@ final class DeepCheckJourneyUITests: XCTestCase {
     @MainActor
     func testHomeCTASelectsGameAndStartsMeasurement() {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
-        app.launchWithSystemLanguage()
-
-        // Sem favoritos salvos, ATALHO RÁPIDO fica oculto na Home;
-        // após favoritar Fortnite em Jogos, tocar nele na Home mede direto.
-        let gamesTab = app.tabBars.buttons["Jogos"]
-        XCTAssertTrue(gamesTab.waitForExistence(timeout: 4))
-        gamesTab.tap()
-
-        let favoriteToggle = app.buttons["catalog-favorite-toggle-fortnite"]
-        XCTAssertTrue(favoriteToggle.waitForExistence(timeout: 4))
-        favoriteToggle.tap()
-
-        let homeTab = app.tabBars.buttons["Início"]
-        XCTAssertTrue(homeTab.waitForExistence(timeout: 3))
-        homeTab.tap()
-
-        let favorite = app.buttons["home-favorite-game-fortnite"]
-        XCTAssertTrue(favorite.waitForExistence(timeout: 4))
-        favorite.tap()
+        // O domínio de argumentos substitui a seleção só durante esta execução.
+        app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
+                               "-app_selected_language", "system", "-ui-fixture-confirmed-region",
+                               "-lagcheck_favorite_game_ids", "(fortnite,valorant,cs2)"]
+        app.launch()
+        let shortcut = app.buttons["home-favorite-game-fortnite"].firstMatch
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["ACESSO RÁPIDO"].exists)
+        captureScreenshot(of: app, named: "quick-home")
+        app.buttons["Jogos"].firstMatch.tap()
+        let saved = app.buttons["catalog-favorite-fortnite"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        saved.tap()
+        let cancel = app.buttons["catalog-confirm-cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+        captureScreenshot(of: app, named: "quick-games-confirm")
+        cancel.tap()
+        app.buttons["Início"].firstMatch.tap()
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertFalse(app.buttons["catalog-confirm-test"].exists)
         XCTAssertTrue(app.buttons["deep-check-back"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["Onde você joga?"].exists)
         captureScreenshot(of: app, named: "home-game-measuring")
@@ -548,7 +549,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
     @MainActor
     private func startDeepCheck(_ app: XCUIApplication) {
         // Decisão 113: o gauge da Home inicia o Check geral em 1 toque.
-        let start = app.buttons["home-cta-start-lagcheck"]
+        let start = app.buttons["home-circular-gauge-hero"]
         XCTAssertTrue(start.waitForExistence(timeout: 3))
         XCTAssertTrue(start.isEnabled)
         for _ in 0..<4 where !start.isHittable {

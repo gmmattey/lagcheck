@@ -15,9 +15,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.lagcheck.android.data.GameCover
 import com.lagcheck.android.data.RemoteArtworkRepository
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.domain.model.CatalogGame
@@ -28,16 +28,16 @@ val LocalArtworkDownloadsAllowed = staticCompositionLocalOf { true }
 fun RemoteGameArtwork(game: CatalogGame, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
     val allowed = LocalArtworkDownloadsAllowed.current
-    val image by produceState<ImageBitmap?>(null, game.artworkUrl, game.artworkRevision, allowed) {
-        if (!allowed) return@produceState
+    val url = GameCover.url(game)
+    val image by produceState<ImageBitmap?>(null, url, game.artworkRevision, allowed) {
         value = null
-        value = RemoteArtworkRepository.load(context, game.artworkUrl, game.artworkRevision)?.asImageBitmap()
+        if (allowed && url != null) {
+            value = RemoteArtworkRepository.load(context, url, game.artworkRevision)?.asImageBitmap()
+        }
     }
-    val local = context.resources.getIdentifier(game.drawableResName, "drawable", context.packageName)
     val remote = image
     when {
         remote != null -> Image(remote, game.name, modifier, contentScale = ContentScale.Crop)
-        local != 0 -> Image(painterResource(local), game.name, modifier, contentScale = ContentScale.Crop)
         else -> Box(
             modifier = modifier.fillMaxSize().background(LagCheckColors.Panel),
             contentAlignment = Alignment.Center

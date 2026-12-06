@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -231,6 +231,8 @@ class MainActivity : ComponentActivity() {
 
             val isHomeOrGames = currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
                 currentScreen is Screen.History || currentScreen is Screen.Settings
+            val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val showBottomBar = isHomeOrGames && !imeVisible
 
             val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection || currentScreen is Screen.History)
             androidx.compose.runtime.SideEffect {
@@ -284,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 containerColor = LagCheckColors.Background,
                 contentWindowInsets = WindowInsets(0),
                 bottomBar = {
-                    if (isHomeOrGames) {
+                    if (showBottomBar) {
                         FloatingBottomNavBar(
                             currentScreen = currentScreen,
                             onSelectHome = {
@@ -305,18 +307,30 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { innerPadding ->
+                val contentInsetsModifier = when {
+                    currentScreen is Screen.Home && showBottomBar -> {
+                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    }
+                    currentScreen is Screen.Home -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        )
+                    }
+                    showBottomBar -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                    }
+                    else -> {
+                        Modifier.safeDrawingPadding()
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(LagCheckColors.Background)
                         .padding(innerPadding)
-                        .then(
-                            if (currentScreen is Screen.Home) {
-                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            } else {
-                                Modifier.safeDrawingPadding()
-                            }
-                        )
+                        .then(contentInsetsModifier)
                 ) {
                 AnimatedContent(
                     targetState = currentScreen,
@@ -371,6 +385,8 @@ class MainActivity : ComponentActivity() {
                             recentGameChecks = recentGameChecks,
                             platformHealth = platformHealth,
                             favoriteGames = favGames,
+                            favorites = favorites,
+                            onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                             popularGames = popularGames,
                             onStartGeneralWithMode = { viewModel.startGeneralCheck(it) },
                             onStartCheck = {
@@ -709,7 +725,6 @@ private fun FloatingBottomNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .imePadding()
             .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space2_5)
     ) {
         Row(
@@ -752,7 +767,7 @@ private fun FloatingBottomNavBar(
                 HistoryTabIcon(tint = tint)
             }
             FloatingNavItem(
-                label = tr("Configurações"),
+                label = tr("Ajustes"),
                 selected = currentScreen is Screen.Settings,
                 onClick = onSelectSettings,
                 modifier = Modifier.weight(1f)
@@ -777,12 +792,12 @@ private fun FloatingNavItem(
     icon: @Composable (Color) -> Unit
 ) {
     val itemShape = RoundedCornerShape(percent = 50)
-    val contentColor = if (selected) Color.White else LagCheckColors.TextMuted
+    val contentColor = if (selected) LagCheckColors.AccentPrimaryLight else LagCheckColors.TextMuted
     Column(
         modifier = modifier
             .clip(itemShape)
             .then(
-                if (selected) Modifier.background(LagCheckColors.AccentPrimary) else Modifier
+                if (selected) Modifier.background(LagCheckColors.Panel) else Modifier
             )
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),

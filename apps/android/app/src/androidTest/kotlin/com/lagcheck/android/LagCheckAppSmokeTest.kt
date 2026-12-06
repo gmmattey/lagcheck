@@ -28,8 +28,8 @@ class LagCheckAppSmokeTest {
         composeRule.onNodeWithText("Histórico").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("HISTÓRICO").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Configurações").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("CONFIGURAÇÕES").assertIsDisplayed()
+        composeRule.onNodeWithText("Ajustes").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("AJUSTES").assertIsDisplayed()
 
         composeRule.onNodeWithText("Início").performClick()
         composeRule.onNodeWithText("TESTAR AGORA").assertIsDisplayed()
@@ -49,7 +49,8 @@ class LagCheckAppSmokeTest {
 
     @Test
     fun homeShowsCompactFavoritesAndPopularesAboveFold() {
-        composeRule.onNodeWithText("Adicionar favorito").assertIsDisplayed()
+        composeRule.onNodeWithText("ACESSO RÁPIDO").assertIsDisplayed()
+        composeRule.onNodeWithText("Adicionar jogo").assertIsDisplayed()
         composeRule.onNodeWithText("POPULARES").assertIsDisplayed()
     }
 
@@ -68,7 +69,9 @@ class LagCheckAppSmokeTest {
     fun generalCheckFromGamesTabEmptySearchStartsAndCancelsCleanly() {
         composeRule.onNodeWithText("Jogos").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("zzzzznonexistent")
-        composeRule.onNodeWithText("Fazer Check Geral").assertIsDisplayed().performClick()
+        val general = composeRule.onNodeWithText("Fazer Check Geral", ignoreCase = true)
+        composeRule.waitUntil(timeoutMillis = 15_000) { general.isDisplayed() }
+        general.assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()

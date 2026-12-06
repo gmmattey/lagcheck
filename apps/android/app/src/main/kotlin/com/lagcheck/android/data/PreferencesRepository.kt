@@ -40,10 +40,12 @@ class PreferencesRepository internal constructor(private val prefs: SharedPrefer
     private val _favorites = MutableStateFlow(FavoriteGames.parse(prefs.getString("pref_favorites", null)))
     val favorites: StateFlow<FavoriteGames> = _favorites.asStateFlow()
 
-    fun toggleFavorite(gameId: String) {
+    fun toggleFavorite(gameId: String): Boolean {
         val next = _favorites.value.toggle(gameId)
+        if (next === _favorites.value) return false
         _favorites.value = next
         prefs.edit().putString("pref_favorites", next.serialize()).apply()
+        return true
     }
 
     fun getGamerNick(): String = prefs.getString("pref_gamer_nick", "").orEmpty()

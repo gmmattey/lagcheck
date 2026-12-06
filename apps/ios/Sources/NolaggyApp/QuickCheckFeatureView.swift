@@ -298,7 +298,8 @@ struct QuickCheckFeatureView: View {
             .tag(AppTab.settings)
         }
         .tint(NLColor.accentPrimary)
-        .toolbarBackground(NLColor.backgroundBase.opacity(0.96), for: .tabBar)
+        // Barra opaca para capas claras e textos não vazarem por baixo dela.
+        .toolbarBackground(NLColor.backgroundBase, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(.dark, for: .tabBar)
         .preferredColorScheme(.dark)

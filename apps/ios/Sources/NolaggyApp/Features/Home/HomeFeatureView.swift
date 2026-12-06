@@ -219,21 +219,17 @@ extension QuickCheckFeatureView {
                             .padding(.top, NLSpacing.md)
                             .padding(.bottom, NLSpacing.lg)
 
-                            // 3. Atalho Rápido (oculto quando não houver favoritos salvos)
-                            if !favoriteGamesList.isEmpty {
-                                HomeFavoriteGamesRail(
-                                    favoriteGames: favoriteGamesList,
-                                    selectedGameID: selectedGameID,
-                                    onSelectGame: { game in
-                                        selectedGameID = game.id
-                                        startCatalogCheckDirectly(for: game)
-                                    },
-                                    onManageFavorites: {
-                                        openGamesFromHome()
-                                    }
-                                )
-                                .padding(.bottom, NLSpacing.lg)
-                            }
+                            HomeFavoriteGamesRail(
+                                favoriteGames: favoriteGamesList,
+                                selectedGameID: selectedGameID,
+                                onSelectGame: { game in
+                                    startCatalogCheckDirectly(for: game)
+                                },
+                                onManageFavorites: {
+                                    openGamesFromHome()
+                                }
+                            )
+                            .padding(.bottom, NLSpacing.lg)
 
                             // 4. Grade 2x3: Jogos Populares (pôsteres 3:4)
                             if !popularGamesList.isEmpty {
@@ -541,6 +537,10 @@ extension QuickCheckFeatureView {
             igdbSearchInFlight: igdbSearchInFlight,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
+            },
+            historyEntries: history,
+            availablePlatforms: { game in
+                supportedPlatforms(for: game)
             },
             searchPlaceholder: localizedString("catalog.search.placeholder"),
             clearSearchAccessibilityLabel: localizedString("catalog.search.close"),
@@ -990,12 +990,6 @@ private struct HomeHeroSlideCard: View {
                         .font(NLTypography.statusLine)
                         .foregroundStyle(NLColor.textSecondary)
                         .lineLimit(1)
-                } else {
-                    Text(LocalizedStringKey("home.hero.cockpit_subtitle"))
-                        .font(NLTypography.subheadlineSecondary)
-                        .foregroundStyle(NLColor.textPrimary.opacity(0.82))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 HomeCheckAction(title: LocalizedStringKey("home.gauge.test_now"), start: onStart)

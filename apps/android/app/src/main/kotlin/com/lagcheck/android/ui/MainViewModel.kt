@@ -475,7 +475,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val favorites: StateFlow<FavoriteGames> = preferencesRepository.favorites
     fun toggleFavorite(gameId: String) {
         val isFavorite = gameId !in favorites.value
-        preferencesRepository.toggleFavorite(gameId)
+        if (!preferencesRepository.toggleFavorite(gameId)) return
         productAnalytics.track(ProductAnalyticsEvent.FavoriteChanged(gameId, isFavorite))
     }
 

@@ -91,12 +91,13 @@ fun CascadingCatalogArtworkImage(
 /** Placeholder discreto alinhado à Dark Competitive UI, visível só enquanto a cascata ainda está em curso. */
 @Composable
 private fun ArtworkSkeleton(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "catalog-artwork-skeleton")
+    val animationLabel = "catalog-artwork-skeleton"
+    val transition = rememberInfiniteTransition(label = animationLabel)
     val alpha by transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.6f,
         animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
-        label = "catalog-artwork-skeleton-alpha"
+        label = "$animationLabel-alpha"
     )
     AnimatedVisibility(visible = true, enter = fadeIn()) {
         Box(modifier = modifier.background(LagCheckColors.Panel.copy(alpha = alpha)))

@@ -62,6 +62,54 @@ final class LocalizationSmokeUITests: XCTestCase {
         XCTAssertTrue((mode.value as? String)?.contains("20 s") == true)
     }
 
+    func testGamesCatalogExposesFilterAndSortControls() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(pt-BR)",
+            "-AppleLocale", "pt_BR",
+            "-app_selected_language", "system",
+            "-ui-fixture-history-tab", "-ui-fixture-inconclusive-history"
+        ]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Jogos"].waitForExistence(timeout: 3))
+        app.buttons["Jogos"].tap()
+
+        let filters = app.buttons["catalog-filters"]
+        let sort = app.buttons["catalog-sort"]
+        XCTAssertTrue(filters.waitForExistence(timeout: 3))
+        XCTAssertTrue(sort.exists)
+
+        let catalogShot = XCTAttachment(screenshot: app.screenshot())
+        catalogShot.name = "quick-catalog"
+        catalogShot.lifetime = .keepAlways
+        add(catalogShot)
+        filters.tap()
+        let tested = app.buttons["Já testados"]
+        XCTAssertTrue(tested.waitForExistence(timeout: 2))
+        let filterShot = XCTAttachment(screenshot: app.screenshot())
+        filterShot.name = "quick-filters"
+        filterShot.lifetime = .keepAlways
+        add(filterShot)
+        tested.tap()
+        filters.tap()
+        app.buttons["PC e consoles"].tap()
+        let result = app.buttons["catalog-result-fortnite"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 4))
+
+        sort.tap()
+        let recent = app.buttons["Testados recentemente"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 2))
+        recent.tap()
+        XCTAssertTrue(result.waitForExistence(timeout: 3))
+        let filtered = XCTAttachment(screenshot: app.screenshot())
+        filtered.name = "quick-filtered"
+        filtered.lifetime = .keepAlways
+        add(filtered)
+        app.buttons["catalog-filter-reset"].tap()
+        XCTAssertFalse(result.exists)
+    }
+
     @MainActor
     func testCatalogSelectionUsesTheSystemLanguageForEverySupportedLocale() {
         let expectations: [(language: String, locale: String, games: String, start: String, cancel: String)] = [
