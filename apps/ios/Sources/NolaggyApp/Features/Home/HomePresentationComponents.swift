@@ -2,6 +2,7 @@ import SwiftUI
 import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
+import NolaggyInfrastructure
 
 // MARK: - Home header and status
 
@@ -963,7 +964,7 @@ struct HomeGamesListSection: View {
                 Button(action: onSeeAllGames) {
                     Text("home.explore.see_all")
                         .font(NLTypography.footnote.weight(.semibold))
-                        .foregroundStyle(NLColor.accentPrimary)
+                        .foregroundStyle(NLColor.textSecondary)
                         .frame(minHeight: NLSizing.touchTarget)
                 }
                 .buttonStyle(.plain)
@@ -1005,25 +1006,89 @@ struct HomeGamesListSection: View {
 
 struct HomeCatalogView: View {
     let title: String
+    let isActive: Bool
     @Binding var query: String
     let allGames: [CatalogMeasurementJourney.Game]
     let recentItems: [HomeRecentTestsSection.RecentItem]
+    let historyEntries: [MeasurementHistoryEntry]
+    let availablePlatforms: (CatalogMeasurementJourney.Game) -> [Platform]
     let searchPlaceholder: String
     let clearSearchAccessibilityLabel: String
     let onReturnToHome: (() -> Void)?
     let onSelectGenericGaming: (() -> Void)?
     let select: (CatalogMeasurementJourney.Game) -> Void
+    let onGameSearchStarted: (Int) -> Void
+    let onFavoriteChanged: (CatalogMeasurementJourney.Game, Bool) -> Void
 
     @ObservedObject private var favoritesStore = FavoriteGamesStore.shared
     @FocusState private var isSearchFocused: Bool
+    @State private var platformFilter: PlatformFilter = .all
+    @State private var historyFilter: HistoryFilter = .all
+    @State private var sortOrder: CatalogSortOrder = .az
 
     private static let cardWidth: CGFloat = 140
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isSearching: Bool { !trimmedQuery.isEmpty }
 
+    private enum PlatformFilter: String, CaseIterable, Identifiable {
+        case all, mobile, pcConsole
+        var id: Self { self }
+        var localizationKey: String {
+            switch self {
+            case .all: "games.filter.all_platforms"
+            case .mobile: "games.filter.mobile"
+            case .pcConsole: "games.filter.pc_console"
+            }
+        }
+    }
+
+    private enum HistoryFilter: String, CaseIterable, Identifiable {
+        case all, quick, tested, untested
+        var id: Self { self }
+        var localizationKey: String {
+            switch self {
+            case .all: "games.filter.all"
+            case .quick: "games.filter.quick"
+            case .tested: "games.filter.tested"
+            case .untested: "games.filter.untested"
+            }
+        }
+    }
+
+    private enum CatalogSortOrder: String, CaseIterable, Identifiable {
+        case az, za, recent
+        var id: Self { self }
+        var localizationKey: String {
+            switch self {
+            case .az: "games.sort.az"
+            case .za: "games.sort.za"
+            case .recent: "games.sort.recent"
+            }
+        }
+    }
+
+    private var hasContentFilters: Bool {
+        platformFilter != .all || historyFilter != .all
+    }
+
+    private var hasActiveFilters: Bool {
+        platformFilter != .all || historyFilter != .all || sortOrder != .az
+    }
+
+    private var latestHistoryByGameID: [String: Date] {
+        historyEntries.reduce(into: [:]) { latest, entry in
+            let gameID = entry.resolvedContext.context.gameID
+            if let current = latest[gameID] {
+                latest[gameID] = max(current, entry.completedAt)
+            } else {
+                latest[gameID] = entry.completedAt
+            }
+        }
+    }
+
     private var allGamesAlphabetically: [CatalogMeasurementJourney.Game] {
-        allGames.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        ordered(allGames)
     }
 
     private var favoriteGames: [CatalogMeasurementJourney.Game] {
@@ -1031,7 +1096,69 @@ struct HomeCatalogView: View {
     }
 
     private var searchResults: [CatalogMeasurementJourney.Game] {
-        allGamesAlphabetically.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
+        let latestHistory = latestHistoryByGameID
+        return ordered(
+            allGames.filter {
+                $0.name.localizedCaseInsensitiveContains(trimmedQuery)
+                    && matchesFilters($0, latestHistory: latestHistory)
+            },
+            latestHistory: latestHistory
+        )
+    }
+
+    private var filteredCatalogGames: [CatalogMeasurementJourney.Game] {
+        let latestHistory = latestHistoryByGameID
+        return ordered(
+            allGames.filter { matchesFilters($0, latestHistory: latestHistory) },
+            latestHistory: latestHistory
+        )
+    }
+
+    private func matchesFilters(_ game: CatalogMeasurementJourney.Game, latestHistory: [String: Date]) -> Bool {
+        let platforms = platformFilter == .all ? Set<Platform>() : Set(availablePlatforms(game))
+        let matchesPlatform: Bool
+        switch platformFilter {
+        case .all:
+            matchesPlatform = true
+        case .mobile:
+            matchesPlatform = platforms.contains(.iphone)
+        case .pcConsole:
+            matchesPlatform = !platforms.intersection([.pc, .playstation, .xbox, .nintendo]).isEmpty
+        }
+
+        let tested = latestHistory[game.id] != nil
+        let matchesHistory: Bool
+        switch historyFilter {
+        case .all: matchesHistory = true
+        case .quick: matchesHistory = favoritesStore.isFavorite(gameID: game.id)
+        case .tested: matchesHistory = tested
+        case .untested: matchesHistory = !tested
+        }
+        return matchesPlatform && matchesHistory
+    }
+
+    private func ordered(
+        _ games: [CatalogMeasurementJourney.Game],
+        latestHistory: [String: Date]? = nil
+    ) -> [CatalogMeasurementJourney.Game] {
+        let latestHistory = latestHistory ?? (sortOrder == .recent ? latestHistoryByGameID : [:])
+        return games.sorted { lhs, rhs in
+            switch sortOrder {
+            case .az:
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            case .za:
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedDescending
+            case .recent:
+                let left = latestHistory[lhs.id]
+                let right = latestHistory[rhs.id]
+                switch (left, right) {
+                case let (left?, right?) where left != right: return left > right
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -1041,24 +1168,62 @@ struct HomeCatalogView: View {
             leadingAccessibilityIdentifier: "games-return-home"
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                searchField
-                    .padding(.top, NLSpacing.md)
-                    .padding(.bottom, 20)
+                HStack(spacing: NLSpacing.sm) {
+                    searchField
+                    catalogControls
+                }
+                .padding(.top, NLSpacing.md)
+                .padding(.bottom, hasActiveFilters ? NLSpacing.sm : NLSpacing.lg)
+                if hasActiveFilters {
+                    HStack(spacing: NLSpacing.sm) {
+                        Text(activeSelectionText)
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(NLColor.textSecondary)
+                        Spacer(minLength: 0)
+                        Button {
+                            platformFilter = .all
+                            historyFilter = .all
+                            sortOrder = .az
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
+                        }
+                        .accessibilityLabel(LocalizedStringKey("games.filter.clear"))
+                        .accessibilityIdentifier("catalog-filter-reset")
+                    }
+                    .padding(.bottom, NLSpacing.sm)
+                }
 
                 if isSearching {
                     searchContent
+                } else if hasContentFilters {
+                    filteredCatalogContent
                 } else {
                     VStack(alignment: .leading, spacing: NLSpacing.lg) {
-                        if !recentItems.isEmpty {
-                            gameRail(title: LocalizedStringKey("games.recent"), games: recentItems.map(\.game), identifier: "catalog-recent")
-                        }
                         if !favoriteGames.isEmpty {
-                            gameRail(title: LocalizedStringKey("games.favorites"), games: favoriteGames, identifier: "catalog-favorite")
+                            gameGrid(
+                                title: LocalizedStringKey("games.favorites"),
+                                games: Array(favoriteGames.prefix(FavoriteGamesStore.maxFavorites)),
+                                identifier: "catalog-favorite"
+                            )
                         }
-                        gameGrid(title: LocalizedStringKey("games.all.title"), games: allGamesAlphabetically, identifier: "catalog-all")
+                        let favoriteIDs = Set(favoriteGames.map(\.id))
+                        let unpinnedRecents = recentItems.filter { !favoriteIDs.contains($0.game.id) }
+                        if !unpinnedRecents.isEmpty {
+                            gameRail(title: LocalizedStringKey("games.recent"), games: unpinnedRecents.map(\.game), identifier: "catalog-recent")
+                        }
+                        gameGrid(title: catalogHeading, games: allGamesAlphabetically, identifier: "catalog-all")
+                        Link("IGDB", destination: URL(string: "https://www.igdb.com")!)
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, NLSpacing.md)
+                            .accessibilityLabel("IGDB")
                         // Jogos é a última informação secundária: somente depois
                         // dos três caminhos de escolha, nunca em busca ou vazio.
-                        NativeAdSlot(placement: .games)
+                        if !allGamesAlphabetically.isEmpty {
+                            NativeAdSlot(placement: .games)
+                        }
                     }
                 }
 
@@ -1070,6 +1235,106 @@ struct HomeCatalogView: View {
         .safeAreaPadding(.bottom, NLSizing.touchTarget * 2)
         .navigationBarBackButtonHidden(true)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onChange(of: isSearching) { _, isSearching in
+            if isSearching {
+                onGameSearchStarted(trimmedQuery.count)
+            }
+        }
+        .onChange(of: isActive) { _, isActive in
+            if !isActive {
+                isSearchFocused = false
+            }
+        }
+    }
+
+    private var activeSelectionText: String {
+        var keys: [String] = []
+        if platformFilter != .all { keys.append(platformFilter.localizationKey) }
+        if historyFilter != .all { keys.append(historyFilter.localizationKey) }
+        if sortOrder != .az { keys.append(sortOrder.localizationKey) }
+        return keys.map { AppLocalization.string($0, comment: "") }.joined(separator: " · ")
+    }
+
+    private var catalogHeading: LocalizedStringKey {
+        switch sortOrder {
+        case .az: "games.all.title"
+        case .za: "games.all.za"
+        case .recent: "games.all.recent"
+        }
+    }
+
+    @ViewBuilder private var catalogControls: some View {
+        HStack(spacing: NLSpacing.sm) {
+            Menu {
+                Section(LocalizedStringKey("games.filter.platform")) {
+                    ForEach(PlatformFilter.allCases) { option in
+                        Button {
+                            platformFilter = option
+                        } label: {
+                            if platformFilter == option {
+                                Label(LocalizedStringKey(option.localizationKey), systemImage: "checkmark")
+                            } else {
+                                Text(LocalizedStringKey(option.localizationKey))
+                            }
+                        }
+                        .accessibilityIdentifier("catalog-platform-filter-\(option.rawValue)")
+                    }
+                }
+                Section(LocalizedStringKey("games.filter.history")) {
+                    ForEach(HistoryFilter.allCases) { option in
+                        Button {
+                            historyFilter = option
+                        } label: {
+                            if historyFilter == option {
+                                Label(LocalizedStringKey(option.localizationKey), systemImage: "checkmark")
+                            } else {
+                                Text(LocalizedStringKey(option.localizationKey))
+                            }
+                        }
+                        .accessibilityIdentifier("catalog-history-filter-\(option.rawValue)")
+                    }
+                }
+                if hasActiveFilters {
+                    Button(role: .destructive) {
+                        platformFilter = .all
+                        historyFilter = .all
+                        sortOrder = .az
+                    } label: {
+                        Text(LocalizedStringKey("games.filter.clear"))
+                    }
+                    .accessibilityIdentifier("catalog-filter-clear")
+                }
+            } label: {
+                Label(LocalizedStringKey("games.filters"), systemImage: "line.3.horizontal.decrease.circle")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(hasContentFilters ? NLColor.gamerPurpleLight : NLColor.textSecondary)
+                    .frame(width: NLSizing.touchTarget, height: 46)
+                    .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+            }
+            .accessibilityIdentifier("catalog-filters")
+
+            Menu {
+                ForEach(CatalogSortOrder.allCases) { option in
+                    Button {
+                        sortOrder = option
+                    } label: {
+                        if sortOrder == option {
+                            Label(LocalizedStringKey(option.localizationKey), systemImage: "checkmark")
+                        } else {
+                            Text(LocalizedStringKey(option.localizationKey))
+                        }
+                    }
+                    .accessibilityIdentifier("catalog-sort-\(option.rawValue)")
+                }
+            } label: {
+                Label(LocalizedStringKey("games.sort"), systemImage: "arrow.up.arrow.down")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(sortOrder != .az ? NLColor.gamerPurpleLight : NLColor.textSecondary)
+                    .frame(width: NLSizing.touchTarget, height: 46)
+                    .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+            }
+            .accessibilityIdentifier("catalog-sort")
+        }
     }
 
     /// Barra de busca padronizada com a Home: 12pt de canto, superfície #15181E sem contorno.
@@ -1091,6 +1356,9 @@ struct HomeCatalogView: View {
             .tint(NLColor.accentPrimary)
             .focused($isSearchFocused)
             .submitLabel(.search)
+            .onSubmit {
+                isSearchFocused = false
+            }
             .accessibilityIdentifier("catalog-search-input")
 
             if !query.isEmpty {
@@ -1117,16 +1385,61 @@ struct HomeCatalogView: View {
     }
 
     @ViewBuilder private var searchContent: some View {
-        if searchResults.isEmpty {
-            emptySearch
+        if !searchResults.isEmpty {
+            if hasContentFilters {
+                resultsGrid(searchResults)
+            } else {
+                searchRows(searchResults)
+            }
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                railTitle(String(format: AppLocalization.string("games.results", comment: ""), searchResults.count))
-                ForEach(searchResults) { game in
-                    gameRow(game)
+            if hasContentFilters {
+                filterEmptyState
+            } else {
+                emptySearch
+            }
+        }
+    }
+
+    @ViewBuilder private var filteredCatalogContent: some View {
+        if filteredCatalogGames.isEmpty {
+            filterEmptyState
+        } else {
+            resultsGrid(filteredCatalogGames)
+        }
+    }
+
+    private func searchRows(_ games: [CatalogMeasurementJourney.Game]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            railTitle(String(format: AppLocalization.string("games.results", comment: ""), games.count))
+            ForEach(games) { game in
+                gameRow(game)
+            }
+        }
+    }
+
+    private func resultsGrid(_ games: [CatalogMeasurementJourney.Game]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            railTitle(String(format: AppLocalization.string("games.results", comment: ""), games.count))
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
+                alignment: .leading,
+                spacing: 12
+            ) {
+                ForEach(games) { game in
+                    gameCard(game, fixedWidth: nil)
+                        .accessibilityIdentifier("catalog-result-\(game.id)")
                 }
             }
         }
+    }
+
+    private var filterEmptyState: some View {
+        Text(LocalizedStringKey("games.filter.empty"))
+            .font(NLTypography.body)
+            .foregroundStyle(NLColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.vertical, NLSpacing.lg)
+            .accessibilityIdentifier("catalog-filter-empty")
     }
 
     private var emptySearch: some View {
@@ -1203,34 +1516,24 @@ struct HomeCatalogView: View {
         }
     }
 
-    /// Estrela de favorito: alvo de 44 pt próprio, separado do toque que inicia o Check.
+    /// Botão "+" de atalho rápido: alvo de 44 pt próprio, separado do toque que inicia o Check.
     private func favoriteToggle(_ game: CatalogMeasurementJourney.Game) -> some View {
-        let isFavorite = favoritesStore.isFavorite(gameID: game.id)
-        return Button {
-            favoritesStore.toggleFavorite(gameID: game.id)
-        } label: {
-            Image(systemName: isFavorite ? "star.fill" : "star")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(isFavorite ? NLColor.gamerPurpleLight : NLColor.textPrimary)
-                .frame(width: 30, height: 30)
-                .background(Color.black.opacity(0.48), in: Circle())
-                .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(LocalizedStringKey(isFavorite ? "games.favorite.remove" : "games.favorite.add"))
-        .accessibilityIdentifier("catalog-favorite-toggle-\(game.id)")
+        QuickAccessToggleButton(
+            game: game,
+            accessibilityIdentifier: "catalog-favorite-toggle-\(game.id)",
+            onChanged: onFavoriteChanged
+        )
     }
 
     private func gameCard(_ game: CatalogMeasurementJourney.Game, fixedWidth: CGFloat?) -> some View {
         ZStack(alignment: .topTrailing) {
             Button { select(game) } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
-                        .frame(width: fixedWidth, height: fixedWidth.map { $0 * 3 / 4 })
+                    GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                        .frame(width: fixedWidth, height: fixedWidth.map { $0 * 4 / 3 })
                         .frame(maxWidth: fixedWidth == nil ? .infinity : nil)
-                        .aspectRatio(4 / 3, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+                        .aspectRatio(0.75, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
                     Text(game.name)
                         .font(NLTypography.footnote.weight(.semibold))
                         .foregroundStyle(NLColor.textPrimary)
@@ -1258,13 +1561,22 @@ struct HomeCatalogView: View {
         HStack(spacing: 0) {
             Button { select(game) } label: {
                 HStack(spacing: 12) {
-                    VerifiedGameArtwork(game: game, aspectRatio: 4 / 3)
-                        .frame(width: 80, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Text(game.name)
-                        .font(NLTypography.bodyEmphasis)
-                        .foregroundStyle(NLColor.textPrimary)
-                        .multilineTextAlignment(.leading)
+                    GamePosterArtworkView(game: game, aspectRatio: 0.75)
+                        .frame(width: 48, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(game.name)
+                            .font(NLTypography.bodyEmphasis)
+                            .foregroundStyle(NLColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                        let platforms = availablePlatforms(game).map(\.displayName).joined(separator: " · ")
+                        if !platforms.isEmpty {
+                            Text(platforms)
+                                .font(NLTypography.captionStrong)
+                                .foregroundStyle(NLColor.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 60)

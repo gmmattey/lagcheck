@@ -48,7 +48,7 @@ public enum ShareMediaRenderer {
         switch metric.kind {
         case .ping:
             let s = AppLocalization.string("share.card.metric.response", comment: "")
-            return (s.isEmpty ? "RESPOSTA" : s).uppercased()
+            return (s.isEmpty ? "PING" : s).uppercased()
         case .jitter:
             let s = AppLocalization.string("share.card.metric.jitter", comment: "")
             return (s.isEmpty ? "JITTER" : s).uppercased()
@@ -158,33 +158,41 @@ public enum ShareMediaRenderer {
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
 
         ShareCanvas.fillRect(c: c, l: 0, t: 0, r: w, b: h, color: ShareCanvas.deep)
-        ShareCanvas.drawFill(c: c, image: images.art, rect: rect)
-
-        let deep = ShareCanvas.deep
-        ShareCanvas.gradient(
-            c: c,
-            stops: [
-                (0, ShareCanvas.withAlpha(deep, 0.12)),
-                (0.38, ShareCanvas.withAlpha(deep, 0.35)),
-                (0.58, ShareCanvas.withAlpha(deep, 0.90)),
-                (1, ShareCanvas.withAlpha(deep, 0.97))
-            ],
-            start: .zero,
-            end: CGPoint(x: w, y: 0),
-            rect: rect
-        )
-
-        // Selo do veredito (canto inferior esquerdo)
-        let tone = ShareCanvas.toneColor(scene.tone)
-        let verdict = scene.headline.uppercased()
-        let vw = ShareCanvas.width(verdict, size: 20, weight: .semibold, kern: 2.5, mono: true)
-        let pill = CGRect(x: 56, y: 518, width: 18 + 16 + 14 + vw + 22, height: 56)
-
-        ShareCanvas.roundRect(c: c, rect: pill, radius: 28, color: ShareCanvas.withAlpha(deep, 0.72))
-        ShareCanvas.roundRect(c: c, rect: pill, radius: 28, color: ShareCanvas.withAlpha(UIColor.white, 0.14), stroke: true)
-        ShareCanvas.circle(c: c, cx: 56 + 18 + 8, cy: 546, r: 8, color: tone, glow: 18)
-        ShareCanvas.draw(c: c, text: verdict, x: 56 + 18 + 16 + 14, y: 554, size: 20, weight: .semibold, color: tone, kern: 2.5, mono: true)
-
+        if let art = images.art {
+            ShareCanvas.drawFill(c: c, image: art, rect: CGRect(x: 0, y: 0, width: 680, height: h))
+            let deep = ShareCanvas.deep
+            ShareCanvas.gradient(
+                c: c,
+                stops: [
+                    (0, ShareCanvas.withAlpha(deep, 0.10)),
+                    (0.38, ShareCanvas.withAlpha(deep, 0.35)),
+                    (0.54, ShareCanvas.withAlpha(deep, 0.92)),
+                    (1, ShareCanvas.withAlpha(deep, 0.99))
+                ],
+                start: .zero,
+                end: CGPoint(x: w, y: 0),
+                rect: rect
+            )
+        } else {
+            ShareCanvas.gradient(
+                c: c,
+                stops: [
+                    (0, UIColor(red: 0x1E / 255.0, green: 0x23 / 255.0, blue: 0x2B / 255.0, alpha: 1)),
+                    (0.45, UIColor(red: 0x15 / 255.0, green: 0x18 / 255.0, blue: 0x1E / 255.0, alpha: 1)),
+                    (1, ShareCanvas.deep)
+                ],
+                start: .zero,
+                end: CGPoint(x: w, y: h),
+                rect: rect
+            )
+            if let mark = images.brandMark, mark.size.height > 0 {
+                let markH: CGFloat = 200
+                let markW = markH * (mark.size.width / mark.size.height)
+                let markX = (580 - markW) / 2
+                let markY = (500 - markH) / 2 + 24
+                ShareCanvas.drawImage(c: c, image: mark, height: markH, x: markX, y: markY)
+            }
+        }
         // Coluna direita
         let left: CGFloat = 610
         let right: CGFloat = w - 60
@@ -224,22 +232,40 @@ public enum ShareMediaRenderer {
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
 
         ShareCanvas.fillRect(c: c, l: 0, t: 0, r: w, b: h, color: ShareCanvas.deep)
-        ShareCanvas.drawFill(c: c, image: images.art, rect: rect)
-
         let deep = ShareCanvas.deep
-        ShareCanvas.gradient(
-            c: c,
-            stops: [
-                (0, ShareCanvas.withAlpha(deep, 0.70)),
-                (0.22, ShareCanvas.withAlpha(deep, 0.05)),
-                (0.34, ShareCanvas.withAlpha(deep, 0.20)),
-                (0.55, ShareCanvas.withAlpha(deep, 0.88)),
-                (1, ShareCanvas.withAlpha(deep, 0.97))
-            ],
-            start: .zero,
-            end: CGPoint(x: 0, y: h),
-            rect: rect
-        )
+        if let art = images.art {
+            ShareCanvas.drawFill(c: c, image: art, rect: rect)
+            ShareCanvas.gradient(
+                c: c,
+                stops: [
+                    (0, ShareCanvas.withAlpha(deep, 0.70)),
+                    (0.22, ShareCanvas.withAlpha(deep, 0.05)),
+                    (0.34, ShareCanvas.withAlpha(deep, 0.20)),
+                    (0.55, ShareCanvas.withAlpha(deep, 0.88)),
+                    (1, ShareCanvas.withAlpha(deep, 0.97))
+                ],
+                start: .zero,
+                end: CGPoint(x: 0, y: h),
+                rect: rect
+            )
+        } else {
+            ShareCanvas.gradient(
+                c: c,
+                stops: [
+                    (0, UIColor(red: 0x1E / 255.0, green: 0x23 / 255.0, blue: 0x2B / 255.0, alpha: 1)),
+                    (0.45, UIColor(red: 0x15 / 255.0, green: 0x18 / 255.0, blue: 0x1E / 255.0, alpha: 1)),
+                    (1, deep)
+                ],
+                start: .zero,
+                end: CGPoint(x: 0, y: h),
+                rect: rect
+            )
+            if let mark = images.brandMark, mark.size.height > 0 {
+                let markH: CGFloat = 220
+                let markW = markH * (mark.size.width / mark.size.height)
+                ShareCanvas.drawImage(c: c, image: mark, height: markH, x: (w - markW) / 2, y: 420)
+            }
+        }
         ShareCanvas.drawImage(c: c, image: images.wordmark, height: 60, x: 64, y: 240)
         drawVerdictBlock(c: c, scene: scene, images: images, top: 830, alpha: 1, reveal: 1, width: w)
     }

@@ -1,0 +1,19 @@
+{
+  "platform": "ios",
+  "locale": "en-US",
+  "metadata": {
+    "name": "Lagcheck: Game Ping Test",
+    "subtitle": "Know Before Playing Ranked",
+    "promotional_text": "Got 20 seconds before your match? Check for ping spikes. Run the Full test to see how your connection holds up when the network gets busy.",
+    "description": "Low ping but your game still stutters? Check for sudden spikes and packet loss before you queue.\n\nPick from over 230 games. Quick tracks your ping for 20 seconds. Full also tests your connection on a busy network and helps you decide whether to queue for ranked.\n\n• Add up to three games to Quick Access and start a test with one tap from Home.\n• Choose your default test in Settings.\n• Compare tests in History to see if your connection has improved.\n• See what affected your result before you try again.\n\nLagcheck tests the route from your iPhone to a gaming reference server. Your match may take a different route. Results for PC and console are estimates.\n\nNo account required. Your test history stays on your iPhone.",
+    "whats_new": "Choose Quick for a 20-second ping check or Full to see how your connection handles a busy network.\n\nBrowse over 230 games, filter by platform and keep up to three in Quick Access. Compare tests in History to see how your connection has changed."
+  },
+  "screenshot_headlines": [
+    "Ready for ranked?",
+    "Spot ping spikes in 20 seconds",
+    "Lagging? Know what to try",
+    "Find your game before you queue",
+    "Track your ping over time"
+  ],
+  "keyword_strategy": "Preserve the existing en-US keyword field from App Store Connect."
+}

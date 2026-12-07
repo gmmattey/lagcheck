@@ -1,0 +1,19 @@
+{
+  "platform": "ios",
+  "locale": "es-ES",
+  "metadata": {
+    "name": "Lagcheck: Test de Ping Gamer",
+    "subtitle": "¿Tu wifi aguanta una ranked?",
+    "keywords": "lag,latencia,juegos,conexión,red,estabilidad,internet,pérdida,paquetes,jitter,online,partida",
+    "promotional_text": "¿Tienes 20 segundos antes de jugar? Comprueba si hay picos de ping. Haz el Completo para ver cómo aguanta tu conexión con la red ocupada.",
+    "description": "¿Tienes el ping bajo y aun así el juego va a tirones? Comprueba si hay picos o pérdida de paquetes antes de entrar en la cola.\n\nElige entre más de 230 juegos. El modo Rápido mide el ping durante 20 segundos. El Completo también prueba la conexión con la red ocupada y te ayuda a decidir si jugar una ranked.\n\n• Añade hasta tres juegos al Acceso rápido e inicia la prueba con un toque desde Inicio.\n• Elige el modo predeterminado en Ajustes.\n• Compara las pruebas en el Historial para ver si tu conexión ha mejorado.\n• Descubre qué ha influido en el resultado antes de volver a probar.\n\nLagcheck mide la ruta desde tu iPhone hasta un servidor de referencia para juegos. Tu partida puede usar otra ruta. Los resultados para PC y consola son estimaciones.\n\nSin registro. El historial se guarda en tu iPhone.",
+    "whats_new": "Elige el modo Rápido para medir el ping durante 20 segundos o el Completo para probar la conexión con la red ocupada.\n\nBusca entre más de 230 juegos, filtra por plataforma y guarda hasta tres en el Acceso rápido. Compara las pruebas en el Historial para ver cómo ha cambiado tu conexión."
+  },
+  "screenshot_headlines": [
+    "¿Listo para una ranked?",
+    "Mide tu ping en 20 segundos",
+    "¿Tienes lag? Mira qué probar",
+    "Busca tu juego antes de la cola",
+    "¿Ha mejorado tu ping?"
+  ]
+}

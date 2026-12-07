@@ -3,13 +3,20 @@ import XCTest
 
 @MainActor
 final class FavoriteGamesStoreTests: XCTestCase {
+    private let defaultsKey = "lagcheck_favorite_game_ids"
 
-    func testMaxFavoritesLimitIsEnforced() {
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: defaultsKey)
+        FavoriteGamesStore.shared.loadFavorites()
+        super.tearDown()
+    }
+
+    func testSetFavoritesLimitsSelectionToThreeGames() {
         let store = FavoriteGamesStore.shared
         store.setFavorites(["game1", "game2", "game3", "game4", "game5", "game6"])
 
-        XCTAssertEqual(store.favoriteGameIDs.count, 4)
-        XCTAssertEqual(store.favoriteGameIDs, ["game1", "game2", "game3", "game4"])
+        XCTAssertEqual(store.favoriteGameIDs.count, 3)
+        XCTAssertEqual(store.favoriteGameIDs, ["game1", "game2", "game3"])
     }
 
     func testGenericGamingCannotBeFavorited() {
@@ -36,11 +43,35 @@ final class FavoriteGamesStoreTests: XCTestCase {
         XCTAssertTrue(store.isFavorite(gameID: "cs2"))
     }
 
-    func testNewestFavoriteComesFirstAndOldestLeavesAtTheLimit() {
+    func testFourthAdditionIsRejectedWithoutReplacingAnExistingFavorite() {
         let store = FavoriteGamesStore.shared
         store.setFavorites([])
-        ["a", "b", "c", "d", "e"].forEach { store.toggleFavorite(gameID: $0) }
+        ["a", "b", "c"].forEach { store.toggleFavorite(gameID: $0) }
 
-        XCTAssertEqual(store.favoriteGameIDs, ["e", "d", "c", "b"])
+        XCTAssertEqual(store.toggleFavorite(gameID: "d"), .rejectedAtLimit)
+        XCTAssertEqual(store.favoriteGameIDs, ["c", "b", "a"])
+    }
+
+    func testRemovingFavoriteFreesSpaceForAnotherGame() {
+        let store = FavoriteGamesStore.shared
+        store.setFavorites(["c", "b", "a"])
+
+        XCTAssertEqual(store.toggleFavorite(gameID: "b"), .removed)
+        XCTAssertEqual(store.toggleFavorite(gameID: "d"), .added)
+        XCTAssertEqual(store.favoriteGameIDs, ["d", "c", "a"])
+    }
+
+    func testLegacyFavoritesAboveLimitRemainOnDiskButOnlyExposeThree() {
+        let store = FavoriteGamesStore.shared
+        UserDefaults.standard.set(["a", "b", "c", "d"], forKey: defaultsKey)
+
+        store.loadFavorites()
+
+        XCTAssertEqual(store.favoriteGameIDs, ["a", "b", "c"])
+        XCTAssertEqual(UserDefaults.standard.stringArray(forKey: defaultsKey), ["a", "b", "c", "d"])
+
+        XCTAssertEqual(store.toggleFavorite(gameID: "b"), .removed)
+        XCTAssertEqual(store.favoriteGameIDs, ["a", "c"])
+        XCTAssertEqual(UserDefaults.standard.stringArray(forKey: defaultsKey), ["a", "c"])
     }
 }

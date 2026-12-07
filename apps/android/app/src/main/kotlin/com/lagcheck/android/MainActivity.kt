@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -69,7 +70,9 @@ import com.lagcheck.android.ui.details.TechnicalDetailsScreen
 import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
+import com.lagcheck.android.ui.onboarding.GamingOnboardingScreen
 import com.lagcheck.android.ui.settings.SettingsScreen
+import com.lagcheck.android.ui.verdict.QuickResultScreen
 import com.lagcheck.android.ui.verdict.VerdictScreen
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
@@ -95,11 +98,13 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             viewModel.refreshReminderPermission(ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         }
+        viewModel.resyncCatalogIfNeeded()
     }
 
     private val viewModel: MainViewModel by viewModels()
     private val ads by lazy { com.lagcheck.android.ads.AdsController(this) }
     private var enableReminderAfterPermission = false
+    private var deferredLaunchIntent: android.content.Intent? = null
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && enableReminderAfterPermission) viewModel.enableReminder()
         else if (enableReminderAfterPermission) viewModel.reminderPermissionDenied()
@@ -116,14 +121,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
-        consumeWidgetCheck(intent)
-        consumeDeepLink(intent)
+        if (savedInstanceState == null || !viewModel.onboardingCompleted.value) {
+            deferredLaunchIntent = intent
+            if (viewModel.onboardingCompleted.value) consumeDeferredLaunchIntent()
+        }
 
         // Idioma inicial já na primeira composição (sem piscar em PT-BR antes de trocar).
         AppLocale.language = viewModel.language.value.toAppLanguage()
 
         setContent {
+            val onboardingCompleted by viewModel.onboardingCompleted.collectAsState()
+            val language by viewModel.language.collectAsState()
+            if (!onboardingCompleted) {
+                GamingOnboardingScreen(
+                    language = language.toAppLanguage(),
+                    onDismiss = {
+                        viewModel.completeGamingOnboarding()
+                        consumeDeferredLaunchIntent()
+                    }
+                )
+                return@setContent
+            }
             var gamesOpenedFromHome by rememberSaveable { mutableStateOf(false) }
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
@@ -132,7 +150,7 @@ class MainActivity : ComponentActivity() {
             val selectedConnectionType by viewModel.selectedConnectionType.collectAsState()
             val historyItems by viewModel.historyItems.collectAsState()
             val latestCheck by viewModel.latestCheck.collectAsState()
-            val language by viewModel.language.collectAsState()
+            val defaultCheckMode by viewModel.defaultCheckMode.collectAsState()
             SideEffect { AppLocale.language = language.toAppLanguage() }
             val radioSnapshot by viewModel.liveRadioTelemetry.collectAsState()
             val platformHealth by viewModel.platformHealth.collectAsState()
@@ -144,11 +162,17 @@ class MainActivity : ComponentActivity() {
             val lastDuelResolution by viewModel.lastDuelResolution.collectAsState()
             val updateState by viewModel.updateUiState.collectAsState()
 
+            // Firebase não enxerga transições internas de uma Activity única em Compose.
+            androidx.compose.runtime.LaunchedEffect(currentScreen::class) {
+                viewModel.onScreenViewed(currentScreen)
+            }
+
             // Decisão 77: Sistema Unificado de Avaliação In-App (Google Play In-App Review)
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 viewModel.reviewPromptTrigger.collect {
                     // Proteção de contexto: só dispara se a tela atual ainda for o resultado (Screen.Verdict)
                     if (viewModel.currentScreen.value is Screen.Verdict) {
+                        viewModel.onReviewPromptRequested()
                         launchPlayReviewFlow()
                     }
                 }
@@ -163,14 +187,22 @@ class MainActivity : ComponentActivity() {
                     is Screen.Measurement, is Screen.RegionalSelection, is Screen.ConnectionRequired -> {
                         viewModel.cancelCheck()
                     }
-                    is Screen.Verdict, is Screen.HostDuelVersus -> {
+                    is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> {
                         viewModel.navigateTo(Screen.Home)
                     }
                     is Screen.TechnicalDetails -> {
                         if (screen.fromHistory) {
                             viewModel.navigateTo(Screen.History)
                         } else {
-                            viewModel.navigateTo(Screen.Verdict(screen.game, screen.evaluation, routeRegionId = screen.routeRegionId))
+                            viewModel.navigateTo(
+                                Screen.Verdict(
+                                    screen.game,
+                                    screen.evaluation,
+                                    routeRegionId = screen.routeRegionId,
+                                    wifiReading = screen.wifiReading,
+                                    isWiFiConnection = screen.evaluation.connectionType.contains("Wi-Fi", ignoreCase = true)
+                                )
+                            )
                         }
                     }
                     is Screen.HistoryDetails -> {
@@ -211,8 +243,13 @@ class MainActivity : ComponentActivity() {
 
             val isHomeOrGames = currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
                 currentScreen is Screen.History || currentScreen is Screen.Settings
+            val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val showBottomBar = isHomeOrGames && !imeVisible
 
-            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection || currentScreen is Screen.History)
+            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
+                currentScreen is Screen.History || (currentScreen as? Screen.Verdict)?.evaluation?.let {
+                    it.verdict != com.lagcheck.domain.model.GameReadinessVerdict.INCONCLUSIVE
+                } == true)
             androidx.compose.runtime.SideEffect {
                 com.lagcheck.android.data.RemoteArtworkRepository.setDownloadsEnabled(artworkAllowed)
             }
@@ -264,39 +301,51 @@ class MainActivity : ComponentActivity() {
                 containerColor = LagCheckColors.Background,
                 contentWindowInsets = WindowInsets(0),
                 bottomBar = {
-                    if (isHomeOrGames) {
+                    if (showBottomBar) {
                         FloatingBottomNavBar(
                             currentScreen = currentScreen,
                             onSelectHome = {
                                 gamesOpenedFromHome = false
-                                viewModel.navigateTo(Screen.Home)
+                                viewModel.selectNavigationTab("home", Screen.Home)
                             },
                             onSelectGames = {
                                 gamesOpenedFromHome = false
-                                viewModel.navigateTo(Screen.GameSelection)
+                                viewModel.selectNavigationTab("games", Screen.GameSelection)
                             },
                             onSelectHistory = {
-                                viewModel.navigateTo(Screen.History)
+                                viewModel.selectNavigationTab("history", Screen.History)
                             },
                             onSelectSettings = {
-                                viewModel.navigateTo(Screen.Settings)
+                                viewModel.selectNavigationTab("settings", Screen.Settings)
                             }
                         )
                     }
                 }
             ) { innerPadding ->
+                val contentInsetsModifier = when {
+                    currentScreen is Screen.Home && showBottomBar -> {
+                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    }
+                    currentScreen is Screen.Home -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        )
+                    }
+                    showBottomBar -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                    }
+                    else -> {
+                        Modifier.safeDrawingPadding()
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(LagCheckColors.Background)
                         .padding(innerPadding)
-                        .then(
-                            if (currentScreen is Screen.Home) {
-                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            } else {
-                                Modifier.safeDrawingPadding()
-                            }
-                        )
+                        .then(contentInsetsModifier)
                 ) {
                 AnimatedContent(
                     targetState = currentScreen,
@@ -332,10 +381,15 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .take(3)
                         }
+                        val heroGameIds = recentGameChecks.map { it.first.id }.toSet()
                         val orderedPopular = preferredPopularOrder.mapNotNull { catalogById[it] } +
                             catalogGames.filter { it.id !in preferredPopularOrder }
                         val popularGames = orderedPopular
-                            .filter { !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) && it.id !in favoriteIds }
+                            .filter {
+                                !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) &&
+                                    it.id !in favoriteIds &&
+                                    it.id !in heroGameIds
+                            }
                             .take(6)
 
                         HomeScreen(
@@ -346,13 +400,20 @@ class MainActivity : ComponentActivity() {
                             recentGameChecks = recentGameChecks,
                             platformHealth = platformHealth,
                             favoriteGames = favGames,
+                            favorites = favorites,
+                            onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                             popularGames = popularGames,
+                            onStartGeneralWithMode = { viewModel.startGeneralCheck(it) },
                             onStartCheck = {
                                 viewModel.startGeneralCheck()
                             },
                             onStartGameCheck = { game ->
                                 viewModel.startCheck(targetGame = game)
                             },
+                            onStartGameCheckWithMode = { game, mode ->
+                                viewModel.startCheck(targetGame = game, mode = mode)
+                            },
+                            defaultCheckMode = defaultCheckMode,
                             onOpenGames = {
                                 gamesOpenedFromHome = true
                                 viewModel.navigateTo(Screen.GameSelection)
@@ -377,16 +438,18 @@ class MainActivity : ComponentActivity() {
                             onBack = {
                                 viewModel.navigateTo(Screen.Home)
                             },
-                            onGameSelected = { game ->
+                            onGameSelected = { game, mode ->
                                 viewModel.chooseGame(game)
                                 gamesOpenedFromHome = false
-                                viewModel.startCheck()
+                                viewModel.startCheck(targetGame = game, mode = mode)
                             },
                             onStartGeneralCheck = {
                                 gamesOpenedFromHome = false
                                 viewModel.startGeneralCheck()
                             },
-                            showNativeAd = showNativeAd
+                            defaultCheckMode = defaultCheckMode,
+                            showNativeAd = showNativeAd,
+                            onGameSearchStarted = viewModel::onGameSearchStarted
                         )
                     }
 
@@ -421,6 +484,9 @@ class MainActivity : ComponentActivity() {
                             routeMap = viewModel.routeMap,
                             routeRegionName = viewModel::routeRegionName,
                             restBaseline = screen.restBaseline,
+                            mode = screen.mode,
+                            wifiStageStatus = screen.wifiStageStatus,
+                            wifiReading = screen.wifiReading,
                             showMobileDataConsent = screen.showMobileDataConsent,
                             onCancel = {
                                 viewModel.cancelCheck()
@@ -441,7 +507,10 @@ class MainActivity : ComponentActivity() {
                         VerdictScreen(
                             game = screen.game,
                             evaluation = screen.evaluation,
+                            platform = screen.platform,
                             routeRegionId = screen.routeRegionId,
+                            validResponseCount = screen.validResponseCount,
+                            totalResponseCount = screen.totalResponseCount,
                             onRetry = {
                                 viewModel.retryCheck()
                             },
@@ -451,8 +520,10 @@ class MainActivity : ComponentActivity() {
                                     Screen.TechnicalDetails(
                                         screen.game,
                                         screen.evaluation,
+                                        platform = screen.platform,
                                         fromHistory = false,
-                                        routeRegionId = screen.routeRegionId
+                                        routeRegionId = screen.routeRegionId,
+                                        wifiReading = screen.wifiReading
                                     )
                                 )
                             },
@@ -470,6 +541,25 @@ class MainActivity : ComponentActivity() {
                             },
                             onShareChannel = { channel ->
                                 viewModel.onResultShared(screen.game, screen.evaluation.platform, channel)
+                            },
+                            wifiReading = screen.wifiReading,
+                            isWiFiConnection = screen.isWiFiConnection
+                        )
+                    }
+
+                    is Screen.QuickResult -> {
+                        QuickResultScreen(
+                            game = screen.game,
+                            routeRegionId = screen.routeRegionId,
+                            regionLabel = screen.regionLabel,
+                            routeReading = screen.routeReading,
+                            wifiReading = screen.wifiReading,
+                            isWiFi = screen.isWiFi,
+                            onStartCompleteCheck = {
+                                viewModel.startCompleteCheck(screen.game, screen.platform)
+                            },
+                            onClose = {
+                                viewModel.navigateTo(Screen.Home)
                             }
                         )
                     }
@@ -489,19 +579,41 @@ class MainActivity : ComponentActivity() {
                         TechnicalDetailsScreen(
                             game = screen.game,
                             evaluation = screen.evaluation,
+                            platform = screen.platform,
+                            wifiReading = screen.wifiReading,
                             onClose = {
                                 if (screen.fromHistory) {
                                     viewModel.navigateTo(Screen.History)
                                 } else {
-                                    viewModel.navigateTo(Screen.Verdict(screen.game, screen.evaluation, routeRegionId = screen.routeRegionId))
+                                    viewModel.navigateTo(
+                                        Screen.Verdict(
+                                            screen.game,
+                                            screen.evaluation,
+                                            platform = screen.platform,
+                                            routeRegionId = screen.routeRegionId,
+                                            wifiReading = screen.wifiReading,
+                                            isWiFiConnection = screen.evaluation.connectionType.contains("Wi-Fi", ignoreCase = true)
+                                        )
+                                    )
                                 }
                             }
                         )
                     }
 
                     is Screen.HistoryDetails -> {
+                        val itemRegion = screen.item.regionId?.let(viewModel::routeRegionName).orEmpty()
+                        val itemGame = catalogGames.firstOrNull { it.id == screen.item.gameId }
+                            ?: OfficialGameCatalog.findById(screen.item.gameId)
                         com.lagcheck.android.ui.details.CheckHistoryItemDetailsScreen(
                             item = screen.item,
+                            regionName = itemRegion,
+                            onRetry = {
+                                if (com.lagcheck.session.PlatformLabels.isGenericGameId(screen.item.gameId)) {
+                                    viewModel.startGeneralCheck()
+                                } else {
+                                    viewModel.startCheck(targetGame = itemGame)
+                                }
+                            },
                             onClose = {
                                 viewModel.navigateTo(if (screen.fromHome) Screen.Home else Screen.History)
                             }
@@ -521,8 +633,12 @@ class MainActivity : ComponentActivity() {
                             onClearHistory = {
                                 viewModel.clearHistory()
                             },
-                            onGoToHome = {
-                                viewModel.navigateTo(Screen.Home)
+                            onHistoryFilterChanged = viewModel::onHistoryFilterChanged,
+                            onHistoryGroupToggled = viewModel::onHistoryGroupToggled,
+                            routeRegionName = viewModel::routeRegionName,
+                            onChooseGame = {
+                                gamesOpenedFromHome = false
+                                viewModel.navigateTo(Screen.GameSelection)
                             },
                             showNativeAd = showNativeAd
                         )
@@ -547,6 +663,8 @@ class MainActivity : ComponentActivity() {
                             analyticsCollectionAvailable = viewModel.analyticsCollectionAvailable,
                             analyticsCollectionEnabled = analyticsCollectionEnabled,
                             onAnalyticsCollectionEnabledChanged = viewModel::setAnalyticsCollectionEnabled,
+                            defaultCheckMode = defaultCheckMode,
+                            onCheckModeSelected = viewModel::setDefaultCheckMode,
                             onReminderToggle = { enabled ->
                                 if (!enabled) viewModel.disableReminder()
                                 else if (android.os.Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) viewModel.enableReminder()
@@ -574,12 +692,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
-        consumeWidgetCheck(intent)
-        consumeDeepLink(intent)
+        deferredLaunchIntent = intent
+        if (viewModel.onboardingCompleted.value) consumeDeferredLaunchIntent()
+    }
+
+    private fun consumeDeferredLaunchIntent() {
+        val launchIntent = deferredLaunchIntent ?: return
+        deferredLaunchIntent = null
+        launchIntent.getStringExtra(EXTRA_REMINDER_GAME_ID)?.let(viewModel::openReminderGame)
+        consumeWidgetCheck(launchIntent)
+        consumeDeepLink(launchIntent)
     }
 
     private fun consumeWidgetCheck(intent: android.content.Intent) {
+        if (intent.action == "com.lagcheck.app.WIDGET_CHECK") viewModel.onWidgetOpened()
         val gameId = intent.getStringExtra(EXTRA_WIDGET_GAME_ID) ?: return
         val platform = intent.getStringExtra(EXTRA_WIDGET_PLATFORM) ?: return
         viewModel.startCheckFromWidget(gameId, platform, intent.getStringExtra(EXTRA_WIDGET_EXTERNAL_LINK))
@@ -602,6 +728,7 @@ class MainActivity : ComponentActivity() {
                 if (task.isSuccessful) {
                     val reviewInfo = task.result
                     manager.launchReviewFlow(this, reviewInfo)
+                    viewModel.onReviewPromptLaunched()
                 }
             }
         } catch (_: Exception) {
@@ -664,7 +791,7 @@ private fun FloatingBottomNavBar(
                 HistoryTabIcon(tint = tint)
             }
             FloatingNavItem(
-                label = tr("Configurações"),
+                label = tr("Ajustes"),
                 selected = currentScreen is Screen.Settings,
                 onClick = onSelectSettings,
                 modifier = Modifier.weight(1f)
@@ -689,12 +816,12 @@ private fun FloatingNavItem(
     icon: @Composable (Color) -> Unit
 ) {
     val itemShape = RoundedCornerShape(percent = 50)
-    val contentColor = if (selected) Color.White else LagCheckColors.TextMuted
+    val contentColor = if (selected) LagCheckColors.AccentPrimaryLight else LagCheckColors.TextMuted
     Column(
         modifier = modifier
             .clip(itemShape)
             .then(
-                if (selected) Modifier.background(LagCheckColors.AccentPrimary) else Modifier
+                if (selected) Modifier.background(LagCheckColors.Panel) else Modifier
             )
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -703,16 +830,26 @@ private fun FloatingNavItem(
     ) {
         icon(contentColor)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = LagCheckTypography.BodyMedium.copy(
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-            ),
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val labelDensity = androidx.compose.ui.unit.Density(
+            density = density.density,
+            fontScale = density.fontScale.coerceAtMost(1.0f)
         )
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides labelDensity
+        ) {
+            Text(
+                text = label,
+                style = LagCheckTypography.BodyMedium.copy(
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -753,7 +890,7 @@ private fun screenDepth(screen: Screen): Int = when (screen) {
     is Screen.Home, is Screen.GameSelection, is Screen.History, is Screen.Settings -> 0
     is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
     is Screen.Measurement -> 2
-    is Screen.Verdict, is Screen.HostDuelVersus -> 3
+    is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> 3
     is Screen.TechnicalDetails -> 4
 }
 

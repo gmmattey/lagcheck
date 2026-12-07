@@ -340,6 +340,7 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
                         .padding(.horizontal, horizontalContentPadding)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .coordinateSpace(name: "nolaggyNamedScroll")
             .onPreferenceChange(NamedScrollOffsetPreferenceKey.self) { value in
                 scrollOffset = value
@@ -354,7 +355,7 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
 
     private var collapsedBar: some View {
         ZStack {
-            if collapseProgress > 0.05 {
+            if collapseProgress > (showsActionRow ? 0 : 0.05) {
                 Rectangle()
                     .fill(.ultraThinMaterial)
                     .overlay(NLColor.deep.opacity(0.68))
@@ -364,7 +365,8 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
                             .frame(height: 0.5)
                     }
                     .ignoresSafeArea(edges: .top)
-                    .opacity(Double(collapseProgress))
+                    // Com botão na barra, o fundo entra logo no começo da rolagem para o conteúdo não passar por baixo dele.
+                    .opacity(showsActionRow ? min(1, Double(collapseProgress) * 4) : Double(collapseProgress))
             }
 
             HStack(spacing: 0) {

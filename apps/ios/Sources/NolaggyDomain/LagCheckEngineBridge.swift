@@ -658,3 +658,26 @@ public enum KmpSampleQualityBridge {
         )
     }
 }
+
+// MARK: - Decisão 168. Leituras descritivas independentes do veredito.
+
+public enum CheckMode: String, CaseIterable, Sendable {
+    case quick, complete
+}
+
+public struct CheckReadingResult: Decodable, Equatable, Sendable {
+    public let typical: Double
+    public let minimum: Double
+    public let peak: Double
+    public let count: Int
+}
+
+public enum CheckReading {
+    public static var durationSeconds: TimeInterval { LagCheckEngine.shared.readingDurationSeconds() }
+
+    public static func evaluate(_ milliseconds: [Double], local: Bool = false) -> CheckReadingResult? {
+        guard let data = try? JSONEncoder().encode(milliseconds.filter(\.isFinite)) else { return nil }
+        let json = LagCheckEngine.shared.checkReading(samplesJson: String(decoding: data, as: UTF8.self), local: local)
+        return try? JSONDecoder().decode(CheckReadingResult.self, from: Data(json.utf8))
+    }
+}

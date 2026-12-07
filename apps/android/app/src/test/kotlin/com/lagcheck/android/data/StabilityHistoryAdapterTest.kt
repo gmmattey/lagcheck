@@ -55,6 +55,30 @@ class StabilityHistoryAdapterTest {
         assertThat(result.rings?.load?.tone).isEqualTo(MetricTone.UNKNOWN)
     }
 
+    @Test
+    fun focusedTrendNeedsThreeMatchingChecksWithinPeriod() {
+        val now = 2_000_000_000L
+        val latest = sample(now, 16.0)
+        val entries = listOf(
+            latest, sample(now - DAY, 25.0),
+            sample(now - 2 * DAY, 20.0, verdict = GameReadinessVerdict.INCONCLUSIVE, validResponses = 1),
+            sample(now - 3 * DAY, 23.0, network = "CELLULAR"),
+            sample(now - 4 * DAY, 23.0).copy(regionId = "us-east-1"),
+            sample(now - 5 * DAY, 23.0).copy(gameId = "valorant"),
+            sample(now - 6 * DAY, 23.0).copy(platform = "PC"),
+            sample(now - 6 * DAY, 23.0).copy(profileRuleVersion = "previous"),
+            sample(now - 9 * DAY, 22.0)
+        )
+        val week = StabilityHistoryAdapter.evaluate(entries, 7, latest.gameId, nowEpochMs = now)
+        assertThat(week.canDrawCurve).isFalse()
+        assertThat(week.totalComparableCount).isEqualTo(2)
+        assertThat(week.inconclusiveCount).isEqualTo(1)
+        val fortnight = StabilityHistoryAdapter.evaluate(entries, 14, latest.gameId, nowEpochMs = now)
+        assertThat(fortnight.canDrawCurve).isTrue()
+        assertThat(fortnight.readyCount).isEqualTo(3)
+        assertThat(fortnight.points.map { it.pingMs }).containsExactly(22.0, 25.0, 16.0).inOrder()
+    }
+
     private fun sample(
         timestamp: Long,
         ping: Double,

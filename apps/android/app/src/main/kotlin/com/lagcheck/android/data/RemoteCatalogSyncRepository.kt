@@ -47,6 +47,9 @@ class RemoteCatalogSyncRepository(
     private val transport: CatalogHttpTransport = HttpUrlConnectionCatalogTransport(),
     private val refreshIntervalMs: Long = DEFAULT_REFRESH_INTERVAL_MS
 ) {
+    private val requiredBundledGameIds: Set<String> by lazy {
+        RemoteCatalogVerifier.decodeBundled(bundledEnvelope).games.mapTo(mutableSetOf()) { it.id }
+    }
     constructor(context: Context, bundledEnvelope: ByteArray) : this(
         bundledEnvelope = bundledEnvelope,
         cacheFile = File(context.filesDir, "catalog-v3.json"),
@@ -97,6 +100,9 @@ class RemoteCatalogSyncRepository(
         val payload = RemoteCatalogVerifier.decodeBundled(bytes)
         require(payload.regions.size >= MINIMUM_REGION_COUNT && payload.games.isNotEmpty()) {
             "Catálogo remoto incompleto"
+        }
+        require(payload.games.mapTo(mutableSetOf()) { it.id }.containsAll(requiredBundledGameIds)) {
+            "Catálogo remoto não preserva os jogos embarcados"
         }
         return payload
     }

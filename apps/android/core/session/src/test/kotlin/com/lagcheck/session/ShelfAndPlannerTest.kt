@@ -112,4 +112,67 @@ class ShelfAndPlannerTest {
         assertThat(MeasurementPlanner.plan(payload, "nao-existe", "PC", now = now))
             .isEqualTo(PlanResult.Failed(PlanFailure.UNSUPPORTED_GAME_OR_PLATFORM))
     }
+
+    // Decisão 160 (corrigida em 29/11/2026): jogo achado via busca IGDB e classificado —
+    // medível na hora, sem passar pelo catálogo curado nem por nenhuma fila de aprovação.
+    private fun classification(vararg candidates: QualityProfileId, primary: QualityProfileId? = null) =
+        com.lagcheck.domain.model.AutomaticProfileClassification(
+            eligible = true, candidateProfiles = candidates.toSet(), primaryProfile = primary,
+            confidence = 80, classifierVersion = "igdb-auto-classifier-v1", evidenceDigest = "abc123"
+        )
+
+    @Test fun planAutomaticResolvesAnIgdbGameNeverFoundInTheCuratedCatalog() {
+        val plan = MeasurementPlanner.planAutomatic(
+            payload, "some-new-igdb-game",
+            classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
+            "Mobile"
+        )
+        val ready = plan as PlanResult.Ready
+        assertThat(ready.context.profileId).isEqualTo(QualityProfileId.BATTLE_ROYALE_COMPETITIVE)
+        assertThat(ready.context.candidateProfileIds).isNull()
+    }
+
+    @Test fun planAutomaticCarriesCandidateProfileIdsWhenAmbiguous() {
+        val plan = MeasurementPlanner.planAutomatic(
+            payload, "some-ambiguous-igdb-game",
+            classification(QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME),
+            "Mobile"
+        )
+        val ready = plan as PlanResult.Ready
+        assertThat(ready.context.candidateProfileIds).containsExactly(QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME)
+    }
+
+    // É este caminho que startCheck() usa de verdade (pré-leitura de todas as regiões, não só a preferida).
+    @Test fun planRegionalAutomaticIgdbPreReadsEverySignedRegionLikeTheGeneralCheck() {
+        val snapshot = MeasurementPlanner.planRegionalAutomaticIgdb(
+            payload, "some-new-igdb-game",
+            classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
+            "Mobile"
+        )!!
+        assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
+        assertThat(snapshot.candidates.all { it.resolvedContext.profileId == QualityProfileId.BATTLE_ROYALE_COMPETITIVE }).isTrue()
+        assertThat(snapshot.candidates.all { it.resolvedContext.candidateProfileIds == null }).isTrue()
+    }
+
+    @Test fun planRegionalAutomaticIgdbCarriesCandidateProfileIdsWhenAmbiguous() {
+        val snapshot = MeasurementPlanner.planRegionalAutomaticIgdb(
+            payload, "some-ambiguous-igdb-game",
+            classification(QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME),
+            "Mobile"
+        )!!
+        assertThat(snapshot.candidates).isNotEmpty()
+        assertThat(snapshot.candidates.all {
+            it.resolvedContext.candidateProfileIds == setOf(QualityProfileId.MOBILE_REALTIME, QualityProfileId.CASUAL_REALTIME)
+        }).isTrue()
+    }
+
+    @Test fun planAutomaticRejectsAnIneligibleClassification() {
+        val ineligible = com.lagcheck.domain.model.AutomaticProfileClassification(
+            eligible = false, candidateProfiles = emptySet(), primaryProfile = null,
+            confidence = 0, classifierVersion = "igdb-auto-classifier-v1", evidenceDigest = "abc123"
+        )
+        assertThat(
+            runCatching { MeasurementPlanner.planAutomatic(payload, "x", ineligible, "Mobile") }.exceptionOrNull()
+        ).isInstanceOf(IllegalArgumentException::class.java)
+    }
 }

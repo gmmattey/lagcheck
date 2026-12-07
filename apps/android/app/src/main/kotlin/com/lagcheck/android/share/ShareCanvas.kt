@@ -172,6 +172,15 @@ internal object ShareCanvas {
     fun decode(context: Context, name: String): Bitmap? {
         val id = context.resources.getIdentifier(name, "drawable", context.packageName)
         if (id == 0) return null
-        return BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false })
+        val bitmap = BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false })
+        if (bitmap != null) return bitmap
+        val drawable = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, id) ?: return null
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 520
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 360
+        val rendered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(rendered)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(canvas)
+        return rendered
     }
 }

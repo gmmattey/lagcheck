@@ -8,11 +8,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.lagcheck.android.BuildConfig
 import com.lagcheck.android.MainActivity
 import com.lagcheck.android.R
+import com.lagcheck.android.analytics.FirebaseAnalyticsRuntime
+import com.lagcheck.android.analytics.ProductAnalyticsEvent
 import java.util.Calendar
 
-/** Local-only reminder. It never starts a Check, uses the network, or emits telemetry. */
+/** Local-only reminder. It never starts a Check or uses the network. */
 class PreMatchReminder(private val context: Context) {
     private val prefs = context.getSharedPreferences("lagcheck_prefs", Context.MODE_PRIVATE)
     val enabled get() = prefs.getBoolean("pre_match_reminder_enabled", false)
@@ -40,6 +43,12 @@ class PreMatchReminder(private val context: Context) {
 class PreMatchReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val reminder = PreMatchReminder(context); val gameId = reminder.gameId ?: return
+        FirebaseAnalyticsRuntime.track(
+            context,
+            BuildConfig.FIREBASE_ANALYTICS_ENABLED,
+            BuildConfig.ANALYTICS_ENVIRONMENT,
+            ProductAnalyticsEvent.PreMatchReminderTriggered(gameId)
+        )
         val openApp = PendingIntent.getActivity(context, PreMatchReminder.REQUEST_CODE, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_REMINDER_GAME_ID, gameId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(NotificationChannel(PreMatchReminder.CHANNEL_ID, "Pre-match reminder", NotificationManager.IMPORTANCE_DEFAULT))

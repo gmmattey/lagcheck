@@ -17,10 +17,10 @@ const sourceRoot = join(iosRoot, "Sources");
 const locales = ["pt-BR", "en", "es"];
 // Marcas e símbolos não são cópia traduzível; os demais textos de interface
 // precisam ser chaves presentes nos três catálogos.
-const allowedVisibleLiterals = new Set(["LagCheck", "Metacritic", "•", "·", "—", ": ", ". ", ", "]);
+const allowedVisibleLiterals = new Set(["LagCheck", "Lagcheck", "lagcheck.signallq.com", "ms", "APP CLIP", "Metacritic", "•", "·", "—", ": ", ". ", ", "]);
 
-function stringsFor(locale) {
-  const path = join(resources, `${locale}.lproj/Localizable.strings`);
+function stringsFor(locale, directory) {
+  const path = join(directory, `${locale}.lproj/Localizable.strings`);
   const json = execFileSync("plutil", ["-convert", "json", "-o", "-", path], { encoding: "utf8" });
   return JSON.parse(json);
 }
@@ -33,28 +33,49 @@ function swiftFiles(directory) {
   });
 }
 
-const catalogs = Object.fromEntries(locales.map((locale) => [locale, stringsFor(locale)]));
-const baseKeys = new Set(Object.keys(catalogs["pt-BR"]));
 const failures = [];
 
-for (const locale of locales) {
-  const entries = catalogs[locale];
-  const keys = new Set(Object.keys(entries));
-  const missing = [...baseKeys].filter((key) => !keys.has(key));
-  const unexpected = [...keys].filter((key) => !baseKeys.has(key));
-  const blank = [...keys].filter((key) => !String(entries[key]).trim());
-
-  if (missing.length) failures.push(`${locale}: chaves ausentes: ${missing.join(", ")}`);
-  if (unexpected.length) failures.push(`${locale}: chaves sem paridade: ${unexpected.join(", ")}`);
-  if (blank.length) failures.push(`${locale}: traduções vazias: ${blank.join(", ")}`);
+function placeholders(value) {
+  // Compare argumentos pelo índice para aceitar reordenação explícita (%2$@).
+  let next = 1;
+  return [...value.replaceAll("%%", "").matchAll(/%(?:(\d+)\$)?[-+0-9.]*([lh]*[diuoxXfFeEgGcs@])/g)]
+    .map(([, position, type]) => (position || next++) + ":" + type).sort().join(",");
 }
 
-const knownKeys = new Set(Object.values(catalogs).flatMap((catalog) => Object.keys(catalog)));
+function validate(directory, target) {
+  const catalogs = Object.fromEntries(locales.map((locale) => [locale, stringsFor(locale, directory)]));
+  const base = catalogs["pt-BR"];
+  const allKeys = new Set(Object.values(catalogs).flatMap(Object.keys));
+  for (const locale of locales) {
+    for (const key of allKeys) {
+      const value = catalogs[locale][key];
+      const where = target + " " + locale + ": " + key;
+      if (value === undefined) failures.push(where + " ausente");
+      else if (!value.trim()) failures.push(where + " vazia");
+      else if (base[key] && placeholders(value) !== placeholders(base[key])) {
+        failures.push(where + " com argumentos diferentes de pt-BR");
+      }
+    }
+  }
+  return allKeys;
+}
+
+const baseKeys = validate(resources, "app");
+const widgetRoot = join(sourceRoot, "LagCheckWidget");
+const widgetKeys = validate(widgetRoot, "widget");
+const clipRoot = join(sourceRoot, "LagCheckClip");
+const clipKeys = validate(clipRoot, "App Clip");
 const literalPattern = /(?:Text|Label)\(\s*"([^"\\]+)"|accessibility(?:Label|Hint)\(Text\(\s*"([^"\\]+)"/g;
 
 for (const path of swiftFiles(sourceRoot)) {
+  const isWidget = path.startsWith(widgetRoot + "/");
+  const knownKeys = isWidget ? widgetKeys : path.startsWith(clipRoot + "/") ? clipKeys : baseKeys;
   const lines = readFileSync(path, "utf8").split("\n");
   lines.forEach((line, index) => {
+    const lookups = /\b(?:ClipLocalization\.(?:string|format)|WidgetLocalization\.(?:string|format)|AppLocalization\.(?:string|format)|LocalizedStringKey|localizedString)\(\s*"([^"\\]+)"/g;
+    for (const [, key] of line.matchAll(lookups)) {
+      if (!knownKeys.has(key)) failures.push(relative(root, path) + ":" + (index + 1) + ": chave ausente " + key);
+    }
     for (const match of line.matchAll(literalPattern)) {
       const literal = match[1] ?? match[2];
       if (!knownKeys.has(literal) && !allowedVisibleLiterals.has(literal)) {
@@ -69,4 +90,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`Localização válida: ${baseKeys.size} chaves em ${locales.join(", ")}.`);
+console.log(`Localização válida: ${baseKeys.size} chaves no app, ${widgetKeys.size} no widget e ${clipKeys.size} no App Clip em ${locales.join(", ")}.`);

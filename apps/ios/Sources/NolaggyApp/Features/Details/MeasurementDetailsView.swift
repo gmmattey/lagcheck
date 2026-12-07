@@ -5,38 +5,41 @@ import NolaggyDomain
 struct MeasurementDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     let entry: MeasurementHistoryEntry
-    /// Só existe para a medição recém-concluída; o histórico não persiste série bruta.
+    /// Disponível em medições que conservaram a série da sessão.
     let samples: [ProbeSample]
+    var onRetry: (() -> Void)? = nil
 
-    /// A região exibida é a realmente medida (ex.: Virgínia do Norte nos EUA), nunca um texto fixo.
-    private var referenceRegionLabel: String {
-        let language = AppLocalization.locale.identifier.lowercased()
-        let code = language.hasPrefix("pt") ? "pt-BR" : (language.hasPrefix("es") ? "es" : "en")
-        let region = GlobalProbeRegistry.friendlyLabel(for: entry.resolvedContext.regionID, languageCode: code)
-        return String(format: AppLocalization.string("quick_check.measuring.region_format %@", comment: ""), region)
+    private var regionName: String {
+        AppLocalization.regionName(entry.resolvedContext.regionID)
+    }
+
+    /// `nil` quando a medição não guardou a contagem: nunca vira 0 na tela.
+    private var validResponseCount: Int? {
+        entry.metrics?.validResponseCount
+    }
+
+    private var totalResponseCount: Int {
+        if let m = entry.metrics {
+            let sum = m.validResponseCount + m.timeoutCount + m.invalidResponseCount
+            if sum > 0 { return sum }
+        }
+        return ProbeAcceptancePolicy.plannedProbeCount
+    }
+
+    private var hasValidData: Bool {
+        !entry.isInconclusive && (validResponseCount ?? 0) > 0
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NLSpacing.lg) {
-                VStack(alignment: .leading, spacing: NLSpacing.sm) {
-                    VStack(alignment: .leading, spacing: NLSpacing.xxs) {
-                        Text("details.reference_region")
-                            .font(NLTypography.footnote)
-                            .foregroundStyle(NLColor.textTertiary)
-                        Text(referenceRegionLabel)
-                            .font(NLTypography.callout)
-                            .foregroundStyle(NLColor.textSecondary)
-                    }
-                    VStack(alignment: .leading, spacing: NLSpacing.xxs) {
-                        Text("details.measured_target")
-                            .font(NLTypography.footnote)
-                            .foregroundStyle(NLColor.textTertiary)
-                        Text(strategyLabel)
-                            .font(NLTypography.callout)
-                            .foregroundStyle(NLColor.textSecondary)
-                    }
+                if entry.isInconclusive {
+                    inconclusiveHeaderSection
                 }
+
+                Text([regionName, entry.resolvedContext.context.platform.displayName].joined(separator: " · "))
+                    .font(NLTypography.callout)
+                    .foregroundStyle(NLColor.textSecondary)
 
                 if samples.count >= 2 {
                     LatencyGraph(
@@ -46,7 +49,7 @@ struct MeasurementDetailsView: View {
                         isScanning: false
                     )
                     .frame(height: NLSizing.detailsGraphHeight)
-                } else if let deepCheck = entry.deepCheck, let p50Rest = deepCheck.metrics.rest.p50Milliseconds {
+                } else if hasValidData, let deepCheck = entry.deepCheck, let p50Rest = deepCheck.metrics.rest.p50Milliseconds {
                     let p95Rest = deepCheck.metrics.rest.p95Milliseconds ?? p50Rest
                     let p50Load = deepCheck.metrics.load?.p50Milliseconds ?? p50Rest
                     let p95Load = deepCheck.metrics.load?.p95Milliseconds ?? p95Rest
@@ -63,11 +66,8 @@ struct MeasurementDetailsView: View {
                             hasSpike: hasSpike
                         )
                         .frame(height: 118)
-                        .background(NLColor.surface)
-                        .overlay(
-                            Rectangle()
-                                .stroke(NLColor.borderStrong, lineWidth: 1)
-                        )
+                        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
 
                         HStack {
                             Text(LocalizedStringKey("deep_check.graph.rest"))
@@ -81,17 +81,9 @@ struct MeasurementDetailsView: View {
                                 .foregroundStyle(NLColor.textTertiary)
                         }
                     }
-                } else {
-                    LatencyGraph(
-                        values: samples.sorted { $0.sequence < $1.sequence }.compactMap(\.roundTripMilliseconds),
-                        awaitingLabel: "details.history_graph_unavailable",
-                        accessibilityLabel: graphAccessibilitySummary,
-                        isScanning: false
-                    )
-                    .frame(height: NLSizing.detailsGraphHeight)
                 }
 
-                if let deepCheck = entry.deepCheck {
+                if hasValidData, let deepCheck = entry.deepCheck {
                     deepComparison(deepCheck)
                 }
 
@@ -115,23 +107,61 @@ struct MeasurementDetailsView: View {
         .preferredColorScheme(.dark)
     }
 
+    private var inconclusiveHeaderSection: some View {
+        VStack(alignment: .leading, spacing: NLSpacing.sm) {
+            Text(LocalizedStringKey("result.inconclusive.headline"))
+                .font(NLTypography.verdictHeroHeadline)
+                .tracking(NLTypography.verdictTracking)
+                .foregroundStyle(NLColor.textSecondary)
+                .textCase(.uppercase)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(verbatim: AppLocalization.format("result.inconclusive.observed %@", regionName))
+                .font(NLTypography.bodyEmphasis)
+                .foregroundStyle(NLColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let validResponseCount {
+                Text(verbatim: AppLocalization.format("result.inconclusive.replies %d %d", validResponseCount, totalResponseCount))
+                    .font(NLTypography.statusLine)
+                    .foregroundStyle(NLColor.textSecondary)
+            }
+
+            Text(LocalizedStringKey("result.inconclusive.limit"))
+                .font(NLTypography.footnote)
+                .foregroundStyle(NLColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let onRetry {
+                PrimaryButton(
+                    title: LocalizedStringKey("result.retest_button"),
+                    action: {
+                        dismiss()
+                        onRetry()
+                    }
+                )
+                .padding(.top, NLSpacing.xs)
+            }
+        }
+        .padding(NLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+    }
+
     private var metricList: some View {
         let metrics = entry.metrics
+        let valid = hasValidData
         return VStack(spacing: 1) {
-            detailRow("details.p50", milliseconds(metrics?.p50Milliseconds))
-            detailRow("details.p95", milliseconds(metrics?.p95Milliseconds))
-            detailRow("details.p99", milliseconds(metrics?.p99Milliseconds))
-            detailRow("quick_check.result.jitter", milliseconds(metrics?.jitterMilliseconds))
-            detailRow("quick_check.result.loss", percentage(metrics?.packetLossPercentage))
-            detailRow("quick_check.result.spikes", metrics.map { String($0.spikeCount) } ?? "—")
-            detailRow("details.worst_spike", milliseconds(metrics?.worstSpikeMilliseconds))
-            detailRow("details.spike_rate", percentage(metrics?.spikeRatePercentage))
-            detailRow("details.confidence", confidenceLabel)
-            detailRow("details.profile", entry.resolvedContext.profileID.rawValue)
-            detailRow("details.rule_version", entry.profileRuleVersion)
+            detailRow("details.p50", valid ? milliseconds(metrics?.p50Milliseconds) : "—")
+            detailRow("details.p95", valid ? milliseconds(metrics?.p95Milliseconds) : "—")
+            detailRow("details.p99", valid ? milliseconds(metrics?.p99Milliseconds) : "—")
+            detailRow("quick_check.result.jitter", valid ? milliseconds(metrics?.jitterMilliseconds) : "—")
+            detailRow("quick_check.result.loss", valid ? percentage(metrics?.packetLossPercentage) : "—")
+            detailRow("quick_check.result.spikes", valid ? (metrics.map { String($0.spikeCount) } ?? "—") : "—")
+            detailRow("details.worst_spike", valid ? milliseconds(metrics?.worstSpikeMilliseconds) : "—")
+            detailRow("details.spike_rate", valid ? percentage(metrics?.spikeRatePercentage) : "—")
         }
-        .background(NLColor.backgroundRaised, in: RoundedRectangle(cornerRadius: NLRadius.card))
-        .overlay { RoundedRectangle(cornerRadius: NLRadius.card).stroke(NLColor.borderSubtle, lineWidth: NLStroke.hairline) }
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     private func deepComparison(_ deepCheck: DeepCheckResult) -> some View {
@@ -140,8 +170,8 @@ struct MeasurementDetailsView: View {
                 deepCheck.metrics.loadImpact?.classification == .material ? "deep_check.result.impact_material" : "deep_check.result.impact",
                 systemImage: deepCheck.metrics.loadImpact?.classification == .material ? "exclamationmark.triangle" : "arrow.left.arrow.right"
             )
-                .font(NLTypography.bodyEmphasis)
-                .foregroundStyle(deepCheck.metrics.loadImpact?.classification == .material ? NLColor.scoreLagRisk : NLColor.textPrimary)
+            .font(NLTypography.bodyEmphasis)
+            .foregroundStyle(deepCheck.metrics.loadImpact?.classification == .material ? NLColor.scoreLagRisk : NLColor.textPrimary)
             if let impact = deepCheck.metrics.loadImpact {
                 Text(impact.classification == .material ? "deep_check.result.impact_material_explanation" : "deep_check.result.impact_explanation")
                     .font(NLTypography.footnote)
@@ -166,21 +196,16 @@ struct MeasurementDetailsView: View {
         }
         .padding(NLSpacing.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.backgroundRaised, in: RoundedRectangle(cornerRadius: NLRadius.card))
-        .overlay { RoundedRectangle(cornerRadius: NLRadius.card).stroke(NLColor.borderSubtle, lineWidth: NLStroke.hairline) }
+        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 
     private func detailRow(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(spacing: 1) {
             MetricRow(label: label, value: value, style: .detailed)
-            Divider().overlay(NLColor.borderSubtle)
+            Divider().overlay(NLColor.borderHairline)
         }
     }
 
-    private var strategyKey: String { "details.target.generic_region" }
-    private var confidenceKey: String { "details.confidence.medium" }
-    private var strategyLabel: String { AppLocalization.string(strategyKey, comment: "") }
-    private var confidenceLabel: String { AppLocalization.string(confidenceKey, comment: "") }
     private var graphAccessibilitySummary: String {
         guard let metrics = entry.metrics else {
             return AppLocalization.string("details.history_graph_unavailable", comment: "")
@@ -192,8 +217,21 @@ struct MeasurementDetailsView: View {
             metrics.spikeCount
         )
     }
-    private func milliseconds(_ value: Double?) -> String { value.map { "\(Int($0.rounded())) ms" } ?? "—" }
-    private func percentage(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))%" } ?? "—" }
+
+    private func milliseconds(_ value: Double?) -> String {
+        value.map { "\(Int($0.rounded())) ms" } ?? "—"
+    }
+
+    private func percentage(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        if value <= 0.05 { return "0%" }
+        let formatter = NumberFormatter()
+        formatter.locale = AppLocalization.locale
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        let text = formatter.string(from: NSNumber(value: value)) ?? String(format: "%.1f", value)
+        return "\(text)%"
+    }
 }
 
 /// Gráfico estático de percentis usado pelo histórico quando a série bruta já
@@ -218,7 +256,7 @@ private struct PercentileChartView: View {
 
             ZStack(alignment: .leading) {
                 Rectangle()
-                    .fill(NLColor.borderStrong.opacity(0.35))
+                    .fill(NLColor.panel.opacity(0.45))
                     .frame(width: width * 0.5)
                     .offset(x: width * 0.5)
 
@@ -228,7 +266,7 @@ private struct PercentileChartView: View {
                         path.addLine(to: CGPoint(x: width, y: height * fraction))
                     }
                 }
-                .stroke(NLColor.borderStrong.opacity(0.5), lineWidth: 1)
+                .stroke(NLColor.borderHairline, lineWidth: 1)
 
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: y(p50Rest)))

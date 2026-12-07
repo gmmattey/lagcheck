@@ -39,7 +39,7 @@ internal object ShareMediaRenderer {
     }
 
     fun label(m: ShareMetric): String = when (m.kind) {
-        ShareMetricKind.PING -> tr("Resposta")
+        ShareMetricKind.PING -> tr("Ping")
         ShareMetricKind.JITTER -> tr("Jitter")
         ShareMetricKind.PACKET_LOSS -> tr("Perda")
     }.uppercase(Locale.getDefault())
@@ -67,21 +67,40 @@ internal object ShareMediaRenderer {
         val h = PREVIEW_H.toFloat()
         val rect = RectF(0f, 0f, w, h)
         ShareCanvas.fillRect(c, 0f, 0f, w, h, ShareCanvas.deep)
-        ShareCanvas.drawFill(c, images.art, rect)
-        ShareCanvas.gradient(
-            c, listOf(0f to withDeep(0.12f), 0.38f to withDeep(0.35f), 0.58f to withDeep(0.9f), 1f to withDeep(0.97f)),
-            0f, 0f, w, 0f, rect
-        )
+        if (images.art != null) {
+            ShareCanvas.drawFill(c, images.art, RectF(0f, 0f, 680f, h))
+            ShareCanvas.gradient(
+                c, listOf(0f to withDeep(0.10f), 0.38f to withDeep(0.35f), 0.54f to withDeep(0.92f), 1f to withDeep(0.99f)),
+                0f, 0f, w, 0f, rect
+            )
+        } else {
+            ShareCanvas.gradient(
+                c, listOf(0f to 0xFF1E232B.toInt(), 0.45f to 0xFF15181E.toInt(), 1f to ShareCanvas.deep),
+                0f, 0f, w, h, rect
+            )
+            images.brandMark?.takeIf { it.height > 0 }?.let { mark ->
+                val markH = 200f
+                val markW = markH * mark.width / mark.height
+                ShareCanvas.drawImage(c, mark, markH, (580f - markW) / 2f, (500f - markH) / 2f + 24f)
+            }
+        }
 
-        // Selo do veredito (canto inferior esquerdo)
-        val tone = ShareCanvas.toneColor(scene.tone)
-        val verdict = scene.headline
-        val vw = ShareCanvas.width(verdict, 20f, 600, 2.5f, mono = true)
-        val pill = RectF(56f, 518f, 56f + 18f + 16f + 14f + vw + 22f, 574f)
-        ShareCanvas.roundRect(c, pill, 28f, withDeep(0.72f))
-        ShareCanvas.roundRect(c, pill, 28f, ShareCanvas.withAlpha(0xFFFFFFFF.toInt(), 0.14f), stroke = true)
-        ShareCanvas.circle(c, 56f + 18f + 8f, 546f, 8f, tone, glow = 18f)
-        ShareCanvas.draw(c, verdict, 56f + 18f + 16f + 14f, 554f, 20f, 600, tone, kern = 2.5f, mono = true)
+        // Selo discreto da região medida (canto inferior esquerdo, sem duplicar o veredito)
+        val regionPillText = scene.regionName.trim().uppercase(Locale.getDefault())
+        if (regionPillText.isNotEmpty()) {
+            val tone = ShareCanvas.toneColor(scene.tone)
+            val maxTextW = 440f
+            var pillLabel = regionPillText
+            while (pillLabel.length > 3 && ShareCanvas.width(pillLabel, 20f, 600, 2.5f, mono = true) > maxTextW) {
+                pillLabel = pillLabel.dropLast(2).trimEnd() + "…"
+            }
+            val vw = ShareCanvas.width(pillLabel, 20f, 600, 2.5f, mono = true)
+            val pill = RectF(56f, 518f, 56f + 18f + 16f + 14f + vw + 22f, 574f)
+            ShareCanvas.roundRect(c, pill, 28f, withDeep(0.72f))
+            ShareCanvas.roundRect(c, pill, 28f, ShareCanvas.withAlpha(0xFFFFFFFF.toInt(), 0.14f), stroke = true)
+            ShareCanvas.circle(c, 56f + 18f + 8f, 546f, 8f, tone, glow = 18f)
+            ShareCanvas.draw(c, pillLabel, 56f + 18f + 16f + 14f, 554f, 20f, 600, tone, kern = 2.5f, mono = true)
+        }
 
         // Coluna direita
         val left = 610f
@@ -115,11 +134,23 @@ internal object ShareMediaRenderer {
         val h = STORY_H.toFloat()
         val rect = RectF(0f, 0f, w, h)
         ShareCanvas.fillRect(c, 0f, 0f, w, h, ShareCanvas.deep)
-        ShareCanvas.drawFill(c, images.art, rect)
-        ShareCanvas.gradient(
-            c, listOf(0f to withDeep(0.7f), 0.22f to withDeep(0.05f), 0.34f to withDeep(0.2f), 0.55f to withDeep(0.88f), 1f to withDeep(0.97f)),
-            0f, 0f, 0f, h, rect
-        )
+        if (images.art != null) {
+            ShareCanvas.drawFill(c, images.art, rect)
+            ShareCanvas.gradient(
+                c, listOf(0f to withDeep(0.7f), 0.22f to withDeep(0.05f), 0.34f to withDeep(0.2f), 0.55f to withDeep(0.88f), 1f to withDeep(0.97f)),
+                0f, 0f, 0f, h, rect
+            )
+        } else {
+            ShareCanvas.gradient(
+                c, listOf(0f to 0xFF1E232B.toInt(), 0.45f to 0xFF15181E.toInt(), 1f to ShareCanvas.deep),
+                0f, 0f, 0f, h, rect
+            )
+            images.brandMark?.takeIf { it.height > 0 }?.let { mark ->
+                val markH = 220f
+                val markW = markH * mark.width / mark.height
+                ShareCanvas.drawImage(c, mark, markH, (w - markW) / 2f, 420f)
+            }
+        }
         ShareCanvas.drawImage(c, images.wordmark, 60f, 64f, 240f)
         drawVerdictBlock(c, scene, images, top = 830f, alpha = 1f, reveal = 1f, width = w)
     }

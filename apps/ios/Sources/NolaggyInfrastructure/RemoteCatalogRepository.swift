@@ -1,5 +1,6 @@
 import Foundation
 import NolaggyDomain
+import os
 
 public enum DebugCatalogBase {
     /// O recurso pertence ao framework de infraestrutura, não ao bundle da UI.
@@ -61,6 +62,7 @@ public actor RemoteSyncedCatalogRepository {
     public static let defaultCatalogURL = URL(string: "https://lagcheck.signallq.com/api/catalog-v3.json")!
     public static let minimumRegionCount = 20
     public static let defaultRefreshInterval: TimeInterval = 6 * 60 * 60
+    private static let logger = Logger(subsystem: "com.lagcheck.app", category: "CatalogSync")
 
     private let bundled: BundledCatalogRepository
     private let cacheURL: URL
@@ -70,6 +72,7 @@ public actor RemoteSyncedCatalogRepository {
     private let remoteURL: URL
     private let transport: any CatalogHTTPTransport
     private let refreshInterval: TimeInterval
+    private let bundledGameIDs: Set<String>
 
     public init(
         bundled: BundledCatalogRepository,
@@ -95,11 +98,13 @@ public actor RemoteSyncedCatalogRepository {
         self.refreshInterval = refreshInterval
         self.etagKey = "\(storageKeyPrefix).etag"
         self.lastCheckedKey = "\(storageKeyPrefix).lastCheckedAt"
+        self.bundledGameIDs = (try? bundled.load().games.map(\.id)).map(Set.init) ?? []
     }
 
     public func loadLocal() throws -> RemoteCatalogPayload {
         if let cachedData = try? Data(contentsOf: cacheURL),
-           let cached = try? decodeAndValidate(cachedData) {
+           let cached = try? decodeAndValidate(cachedData),
+           preservesBundledCoverage(cached) {
             return cached
         }
         return try bundled.load()
@@ -109,19 +114,36 @@ public actor RemoteSyncedCatalogRepository {
         if !force {
             let lastChecked = defaults.double(forKey: lastCheckedKey)
             if lastChecked > 0, now.timeIntervalSince1970 - lastChecked < refreshInterval {
+                let elapsedSeconds = Int(now.timeIntervalSince1970 - lastChecked)
+                Self.logger.debug("Sync pulado por throttle; última checagem há \(elapsedSeconds, privacy: .public)s")
                 return nil
             }
         }
         let savedETag = defaults.string(forKey: etagKey)
-        guard let result = try? await transport.fetch(url: remoteURL, etag: savedETag) else {
+        let result: (statusCode: Int, data: Data, etag: String?)
+        do {
+            result = try await transport.fetch(url: remoteURL, etag: savedETag)
+        } catch {
+            Self.logger.error("Sync falhou: erro de rede")
             return nil
         }
         if result.statusCode == 304 {
             defaults.set(now.timeIntervalSince1970, forKey: lastCheckedKey)
             return nil
         }
-        guard result.statusCode == 200,
-              let payload = try? decodeAndValidate(result.data) else {
+        guard result.statusCode == 200 else {
+            Self.logger.error("Sync falhou: resposta HTTP \(result.statusCode, privacy: .public)")
+            return nil
+        }
+        let payload: RemoteCatalogPayload
+        do {
+            payload = try decodeAndValidate(result.data)
+        } catch {
+            Self.logger.error("Sync rejeitado: schema inválido")
+            return nil
+        }
+        guard preservesBundledCoverage(payload) else {
+            Self.logger.error("Sync rejeitado: reduziu cobertura do catálogo embutido")
             return nil
         }
         let dir = cacheURL.deletingLastPathComponent()
@@ -131,6 +153,7 @@ public actor RemoteSyncedCatalogRepository {
             defaults.set(newETag, forKey: etagKey)
         }
         defaults.set(now.timeIntervalSince1970, forKey: lastCheckedKey)
+        Self.logger.info("Sync concluído: versão \(payload.catalogVersion, privacy: .public)")
         return payload
     }
 
@@ -140,5 +163,9 @@ public actor RemoteSyncedCatalogRepository {
             throw RemoteCatalogError.malformedPayload
         }
         return payload
+    }
+
+    private func preservesBundledCoverage(_ payload: RemoteCatalogPayload) -> Bool {
+        bundledGameIDs.isSubset(of: Set(payload.games.map(\.id)))
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,7 +50,7 @@ fun ConnectionRequiredScreen(gameName: String, onBack: () -> Unit) {
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onBack),
                 contentAlignment = Alignment.CenterStart
             ) {
-                Text(tr("Cancelar"), fontSize = 14.sp, color = LagCheckColors.TextSecondary)
+                Text(tr("Cancelar"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LagCheckColors.TextPrimary)
             }
             Text(gameName, style = LagCheckTypography.MonoData, color = LagCheckColors.TextTertiary)
         }

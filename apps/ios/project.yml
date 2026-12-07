@@ -16,8 +16,8 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: YES
     DEVELOPMENT_TEAM: 2Z4T8228GR
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "12"
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "1"
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: "x86_64"
 packages:
   Firebase:
@@ -132,12 +132,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lagcheck.app
         # Release identity. Xcode maps these values into the generated
         # CFBundleShortVersionString and CFBundleVersion entries.
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "LagCheck"
-        INFOPLIST_KEY_CFBundleName: "LagCheck"
+        INFOPLIST_KEY_CFBundleDisplayName: "Lagcheck"
+        INFOPLIST_KEY_CFBundleName: "Lagcheck"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # URLs públicas só devem ser fornecidas pelo build/release depois de
@@ -171,6 +171,7 @@ targets:
     info:
       path: Sources/NolaggyApp/Info.plist
       properties:
+        CFBundleName: "Lagcheck"
         CFBundleURLTypes:
           - CFBundleURLName: com.lagcheck.app
             CFBundleURLSchemes:
@@ -182,6 +183,9 @@ targets:
         # A coleta começa desligada no bundle. Depois de ler a preferência
         # local, o app a habilita somente para instalações Release elegíveis.
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+        # A navegação é SwiftUI em uma casca única; telas canônicas são
+        # registradas manualmente pelo tracker consentido.
+        FirebaseAutomaticScreenReportingEnabled: false
         # Não há IDFV, personalização de anúncio nem cruzamento entre apps.
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
         SKAdNetworkItems:
@@ -203,8 +207,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lagcheck.app.widget
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/LagCheckWidget/Info.plist
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: Sources/LagCheckWidget/LagCheckWidget.entitlements
   LagCheckClip:
     type: application.on-demand-install-capable
@@ -227,11 +231,11 @@ targets:
         # O ícone do App Clip precisa de catálogo próprio; o App Store Connect rejeita o upload sem ele.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "LagCheck Clip"
-        INFOPLIST_KEY_CFBundleName: "LagCheck Clip"
+        INFOPLIST_KEY_CFBundleDisplayName: "Lagcheck Clip"
+        INFOPLIST_KEY_CFBundleName: "Lagcheck Clip"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: Sources/LagCheckClip/LagCheckClip.entitlements
   NolaggyDomainTests:
     type: bundle.unit-test

@@ -60,10 +60,20 @@ data class CheckHistoryItem(
 
     val metricsString: String
         get() {
-            val ping = pingMs?.let { "%.0f ms".format(java.util.Locale.ROOT, it) } ?: "— ms"
-            val jitter = jitterMs?.let { trf("%.0f ms jitter", it) } ?: tr("— ms jitter")
-            // Sem leitura de perda, "—". Antes aparecia "0% perda", que é uma afirmação que ninguém mediu.
-            val loss = packetLossPercentage?.let { trf("%.1f%% perda", it) } ?: tr("— perda")
+            if (verdict == GameReadinessVerdict.INCONCLUSIVE || pingMs == null) {
+                return "—"
+            }
+            val ping = "${kotlin.math.round(pingMs).toInt()} ms"
+            val jitter = jitterMs?.let { trf("%d ms jitter", kotlin.math.round(it).toInt()) } ?: tr("— ms jitter")
+            // Sem leitura de perda, "—". Decimal segue o locale do app (pt-BR usa vírgula).
+            val loss = packetLossPercentage?.let { pct ->
+                if (pct <= 0.05) {
+                    tr("0% perda")
+                } else {
+                    val formatted = String.format(com.lagcheck.android.ui.AppLocale.javaLocale, "%.1f", pct)
+                    trf("%s%% perda", formatted)
+                }
+            } ?: tr("— perda")
             return "$ping · $jitter · $loss"
         }
 }

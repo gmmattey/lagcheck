@@ -4,18 +4,47 @@ O Firebase mede o funil agregado do LagCheck Android. Ele não participa do Chec
 
 ## Eventos
 
-| Evento | Parâmetros |
+| Evento | Quando dispara | Parâmetros |
+| --- | --- | --- |
+| `screen_view` | Ao exibir uma tela acompanhada, inclusive telas do fluxo de Check. | `screen_name` |
+| `navigation_tab_selected` | Ao selecionar uma aba de navegação. | `tab_name` |
+| `game_selected` | Ao selecionar um jogo. | `game_id` |
+| `game_search_started` | Ao iniciar uma sessão de busca por jogos, com o tamanho da consulta aparado. | `query_length` |
+| `favorite_changed` | Ao alterar o estado de favorito de um jogo. | `game_id`, `is_favorite` |
+| `history_filter_changed` | Ao alterar filtro do Histórico. | `filter_type`, `filter_value` |
+| `history_group_toggled` | Ao expandir ou recolher um grupo de jogo no Histórico. | `game_id`, `is_expanded` |
+| `history_check_opened` | Ao abrir um Check salvo no Histórico. | `game_id`, `game_platform`, `result_class` |
+| `history_cleared` | Ao confirmar a limpeza do Histórico. | `entry_count` |
+| `language_changed` | Ao mudar o idioma do app. | `language_code` |
+| `reference_region_changed` | Ao mudar a região de referência, incluindo retorno ao modo automático. | `region_id` |
+| `pre_match_reminder_changed` | Ao ativar, desativar, mudar horário ou negar permissão do lembrete. | `action`, `game_id` |
+| `pre_match_reminder_triggered` | Quando o lembrete local dispara. | `game_id` |
+| `review_prompt_requested` | Quando o app solicita uma avaliação da loja. | — |
+| `review_prompt_launched` | Quando o fluxo de avaliação é apresentado. | — |
+| `widget_opened` | Ao abrir o app pelo widget. | — |
+| `widget_check_started` | Quando o widget inicia um Check para o jogo escolhido. | `game_id`, `game_platform` |
+| `mobile_data_consent_shown` | Quando o Check apresenta o aviso de uso de dados móveis. | `game_id`, `game_platform` |
+| `mobile_data_consent_action` | Ao aceitar ou recusar o aviso de dados móveis. | `game_id`, `game_platform`, `action` |
+| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason` |
+| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `game_platform`, `network_type`, `region_id` |
+| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `duration_seconds` |
+| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `game_platform`, `network_type`, `region_id`, `inconclusive_reason` |
+| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `game_platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage` |
+| `result_viewed` | Ao exibir o resultado do Check. | `game_id`, `game_platform`, `result_class` |
+| `details_viewed` | Ao abrir os detalhes técnicos do resultado. | `game_id`, `game_platform`, `result_class` |
+| `recommendations_viewed` | Ao exibir recomendações disponíveis nos detalhes. | `game_id`, `game_platform`, `recommendation_count` |
+| `result_shared` | Ao acionar compartilhamento do resultado; registra a tentativa, pois o seletor do Android não confirma publicação no app de destino. | `game_id`, `game_platform`, `share_channel` |
+| `retest_started` | Ao iniciar nova tentativa a partir de um resultado. | `game_id`, `game_platform` |
+
+`cancellation_stage` identifica a etapa (`consent`, `preread`, `rest`, `load` ou `unknown`). Valores numéricos são limitados a zero ou mais.
+
+## Propriedades de usuário
+
+| Propriedade | Valores e detecção |
 | --- | --- |
-| `game_selected` | `game_id` |
-| `lagcheck_started` | `game_id`, `game_platform`, `network_type`, `region_id` |
-| `lagcheck_completed` | os quatro acima, `result_class`, `duration_seconds` |
-| `lagcheck_inconclusive` | os quatro acima, `inconclusive_reason` |
-| `lagcheck_cancelled` | os quatro acima, `cancellation_reason`, `cancellation_stage` (`consent`, `preread`, `rest`, `load`, `unknown`) |
-| `result_viewed` | `game_id`, `game_platform`, `result_class` |
-| `details_viewed` | `game_id`, `game_platform`, `result_class` |
-| `recommendations_viewed` | `game_id`, `game_platform`, `recommendation_count` |
-| `result_shared` | `game_id`, `game_platform`, `share_channel` *(registra tentativa de compartilhamento ao acionar o canal, pois o seletor do Android não garante confirmação de publicação no app terceiro)* |
-| `retest_started` | `game_id`, `game_platform` |
+| `app_platform` | Valor fixo `android`. |
+| `install_source` | `google_play` quando `PackageManager.getInstallSourceInfo` identifica `com.android.vending`; `direct_apk` para outras origens ou origem ausente; `unknown` se a consulta falhar. |
+| `environment` | Variante do build (`testing` ou `production`), definida na configuração do app. |
 
 `first_open`, `session_start` e outros eventos automáticos pertencem ao SDK. O app não os reproduz. O Check só emite `lagcheck_started` quando a medição UDP vai começar e só emite um desfecho: concluído, inconclusivo ou cancelado.
 

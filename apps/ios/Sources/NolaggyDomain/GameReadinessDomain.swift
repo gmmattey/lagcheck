@@ -27,7 +27,7 @@ public enum GameReadinessVerdict: String, Codable, CaseIterable, Equatable, Send
         case .ready: return "PRONTO PARA RANKED"
         case .caution: return "CONDIÇÕES INSTÁVEIS"
         case .notReady: return "EU EVITARIA RANKED AGORA"
-        case .inconclusive: return "DADOS INSUFICIENTES"
+        case .inconclusive: return "— INCONCLUSIVO"
         }
     }
 
@@ -232,6 +232,60 @@ public enum GameReadinessEvaluator {
             serverArchitecture: serverArchitecture,
             natSnapshot: natSnapshot
         )
+    }
+
+    /// Aplica todos os perfis plausíveis de uma classificação automática e
+    /// preserva o resultado mais rigoroso. Ambiguidade nunca pode liberar uma
+    /// recomendação para jogar que algum perfil candidato reprovaria.
+    public static func evaluateConservative(
+        deepCheckResult: DeepCheckResult?,
+        candidateProfiles: Set<QualityProfileID>,
+        confidence: MeasurementConfidence = .high
+    ) -> GameReadinessEvaluation {
+        guard !candidateProfiles.isEmpty else { return .inconclusive }
+        return candidateProfiles
+            .map { evaluate(deepCheckResult: deepCheckResult, profile: $0, confidence: confidence) }
+            .max { verdictSeverity($0.verdict) < verdictSeverity($1.verdict) } ?? .inconclusive
+    }
+
+    /// Variante para os pontos que já carregam o resultado de repouso e o
+    /// impacto sob carga separadamente.
+    public static func evaluateConservative(
+        qualityResult: QualityResult?,
+        loadImpact: DeepCheckLoadImpact?,
+        candidateProfiles: Set<QualityProfileID>,
+        confidence: MeasurementConfidence = .high,
+        spikePattern: SpikePattern? = nil,
+        gatewayOutcome: GatewayProbeOutcome = .unobservable,
+        serverArchitecture: GameServerArchitecture = .dedicatedServer,
+        natSnapshot: NATTopologySnapshot? = nil,
+        deepCheckMetrics: DeepCheckMetrics? = nil
+    ) -> GameReadinessEvaluation {
+        guard !candidateProfiles.isEmpty else { return .inconclusive }
+        return candidateProfiles
+            .map {
+                evaluate(
+                    qualityResult: qualityResult,
+                    loadImpact: loadImpact,
+                    profile: $0,
+                    confidence: confidence,
+                    spikePattern: spikePattern,
+                    gatewayOutcome: gatewayOutcome,
+                    serverArchitecture: serverArchitecture,
+                    natSnapshot: natSnapshot,
+                    deepCheckMetrics: deepCheckMetrics
+                )
+            }
+            .max { verdictSeverity($0.verdict) < verdictSeverity($1.verdict) } ?? .inconclusive
+    }
+
+    private static func verdictSeverity(_ verdict: GameReadinessVerdict) -> Int {
+        switch verdict {
+        case .inconclusive: return 3
+        case .notReady: return 2
+        case .caution: return 1
+        case .ready: return 0
+        }
     }
 }
 

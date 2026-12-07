@@ -35,7 +35,11 @@ extension QuickCheckFeatureView {
         }
     }
 
-    func performRegionalPreRead(snapshot: RegionalSelectionSnapshot, manualRegionID: String? = nil) async {
+    func performRegionalPreRead(
+        snapshot: RegionalSelectionSnapshot,
+        manualRegionID: String? = nil,
+        selectedGameName: String? = nil
+    ) async {
         await VerifiedRemoteArtworkLoader.shared.setDownloadsEnabled(false)
         let decision: RegionalSelectionDecision
         do {
@@ -55,7 +59,12 @@ extension QuickCheckFeatureView {
         case let .selected(selection):
             let resolved = selection.selected.resolvedContext
             routeMap.selectRegion(resolved.regionID)
-            openDeepCheck(resolvedContext: resolved, routeMap: routeMap, runsRegionalPreRead: false)
+            openDeepCheck(
+                resolvedContext: resolved,
+                selectedGameName: selectedGameName,
+                routeMap: routeMap,
+                runsRegionalPreRead: false
+            )
         case .inconclusive: regionalPresentation = .noViableCandidate
         }
     }
@@ -132,10 +141,13 @@ extension QuickCheckFeatureView {
 
     func openDeepCheck(
         resolvedContext: ResolvedMeasurementContext? = nil,
+        selectedGameName: String? = nil,
         platform: Platform? = nil,
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
-        runsRegionalPreRead: Bool = true
+        runsRegionalPreRead: Bool = true,
+        mode: CheckMode? = nil,
+        snapshotOverride: RegionalSnapshotProvider? = nil
     ) {
         guard let baseContext = resolvedContext ?? selectedRegionalContext ?? completedEntry?.resolvedContext else {
             return
@@ -165,13 +177,25 @@ extension QuickCheckFeatureView {
             context = baseContext
         }
         selectedRegionalContext = context
+        let matchedGame = availableGames.first(where: { $0.id == context.context.gameID })
+        let igdbCandidates: [RemoteCatalogArtworkCandidate]
+        if context.context.gameID.hasPrefix("igdb-"),
+           let entry = igdbEntry(for: context.context.gameID) {
+            igdbCandidates = entry.artworkCandidates.map {
+                RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
+            }
+        } else {
+            igdbCandidates = matchedGame?.igdbArtworkCandidates ?? []
+        }
         deepCheckDestination = DeepCheckDestination(
             resolvedContext: context,
-            gameName: gameName(forGameID: context.context.gameID),
+            gameName: selectedGameName ?? gameName(forGameID: context.context.gameID),
+            igdbArtworkCandidates: igdbCandidates,
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,
-            regionalSnapshotProvider: runsRegionalPreRead ? regionalSnapshotProvider(for: context.context) : nil
+            regionalSnapshotProvider: snapshotOverride ?? (runsRegionalPreRead ? regionalSnapshotProvider(for: context.context) : nil),
+            mode: incomingDuel == nil ? (mode ?? preferredMode) : .complete
         )
     }
 

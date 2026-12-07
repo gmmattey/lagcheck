@@ -87,6 +87,7 @@ final class ShareCancellationState: @unchecked Sendable {
 public struct ShareNetworkBar: View {
     public let scene: ShareMediaScene
     public let linkCardURL: URL?
+    private let coverData: Data?
     public let onDeliver: ([Any]) -> Void
     public let onShare: (String) -> Void
 
@@ -97,9 +98,10 @@ public struct ShareNetworkBar: View {
     @State private var errorMessage: String? = nil
     @State private var copiedNotice = false
 
-    public init(scene: ShareMediaScene, linkCardURL: URL?, onDeliver: @escaping ([Any]) -> Void, onShare: @escaping (String) -> Void = { _ in }) {
+    public init(scene: ShareMediaScene, linkCardURL: URL?, coverData: Data? = nil, onDeliver: @escaping ([Any]) -> Void, onShare: @escaping (String) -> Void = { _ in }) {
         self.scene = scene
         self.linkCardURL = linkCardURL
+        self.coverData = coverData
         self.onDeliver = onDeliver
         self.onShare = onShare
     }
@@ -160,11 +162,12 @@ public struct ShareNetworkBar: View {
         cancellation.reset()
         generating = true
         let currentScene = scene
+        let currentCover = coverData
         let currentCancellation = cancellation
         Task {
             do {
                 let images = await Task.detached(priority: .userInitiated) {
-                    ShareMediaImages.load(scene: currentScene, withTiles: true)
+                    ShareMediaImages.load(scene: currentScene, withTiles: true, remoteArtData: currentCover)
                 }.value
                 let url = try await ShareVideoRenderer.render(
                     scene: currentScene,

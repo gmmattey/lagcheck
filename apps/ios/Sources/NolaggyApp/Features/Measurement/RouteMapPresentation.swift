@@ -70,12 +70,26 @@ enum RouteMapPresentation {
         }
     }
 
-    static func mapView(_ controller: RouteMapController) -> RouteMeasurementMapView {
+    static func mapView(_ controller: RouteMapController, framed: Bool = true) -> RouteMeasurementMapView {
         RouteMeasurementMapView(
             controller: controller,
             userLabel: AppLocalization.string("route_map.you", comment: ""),
             unavailableLabel: AppLocalization.string("route_map.unavailable", comment: ""),
             accessibilityText: AppLocalization.string("route_map.a11y", comment: ""),
+            backdropMode: false,
+            framed: framed,
+            regionName: { regionName($0) }
+        )
+    }
+
+    /// Mapa em modo de fundo para o Hero da Home (sem borda nem pílulas de texto).
+    static func backdropMapView(_ controller: RouteMapController) -> RouteMeasurementMapView {
+        RouteMeasurementMapView(
+            controller: controller,
+            userLabel: AppLocalization.string("route_map.you", comment: ""),
+            unavailableLabel: AppLocalization.string("route_map.unavailable", comment: ""),
+            accessibilityText: AppLocalization.string("route_map.a11y", comment: ""),
+            backdropMode: true,
             regionName: { regionName($0) }
         )
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,7 @@ import com.lagcheck.core.designsystem.theme.LagCheckBrandColors
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.android.ui.MainViewModel.RegionCandidate
+import com.lagcheck.session.CheckMode
 
 /**
  * 07 · Ajustes.
@@ -79,6 +81,8 @@ fun SettingsScreen(
     analyticsCollectionAvailable: Boolean = false,
     analyticsCollectionEnabled: Boolean = false,
     onAnalyticsCollectionEnabledChanged: (Boolean) -> Unit = {},
+    defaultCheckMode: CheckMode = CheckMode.COMPLETE,
+    onCheckModeSelected: (CheckMode) -> Unit = {},
     /** Só quando o UMP exigir (anúncios ligados). */
     privacyOptionsRequired: Boolean = false,
     onOpenPrivacyOptions: () -> Unit = {},
@@ -87,6 +91,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showCheckModeSheet by remember { mutableStateOf(false) }
     var showIconSheet by remember { mutableStateOf(false) }
     var currentIcon by remember { mutableStateOf(com.lagcheck.android.data.AppIconManager.current(context)) }
     var showDeleteConfirmSheet by remember { mutableStateOf(false) }
@@ -104,7 +109,7 @@ fun SettingsScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsibleScreenTopBar(
-                title = tr("Configurações"),
+                title = tr("Ajustes"),
                 isCollapsed = isHeaderCollapsed,
                 onBack = null
             )
@@ -129,6 +134,12 @@ fun SettingsScreen(
             )
 
             SettingRow(
+                title = tr("Modo padrão"),
+                value = if (defaultCheckMode == CheckMode.QUICK) tr("Rápido (20 s)") else tr("Completo · ~1 min"),
+                onClick = { showCheckModeSheet = true }
+            )
+
+            SettingRow(
                 title = tr("Ícone do app"),
                 value = tr(currentIcon.title),
                 onClick = { showIconSheet = true }
@@ -148,13 +159,40 @@ fun SettingsScreen(
                 )
             }
             val hasGame = !reminderGameName.isNullOrBlank()
-            Row(modifier = Modifier.fillMaxWidth().height(if (reminderIsEnabled || !hasGame) 72.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (reminderIsEnabled || !hasGame) 72.dp else 56.dp)
+                    .padding(vertical = LagCheckSpacing.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Lembrete pré-partida"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (hasGame) LagCheckColors.TextPrimary else LagCheckColors.TextMuted)
-                    if (!hasGame) Text(tr("Escolha um jogo para ativar."), fontSize = 12.sp, color = LagCheckColors.TextMuted)
-                    else if (reminderIsEnabled) Text(trf("Todos os dias às %02d:%02d · %s", reminderHour, reminderMinute, reminderGameName), fontSize = 12.sp, color = LagCheckColors.TextMuted)
+                    Text(
+                        text = tr("Lembrete pré-partida"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasGame) LagCheckColors.TextPrimary else LagCheckColors.TextMuted
+                    )
+                    if (!hasGame) {
+                        Text(
+                            text = tr("Escolha um jogo para ativar."),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.TextMuted
+                        )
+                    } else if (reminderIsEnabled) {
+                        Text(
+                            text = trf("Todos os dias às %02d:%02d · %s", reminderHour, reminderMinute, reminderGameName),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.TextMuted
+                        )
+                    }
                 }
-                Switch(checked = reminderIsEnabled, enabled = hasGame, onCheckedChange = { enabled -> reminderIsEnabled = enabled; onReminderToggle(enabled) }, modifier = Modifier.size(width = 52.dp, height = 44.dp))
+                Switch(
+                    checked = reminderIsEnabled,
+                    enabled = hasGame,
+                    onCheckedChange = { enabled -> reminderIsEnabled = enabled; onReminderToggle(enabled) },
+                    modifier = Modifier.size(width = 52.dp, height = 48.dp)
+                )
             }
             if (reminderIsEnabled) {
                 SettingRow(title = tr("Horário"), value = String.format(java.util.Locale.getDefault(), "%02d:%02d", reminderHour, reminderMinute), onClick = {
@@ -162,7 +200,31 @@ fun SettingsScreen(
                 })
             }
             if (reminderPermissionDenied) {
-                SettingRow(title = tr("Abrir ajustes do aparelho"), onClick = onOpenNotificationSettings)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { onOpenNotificationSettings() }
+                        .padding(vertical = LagCheckSpacing.space2),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("Abrir ajustes do aparelho"),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LagCheckColors.TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(LagCheckSpacing.space1))
+                        Text(
+                            text = tr("Ative as notificações do Lagcheck para receber o lembrete."),
+                            fontSize = 12.sp,
+                            color = LagCheckColors.CoralWarning
+                        )
+                    }
+                    Text(text = "›", fontSize = 20.sp, color = LagCheckColors.TextMuted)
+                }
             }
             }
 
@@ -239,7 +301,7 @@ fun SettingsScreen(
                     Switch(
                         checked = analyticsCollectionEnabled,
                         onCheckedChange = onAnalyticsCollectionEnabledChanged,
-                        modifier = Modifier.size(width = 52.dp, height = 44.dp)
+                        modifier = Modifier.size(width = 52.dp, height = 48.dp)
                     )
                 }
             }
@@ -261,7 +323,7 @@ fun SettingsScreen(
                 title = tr("Enviar feedback"),
                 onClick = {
                     val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                        data = Uri.parse("mailto:suporte@signallq.com?subject=Feedback%20LagCheck%20Android")
+                        data = Uri.parse("mailto:suporte@signallq.com?subject=Feedback%20Lagcheck%20Android")
                     }
                     try {
                         context.startActivity(emailIntent)
@@ -346,6 +408,88 @@ fun SettingsScreen(
                                 Text(tr(icon.subtitle), fontSize = 12.sp, color = LagCheckColors.TextMuted)
                             }
                             if (selected) Text("✓", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LagCheckColors.AccentPrimary)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showCheckModeSheet) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showCheckModeSheet = false },
+                sheetState = sheetState,
+                containerColor = LagCheckColors.Surface,
+                dragHandle = {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = LagCheckSpacing.space2_5, bottom = LagCheckSpacing.space4_5)
+                            .size(width = 35.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(LagCheckRadius.sm))
+                            .background(LagCheckColors.Border)
+                    )
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LagCheckSpacing.space6)
+                        .padding(bottom = LagCheckSpacing.space8)
+                ) {
+                    Text(
+                        text = tr("Modo padrão"),
+                        style = LagCheckTypography.SectionHeader.copy(fontSize = 24.sp),
+                        color = LagCheckColors.TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
+                    listOf(
+                        Triple(
+                            CheckMode.COMPLETE,
+                            tr("Completo · ~1 min"),
+                            tr("Mede repouso e carga, com veredito para ranked")
+                        ),
+                        Triple(
+                            CheckMode.QUICK,
+                            tr("Rápido (20 s)"),
+                            tr("Veja o ping agora, sem veredito para ranked. Não entra no Histórico.")
+                        )
+                    ).forEach { (modeOption, title, subtitle) ->
+                        val isSelected = defaultCheckMode == modeOption
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .rowDivider()
+                                .clickable {
+                                    onCheckModeSelected(modeOption)
+                                    showCheckModeSheet = false
+                                }
+                                .padding(vertical = LagCheckSpacing.space2_5),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = LagCheckSpacing.space3)) {
+                                Text(
+                                    text = title,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) LagCheckColors.AccentPrimary else LagCheckColors.TextPrimary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 12.sp,
+                                    color = LagCheckColors.TextMuted
+                                )
+                            }
+                            if (isSelected) {
+                                Text(
+                                    text = "✓",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LagCheckColors.AccentPrimary
+                                )
+                            }
                         }
                     }
                 }
@@ -609,8 +753,9 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clickable { onClick() },
+            .heightIn(min = 56.dp)
+            .clickable { onClick() }
+            .padding(vertical = LagCheckSpacing.space2),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -635,8 +780,10 @@ private fun SettingRowDestructive(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clickable { onClick() },
+            // Altura mínima, não fixa: com fonte grande o subtítulo cresce em vez de cortar.
+            .heightIn(min = 64.dp)
+            .clickable { onClick() }
+            .padding(vertical = LagCheckSpacing.space2),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

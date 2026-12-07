@@ -8,7 +8,7 @@ class RemoteCatalogRepositoryTest {
     @Test fun bundledCatalogValidatesWithAllGamesAndGlobalReferences() {
         val payload = RemoteCatalogVerifier.decodeBundled(realEnvelopeBytes())
 
-        assertThat(payload.games.size).isAtLeast(56)
+        assertThat(payload.games.size).isAtLeast(124)
         assertThat(payload.regions).isNotEmpty()
         payload.games.forEach { game ->
             assertThat(game.contexts).isNotEmpty()

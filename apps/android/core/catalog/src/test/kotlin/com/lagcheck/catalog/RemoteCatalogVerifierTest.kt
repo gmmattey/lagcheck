@@ -34,7 +34,7 @@ class RemoteCatalogVerifierTest {
         assertThat(p.schemaVersion).isEqualTo(3)
         assertThat(p.catalogVersion).isNotEmpty()
         assertThat(p.assetBaseUrl).isEqualTo("https://lagcheck.signallq.com/")
-        assertThat(p.games.size).isAtLeast(56)
+        assertThat(p.games.size).isAtLeast(124)
         assertThat(p.regions.map { it.id }).containsExactly(
             "sa-east-1", "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1",
             "eu-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-north-1", "eu-south-1",

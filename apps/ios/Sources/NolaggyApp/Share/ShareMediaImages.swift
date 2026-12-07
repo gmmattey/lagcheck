@@ -1,17 +1,20 @@
 import NolaggyDesign
 import UIKit
 
-/// Imagens dos cards e do vídeo. Usa a arte autoral local do jogo quando selecionado, ou o mapa oficial quando não houver jogo.
+/// Imagens dos cards e do vídeo. Usa a capa publicada pelo catálogo quando disponível,
+/// ou o símbolo oficial `lagcheck-mark` sobre grafite quando não houver capa.
 /// Paridade com ShareMediaImages.kt do Android, com STORE_URL apontando para a App Store.
 public final class ShareMediaImages: @unchecked Sendable {
     public static let STORE_URL = "https://apps.apple.com/app/id6818706960"
 
     public let art: UIImage?
+    public let brandMark: UIImage?
     public let wordmark: UIImage?
     public let tiles: [UIImage]
 
-    public init(art: UIImage?, wordmark: UIImage?, tiles: [UIImage]) {
+    public init(art: UIImage?, brandMark: UIImage? = nil, wordmark: UIImage?, tiles: [UIImage]) {
         self.art = art
+        self.brandMark = brandMark
         self.wordmark = wordmark
         self.tiles = tiles
     }
@@ -22,18 +25,10 @@ public final class ShareMediaImages: @unchecked Sendable {
         "GameMinecraft", "GameEaFc", "GameApexLegends", "GameValorant"
     ]
 
-    public static func load(scene: ShareMediaScene, withTiles: Bool) -> ShareMediaImages {
-        let resolvedArt: UIImage?
-        if !scene.artAssetName.isEmpty, let img = findImage(named: scene.artAssetName) {
-            resolvedArt = img
-        } else if !scene.artAssetName.isEmpty,
-                  let assetName = GameArtworkAssetResolver.assetName(for: scene.gameName),
-                  let img = findImage(named: assetName) {
-            resolvedArt = img
-        } else {
-            resolvedArt = RouteMapSnapshot.render()
-        }
+    public static func load(scene: ShareMediaScene, withTiles: Bool, remoteArtData: Data? = nil) -> ShareMediaImages {
+        let resolvedArt = remoteArtData.flatMap { UIImage(data: $0) }
 
+        let brandMarkImg = findImage(named: "LagCheckMark")
         let wordmarkImg = findImage(named: "WordmarkPrimary")
 
         let tiles: [UIImage]
@@ -48,6 +43,7 @@ public final class ShareMediaImages: @unchecked Sendable {
 
         return ShareMediaImages(
             art: resolvedArt,
+            brandMark: brandMarkImg,
             wordmark: wordmarkImg,
             tiles: tiles
         )

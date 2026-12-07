@@ -61,7 +61,9 @@ fun RouteMeasurementMap(
     accessibilityText: String,
     regionName: (String) -> String,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = false
+    reduceMotion: Boolean = false,
+    backdropMode: Boolean = false,
+    framed: Boolean = true
 ) {
     var frameMs by remember { mutableLongStateOf(RouteMapController.now()) }
     val textMeasurer = rememberTextMeasurer()
@@ -89,10 +91,9 @@ fun RouteMeasurementMap(
 
     val shape = RoundedCornerShape(LagCheckRadius.md)
     Box(
-        modifier = modifier
-            .clip(shape)
+        modifier = if (backdropMode) modifier else modifier
+            .then(if (framed) Modifier.clip(shape).border(1.dp, LagCheckColors.BorderHairline, shape) else Modifier)
             .background(LagCheckColors.Background)
-            .border(1.dp, LagCheckColors.BorderHairline, shape)
             .semantics {
                 contentDescription = accessibilityText
                 role = Role.Image
@@ -102,6 +103,7 @@ fun RouteMeasurementMap(
             val now = if (moving) frameMs else RouteMapController.now()
             drawRouteMap(
                 controller = controller,
+                backdropMode = backdropMode,
                 now = now,
                 reduceMotion = reduceMotion,
                 user = user,
@@ -123,6 +125,7 @@ fun RouteMeasurementMap(
 
 private fun DrawScope.drawRouteMap(
     controller: RouteMapController,
+    backdropMode: Boolean,
     now: Long,
     reduceMotion: Boolean,
     user: MapGeoPoint?,
@@ -224,16 +227,21 @@ private fun DrawScope.drawRouteMap(
         drawCircle(LagCheckColors.Background, px(5.0), userPt, style = Stroke(px(2.0)))
     }
 
+    // No banner, a capa e o título ficam à frente da rota. Sem destino, permanece só a origem.
+    if (backdropMode && selectedId != null) return
+
     // 5) Rótulos: sempre inteiros dentro do mapa e sem se sobrepor
     val placed = mutableListOf<MapBox>()
     if (userPt != null) {
         val youText = userCity?.let { "$userLabel · $it" } ?: userLabel
         placed += drawLabel(AnnotatedString(youText), userPt, above = true, others = placed, textMeasurer = textMeasurer)
     }
+    if (backdropMode) return
     val labelId = selectedId ?: leaderId
     val labelPt = selectedPt ?: leaderId?.let { RouteMapProjection.regionPoint(it) }?.let { p(it) }
     if (labelId != null && labelPt != null) {
-        val ms = if (selectedId != null) selectedMs else regions[labelId]?.ms
+        // A pré-leitura escolhe a região. Só o Check fornece o ping exibido.
+        val ms = selectedMs.takeIf { selectedId != null }
         val text = buildAnnotatedString {
             append(regionName(labelId))
             if (ms != null) {

@@ -1,11 +1,30 @@
-# LagCheck — Roadmap, Backlog e Estado Atual
+# Lagcheck — Roadmap, Backlog e Estado Atual
 
-**Última atualização:** 2026-11-27 (Missão 01 — Foundation)  
+**Catálogo e App Store em 06/12/2026** · Decisão 172 · O catálogo local passa de 213 para 233 jogos. A revisão 3 traz 17 títulos para PC, dois para Xbox One e um com disponibilidade em iOS e Android. Restam 2.432 candidatos da triagem inicial. A atualização por arquivo estático foi validada localmente com os leitores dos dois apps. O endpoint de produção ainda retornava HTTP 404 na consulta. Os criativos en-US da 2.0 (22) foram aprovados com a capa A (Decisão 173), e a 4ª captura (`Jogos`) foi atualizada sem contagem fixa nos três idiomas (`Find your game before you queue`, `Busque seu jogo antes da fila`, `Busca tu juego antes de la cola`). No App Store Connect, a versão **2.0 (Build 1)** foi **enviada para revisão da Apple em 06/12/2026 às 20:56 BRT (`Aguardando revisão`, lançamento automático após aprovação)** com textos, 30 capturas, novos **Cabeçalhos** (`3840 × 1646`, área segura `1646 × 661`, sem mockup), **Resultados da busca** limpos (`0 de 1`), **Clipe de app** preenchido (`1800 × 1200`, ação `Abrir`) nos três idiomas, vídeo antigo removido de `pt-BR` e **Privacidade do app** publicada (8 tipos de dados, sem tracking). A App Store pública ainda exibe a 1.2 até a aprovação.
+
+**Catálogo mobile em 06/12/2026** · Decisão 171 · Versão local 1.5 (19) com os 124 jogos atuais e 89 complementares. IDs, plataformas e arquivos conferidos nos dois pacotes. Busca local, confirmação e entrada na medição testadas no simulador iPhone 17 Pro e no emulador Android 16. Arquivo estático validado localmente. A publicação do site, o uso comercial do IGDB e os testes em aparelhos físicos seguem pendentes.
+
+**Anúncios em 06/12/2026** · [Decisão 170](DECISOES.md#decisão-170) · iOS e Android limitam os pedidos a um por posição a cada cinco minutos na sessão. O Histórico deixa a nota de armazenamento acima da publicidade. A reserva durante o carregamento não recebe toques e desaparece em caso de falha. Builds locais e testes em simulador e emulador. Ainda sem validação em aparelhos físicos ou publicação dos apps.
+
+**Boas-vindas em 06/12/2026** · [Decisão 169](DECISOES.md#decisão-169) · iOS e Android apresentam a rota de referência, os modos Rápido e Completo e o Acesso Rápido em três etapas. Pular e Entendi concluem a apresentação uma vez para quem instala ou atualiza. Nome sob o ícone corrigido para Lagcheck. Validação local em simulador e emulador, sem publicação nem homologação física.
+
+**Modos de teste em 06/12/2026** · [Decisão 168](DECISOES.md#decisão-168) · Desenvolvimento local no iOS e Android. O Rápido mede a rota em repouso por até 20 segundos e fica fora do Histórico. O Completo continua como padrão, com repouso, carga e veredito. Ambos mantêm o mapa e exibem a faixa de resposta do Wi-Fi quando medida. Ajustes salva o padrão. Uma troca no Início ou na confirmação do jogo vale para aquela sessão. Validação em simulador e emulador. Falta homologar em aparelhos físicos. Sem publicação.
+
+**Histórico em 06/12/2026** · [Decisão 167](DECISOES.md#decisão-167) · iOS e Android em desenvolvimento local. A última medição ganha destaque até haver três testes comparáveis. Depois, o gráfico de evolução abre no topo e permite comparar testes. A região acompanha o registro salvo. Validação local com dados de teste no iPhone 17 Pro simulado e Android 16 emulado. Pendente em aparelhos físicos. Sem publicação.
+
+**Jornada mobile em 06/12/2026** · [Decisão 166](DECISOES.md#decisão-166) · Implementação local em iOS e Android. O Início permite testar em um toque pelos três atalhos. Jogos pede confirmação, mostra Acesso Rápido antes de Recentes sem repetir os atalhos e combina busca, plataforma, histórico e ordenação. Histórico prioriza os últimos testes. A prévia de compartilhamento usa a capa do IGDB. Validação em simulador e emulador, com homologação em aparelhos físicos pendente. Sem publicação.
+
+**Resultado e idiomas em 06/12/2026** · Em alertas de oscilação com pico medido, a tela compara o ping típico e o maior atraso. A regra do veredito foi preservada. Revisados os textos do duelo, da acessibilidade, do widget e do App Clip. Verificação de chaves e argumentos em PT-BR, inglês e espanhol. Testes locais de unidade em iOS e Android. Falta revisão visual completa nos três idiomas.
+
+**Atualização de governança em 06/12/2026** · Bruno assume a direção de experiência, voz e arte. [Decisão 165](DECISOES.md#decisão-165) · Consulta por tema disponível para os quatro especialistas. [Inteligência de produto](INTELIGENCIA-DE-PRODUTO.md) · [Decisão 164](DECISOES.md#decisão-164)
+
 **Fonte de diagnóstico:** Auditoria da Missão 00 (fatos verificados no repositório e suítes locais)
 
 ---
 
 ## 1. Estado Atual por Plataforma
+
+A marca Premium Gaming aprovada na Decisão 162 foi aplicada aos recursos do iOS, do App Clip, do Android e dos protótipos Windows em desenvolvimento.
 
 Diferenciação explícita entre o que existe no código (**Implementado**), o que tem cobertura automatizada (**Testado**), o que passou por prova em hardware/ambiente real (**Homologado**) e o que está entregue aos usuários (**Publicado**).
 

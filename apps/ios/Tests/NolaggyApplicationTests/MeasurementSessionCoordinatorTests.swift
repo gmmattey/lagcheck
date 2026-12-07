@@ -3,6 +3,46 @@ import XCTest
 @testable import NolaggyDomain
 
 final class MeasurementSessionCoordinatorTests: XCTestCase {
+    func testQuickReadingCompletesWithoutEvaluationOrHistorySideEffects() async throws {
+        let samples = (0..<20).map { ProbeSample(sequence: $0, roundTripMilliseconds: 30, outcome: .received) }
+        let coordinator = QuickReadingSessionCoordinator(
+            transport: StreamingTransport(samples: samples),
+            pathObserver: NoChangesObserver()
+        )
+        let deadline = ContinuousClock().now.advanced(by: .seconds(1))
+        let session = try await coordinator.start(resolvedContext: try PilotCatalog.pilotBase.resolve(pilotContext), plan: pilotPlan, deadline: deadline)
+        try await Task.sleep(for: .milliseconds(30))
+
+        let progress = await coordinator.progressSamples()
+        let state = await coordinator.sessionState()
+        XCTAssertEqual(progress, samples)
+        XCTAssertEqual(state, .completed(session, samples))
+    }
+
+    func testQuickReadingDeadlineStopsTransportAndKeepsOnlyObservedSamples() async throws {
+        let coordinator = QuickReadingSessionCoordinator(transport: DelayedTransport(), pathObserver: NoChangesObserver())
+        let session = try await coordinator.start(
+            resolvedContext: try PilotCatalog.pilotBase.resolve(pilotContext),
+            plan: pilotPlan,
+            deadline: ContinuousClock().now.advanced(by: .milliseconds(20))
+        )
+        try await Task.sleep(for: .milliseconds(50))
+        let state = await coordinator.sessionState()
+        XCTAssertEqual(state, .completed(session, []))
+    }
+
+    func testQuickReadingBackgroundCancelsAndDiscardsPartialReading() async throws {
+        let coordinator = QuickReadingSessionCoordinator(transport: DelayedTransport(), pathObserver: NoChangesObserver())
+        let session = try await coordinator.start(
+            resolvedContext: try PilotCatalog.pilotBase.resolve(pilotContext),
+            plan: pilotPlan,
+            deadline: ContinuousClock().now.advanced(by: .seconds(1))
+        )
+        await coordinator.appDidEnterBackground()
+        let state = await coordinator.sessionState()
+        XCTAssertEqual(state, .cancelled(session, .appEnteredBackground))
+    }
+
     func testOnlyOneSessionCanBeActive() async throws {
         let coordinator = MeasurementSessionCoordinator()
         let context = GameContext(gameID: "pilot-game", market: "BR", platform: .iphone)

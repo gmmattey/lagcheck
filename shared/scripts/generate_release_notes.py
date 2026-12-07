@@ -577,6 +577,13 @@ def main(argv: list[str] | None = None) -> int:
                 APP_STORE_NOTES_LIMIT - 1,
                 footer=appstore_footers[lang],
             )
+            # A ficha editorial por versão prevalece sobre a classificação automática.
+            listing = repo_root / "shared/distribution/store/app-store" / args.version / f"{lang}.json"
+            if args.platform == "ios" and args.channel == "app-store" and not custom_bullets and listing.is_file():
+                localized = json.loads(listing.read_text(encoding="utf-8"))
+                content = localized["metadata"]["whats_new"].strip()
+                if localized["locale"] != lang or not content or len(content) > APP_STORE_NOTES_LIMIT:
+                    raise ValueError(f"Notas da App Store inválidas para {lang}")
             (appstore_dir / f"release-notes-{lang}.txt").write_text(content + "\n", encoding="utf-8")
 
     github_md = render_github_release_markdown(

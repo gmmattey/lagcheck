@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import NolaggyApplication
 import NolaggyDesign
 import NolaggyDomain
@@ -38,6 +39,52 @@ extension QuickCheckFeatureView {
             declaredExternalLink: nil,
             localizedName: localizedString("generic_gaming.name")
         )
+    }
+
+    var homeNetworkShortLabel: String {
+        switch liveNetworkSignal.connection {
+        case .offline:
+            return localizedString("network.offline").uppercased()
+        case .cellular:
+            return localizedString("network.cellular").uppercased()
+        case .wifi:
+            return "WI-FI"
+        }
+    }
+
+    var resolvedHomeDefaultRegionID: String? {
+        if let manualRegionID,
+           manualRegionID != RegionalPreferenceIdentifiers.automatic,
+           RouteMapPresentation.canDraw(regionID: manualRegionID) {
+            return manualRegionID
+        }
+        if let latestRegionID = latestHistoryEntry?.resolvedContext.regionID,
+           RouteMapPresentation.canDraw(regionID: latestRegionID) {
+            return latestRegionID
+        }
+        return nil
+    }
+
+    func homeMetricsSummary(for entry: MeasurementHistoryEntry) -> String? {
+        if entry.isInconclusive {
+            return nil
+        }
+        guard let metrics = entry.metrics,
+              let ping = metrics.p50Milliseconds else {
+            return nil
+        }
+        let pingInt = Int(ping.rounded())
+        let jitterInt = Int((metrics.jitterMilliseconds ?? 0).rounded())
+        let total = metrics.validResponseCount + metrics.timeoutCount + metrics.invalidResponseCount
+        if total > 0 {
+            let lost = max(0, total - metrics.validResponseCount)
+            return AppLocalization.format("home.hero.metrics_summary %lld %lld %lld %lld", pingInt, jitterInt, lost, total)
+        }
+        let lossPct = metrics.packetLossPercentage
+        if lossPct.isFinite {
+            return AppLocalization.format("home.hero.metrics_summary_pct %lld %lld %lld", pingInt, jitterInt, Int(lossPct.rounded()))
+        }
+        return "\(pingInt) ms · \(jitterInt) ms jitter"
     }
 
     var currentHomeSubtitle: String {
@@ -122,19 +169,24 @@ extension QuickCheckFeatureView {
                                 .padding(.horizontal, NLSpacing.screenMarginHorizontal)
                                 .padding(.top, topSafeArea + 96)
                         } else {
-                            // 1. Hero full-bleed até o topo + 2. Busca logo abaixo da capa
+                            // 1. Hero Cockpit com mapa de rota dinâmico + 2. Busca logo abaixo
                             HomeHeroCarousel(
                                 recentGameChecks: recentGameHeroSlides,
                                 fallbackLatestEntry: latestHistoryEntry,
+                                heroRouteMap: homeHeroRouteMap,
+                                defaultRegionID: resolvedHomeDefaultRegionID,
+                                networkShortLabel: homeNetworkShortLabel,
                                 containerWidth: containerWidth,
                                 topSafeArea: topSafeArea,
                                 verdictSymbol: { latestResultSymbol($0) },
                                 verdictColor: { latestResultColor($0) },
                                 verdictTitle: { latestResultSummaryText($0) },
-                                onStartGeneralCheck: { handlePrimaryCTA() },
-                                onStartGameCheck: { game in
+                                relativeTime: { relativeTimeString(for: $0) },
+                                metricsSummary: { homeMetricsSummary(for: $0) },
+                                onStartGeneralCheck: { startGeneralGamingCheckDirectly(mode: $0) },
+                                onStartGameCheck: { game, mode in
                                     selectedGameID = game.id
-                                    startCatalogCheckDirectly(for: game)
+                                    startCatalogCheckDirectly(for: game, mode: mode)
                                 },
                                 onOpenEntry: { entry in
                                     completedEntry = entry
@@ -167,12 +219,10 @@ extension QuickCheckFeatureView {
                             .padding(.top, NLSpacing.md)
                             .padding(.bottom, NLSpacing.lg)
 
-                            // 3. Trilho 1: Jogos Favoritos (pôsteres 3:4)
                             HomeFavoriteGamesRail(
                                 favoriteGames: favoriteGamesList,
                                 selectedGameID: selectedGameID,
                                 onSelectGame: { game in
-                                    selectedGameID = game.id
                                     startCatalogCheckDirectly(for: game)
                                 },
                                 onManageFavorites: {
@@ -187,8 +237,7 @@ extension QuickCheckFeatureView {
                                     popularGames: popularGamesList,
                                     selectedGameID: selectedGameID,
                                     onSelectGame: { game in
-                                        selectedGameID = game.id
-                                        startCatalogCheckDirectly(for: game)
+                                        requestCatalogCheckConfirmation(for: game)
                                     },
                                     onSeeAll: {
                                         openGamesFromHome()
@@ -231,16 +280,26 @@ extension QuickCheckFeatureView {
     }
 
     var availableGames: [CatalogMeasurementJourney.Game] {
-        guard let remoteCatalog else { return [] }
+        guard let remoteCatalog else { return expandedCatalogGames }
         let market = CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog)
         var seen = Set<String>()
-        return Platform.allCases
+        let curated = Platform.allCases
             .flatMap { CatalogMeasurementJourney.availableGames(in: remoteCatalog, market: market, platform: $0) }
             .filter { seen.insert($0.id).inserted }
+        let curatedNames = Set(curated.map { normalizedCatalogName($0.name) })
+        return curated + expandedCatalogGames.filter {
+            seen.insert($0.id).inserted && !curatedNames.contains(normalizedCatalogName($0.name))
+        }
+    }
+
+    private func normalizedCatalogName(_ name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
     }
 
     var popularGamesList: [CatalogMeasurementJourney.Game] {
         let favoriteIDs = Set(favoriteGamesList.map(\.id))
+        let heroIDs = Set(recentGameHeroSlides.map(\.game.id))
         let preferredOrder = [
             "valorant",
             "cs2",
@@ -256,7 +315,7 @@ extension QuickCheckFeatureView {
             availableGames.filter { !preferredOrder.contains($0.id) }
         return Array(
             prioritized
-                .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) }
+                .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) && !heroIDs.contains($0.id) }
                 .prefix(6)
         )
     }
@@ -378,9 +437,7 @@ extension QuickCheckFeatureView {
     }
 
     func selectGame(_ game: CatalogMeasurementJourney.Game) {
-        analyticsTracker.track(.gameSelected(gameID: game.id))
-        selectedGameID = game.id
-        startCheckDirectly(for: game)
+        requestCatalogCheckConfirmation(for: game)
     }
 
     func selectGenericGaming() {
@@ -482,22 +539,33 @@ extension QuickCheckFeatureView {
     var gamesCatalogView: some View {
         HomeCatalogView(
             title: localizedString("navigation.games"),
+            isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
             },
+            historyEntries: history,
+            availablePlatforms: { game in
+                supportedPlatforms(for: game)
+            },
             searchPlaceholder: localizedString("catalog.search.placeholder"),
             clearSearchAccessibilityLabel: localizedString("catalog.search.close"),
             onReturnToHome: gamesReturnToHome ? {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 selectedTab = .home
             } : nil,
             onSelectGenericGaming: {
                 startGeneralGamingCheckFromGames()
             },
             select: { game in
-                selectedGameID = game.id
-                startCatalogCheckDirectly(for: game)
+                requestCatalogCheckConfirmation(for: game)
+            },
+            onGameSearchStarted: { queryLength in
+                analyticsTracker.track(.gameSearchStarted(queryLength: queryLength))
+            },
+            onFavoriteChanged: { game, isFavorite in
+                analyticsTracker.track(.favoriteChanged(gameID: game.id, isFavorite: isFavorite))
             }
         )
     }
@@ -723,217 +791,384 @@ extension QuickCheckFeatureView {
 private struct HomeHeroCarousel: View {
     let recentGameChecks: [(game: CatalogMeasurementJourney.Game, entry: MeasurementHistoryEntry)]
     let fallbackLatestEntry: MeasurementHistoryEntry?
+    let heroRouteMap: RouteMapController
+    let defaultRegionID: String?
+    let networkShortLabel: String
     let containerWidth: CGFloat
     let topSafeArea: CGFloat
     let verdictSymbol: (MeasurementHistoryEntry) -> String
     let verdictColor: (MeasurementHistoryEntry) -> Color
     let verdictTitle: (MeasurementHistoryEntry) -> String
-    let onStartGeneralCheck: () -> Void
-    let onStartGameCheck: (CatalogMeasurementJourney.Game) -> Void
+    let relativeTime: (Date) -> String
+    let metricsSummary: (MeasurementHistoryEntry) -> String?
+    let onStartGeneralCheck: (CheckMode) -> Void
+    let onStartGameCheck: (CatalogMeasurementJourney.Game, CheckMode) -> Void
     let onOpenEntry: (MeasurementHistoryEntry) -> Void
 
     @State private var currentPage: Int = 0
 
     private var heroHeight: CGFloat { 290 + topSafeArea }
 
-    var body: some View {
-        if recentGameChecks.isEmpty {
-            HomeHeroSlideCard(
-                gameTitle: nil,
-                latestEntry: fallbackLatestEntry,
-                topSafeArea: topSafeArea,
-                verdictSymbol: fallbackLatestEntry.map(verdictSymbol) ?? "—",
-                verdictColor: fallbackLatestEntry.map(verdictColor) ?? NLColor.textTertiary,
-                verdictTitle: fallbackLatestEntry.map(verdictTitle),
-                onStart: onStartGeneralCheck,
-                onOpenCheck: {
-                    if let fallbackLatestEntry {
-                        onOpenEntry(fallbackLatestEntry)
-                    }
-                }
-            ) {
-                Image("home_hero_default")
-                    .resizable()
-                    .scaledToFill()
-            }
-            .frame(width: containerWidth, height: heroHeight)
-            .clipped()
-        } else {
-            VStack(spacing: NLSpacing.xs) {
-                TabView(selection: $currentPage) {
-                    ForEach(Array(recentGameChecks.enumerated()), id: \.element.game.id) { index, item in
-                        HomeHeroSlideCard(
-                            gameTitle: item.game.name.uppercased(),
-                            latestEntry: item.entry,
-                            topSafeArea: topSafeArea,
-                            verdictSymbol: verdictSymbol(item.entry),
-                            verdictColor: verdictColor(item.entry),
-                            verdictTitle: verdictTitle(item.entry),
-                            onStart: { onStartGameCheck(item.game) },
-                            onOpenCheck: { onOpenEntry(item.entry) }
-                        ) {
-                            VerifiedGameArtwork(game: item.game, aspectRatio: 16.0 / 9.0)
-                        }
-                        .frame(width: containerWidth, height: heroHeight)
-                        .clipped()
-                        .tag(index)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(width: containerWidth, height: heroHeight)
-                .task(id: "\(recentGameChecks.count)-\(currentPage)") {
-                    guard recentGameChecks.count > 1 else { return }
-                    try? await Task.sleep(for: .seconds(5))
-                    guard !Task.isCancelled else { return }
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        currentPage = (currentPage + 1) % recentGameChecks.count
-                    }
-                }
-
-                if recentGameChecks.count > 1 {
-                    HStack(spacing: 6) {
-                        ForEach(0..<recentGameChecks.count, id: \.self) { index in
-                            let isActive = (index == currentPage)
-                            Capsule()
-                                .fill(isActive ? NLColor.accentPrimary : NLColor.textTertiary)
-                                .frame(width: isActive ? 18 : 6, height: 6)
-                                .animation(.easeInOut(duration: 0.2), value: currentPage)
-                        }
-                    }
-                }
+    private var activeRegionID: String? {
+        if !recentGameChecks.isEmpty {
+            let safeIndex = min(max(currentPage, 0), recentGameChecks.count - 1)
+            let slideRegion = recentGameChecks[safeIndex].entry.resolvedContext.regionID
+            if RouteMapPresentation.canDraw(regionID: slideRegion) {
+                return slideRegion
             }
         }
+        return defaultRegionID
     }
-}
 
-private struct HomeHeroSlideCard<Background: View>: View {
-    let gameTitle: String?
-    let latestEntry: MeasurementHistoryEntry?
-    let topSafeArea: CGFloat
-    let verdictSymbol: String
-    let verdictColor: Color
-    let verdictTitle: String?
-    let onStart: () -> Void
-    let onOpenCheck: () -> Void
-    @ViewBuilder let background: () -> Background
+    private func badgeText(for regionID: String?) -> String {
+        guard let regionID else { return networkShortLabel }
+        let regionTitle = RouteMapPresentation.regionName(regionID).uppercased()
+        return "\(networkShortLabel) · \(regionTitle)"
+    }
+
+    private func syncHeroRouteMap() {
+        RouteMapPresentation.ensureUser(heroRouteMap)
+        guard let regionID = activeRegionID else {
+            heroRouteMap.clearSelection()
+            return
+        }
+        let ms: Double?
+        if !recentGameChecks.isEmpty {
+            let safeIndex = min(max(currentPage, 0), recentGameChecks.count - 1)
+            ms = recentGameChecks[safeIndex].entry.metrics?.p50Milliseconds
+        } else {
+            ms = fallbackLatestEntry?.metrics?.p50Milliseconds
+        }
+        heroRouteMap.selectRegion(regionID, ms: ms)
+    }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Color.clear
-                .overlay {
-                    background()
-                }
+        ZStack(alignment: .top) {
+            // Mapa de rota dinâmico ao fundo (tanto na 1ª abertura quanto após escolher/testar jogos)
+            RouteMapPresentation.backdropMapView(heroRouteMap)
+                .frame(width: containerWidth, height: heroHeight)
                 .clipped()
 
             LinearGradient(
                 stops: [
-                    .init(color: NLColor.backgroundBase.opacity(0.45), location: 0.0),
-                    .init(color: NLColor.backgroundBase.opacity(0.10), location: 0.26),
-                    .init(color: NLColor.backgroundBase.opacity(0.65), location: 0.56),
-                    .init(color: NLColor.backgroundBase.opacity(0.96), location: 0.86),
+                    .init(color: NLColor.backgroundBase.opacity(0.68), location: 0.0),
+                    .init(color: NLColor.backgroundBase.opacity(0.18), location: 0.34),
+                    .init(color: NLColor.backgroundBase.opacity(0.86), location: 0.78),
                     .init(color: NLColor.backgroundBase, location: 1.0)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            .frame(width: containerWidth, height: heroHeight)
+            .allowsHitTesting(false)
 
-            LinearGradient(
-                stops: [
-                    .init(color: NLColor.backgroundBase.opacity(0.35), location: 0.0),
-                    .init(color: .clear, location: 0.70)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-
-            VStack(alignment: .leading, spacing: 0) {
-                HeroLastCheckPill(
-                    latestHistoryEntry: latestEntry,
-                    verdictSymbol: verdictSymbol,
-                    verdictColor: verdictColor,
-                    verdictTitle: verdictTitle,
-                    onTap: onOpenCheck
-                )
-
-                Spacer(minLength: 0)
-
-                VStack(alignment: .leading, spacing: NLSpacing.sm) {
-                    if let gameTitle {
-                        Text(verbatim: gameTitle)
-                            .font(NLTypography.competitiveHero)
-                            .tracking(NLTypography.heroTracking)
-                            .foregroundStyle(NLColor.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    } else {
-                        Text(LocalizedStringKey("home.hero.ready_for_ranked"))
-                            .font(NLTypography.competitiveHero)
-                            .tracking(NLTypography.heroTracking)
-                            .foregroundStyle(NLColor.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+            if recentGameChecks.isEmpty {
+                HomeHeroSlideCard(
+                    networkRegionText: badgeText(for: activeRegionID),
+                    regionName: activeRegionID.map { RouteMapPresentation.regionName($0) },
+                    latestEntry: fallbackLatestEntry,
+                    topSafeArea: topSafeArea,
+                    verdictSymbol: fallbackLatestEntry.map(verdictSymbol) ?? "—",
+                    verdictColor: fallbackLatestEntry.map(verdictColor) ?? NLColor.textTertiary,
+                    verdictTitle: fallbackLatestEntry.map(verdictTitle),
+                    relativeTimeText: fallbackLatestEntry.map { relativeTime($0.completedAt) },
+                    metricsLine: fallbackLatestEntry.flatMap(metricsSummary),
+                    onStart: onStartGeneralCheck,
+                    onOpenCheck: {
+                        if let fallbackLatestEntry {
+                            onOpenEntry(fallbackLatestEntry)
+                        }
                     }
+                )
+                .frame(width: containerWidth, height: heroHeight)
+            } else {
+                VStack(spacing: NLSpacing.xs) {
+                    TabView(selection: $currentPage) {
+                        ForEach(Array(recentGameChecks.enumerated()), id: \.element.game.id) { index, item in
+                            let slideRegion = RouteMapPresentation.canDraw(regionID: item.entry.resolvedContext.regionID)
+                                ? item.entry.resolvedContext.regionID
+                                : activeRegionID
+                            HomeHeroGameSlideCard(
+                                game: item.game,
+                                latestEntry: item.entry,
+                                networkRegionText: badgeText(for: slideRegion),
+                                topSafeArea: topSafeArea,
+                                verdictSymbol: verdictSymbol(item.entry),
+                                verdictColor: verdictColor(item.entry),
+                                verdictTitle: verdictTitle(item.entry),
+                                relativeTimeText: relativeTime(item.entry.completedAt),
+                                metricsLine: metricsSummary(item.entry),
+                                onStart: { onStartGameCheck(item.game, $0) },
+                                onOpenCheck: { onOpenEntry(item.entry) }
+                            )
+                            .frame(width: containerWidth, height: heroHeight)
+                            .tag(index)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .frame(width: containerWidth, height: heroHeight)
 
-                    PrimaryButton(
-                        title: LocalizedStringKey("home.gauge.test_now"),
-                        minHeight: 46,
-                        accessibilityIdentifier: "home-cta-start-lagcheck",
-                        action: onStart
-                    )
+                    if recentGameChecks.count > 1 {
+                        HStack(spacing: 6) {
+                            ForEach(0..<recentGameChecks.count, id: \.self) { index in
+                                let isActive = (index == currentPage)
+                                Capsule()
+                                    .fill(isActive ? NLColor.accentPrimary : NLColor.textTertiary)
+                                    .frame(width: isActive ? 18 : 6, height: 6)
+                                    .animation(.easeInOut(duration: 0.2), value: currentPage)
+                            }
+                        }
+                    }
                 }
             }
-            .padding(.top, topSafeArea + NLSpacing.sm)
-            .padding(.horizontal, NLSpacing.screenMarginHorizontal)
-            .padding(.bottom, NLSpacing.md)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .background(NLColor.backgroundBase)
+        .onAppear { syncHeroRouteMap() }
+        .onChange(of: activeRegionID) { _, _ in syncHeroRouteMap() }
+        .onChange(of: heroRouteMap.user) { _, _ in syncHeroRouteMap() }
+        .onChange(of: currentPage) { _, _ in syncHeroRouteMap() }
     }
 }
 
-private struct HeroLastCheckPill: View {
-    let latestHistoryEntry: MeasurementHistoryEntry?
+private struct HomeHeroTopBar: View {
+    let networkRegionText: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: NLSpacing.sm) {
+            Image("LagCheckWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 19)
+                .accessibilityLabel(Text(verbatim: "Lagcheck"))
+
+            Spacer(minLength: NLSpacing.xs)
+
+            Text(verbatim: networkRegionText)
+                .font(NLTypography.statusLine)
+                .foregroundStyle(NLColor.textPrimary.opacity(0.9))
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(NLColor.surface.opacity(0.88), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+    }
+}
+
+private struct HomeHeroSlideCard: View {
+    let networkRegionText: String
+    let regionName: String?
+    let latestEntry: MeasurementHistoryEntry?
+    let topSafeArea: CGFloat
     let verdictSymbol: String
     let verdictColor: Color
     let verdictTitle: String?
-    let onTap: () -> Void
+    let relativeTimeText: String?
+    let metricsLine: String?
+    let onStart: (CheckMode) -> Void
+    let onOpenCheck: () -> Void
 
     var body: some View {
-        if latestHistoryEntry != nil, let verdictTitle {
-            Button(action: onTap) {
-                HStack(spacing: 6) {
-                    Text(verbatim: verdictSymbol)
-                        .font(NLTypography.statusLine)
-                        .foregroundStyle(verdictColor)
+        VStack(alignment: .leading, spacing: 0) {
+            HomeHeroTopBar(networkRegionText: networkRegionText)
 
-                    Text(verbatim: verdictTitle.uppercased())
-                        .font(NLTypography.statusLine)
-                        .foregroundStyle(NLColor.textPrimary)
-                        .lineLimit(1)
+            Spacer(minLength: 0)
 
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(NLColor.textTertiary)
+            VStack(alignment: .leading, spacing: NLSpacing.sm) {
+                if latestEntry != nil, let verdictTitle {
+                    HomeHeroStatusLine(
+                        verdictSymbol: verdictSymbol,
+                        verdictColor: verdictColor,
+                        verdictTitle: verdictTitle,
+                        relativeTimeText: relativeTimeText,
+                        onTap: onOpenCheck
+                    )
                 }
-                .padding(.horizontal, NLSpacing.sm)
-                .padding(.vertical, 6)
-                .background(NLColor.backgroundBase.opacity(0.72), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home-last-result")
-        } else {
-            HStack(spacing: 6) {
-                Text(verbatim: "—")
-                    .font(NLTypography.statusLine)
-                    .foregroundStyle(NLColor.textTertiary)
-                Text(LocalizedStringKey("home.last_check.empty"))
-                    .font(NLTypography.statusLine)
-                    .foregroundStyle(NLColor.textTertiary)
+
+                Text(LocalizedStringKey("home.hero.ready_for_ranked"))
+                    .font(NLTypography.competitiveHero)
+                    .tracking(NLTypography.heroTracking)
+                    .foregroundStyle(NLColor.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                if let metricsLine {
+                    Text(verbatim: metricsLine)
+                        .font(NLTypography.statusLine)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .lineLimit(1)
+                }
+
+                HomeCheckAction(title: LocalizedStringKey("home.gauge.test_now"), start: onStart)
+                .padding(.top, 4)
             }
-            .padding(.horizontal, NLSpacing.sm)
-            .padding(.vertical, 6)
-            .background(NLColor.backgroundBase.opacity(0.72), in: Capsule())
         }
+        .padding(.top, topSafeArea + NLSpacing.sm)
+        .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+        .padding(.bottom, NLSpacing.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// Hero com jogo testado recentemente: mapa de rota dinâmico ao fundo e capa inteira 3:4 por cima à direita.
+private struct HomeHeroGameSlideCard: View {
+    let game: CatalogMeasurementJourney.Game
+    let latestEntry: MeasurementHistoryEntry
+    let networkRegionText: String
+    let topSafeArea: CGFloat
+    let verdictSymbol: String
+    let verdictColor: Color
+    let verdictTitle: String
+    let relativeTimeText: String
+    let metricsLine: String?
+    let onStart: (CheckMode) -> Void
+    let onOpenCheck: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HomeHeroTopBar(networkRegionText: networkRegionText)
+
+            Spacer(minLength: 0)
+
+            HStack(alignment: .bottom, spacing: NLSpacing.md) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HomeHeroStatusLine(
+                        verdictSymbol: verdictSymbol,
+                        verdictColor: verdictColor,
+                        verdictTitle: verdictTitle,
+                        relativeTimeText: relativeTimeText,
+                        onTap: onOpenCheck
+                    )
+
+                    Text(verbatim: game.name.uppercased())
+                        .font(NLTypography.competitiveHero)
+                        .tracking(NLTypography.heroTracking)
+                        .foregroundStyle(NLColor.textPrimary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if let metricsLine {
+                        Text(verbatim: metricsLine)
+                            .font(NLTypography.statusLine)
+                            .foregroundStyle(NLColor.textPrimary.opacity(0.88))
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                heroCover3x4
+                    .frame(width: 92, height: 122)
+                    .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
+                    .shadow(color: Color.black.opacity(0.65), radius: 12, x: 0, y: 6)
+            }
+            .padding(.bottom, NLSpacing.sm)
+
+            HomeCheckAction(title: LocalizedStringKey(AppLocalization.format("home.test_game_cta %@", game.name.uppercased())), start: onStart)
+        }
+        .padding(.top, topSafeArea + NLSpacing.sm)
+        .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+        .padding(.bottom, NLSpacing.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var heroCover3x4: some View {
+        GamePosterArtworkView(game: game, aspectRatio: 0.75)
+    }
+}
+
+private struct HomeHeroStatusLine: View {
+    let verdictSymbol: String
+    let verdictColor: Color
+    let verdictTitle: String
+    let relativeTimeText: String?
+    let onTap: () -> Void
+
+    private func cleanTitle(_ raw: String) -> String {
+        var value = raw
+        for prefix in ["— ", "● ", "▲ "] {
+            if value.hasPrefix(prefix) {
+                value = String(value.dropFirst(prefix.count))
+            }
+        }
+        return value.uppercased()
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 5) {
+                Text(verbatim: verdictSymbol)
+                    .font(NLTypography.statusLine)
+                    .foregroundStyle(verdictColor)
+
+                Text(verbatim: formattedLabel)
+                    .font(NLTypography.statusLine)
+                    .foregroundStyle(verdictColor)
+                    .lineLimit(1)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(NLColor.textSecondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-last-result")
+    }
+
+    private var formattedLabel: String {
+        let base = cleanTitle(verdictTitle)
+        if let relativeTimeText, !relativeTimeText.isEmpty {
+            return "\(base) · \(relativeTimeText.uppercased())"
+        }
+        return base
+    }
+}
+
+/// Mudança pontual do CTA. Acesso Rápido sempre usa a preferência de Ajustes.
+private struct HomeCheckAction: View {
+    let title: LocalizedStringKey
+    let start: (CheckMode) -> Void
+    @AppStorage(CheckMode.preferenceKey) private var preference: CheckMode = .complete
+    @State private var overrideMode: CheckMode?
+
+    var body: some View {
+        let mode = overrideMode ?? preference
+        HStack(spacing: NLSpacing.sm) {
+            PrimaryButton(title: title, minHeight: 48, accessibilityIdentifier: "home-cta-start-lagcheck") {
+                overrideMode = nil
+                start(mode)
+            }
+            Menu {
+                Section("check_mode.once") {
+                    ForEach(CheckMode.allCases, id: \.rawValue) { choice in
+                        Button { overrideMode = choice } label: {
+                            let label = "\(choice.label) · \(choice.durationLabel)"
+                            if choice == mode { Label(label, systemImage: "checkmark") }
+                            else { Text(label) }
+                        }
+                        .accessibilityIdentifier("home-mode-\(choice.rawValue)")
+                    }
+                }
+            } label: {
+                HStack(spacing: NLSpacing.xs) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(mode.label).font(NLTypography.bodyEmphasis)
+                        Text(mode.durationLabel).font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
+                    }
+                    Image(systemName: "chevron.down").font(NLTypography.footnote)
+                }
+                .foregroundStyle(NLColor.textPrimary)
+                .padding(.horizontal, NLSpacing.sm)
+                .frame(minHeight: 48)
+                .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md))
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel(Text("check_mode.once"))
+            .accessibilityValue("\(mode.label) · \(mode.durationLabel)")
+            .accessibilityIdentifier("home-mode")
+        }
+        .onDisappear { overrideMode = nil }
+        .onChange(of: preference) { _, _ in overrideMode = nil }
     }
 }

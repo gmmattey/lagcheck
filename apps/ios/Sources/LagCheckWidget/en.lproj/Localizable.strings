@@ -1,0 +1,16 @@
+"widget.verdict.ready" = "READY FOR RANKED";
+"widget.verdict.caution" = "UNSTABLE CONDITIONS";
+"widget.verdict.not_ready" = "I'D AVOID RANKED RIGHT NOW";
+"widget.verdict.inconclusive" = "— INCONCLUSIVE";
+"widget.unit.ms" = "ms";
+"widget.inline.result" = "%1$@: %2$d ms · %3$@";
+"widget.empty.check" = "CHECK";
+"widget.empty.title" = "NO RECENT CHECK";
+"widget.empty.action" = "Tap to measure the route";
+"widget.empty.action_connection" = "Tap to measure your connection";
+"widget.empty.inline" = "Lagcheck: no recent check · Tap to measure";
+"widget.empty.open_app" = "No recent check. Open the app to measure.";
+"widget.a11y.empty" = "Lagcheck. No recent check. Open the app to measure the route.";
+"widget.a11y.result" = "Lagcheck. %@, %d ms to %@. %@";
+"widget.configuration.name" = "Lagcheck route status";
+"widget.configuration.description" = "See your route status and latency before opening your game.";

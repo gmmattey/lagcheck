@@ -31,11 +31,13 @@ import com.lagcheck.domain.model.OfficialGameCatalog
 import com.lagcheck.domain.model.RadioTelemetrySnapshot
 import com.lagcheck.domain.presentation.ReadinessLanguage
 import com.lagcheck.domain.presentation.ReadinessPresenter
+import com.lagcheck.domain.rules.CheckReadingResult
 import com.lagcheck.network.health.PlatformHealth
 import com.lagcheck.network.health.PlatformHealthClient
 import com.lagcheck.network.transport.UdpProbeTransport
 import com.lagcheck.network.worker.HttpLoadTransport
 import com.lagcheck.session.CheckEnvironment
+import com.lagcheck.session.CheckMode
 import com.lagcheck.session.CheckOrchestrator
 import com.lagcheck.session.LocalDiagnostics
 import com.lagcheck.session.LocalNetworkReport
@@ -44,6 +46,8 @@ import com.lagcheck.session.CheckPhase
 import com.lagcheck.session.MeasurementPlanner
 import com.lagcheck.session.PlanResult
 import com.lagcheck.session.PlatformLabels
+import com.lagcheck.session.QuickCheckOrchestrator
+import com.lagcheck.session.QuickCheckStage
 import com.lagcheck.session.TelemetryReporter
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -56,18 +60,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Por que um check foi cancelado. A tela diz a verdade sobre o motivo em vez de sempre dizer "a conexão mudou". */
 enum class CancelReason { NETWORK_CHANGED, BACKGROUND, POOR_QUALITY, UNAVAILABLE }
 
+enum class RegionalFailureReason { CATALOG_UNAVAILABLE, NO_CANDIDATES, NO_VIABLE_ROUTE }
+
+enum class WifiStageStatus { NOT_WIFI, MEASURING, COMPLETED }
+
 fun CancelReason?.headline(): String = when (this) {
     null, CancelReason.NETWORK_CHANGED -> "A conexão mudou."
     CancelReason.BACKGROUND -> "O teste foi interrompido."
-    CancelReason.POOR_QUALITY -> "Sem resposta suficiente do servidor."
+    CancelReason.POOR_QUALITY -> "Sem resposta suficiente na rota."
     CancelReason.UNAVAILABLE -> "Rota indisponível agora."
 }
 
@@ -79,7 +90,9 @@ sealed class Screen {
         val game: CatalogGame,
         val platform: String,
         val connectionType: String,
-        val isConfirming: Boolean = true
+        val isConfirming: Boolean = true,
+        val failureReason: RegionalFailureReason? = null,
+        val mode: CheckMode = CheckMode.COMPLETE
     ) : Screen()
     data class RestBaselineSummary(
         val p50Ms: Double,
@@ -99,13 +112,31 @@ sealed class Screen {
         val destinationName: String = "",
         /** Região medida (id do catálogo); o mapa em si vive em [MainViewModel.routeMap]. */
         val routeRegionId: String? = null,
-        val restBaseline: RestBaselineSummary? = null
+        val restBaseline: RestBaselineSummary? = null,
+        val mode: CheckMode = CheckMode.COMPLETE,
+        val wifiStageStatus: WifiStageStatus = WifiStageStatus.NOT_WIFI,
+        val wifiReading: CheckReadingResult? = null
     ) : Screen()
     data class Verdict(
         val game: CatalogGame,
         val evaluation: GameReadinessEvaluation,
+        val platform: String = "Mobile",
         /** Região medida, para o mapa estático da rota. Nulo quando não há região conhecida. */
-        val routeRegionId: String? = null
+        val routeRegionId: String? = null,
+        val validResponseCount: Int? = null,
+        val totalResponseCount: Int? = null,
+        val wifiReading: CheckReadingResult? = null,
+        val isWiFiConnection: Boolean = false
+    ) : Screen()
+    data class QuickResult(
+        val game: CatalogGame,
+        val platform: String,
+        val connectionType: String,
+        val routeRegionId: String? = null,
+        val regionLabel: String = "",
+        val routeReading: CheckReadingResult? = null,
+        val wifiReading: CheckReadingResult? = null,
+        val isWiFi: Boolean = false,
     ) : Screen()
     data class HostDuelVersus(
         val challenger: com.lagcheck.domain.model.HostDuelPayload,
@@ -115,9 +146,11 @@ sealed class Screen {
     data class TechnicalDetails(
         val game: CatalogGame,
         val evaluation: GameReadinessEvaluation,
+        val platform: String = "Mobile",
         val fromHistory: Boolean = false,
         /** Preserva a região do Veredito de origem para o mapa voltar igual. */
-        val routeRegionId: String? = null
+        val routeRegionId: String? = null,
+        val wifiReading: CheckReadingResult? = null
     ) : Screen()
     data class HistoryDetails(
         val item: CheckHistoryItem,
@@ -132,6 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val radioTelemetryProvider = AndroidRadioTelemetryProvider(application)
     private val localDiagnostics = LocalDiagnostics()
     private val orchestrator = CheckOrchestrator(UdpProbeTransport(), HttpLoadTransport(), localDiagnostics)
+    private val quickOrchestrator = QuickCheckOrchestrator(UdpProbeTransport(), localDiagnostics)
     /**
      * Mapa de medição (comportamento do site), compartilhado entre a escolha do servidor e o Check: a varredura recebe
      * cada envio e resposta reais da pré-leitura; o Check, uma sonda por resposta UDP válida. Só a thread principal mexe.
@@ -200,10 +234,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     @Volatile
     private var catalog: Deferred<CatalogPayload?> = viewModelScope.async(Dispatchers.IO) { loadCatalog() }
+    private val catalogSyncMutex = Mutex()
     private val _catalogPayload = MutableStateFlow<CatalogPayload?>(null)
-    val games: StateFlow<List<CatalogGame>> = _catalogPayload.map { payload ->
-        payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
+    private val expandedCatalogRepository = com.lagcheck.android.data.ExpandedIgdbCatalogRepository(getApplication())
+    private val _expandedCatalog = MutableStateFlow<com.lagcheck.android.data.ExpandedIgdbCatalog?>(null)
+
+    /** Uma só biblioteca. A base curada sempre ganha de uma entrada complementar. */
+    val games: StateFlow<List<CatalogGame>> = combine(_catalogPayload, _expandedCatalog) { payload, expanded ->
+        availableGames(payload, expanded)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private fun availableGames(
+        payload: CatalogPayload?,
+        expanded: com.lagcheck.android.data.ExpandedIgdbCatalog?
+    ): List<CatalogGame> {
+        val base = payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
+        val existingNames = base.mapTo(mutableSetOf()) { catalogNameKey(it.name) }
+        val existingIds = base.mapTo(mutableSetOf()) { it.id }
+        val supplemental = expanded?.entries.orEmpty().map(::toCatalogGame)
+            .filter { it.id !in existingIds }
+            .filter { catalogNameKey(it.name) !in existingNames }
+        return (base + supplemental).distinctBy { it.id }
+    }
+
+    /** ID numérico é a identidade estável entre Android, iOS, histórico e Acesso Rápido. */
+    private fun igdbGameId(entry: com.lagcheck.android.data.IgdbCatalogEntry): String = "igdb-${entry.igdbId}"
+
+    private fun catalogNameKey(name: String): String =
+        name.lowercase().filter(Char::isLetterOrDigit)
+
+    private fun igdbPlatformLabels(raw: List<String>): List<String> {
+        val labels = mutableSetOf<String>()
+        raw.forEach { p ->
+            val l = p.lowercase()
+            when {
+                "playstation" in l -> labels += "PlayStation"
+                "xbox" in l -> labels += "Xbox"
+                "nintendo" in l || "switch" in l -> labels += "Nintendo"
+                "pc" in l || "windows" in l || "mac" in l || "linux" in l -> labels += "PC"
+                "android" in l || "ios" in l || "iphone" in l -> labels += "Mobile"
+            }
+        }
+        return labels.toList().ifEmpty { listOf("Mobile") }
+    }
+
+    private fun toCatalogGame(entry: com.lagcheck.android.data.IgdbCatalogEntry): CatalogGame {
+        val id = igdbGameId(entry)
+        return CatalogGame(
+            id = id,
+            name = entry.name,
+            category = entry.category,
+            platforms = igdbPlatformLabels(entry.platforms),
+            drawableResName = "",
+            artworkUrl = entry.artworkCandidates.firstOrNull()?.url,
+            artworkRevision = entry.igdbId.toString()
+        )
+    }
+
     private val historyRepository = HistoryRepository(application)
     private val preferencesRepository = PreferencesRepository(application)
     private val preMatchReminder = com.lagcheck.android.data.PreMatchReminder(application)
@@ -280,13 +367,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _declaredExternalLink = MutableStateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?>(null)
     val declaredExternalLink: StateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?> = _declaredExternalLink.asStateFlow()
 
-    val historyItems: StateFlow<List<CheckHistoryItem>> = historyRepository.history
+    val historyItems: StateFlow<List<CheckHistoryItem>> = combine(historyRepository.history, _expandedCatalog) { history, catalog ->
+        // A leitura resolve os IDs antigos sem regravar medições persistidas.
+        history.map { item -> catalog?.legacyIds?.get(item.gameId)?.let { item.copy(gameId = it) } ?: item }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value)
 
-    val latestCheck: StateFlow<CheckHistoryItem?> = historyRepository.history.map {
+    val latestCheck: StateFlow<CheckHistoryItem?> = historyItems.map {
         it.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value.firstOrNull())
 
     val language: StateFlow<String> = preferencesRepository.language
+    val onboardingCompleted: StateFlow<Boolean> = preferencesRepository.onboardingCompleted
+
+    fun completeGamingOnboarding() = preferencesRepository.completeGamingOnboarding()
 
     /** Só existe no Release: Debug não inclui configuração Firebase. */
     val analyticsCollectionAvailable: Boolean = BuildConfig.FIREBASE_ANALYTICS_ENABLED
@@ -297,7 +390,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!analyticsCollectionAvailable) return
         analyticsCollectionPreference.setOwnerExcluded(!enabled)
         _analyticsCollectionEnabled.value = analyticsCollectionPreference.isCollectionEnabled
-        FirebaseAnalyticsRuntime.setCollectionEnabled(getApplication(), _analyticsCollectionEnabled.value)
+        FirebaseAnalyticsRuntime.setCollectionEnabled(
+            getApplication(),
+            _analyticsCollectionEnabled.value,
+            BuildConfig.ANALYTICS_ENVIRONMENT
+        )
     }
 
 
@@ -320,10 +417,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setManualRegionId(regionId: String?) {
         preferencesRepository.setManualRegionId(regionId)
+        productAnalytics.track(ProductAnalyticsEvent.ReferenceRegionChanged(regionId ?: "automatic"))
     }
 
     val favorites: StateFlow<FavoriteGames> = preferencesRepository.favorites
-    fun toggleFavorite(gameId: String) = preferencesRepository.toggleFavorite(gameId)
+    fun toggleFavorite(gameId: String) {
+        val isFavorite = gameId !in favorites.value
+        if (!preferencesRepository.toggleFavorite(gameId)) return
+        productAnalytics.track(ProductAnalyticsEvent.FavoriteChanged(gameId, isFavorite))
+    }
 
     // Status público da rede do console escolhido (PSN/Xbox/Nintendo). Nulo = nada a avisar (inclui falha de leitura).
     private val platformHealthClient = PlatformHealthClient()
@@ -375,10 +477,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: games.value.firstOrNull() ?: _selectedGame.value
 
         activeDuelChallenger = payload
-        startCheck(targetGame = targetGame)
+        startCheck(targetGame = targetGame, mode = CheckMode.COMPLETE)
     }
 
     private var measurementJob: Job? = null
+    private val measurementGeneration = java.util.concurrent.atomic.AtomicInteger(0)
     private var hasConsentedMobileData: Boolean = false
     private var nextStartIsRetest: Boolean = false
     private var activeAnalyticsMeasurement: ActiveAnalyticsMeasurement? = null
@@ -398,24 +501,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateCoordinator.checkForUpdates(manual = false)
         // Valida o cache/bundle local fora da thread principal e sincroniza o catálogo remoto em seguida.
         viewModelScope.launch(Dispatchers.IO) {
-            val initial = currentCatalog()
-            publishCatalog(initial)
-            val savedRegion = preferencesRepository.manualRegionId.value
-            if (savedRegion != null && savedRegion != "automatic" &&
-                _catalogPayload.value?.regions?.none { it.id == savedRegion } == true) {
-                preferencesRepository.setManualRegionId(null)
-            }
+            publishLocalCatalogs()
+            synchronizeCatalogIfNeeded()
+            synchronizeExpandedCatalog()
+        }
+    }
+
+    /** Reavalia o catálogo ao voltar ao app; o repositório mantém o intervalo de seis horas. */
+    fun resyncCatalogIfNeeded() {
+        viewModelScope.launch(Dispatchers.IO) {
+            synchronizeCatalogIfNeeded()
+            synchronizeExpandedCatalog()
+        }
+    }
+
+    private suspend fun synchronizeCatalogIfNeeded() {
+        catalogSyncMutex.withLock {
+            val current = currentCatalog()
             val synced = remoteCatalogSyncDeferred.await().syncIfNeeded()
-            if (synced != null && synced.catalogVersion != initial?.catalogVersion) {
+            if (synced != null && synced.catalogVersion != current?.catalogVersion) {
                 catalog = kotlinx.coroutines.CompletableDeferred(synced)
                 publishCatalog(synced)
             }
         }
     }
 
+    private suspend fun publishLocalCatalogs() {
+        val expanded = expandedCatalogRepository.loadLocal()
+        if (expanded != null) publishExpandedCatalog(expanded, republishBase = false)
+        val current = currentCatalog()
+        publishCatalog(current)
+        val savedRegion = preferencesRepository.manualRegionId.value
+        if (savedRegion != null && savedRegion != "automatic" && current?.regions?.none { it.id == savedRegion } == true) {
+            preferencesRepository.setManualRegionId(null)
+        }
+    }
+
     private fun publishCatalog(payload: CatalogPayload?) {
         _catalogPayload.value = payload
-        val available = payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: return
+        val available = availableGames(payload, _expandedCatalog.value)
+        if (available.isEmpty()) return
         preMatchReminder.clearIfGameUnavailable(available.mapTo(mutableSetOf()) { it.id })
         _reminderEnabled.value = preMatchReminder.enabled
         pendingReminderGameID?.let { pending ->
@@ -427,8 +552,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: available.firstOrNull() ?: return
         _selectedGame.value = selected
         // Sem escolha de dispositivo (Decisão 80): Mobile quando o jogo tem contexto Mobile, senão o primeiro.
-        val routePlatform = selected.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) } ?: selected.platforms.first()
+        val routePlatform = preferredPlatformFor(selected)
         if (_selectedPlatform.value != routePlatform) _selectedPlatform.value = routePlatform
+    }
+
+    /** Falha da descoberta nunca interfere no catálogo assinado, no Check ou no histórico. */
+    private fun synchronizeExpandedCatalog() {
+        val synced = expandedCatalogRepository.syncIfNeeded(_expandedCatalog.value)
+        if (synced != null) publishExpandedCatalog(synced)
+    }
+
+    private fun publishExpandedCatalog(catalog: com.lagcheck.android.data.ExpandedIgdbCatalog, republishBase: Boolean = true) {
+        if (catalog.revision <= (_expandedCatalog.value?.revision ?: 0)) return
+        preferencesRepository.migrateGameIds(catalog.legacyIds)
+        _expandedCatalog.value = catalog
+        // Reavalia a seleção e os lembretes sem substituir a base ou apagar histórico.
+        if (republishBase) publishCatalog(_catalogPayload.value)
     }
 
     /** Catálogo vigente. Se o catálogo local não validar, não mede nem inventa destino. */
@@ -444,6 +583,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             screen is Screen.Home || screen is Screen.GameSelection || screen is Screen.History
         )
         _currentScreen.value = screen
+    }
+
+    /** Compose roda numa Activity única; as telas internas precisam ser registradas manualmente. */
+    fun onScreenViewed(screen: Screen) {
+        val screenName = when (screen) {
+            is Screen.Home -> "home"
+            is Screen.GameSelection -> "games"
+            is Screen.History -> "history"
+            is Screen.Settings -> "settings"
+            is Screen.ConnectionRequired -> "connection_required"
+            is Screen.RegionalSelection -> "regional_selection"
+            is Screen.Measurement -> if (screen.showMobileDataConsent) "mobile_data_consent" else "measurement"
+            is Screen.Verdict -> "verdict"
+            is Screen.QuickResult -> "quick_result"
+            is Screen.TechnicalDetails -> "technical_details"
+            is Screen.HistoryDetails -> "history_details"
+            is Screen.HostDuelVersus -> "duel_versus"
+        }
+        productAnalytics.track(ProductAnalyticsEvent.ScreenViewed(screenName))
+    }
+
+    fun selectNavigationTab(tabName: String, screen: Screen) {
+        productAnalytics.track(ProductAnalyticsEvent.NavigationTabSelected(tabName))
+        navigateTo(screen)
+    }
+
+    fun onGameSearchStarted(queryLength: Int) {
+        productAnalytics.track(ProductAnalyticsEvent.GameSearchStarted(queryLength))
+    }
+
+    fun onHistoryFilterChanged(filterType: String, filterValue: String) {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryFilterChanged(filterType, filterValue))
+    }
+
+    fun onHistoryGroupToggled(gameId: String, isExpanded: Boolean) {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryGroupToggled(gameId, isExpanded))
     }
 
     /** O que o aparelho sabe do ambiente local agora, vindo só do sistema operacional. */
@@ -464,10 +639,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshPlatformHealth()
     }
 
-    private fun preferredPlatformFor(game: CatalogGame): String =
-        game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
+    private fun preferredPlatformFor(game: CatalogGame): String {
+        val verified = _expandedCatalog.value?.byId?.get(game.id)?.platforms
+        if (verified != null) {
+            fun has(vararg terms: String) = verified.any { platform ->
+                val lower = platform.lowercase()
+                terms.any(lower::contains)
+            }
+            return when {
+                has("android") -> "Mobile"
+                has("windows", "pc", "mac", "linux") -> "PC"
+                has("playstation") -> "PlayStation"
+                has("xbox") -> "Xbox"
+                has("nintendo", "switch") -> "Nintendo"
+                has("ios", "iphone") -> "Mobile"
+                else -> game.platforms.firstOrNull() ?: "Mobile"
+            }
+        }
+        return game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
             ?: game.platforms.firstOrNull()
             ?: "Mobile"
+    }
 
     /**
      * Escolhe o jogo atual sem perguntar dispositivo (Decisão 80): o aparelho é o celular.
@@ -478,17 +670,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         productAnalytics.track(ProductAnalyticsEvent.GameSelected(game.id))
     }
 
+    val defaultCheckMode: StateFlow<CheckMode> = preferencesRepository.checkMode
+
+    fun setDefaultCheckMode(mode: CheckMode) {
+        preferencesRepository.setCheckMode(mode)
+    }
+
     fun setLanguage(lang: String) {
+        if (language.value != lang) {
+            productAnalytics.track(ProductAnalyticsEvent.LanguageChanged(languageCodeForAnalytics(lang)))
+        }
         preferencesRepository.setLanguage(lang)
         if (preMatchReminder.enabled) preMatchReminder.gameId?.let { preMatchReminder.schedule(it, preMatchReminder.hour, preMatchReminder.minute) }
     }
 
     fun reminderHour(): Int = preMatchReminder.hour
     fun reminderMinute(): Int = preMatchReminder.minute
-    fun enableReminder() { preMatchReminder.markPermissionGranted(); preMatchReminder.schedule(_selectedGame.value.id); _reminderEnabled.value = true; _reminderPermissionDenied.value = false }
-    fun changeReminderTime(hour: Int, minute: Int) { preMatchReminder.gameId?.let { preMatchReminder.schedule(it, hour, minute) } }
-    fun disableReminder() { preMatchReminder.cancel(); _reminderEnabled.value = false }
-    fun reminderPermissionDenied() { preMatchReminder.markPermissionDenied(); _reminderEnabled.value = false; _reminderPermissionDenied.value = true }
+    fun enableReminder() {
+        preMatchReminder.markPermissionGranted()
+        preMatchReminder.schedule(_selectedGame.value.id)
+        _reminderEnabled.value = true
+        _reminderPermissionDenied.value = false
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("enabled", _selectedGame.value.id))
+    }
+    fun changeReminderTime(hour: Int, minute: Int) {
+        preMatchReminder.gameId?.let {
+            preMatchReminder.schedule(it, hour, minute)
+            productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("time_changed", it))
+        }
+    }
+    fun disableReminder() {
+        val gameId = preMatchReminder.gameId ?: _selectedGame.value.id
+        preMatchReminder.cancel()
+        _reminderEnabled.value = false
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("disabled", gameId))
+    }
+    fun reminderPermissionDenied() {
+        val gameId = preMatchReminder.gameId ?: _selectedGame.value.id
+        preMatchReminder.markPermissionDenied()
+        _reminderEnabled.value = false
+        _reminderPermissionDenied.value = true
+        productAnalytics.track(ProductAnalyticsEvent.PreMatchReminderChanged("permission_denied", gameId))
+    }
     fun refreshReminderPermission(granted: Boolean) {
         if (granted) { preMatchReminder.markPermissionGranted(); _reminderPermissionDenied.value = false }
         else if (preMatchReminder.enabled || preMatchReminder.permissionDenied) reminderPermissionDenied()
@@ -507,11 +730,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val link = declaredExternalLink?.let {
                 runCatching { com.lagcheck.domain.model.ExternalEquipmentLink.valueOf(it) }.getOrNull()
             }
+            productAnalytics.track(ProductAnalyticsEvent.WidgetCheckStarted(game.id, analyticsPlatform(platform)))
             startCheck(game, platform, _selectedConnectionType.value, link)
         }
     }
 
+    fun onWidgetOpened() {
+        productAnalytics.track(ProductAnalyticsEvent.WidgetOpened)
+    }
+
     fun clearHistory() {
+        productAnalytics.track(ProductAnalyticsEvent.HistoryCleared(historyItems.value.size))
         historyRepository.clearAll()
     }
 
@@ -529,17 +758,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         else -> "—"
     }
 
+    private fun cancelActiveSession() {
+        measurementGeneration.incrementAndGet()
+        measurementJob?.cancel()
+        measurementJob = null
+        pathWatcher.stop()
+        activeAnalyticsMeasurement = null
+    }
+
     /** Inicia medição da Conexão Geral na melhor rota regional (Decisão 113). */
-    fun startGeneralCheck() {
-        startCheck(targetGame = OfficialGameCatalog.genericGaming)
+    fun startGeneralCheck(mode: CheckMode = defaultCheckMode.value) {
+        startCheck(targetGame = OfficialGameCatalog.genericGaming, mode = mode)
+    }
+
+    /** Inicia uma nova sessão completa (com consentimento em dados móveis, se necessário). */
+    fun startCompleteCheck(targetGame: CatalogGame, platform: String) {
+        startCheck(
+            targetGame = targetGame,
+            platform = platform,
+            connectionType = _selectedConnectionType.value,
+            declaredExternalLink = _declaredExternalLink.value,
+            mode = CheckMode.COMPLETE
+        )
     }
 
     fun startCheck(
         targetGame: CatalogGame = _selectedGame.value,
         platform: String = _selectedPlatform.value,
         connectionType: String = _selectedConnectionType.value,
-        declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = _declaredExternalLink.value
+        declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = _declaredExternalLink.value,
+        mode: CheckMode = defaultCheckMode.value
     ) {
+        cancelActiveSession()
         // Jogo iniciado direto da Home (ex.: CS2 em POPULARES) não pode herdar plataforma incompatível do check anterior.
         val resolvedPlatform = when {
             com.lagcheck.session.PlatformLabels.isGenericGameId(targetGame.id) ->
@@ -558,33 +808,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val isMobile = radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.CELLULAR
 
         if (radioSnapshot?.transportType != RadioTelemetrySnapshot.TransportType.WIFI && !isMobile) {
+            if (mode == CheckMode.COMPLETE) {
+                trackCheckSetupInconclusive(targetGame, resolvedPlatform, "connection_required")
+            }
             _currentScreen.value = Screen.ConnectionRequired(targetGame)
             return
         }
 
-        // Se for conexão móvel e ainda não confirmou consentimento de dados, exibe sheet
-        if (isMobile && !hasConsentedMobileData) {
+        // Completo via dados móveis sempre exige consentimento prévio (até 10 MB de carga).
+        if (mode == CheckMode.COMPLETE && isMobile && !hasConsentedMobileData) {
+            productAnalytics.track(ProductAnalyticsEvent.MobileDataConsentShown(targetGame.id, analyticsPlatform(resolvedPlatform)))
             _currentScreen.value = Screen.Measurement(
                 game = targetGame,
                 platform = resolvedPlatform,
                 connectionType = observedConnection,
-                showMobileDataConsent = true
+                showMobileDataConsent = true,
+                mode = CheckMode.COMPLETE
             )
             return
         }
 
-        executeActualCheck(targetGame, resolvedPlatform, observedConnection, _declaredExternalLink.value, radioSnapshot)
+        executeActualCheck(targetGame, resolvedPlatform, observedConnection, _declaredExternalLink.value, radioSnapshot, mode)
     }
 
     fun confirmMobileDataAndStart() {
         hasConsentedMobileData = true
+        productAnalytics.track(
+            ProductAnalyticsEvent.MobileDataConsentAction(
+                _selectedGame.value.id,
+                analyticsPlatform(_selectedPlatform.value),
+                "accepted"
+            )
+        )
         refreshRadioTelemetry()
         val observed = _liveRadioTelemetry.value?.transportType
         if (observed != RadioTelemetrySnapshot.TransportType.WIFI && observed != RadioTelemetrySnapshot.TransportType.CELLULAR) {
+            trackCheckSetupInconclusive(_selectedGame.value, _selectedPlatform.value, "connection_required")
             _currentScreen.value = Screen.ConnectionRequired(_selectedGame.value)
             return
         }
-        executeActualCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value, _liveRadioTelemetry.value)
+        executeActualCheck(
+            _selectedGame.value,
+            _selectedPlatform.value,
+            _selectedConnectionType.value,
+            _declaredExternalLink.value,
+            _liveRadioTelemetry.value,
+            CheckMode.COMPLETE
+        )
     }
 
     private fun executeActualCheck(
@@ -592,10 +862,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         platform: String,
         connectionType: String,
         declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink?,
-        radioSnapshot: RadioTelemetrySnapshot?
+        radioSnapshot: RadioTelemetrySnapshot?,
+        mode: CheckMode = CheckMode.COMPLETE
     ) {
+        val sessionGen = measurementGeneration.incrementAndGet()
         measurementJob?.cancel()
+        pathWatcher.stop()
         hasConsentedMobileData = false // o consentimento vale para esta sessão de medição, não para as próximas
+
+        if (mode == CheckMode.QUICK) {
+            nextStartIsRetest = false
+            executeQuickCheck(sessionGen, targetGame, platform, connectionType, radioSnapshot)
+            return
+        }
 
         val isRetest = nextStartIsRetest
         nextStartIsRetest = false
@@ -606,35 +885,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Começo de um check: visão de todos os servidores; "Você" vem da localização aproximada pelo IP, como no site.
         routeMap.reset()
         resolveRouteUser()
+        val env = environmentOf(radioSnapshot)
         measurementJob = viewModelScope.launch {
             val payload = currentCatalog()
             if (payload == null) {
-                _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
+                trackCheckSetupInconclusive(targetGame, platform, "catalog_unavailable")
+                if (measurementGeneration.get() == sessionGen) {
+                    _currentScreen.value = Screen.RegionalSelection(
+                        targetGame, platform, connectionType, isConfirming = false,
+                        failureReason = RegionalFailureReason.CATALOG_UNAVAILABLE
+                    )
+                }
                 return@launch
             }
 
-            // Rota própria (Steam A2S) só entra após pré-validação completa de identidade; sem ela, vale a AWS assinada.
-            val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
-            val regionalSnapshot = regionalPlan?.snapshot
+            // Decisão 160: jogo achado via busca IGDB (nunca no catálogo curado) usa a
+            // classificação automática e a referência regional genérica — nunca a rota
+            // própria por Steam A2S, que é exclusiva dos jogos curados do catálogo v3.
+            val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
+            val isGameOwnedRoute: Boolean
+            val regionalSnapshot = if (igdbClassification != null) {
+                isGameOwnedRoute = false
+                MeasurementPlanner.planRegionalAutomaticIgdb(payload, targetGame.id, igdbClassification, platform)
+            } else {
+                // Rota própria (Steam A2S) só entra após pré-validação completa de identidade; sem ela, vale a AWS assinada.
+                val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
+                isGameOwnedRoute = regionalPlan?.isGameOwned == true
+                regionalPlan?.snapshot
+            }
             if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
-                _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
+                trackCheckSetupInconclusive(targetGame, platform, "no_regional_candidates")
+                if (measurementGeneration.get() == sessionGen) {
+                    _currentScreen.value = Screen.RegionalSelection(
+                        targetGame, platform, connectionType, isConfirming = false,
+                        failureReason = RegionalFailureReason.NO_CANDIDATES
+                    )
+                }
                 return@launch
             }
 
-            _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = true)
+            if (measurementGeneration.get() == sessionGen) {
+                _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = true)
+            }
 
             val job = this.coroutineContext[Job]
             fun cancelledScreen(reason: CancelReason) {
-                _currentScreen.value = Screen.Measurement(
-                    game = targetGame, platform = platform, connectionType = connectionType,
-                    isCancelled = true, showMobileDataConsent = false, cancelReason = reason
-                )
+                if (measurementGeneration.get() == sessionGen) {
+                    _currentScreen.value = Screen.Measurement(
+                        game = targetGame, platform = platform, connectionType = connectionType,
+                        isCancelled = true, showMobileDataConsent = false, cancelReason = reason,
+                        mode = CheckMode.COMPLETE
+                    )
+                }
             }
 
             // Troca de rede durante a medição ou pré-leitura descarta o resultado parcial.
             pathWatcher.start { viewModelScope.launch {
-                if (job?.isActive == true) {
+                if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
                     val wasSelectingRegion = _currentScreen.value is Screen.RegionalSelection
+                    measurementGeneration.incrementAndGet()
                     job.cancel()
                     pathWatcher.stop()
                     if (wasSelectingRegion) {
@@ -643,12 +952,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     else {
                         trackCancellation("network_changed")
-                        cancelledScreen(CancelReason.NETWORK_CHANGED)
+                        _currentScreen.value = Screen.Measurement(
+                            game = targetGame, platform = platform, connectionType = connectionType,
+                            isCancelled = true, showMobileDataConsent = false, cancelReason = CancelReason.NETWORK_CHANGED,
+                            mode = CheckMode.COMPLETE
+                        )
                     }
                 }
             } }
             val prefRegion = preferencesRepository.manualRegionId.value
-                ?.takeIf { id -> regionalPlan?.isGameOwned != true && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
+                ?.takeIf { id -> !isGameOwnedRoute && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
             val decision = try {
                 regionalPreReadCoordinator.select(regionalSnapshot, prefRegion)
             } catch (e: Exception) {
@@ -658,17 +971,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (decision is com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive) {
                 pathWatcher.stop()
-                _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = false)
+                trackCheckSetupInconclusive(targetGame, platform, "regional_selection_inconclusive")
+                if (measurementGeneration.get() == sessionGen) {
+                    _currentScreen.value = Screen.RegionalSelection(
+                        targetGame, platform, connectionType, isConfirming = false,
+                        failureReason = RegionalFailureReason.NO_VIABLE_ROUTE
+                    )
+                }
                 return@launch
             }
 
             val selectedContext = (decision as com.lagcheck.domain.rules.RegionalSelectionDecision.Selected).result.selected.resolvedContext
 
             var destinationLabel = ""
-            // A região escolhida: a câmera do mapa se aproxima dela (a varredura termina aqui, como no site).
+            // A região escolhida: a câmera do mapa se aproxima dela sem exibir ping provisório.
             routeMap.selectRegion(selectedContext.regionId)
+            routeMap.updateSelectedMs(null)
             val restRtts = mutableListOf<Double>()
             var cachedRestBaseline: Screen.RestBaselineSummary? = null
+            var wifiStageStatus = if (env.isWiFi) WifiStageStatus.MEASURING else WifiStageStatus.NOT_WIFI
+            var wifiReadingState: CheckReadingResult? = null
             fun computeRestBaseline(): Screen.RestBaselineSummary? = synchronized(restRtts) {
                 if (restRtts.size < 2) return@synchronized null
                 val sorted = restRtts.sorted()
@@ -679,7 +1001,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             fun measuring(ratio: Float, ping: Double?, rest: Boolean) {
                 // Eventos tardios de um check já cancelado não podem sobrescrever a tela atual.
-                if (job?.isActive == true) {
+                if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
                     if (!rest && cachedRestBaseline == null) {
                         cachedRestBaseline = computeRestBaseline()
                     }
@@ -688,14 +1010,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         progressRatio = ratio.coerceIn(0.04f, 1f), currentPingMs = ping, isPhaseRest = rest,
                         isCancelled = false, showMobileDataConsent = false, destinationName = destinationLabel,
                         routeRegionId = selectedContext.regionId,
-                        restBaseline = if (rest) null else cachedRestBaseline
+                        restBaseline = if (rest) null else cachedRestBaseline,
+                        mode = CheckMode.COMPLETE,
+                        wifiStageStatus = wifiStageStatus,
+                        wifiReading = wifiReadingState
                     )
                 }
             }
 
             measuring(0.04f, null, true)
             val regionLabel = payload.regions.firstOrNull { it.id == selectedContext.regionId }
-                ?.label?.get(readinessLanguage().catalogLabelKey()) ?: selectedContext.regionId
+                ?.label?.get(readinessLanguage().catalogLabelKey())?.takeIf { it.isNotBlank() && it != selectedContext.regionId } ?: referenceRegionLabel()
             destinationLabel = if (selectedContext.routeKind == com.lagcheck.catalog.RouteKind.GAME_OWNED) gameServerLabel() else regionLabel
 
             try {
@@ -707,7 +1032,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isRetest = isRetest
                 )
                 var lastPing: Double? = null
-                val result = orchestrator.run(selectedContext, environmentOf(radioSnapshot)) { p ->
+                val result = orchestrator.run(
+                    context = selectedContext,
+                    env = env,
+                    onLocalMeasured = { reading ->
+                        wifiReadingState = reading
+                        wifiStageStatus = WifiStageStatus.COMPLETED
+                        measuring(0.06f, lastPing, true)
+                    }
+                ) { p ->
+                    if (env.isWiFi && wifiStageStatus == WifiStageStatus.MEASURING) {
+                        wifiStageStatus = WifiStageStatus.COMPLETED
+                    }
                     // CheckProgress com RTT é uma resposta válida já correlacionada (`ProbeProgress.Received`).
                     val ping = p.latestPingMs
                     if (ping != null) {
@@ -720,8 +1056,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         } else null
                         // Como no site: cada resposta real sai de "Você", chega e volta; o rótulo mostra a mediana do repouso.
                         onRouteMapThread {
-                            probe(ping)
-                            if (restMedian != null) updateSelectedMs(restMedian)
+                            if (measurementGeneration.get() == sessionGen) {
+                                probe(ping)
+                                if (restMedian != null) updateSelectedMs(restMedian)
+                            }
                         }
                     }
                     measuring(p.ratio, lastPing, p.phase == CheckPhase.REST)
@@ -734,10 +1072,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
+                // Decisão 160 (achado do Camillo/Renan): quando o jogo é ambíguo, o veredito
+                // já saiu da régua mais rigorosa (evaluateConservative, no CheckOrchestrator).
+                // As métricas de detalhe/histórico precisam vir da MESMA régua, não sempre do
+                // perfil "principal" — senão a manchete é conservadora mas o número técnico
+                // salvo no histórico conta a história do perfil mais leniente.
+                val metricsProfileId = selectedContext.candidateProfileIds
+                    ?.firstOrNull { candidate ->
+                        com.lagcheck.domain.rules.GameReadinessEvaluator.evaluate(
+                            result.restSamples, result.loadSamples, candidate
+                        ).verdict == result.assessment.verdict
+                    }
+                    ?: selectedContext.profileId
                 val deepCheckResult = com.lagcheck.domain.rules.DeepCheckEvaluator.evaluate(
                     restSamples = result.restSamples,
                     loadSamples = result.loadSamples,
-                    profile = selectedContext.profileId
+                    profile = metricsProfileId
                 )
                 val completedDeepCheck = deepCheckResult as? com.lagcheck.domain.rules.DeepCheckEvaluation.Completed
                 val metrics = completedDeepCheck?.result?.metrics
@@ -750,7 +1100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     declaredExternalLink = declaredExternalLink,
                     destinationName = if (selectedContext.routeKind == com.lagcheck.catalog.RouteKind.GAME_OWNED) {
                         gameServerLabel()
-                    } else "$regionLabel · rota regional de referência",
+                    } else trf("%s · rota regional de referência", regionLabel),
                     confidence = selectedContext.confidence,
                     latencySeries = result.latencySeries,
                     radio = radioSnapshot,
@@ -820,24 +1170,249 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _currentScreen.value = Screen.HostDuelVersus(duelChallenger, opponent, targetGame.name)
                 } else {
                     activeDuelChallenger = null
-                    _currentScreen.value = Screen.Verdict(targetGame, evaluation, routeRegionId = selectedContext.regionId)
+                    _currentScreen.value = Screen.Verdict(
+                        game = targetGame,
+                        evaluation = evaluation,
+                        platform = platform,
+                        routeRegionId = selectedContext.regionId,
+                        validResponseCount = result.restSamples.count { it.isValidResponse },
+                        totalResponseCount = result.restSamples.size.takeIf { it > 0 },
+                        wifiReading = result.wifiReading,
+                        isWiFiConnection = env.isWiFi
+                    )
                 }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 trackInconclusive("measurement_error")
                 cancelledScreen(CancelReason.UNAVAILABLE)
             } finally {
-                pathWatcher.stop()
+                if (measurementGeneration.get() == sessionGen) {
+                    pathWatcher.stop()
+                }
+            }
+        }
+    }
+
+    /**
+     * Leitura rápida de 20 s (Decisão 168): orçamento monotônico desde o início autorizado incluindo preparo
+     * regional, apenas UDP real em repouso, sem carga, sem veredito Ranked/score, sem histórico/ads/analytics.
+     */
+    private fun executeQuickCheck(
+        sessionGen: Int,
+        targetGame: CatalogGame,
+        platform: String,
+        connectionType: String,
+        radioSnapshot: RadioTelemetrySnapshot?
+    ) {
+        val startedAtNanos = System.nanoTime()
+        val env = environmentOf(radioSnapshot)
+        _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = true, mode = CheckMode.QUICK)
+        routeMap.reset()
+        resolveRouteUser()
+
+        measurementJob = viewModelScope.launch {
+            val job = this.coroutineContext[Job]
+            fun cancelledScreen(reason: CancelReason) {
+                if (measurementGeneration.get() == sessionGen) {
+                    _currentScreen.value = Screen.Measurement(
+                        game = targetGame,
+                        platform = platform,
+                        connectionType = connectionType,
+                        isCancelled = true,
+                        showMobileDataConsent = false,
+                        cancelReason = reason,
+                        mode = CheckMode.QUICK
+                    )
+                }
+            }
+
+            pathWatcher.start {
+                viewModelScope.launch {
+                    if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
+                        val wasSelectingRegion = _currentScreen.value is Screen.RegionalSelection
+                        measurementGeneration.incrementAndGet()
+                        job.cancel()
+                        pathWatcher.stop()
+                        if (wasSelectingRegion) {
+                            _currentScreen.value = Screen.Home
+                        } else {
+                            _currentScreen.value = Screen.Measurement(
+                                game = targetGame,
+                                platform = platform,
+                                connectionType = connectionType,
+                                isCancelled = true,
+                                showMobileDataConsent = false,
+                                cancelReason = CancelReason.NETWORK_CHANGED,
+                                mode = CheckMode.QUICK
+                            )
+                        }
+                    }
+                }
+            }
+
+            var setupFailure: RegionalFailureReason? = null
+            var resolvedRegionLabel = referenceRegionLabel()
+            var destinationLabel = ""
+            var selectedRegionId: String? = null
+            val quickRtts = mutableListOf<Double>()
+            var lastPing: Double? = null
+
+            try {
+                val quickResult = quickOrchestrator.run(
+                    env = env,
+                    startedAtNanos = startedAtNanos,
+                    prepareRegional = prepare@{
+                        val payload = currentCatalog()
+                        if (payload == null) {
+                            setupFailure = RegionalFailureReason.CATALOG_UNAVAILABLE
+                            return@prepare null
+                        }
+                        val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
+                        val isGameOwnedRoute: Boolean
+                        val regionalSnapshot = if (igdbClassification != null) {
+                            isGameOwnedRoute = false
+                            MeasurementPlanner.planRegionalAutomaticIgdb(payload, targetGame.id, igdbClassification, platform)
+                        } else {
+                            val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
+                            isGameOwnedRoute = regionalPlan?.isGameOwned == true
+                            regionalPlan?.snapshot
+                        }
+                        if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
+                            setupFailure = RegionalFailureReason.NO_CANDIDATES
+                            return@prepare null
+                        }
+                        val prefRegion = preferencesRepository.manualRegionId.value
+                            ?.takeIf { id -> !isGameOwnedRoute && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
+                        val decision = try {
+                            regionalPreReadCoordinator.select(regionalSnapshot, prefRegion)
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive(
+                                com.lagcheck.domain.rules.RegionalSelectionInconclusiveReason.NO_VIABLE_REGIONAL_CANDIDATE
+                            )
+                        }
+                        if (decision is com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive) {
+                            return@prepare null
+                        }
+                        val selectedContext = (decision as com.lagcheck.domain.rules.RegionalSelectionDecision.Selected).result.selected.resolvedContext
+                        selectedRegionId = selectedContext.regionId
+                        resolvedRegionLabel = payload.regions.firstOrNull { it.id == selectedContext.regionId }
+                            ?.label?.get(readinessLanguage().catalogLabelKey())
+                            ?.takeIf { it.isNotBlank() && it != selectedContext.regionId }
+                            ?: referenceRegionLabel()
+                        destinationLabel = if (selectedContext.routeKind == com.lagcheck.catalog.RouteKind.GAME_OWNED) {
+                            gameServerLabel()
+                        } else {
+                            resolvedRegionLabel
+                        }
+                        routeMap.selectRegion(selectedContext.regionId)
+                        routeMap.updateSelectedMs(null)
+                        if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
+                            _currentScreen.value = Screen.Measurement(
+                                game = targetGame,
+                                platform = platform,
+                                connectionType = connectionType,
+                                progressRatio = 0.04f,
+                                currentPingMs = null,
+                                isPhaseRest = true,
+                                isCancelled = false,
+                                showMobileDataConsent = false,
+                                destinationName = destinationLabel,
+                                routeRegionId = selectedContext.regionId,
+                                mode = CheckMode.QUICK,
+                                wifiStageStatus = if (env.isWiFi) WifiStageStatus.MEASURING else WifiStageStatus.NOT_WIFI
+                            )
+                        }
+                        selectedContext
+                    }
+                ) { p ->
+                    if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
+                        val ping = p.latestPingMs
+                        if (ping != null) {
+                            lastPing = ping
+                            val median = synchronized(quickRtts) {
+                                quickRtts.add(ping)
+                                val sorted = quickRtts.sorted()
+                                val mid = sorted.size / 2
+                                if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
+                            }
+                            onRouteMapThread {
+                                if (measurementGeneration.get() == sessionGen) {
+                                    probe(ping)
+                                    updateSelectedMs(median)
+                                }
+                            }
+                        }
+                        val wifiDone = !env.isWiFi || p.stage != QuickCheckStage.WIFI
+                        _currentScreen.value = Screen.Measurement(
+                            game = targetGame,
+                            platform = platform,
+                            connectionType = connectionType,
+                            progressRatio = p.ratio.coerceIn(0.04f, 1f),
+                            currentPingMs = lastPing,
+                            isPhaseRest = true,
+                            isCancelled = false,
+                            showMobileDataConsent = false,
+                            destinationName = destinationLabel,
+                            routeRegionId = p.regionId ?: selectedRegionId,
+                            mode = CheckMode.QUICK,
+                            wifiStageStatus = when {
+                                !env.isWiFi -> WifiStageStatus.NOT_WIFI
+                                wifiDone -> WifiStageStatus.COMPLETED
+                                else -> WifiStageStatus.MEASURING
+                            },
+                            wifiReading = p.wifiReading
+                        )
+                    }
+                }
+
+                if (measurementGeneration.get() != sessionGen) return@launch
+                val failure = setupFailure
+                if (failure != null) {
+                    _currentScreen.value = Screen.RegionalSelection(
+                        game = targetGame,
+                        platform = platform,
+                        connectionType = connectionType,
+                        isConfirming = false,
+                        failureReason = failure
+                    )
+                    return@launch
+                }
+
+                _currentScreen.value = Screen.QuickResult(
+                    game = targetGame,
+                    platform = platform,
+                    connectionType = connectionType,
+                    routeRegionId = quickResult.context?.regionId ?: selectedRegionId,
+                    regionLabel = resolvedRegionLabel,
+                    routeReading = quickResult.routeReading,
+                    wifiReading = quickResult.wifiReading,
+                    isWiFi = env.isWiFi,
+                )
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                cancelledScreen(CancelReason.UNAVAILABLE)
+            } finally {
+                if (measurementGeneration.get() == sessionGen) {
+                    pathWatcher.stop()
+                }
             }
         }
     }
 
     private fun readinessLanguage(): ReadinessLanguage = language.value.toAppLanguage()
 
-    /** Nome da região no idioma do app, para os rótulos do mapa de medição (catálogo; sem catálogo, o id). */
+    /** Nome da região no idioma do app, para os rótulos do mapa de medição (sem expor identificadores internos). */
     fun routeRegionName(regionId: String): String =
         _catalogPayload.value?.regions?.firstOrNull { it.id == regionId }
-            ?.label?.get(readinessLanguage().catalogLabelKey()) ?: regionId
+            ?.label?.get(readinessLanguage().catalogLabelKey())?.takeIf { it.isNotBlank() && it != regionId }
+            ?: referenceRegionLabel()
+
+    private fun referenceRegionLabel(): String = when (readinessLanguage()) {
+        ReadinessLanguage.PT_BR -> "Região de referência"
+        ReadinessLanguage.EN -> "Reference region"
+        ReadinessLanguage.ES -> "Región de referencia"
+    }
 
     /** Sem host/porta na UI: só a distinção entre servidor de jogo (rota própria validada) e referência regional. */
     private fun gameServerLabel(): String = when (readinessLanguage()) {
@@ -860,26 +1435,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val screen = _currentScreen.value
         if (activeAnalyticsMeasurement != null) trackCancellation("background")
         if (screen is Screen.Measurement && !screen.isCancelled && !screen.showMobileDataConsent) {
-            measurementJob?.cancel()
-            pathWatcher.stop()
+            cancelActiveSession()
             _currentScreen.value = screen.copy(isCancelled = true, cancelReason = CancelReason.BACKGROUND)
         } else if (screen is Screen.RegionalSelection && screen.isConfirming) {
-            measurementJob?.cancel()
-            pathWatcher.stop()
+            cancelActiveSession()
             _currentScreen.value = Screen.Home
         }
     }
 
     fun cancelCheck() {
+        val screen = _currentScreen.value
+        if (screen is Screen.Measurement && screen.showMobileDataConsent) {
+            productAnalytics.track(
+                ProductAnalyticsEvent.MobileDataConsentAction(
+                    screen.game.id,
+                    analyticsPlatform(screen.platform),
+                    "declined"
+                )
+            )
+        }
         trackCancellation("user_cancelled")
-        measurementJob?.cancel()
-        pathWatcher.stop()
+        cancelActiveSession()
         _currentScreen.value = Screen.Home
     }
 
     fun retryCheck() {
-        nextStartIsRetest = true
-        startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value)
+        val mode = (_currentScreen.value as? Screen.Measurement)?.mode ?: defaultCheckMode.value
+        nextStartIsRetest = (mode == CheckMode.COMPLETE)
+        startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value, mode = mode)
     }
 
     /** Chamado pela tela já composta: não confunde navegar com resultado visto. */
@@ -929,6 +1512,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ))
     }
 
+    private fun trackCheckSetupInconclusive(game: CatalogGame, platform: String, reason: String) {
+        productAnalytics.track(
+            ProductAnalyticsEvent.CheckSetupInconclusive(game.id, analyticsPlatform(platform), reason)
+        )
+    }
+
     private fun currentCancellationStage(): String = when (val s = _currentScreen.value) {
         is Screen.RegionalSelection -> "preread"
         is Screen.Measurement -> when {
@@ -965,6 +1554,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun onReviewPromptRequested() {
+        productAnalytics.track(ProductAnalyticsEvent.ReviewPromptRequested)
+    }
+
+    fun onReviewPromptLaunched() {
+        productAnalytics.track(ProductAnalyticsEvent.ReviewPromptLaunched)
+    }
+
     private fun analyticsNetworkType(radio: RadioTelemetrySnapshot?): String = when (radio?.transportType) {
         RadioTelemetrySnapshot.TransportType.WIFI -> "wifi"
         RadioTelemetrySnapshot.TransportType.CELLULAR -> "cellular"
@@ -974,6 +1571,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun analyticsPlatform(platform: String): String =
         com.lagcheck.android.analytics.analyticsGamePlatform(platform)
+
+    private fun languageCodeForAnalytics(language: String): String = when (language.toAppLanguage()) {
+        ReadinessLanguage.PT_BR -> "pt_br"
+        ReadinessLanguage.EN -> "en"
+        ReadinessLanguage.ES -> "es"
+    }
 
     private fun com.lagcheck.domain.model.ResultClass.analyticsValue(): String = when (this) {
         com.lagcheck.domain.model.ResultClass.EXCELLENT -> "excellent"
@@ -989,10 +1592,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openLatestResult() {
         val check = latestCheck.value ?: return
+        productAnalytics.track(
+            ProductAnalyticsEvent.HistoryCheckOpened(
+                check.gameId,
+                analyticsPlatform(check.platform),
+                check.verdict.name.lowercase()
+            )
+        )
         _currentScreen.value = Screen.HistoryDetails(check, fromHome = true)
     }
 
     fun openCheckDetails(check: CheckHistoryItem) {
+        productAnalytics.track(
+            ProductAnalyticsEvent.HistoryCheckOpened(
+                check.gameId,
+                analyticsPlatform(check.platform),
+                check.verdict.name.lowercase()
+            )
+        )
         _currentScreen.value = Screen.HistoryDetails(check)
     }
 }

@@ -22,7 +22,24 @@ final class AnalyticsTests: XCTestCase {
 
     func testEventNamesMatchFunnelRequirements() {
         XCTAssertEqual(AnalyticsEvent.appOpen.name, "app_open")
+        XCTAssertEqual(AnalyticsEvent.screenViewed(screenName: "home").name, "screen_view")
+        XCTAssertEqual(AnalyticsEvent.navigationTabSelected(tabName: "games").name, "navigation_tab_selected")
         XCTAssertEqual(AnalyticsEvent.gameSelected(gameID: "fortnite").name, "game_selected")
+        XCTAssertEqual(AnalyticsEvent.gameSearchStarted(queryLength: 8).name, "game_search_started")
+        XCTAssertEqual(AnalyticsEvent.favoriteChanged(gameID: "fortnite", isFavorite: true).name, "favorite_changed")
+        XCTAssertEqual(AnalyticsEvent.historyFilterChanged(filterType: "period_days", filterValue: "14").name, "history_filter_changed")
+        XCTAssertEqual(AnalyticsEvent.historyGroupToggled(gameID: "fortnite", isExpanded: true).name, "history_group_toggled")
+        XCTAssertEqual(AnalyticsEvent.historyCheckOpened(gameID: "fortnite", platform: "mobile", resultClass: "ready").name, "history_check_opened")
+        XCTAssertEqual(AnalyticsEvent.historyCleared(entryCount: 4).name, "history_cleared")
+        XCTAssertEqual(AnalyticsEvent.languageChanged(languageCode: "pt_br").name, "language_changed")
+        XCTAssertEqual(AnalyticsEvent.referenceRegionChanged(regionID: "automatic").name, "reference_region_changed")
+        XCTAssertEqual(AnalyticsEvent.preMatchReminderChanged(action: "enabled", gameID: "fortnite").name, "pre_match_reminder_changed")
+        XCTAssertEqual(AnalyticsEvent.preMatchReminderTriggered(gameID: "fortnite").name, "pre_match_reminder_triggered")
+        XCTAssertEqual(AnalyticsEvent.reviewPromptRequested.name, "review_prompt_requested")
+        XCTAssertEqual(AnalyticsEvent.reviewPromptLaunched.name, "review_prompt_launched")
+        XCTAssertEqual(AnalyticsEvent.mobileDataConsentShown(gameID: "fortnite", platform: "mobile").name, "mobile_data_consent_shown")
+        XCTAssertEqual(AnalyticsEvent.mobileDataConsentAction(gameID: "fortnite", platform: "mobile", action: "accepted").name, "mobile_data_consent_action")
+        XCTAssertEqual(AnalyticsEvent.checkSetupInconclusive(gameID: "fortnite", platform: "mobile", reason: "connection_required").name, "check_setup_inconclusive")
         XCTAssertEqual(AnalyticsEvent.platformSelected(platform: "iphone").name, "platform_selected")
         XCTAssertEqual(AnalyticsEvent.lagcheckStarted(gameID: "fortnite", platform: "iphone", networkType: "wifi", regionID: "sa-east-1").name, "lagcheck_started")
         XCTAssertEqual(AnalyticsEvent.lagcheckCompleted(gameID: "fortnite", platform: "iphone", networkType: "wifi", regionID: "sa-east-1", resultClass: "excellent", durationSeconds: 15.2).name, "lagcheck_completed")
@@ -38,6 +55,9 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(cancelled.parameters["cancellation_stage"], "load")
         XCTAssertEqual(AnalyticsEvent.recommendationsViewed(gameID: "fortnite", platform: "iphone", count: 2).parameters["recommendation_count"], "2")
         XCTAssertEqual(AnalyticsEvent.resultShared(gameID: "fortnite", platform: "iphone", channel: "whatsapp").parameters["share_channel"], "whatsapp")
+        XCTAssertEqual(AnalyticsEvent.gameSearchStarted(queryLength: -1).parameters["query_length"], "0")
+        XCTAssertEqual(AnalyticsEvent.favoriteChanged(gameID: "fortnite", isFavorite: true).parameters["is_favorite"], "true")
+        XCTAssertEqual(AnalyticsEvent.historyCleared(entryCount: 4).parameters["entry_count"], "4")
     }
 
     func testEventParametersContainOnlySafeAndApprovedFields() {

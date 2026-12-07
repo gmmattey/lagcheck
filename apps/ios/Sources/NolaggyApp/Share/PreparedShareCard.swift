@@ -56,19 +56,23 @@ public struct PreparedShareCardSnapshot: Sendable, Equatable {
 public enum PreparedShareCard {
     private static let lock = NSLock()
 
-    public static func fileFor(snapshot: PreparedShareCardSnapshot) -> URL {
+    public static func fileFor(snapshot: PreparedShareCardSnapshot, artworkCacheKey: String? = nil) -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let hash = digest(snapshot.cacheKey)
+        let hash = digest("catalog-art-v3|\(snapshot.cacheKey)|\(artworkCacheKey ?? "fallback")")
         return dir.appendingPathComponent("lagcheck-link-\(hash).jpg")
     }
 
-    public static func prepare(snapshot: PreparedShareCardSnapshot) -> URL? {
+    public static func prepare(
+        snapshot: PreparedShareCardSnapshot,
+        remoteArtData: Data? = nil,
+        artworkCacheKey: String? = nil
+    ) -> URL? {
         lock.lock()
         defer { lock.unlock() }
 
-        let file = fileFor(snapshot: snapshot)
-        if FileManager.default.fileExists(atPath: file.path) {
+        let file = fileFor(snapshot: snapshot, artworkCacheKey: artworkCacheKey)
+        if remoteArtData == nil, FileManager.default.fileExists(atPath: file.path) {
             if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
                let size = attrs[.size] as? UInt64, size > 0 {
                 return file
@@ -76,7 +80,7 @@ public enum PreparedShareCard {
         }
 
         let scene = snapshot.scene()
-        let images = ShareMediaImages.load(scene: scene, withTiles: false)
+        let images = ShareMediaImages.load(scene: scene, withTiles: false, remoteArtData: remoteArtData)
         guard let data = ShareMediaRenderer.jpeg(kind: .preview, scene: scene, images: images) else {
             return nil
         }

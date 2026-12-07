@@ -32,7 +32,7 @@ struct CellularDataConsentSheet: View {
 
                 Text("deep_check.cellular_consent.limit")
                     .font(NLTypography.footnote)
-                    .foregroundStyle(NLColor.textTertiary)
+                    .foregroundStyle(NLColor.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, NLSpacing.lg)

@@ -79,6 +79,67 @@ object MeasurementPlanner {
         }
     }
 
+    /**
+     * Decisão 160 (corrigida em 29/11/2026): plano de medição para um jogo achado via busca
+     * IGDB e classificado pelo `AutomaticProfileClassifier v1` — nunca passa pelo catálogo
+     * curado (`catalog-v3`). Quem chama só precisa garantir `classification.eligible == true`
+     * antes de chamar isto; chamar com uma classificação inelegível é erro de quem chamou,
+     * não um caso a tratar aqui. Resolve só uma região preferida — para o fluxo real de
+     * Check (pré-leitura de todas as regiões assinadas), use `planRegionalAutomaticIgdb`.
+     */
+    fun planAutomatic(
+        payload: CatalogPayload,
+        gameId: String,
+        classification: com.lagcheck.domain.model.AutomaticProfileClassification,
+        platformLabel: String,
+        market: String = "BR"
+    ): PlanResult {
+        require(classification.eligible) { "planAutomatic exige classification.eligible == true" }
+        val platform = PlatformLabels.toPlatform(platformLabel)
+        val context = GameContext(gameId, market, platform)
+        return try {
+            when (val r = RemoteCatalogResolver.resolveAutomatic(context, classification, payload)) {
+                is RemoteCatalogResolution.Available -> PlanResult.Ready(r.context)
+                RemoteCatalogResolution.Unavailable -> PlanResult.Failed(PlanFailure.ROUTE_UNAVAILABLE)
+            }
+        } catch (_: CatalogResolutionException) {
+            PlanResult.Failed(PlanFailure.UNSUPPORTED_GAME_OR_PLATFORM)
+        }
+    }
+
+    /**
+     * Decisão 160: mesmo jogo automático acima, mas no formato de pré-leitura de todas as
+     * regiões assinadas (`RegionalSelectionSnapshot`) — o que `startCheck` usa de verdade
+     * para escolher a região de menor RTT real, igual ao Check Geral já faz em produção.
+     */
+    fun planRegionalAutomaticIgdb(
+        payload: CatalogPayload,
+        gameId: String,
+        classification: com.lagcheck.domain.model.AutomaticProfileClassification,
+        platformLabel: String,
+        market: String = "BR"
+    ): com.lagcheck.domain.rules.RegionalSelectionSnapshot<GameContext, ResolvedCandidate>? {
+        require(classification.eligible) { "planRegionalAutomaticIgdb exige classification.eligible == true" }
+        val platform = PlatformLabels.toPlatform(platformLabel)
+        val context = GameContext(gameId, market, platform)
+        return try {
+            val contexts = RemoteCatalogResolver.resolveAutomaticCandidates(context, classification, payload)
+            if (contexts.isEmpty()) null
+            else com.lagcheck.domain.rules.RegionalSelectionSnapshot(
+                catalogVersion = payload.catalogVersion,
+                context = context,
+                candidates = contexts.map { ctx ->
+                    ResolvedCandidate(
+                        regionId = ctx.regionId, priority = 0, catalogVersion = payload.catalogVersion,
+                        context = context, resolvedContext = ctx
+                    )
+                }
+            )
+        } catch (_: CatalogResolutionException) {
+            null
+        }
+    }
+
     fun planRegional(
         payload: CatalogPayload,
         gameId: String,

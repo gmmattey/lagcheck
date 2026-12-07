@@ -1,0 +1,9 @@
+<resources>
+    <string name="widget_no_recent_check">SIN CHECK RECIENTE</string>
+    <string name="widget_tap_to_measure">Toca para medir</string>
+    <string name="widget_ping_format">%1$d ms</string>
+    <string name="widget_ready">LISTO PARA RANKED</string>
+    <string name="widget_caution">CONDICIONES INESTABLES</string>
+    <string name="widget_not_ready">EVITARÍA RANKED AHORA</string>
+    <string name="widget_inconclusive">INCONCLUSO</string>
+</resources>

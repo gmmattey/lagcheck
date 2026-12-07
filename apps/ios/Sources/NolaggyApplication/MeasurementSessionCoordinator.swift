@@ -45,12 +45,23 @@ public struct MeasurementEndpoint: Equatable, Sendable {
     }
 }
 
-/// O plano é fixo no piloto. O transporte não tem liberdade para ampliar a janela ou usar fallback.
+/// O Completo mantém o prazo de drenagem da política. O Rápido fecha no prazo da sessão.
 public struct QuickCheckPlan: Equatable, Sendable {
     public let endpoint: MeasurementEndpoint
+    public let probeCount: Int
+    public let sendWindowSeconds: TimeInterval
+    public let closureSeconds: TimeInterval
 
-    public init(endpoint: MeasurementEndpoint) {
+    public init(
+        endpoint: MeasurementEndpoint,
+        probeCount: Int = ProbeAcceptancePolicy.plannedProbeCount,
+        sendWindowSeconds: TimeInterval = ProbeAcceptancePolicy.sendWindowSeconds,
+        closureSeconds: TimeInterval = ProbeAcceptancePolicy.closureSeconds
+    ) {
         self.endpoint = endpoint
+        self.probeCount = probeCount
+        self.sendWindowSeconds = sendWindowSeconds
+        self.closureSeconds = closureSeconds
     }
 }
 
@@ -84,6 +95,112 @@ public enum MeasurementSessionState: Equatable, Sendable {
 
 public enum MeasurementSessionError: Error, Equatable, Sendable {
     case alreadyActive
+}
+
+/// Estado isolado da leitura rápida da Decisão 168. Ao contrário do Quick
+/// Check legado, esta sessão nunca chama o avaliador, nem persiste Histórico.
+public enum QuickReadingSessionState: Equatable, Sendable {
+    case idle
+    case measuring(MeasurementSession)
+    case completed(MeasurementSession, [ProbeSample])
+    case cancelled(MeasurementSession, MeasurementCancellationReason)
+}
+
+/// Uma janela de observação, não um Check. Mantê-la separada impede que uma
+/// leitura de 20 s ganhe score, veredito ou efeitos colaterais do histórico.
+public actor QuickReadingSessionCoordinator {
+    private let transport: any MeasurementTransport
+    private let pathObserver: any NetworkPathObserver
+    private var activeSession: MeasurementSession?
+    private var task: Task<Void, Never>?
+    private var pathTask: Task<Void, Never>?
+    private var deadlineTask: Task<Void, Never>?
+    private var receivedSamples: [ProbeSample] = []
+    private var state: QuickReadingSessionState = .idle
+
+    public init(transport: any MeasurementTransport, pathObserver: any NetworkPathObserver) {
+        self.transport = transport
+        self.pathObserver = pathObserver
+    }
+
+    public func start(
+        resolvedContext: ResolvedMeasurementContext,
+        plan: QuickCheckPlan,
+        deadline: ContinuousClock.Instant
+    ) throws -> MeasurementSession {
+        guard activeSession == nil else { throw MeasurementSessionError.alreadyActive }
+        let session = MeasurementSession(resolvedContext: resolvedContext)
+        activeSession = session
+        receivedSamples = []
+        state = .measuring(session)
+        let transport = transport
+        let coordinator = self
+        task = Task {
+            let samples = await transport.collect(session: session, plan: plan) { sample in
+                await coordinator.record(sample, sessionID: session.id)
+            }
+            await coordinator.finish(sessionID: session.id, samples: samples)
+        }
+        let changes = pathObserver.pathChanges()
+        pathTask = Task {
+            for await _ in changes {
+                await coordinator.cancel(id: session.id, reason: .networkPathChanged)
+                return
+            }
+        }
+        deadlineTask = Task { [coordinator] in
+            do {
+                try await ContinuousClock().sleep(until: deadline, tolerance: .zero)
+                await coordinator.finishAtDeadline(sessionID: session.id)
+            } catch {
+                // A sessão terminou normalmente antes do prazo.
+            }
+        }
+        return session
+    }
+
+    public func cancel(id: UUID, reason: MeasurementCancellationReason = .userInitiated) {
+        guard let session = activeSession, session.id == id else { return }
+        activeSession = nil
+        task?.cancel(); pathTask?.cancel(); deadlineTask?.cancel()
+        task = nil; pathTask = nil; deadlineTask = nil
+        receivedSamples = []
+        state = .cancelled(session, reason)
+    }
+
+    public func appDidEnterBackground() {
+        guard let session = activeSession else { return }
+        cancel(id: session.id, reason: .appEnteredBackground)
+    }
+
+    public func sessionState() -> QuickReadingSessionState { state }
+    public func currentSession() -> MeasurementSession? { activeSession }
+    public func progressSamples() -> [ProbeSample] { receivedSamples }
+
+    private func record(_ sample: ProbeSample, sessionID: UUID) {
+        guard activeSession?.id == sessionID else { return }
+        receivedSamples.append(sample)
+    }
+
+    private func finish(sessionID: UUID, samples: [ProbeSample]) {
+        guard let session = activeSession, session.id == sessionID else { return }
+        activeSession = nil
+        task = nil
+        pathTask?.cancel(); deadlineTask?.cancel()
+        pathTask = nil; deadlineTask = nil
+        state = .completed(session, samples)
+    }
+
+    /// O prazo encerra o socket, mas conserva somente respostas já recebidas.
+    /// Assim a UI pode declarar a leitura insuficiente sem inventar timeout ou
+    /// prolongar a janela para aguardar a última resposta.
+    private func finishAtDeadline(sessionID: UUID) {
+        guard let session = activeSession, session.id == sessionID else { return }
+        activeSession = nil
+        task?.cancel(); pathTask?.cancel()
+        task = nil; pathTask = nil; deadlineTask = nil
+        state = .completed(session, receivedSamples)
+    }
 }
 
 /// Leituras recebidas até agora. Elas existem apenas durante a sessão e não são uma avaliação.

@@ -98,7 +98,7 @@ fun UpdateDialog(
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
 
                     Text(
-                        text = "LagCheck v${state.newVersion}",
+                        text = "Lagcheck v${state.newVersion}",
                         style = LagCheckTypography.SectionHeader.copy(
                             color = LagCheckColors.TextPrimary,
                             fontWeight = FontWeight.Bold,

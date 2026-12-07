@@ -115,6 +115,46 @@ final class CatalogMeasurementJourneyTests: XCTestCase {
         }
     }
 
+    func testAutomaticIgdbSnapshotUsesOnlyRegionalReferencesAndRetainsAmbiguity() throws {
+        let payload = try payload()
+        let context = GameContext(gameID: "igdb-1905", market: "BR", platform: .iphone)
+
+        let snapshot = try XCTUnwrap(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
+            for: context,
+            eligible: true,
+            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE", "CASUAL_REALTIME"],
+            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
+            in: payload
+        ))
+
+        XCTAssertEqual(snapshot.candidates.map(\.regionID), ["sa-east-1"])
+        let resolved = try XCTUnwrap(snapshot.candidates.first?.resolvedContext)
+        XCTAssertEqual(resolved.strategy, .genericRegion)
+        XCTAssertEqual(resolved.confidence, .medium)
+        XCTAssertEqual(resolved.precisionKey, "regionalReference")
+        XCTAssertEqual(resolved.candidateProfileIds, [.battleRoyaleCompetitive, .casualRealtime])
+    }
+
+    func testAutomaticIgdbSnapshotRejectsIneligibleOrUnclassifiedGames() throws {
+        let payload = try payload()
+        let context = GameContext(gameID: "igdb-1905", market: "BR", platform: .iphone)
+
+        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
+            for: context,
+            eligible: false,
+            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE"],
+            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
+            in: payload
+        ))
+        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
+            for: context,
+            eligible: true,
+            candidateProfileRawValues: [],
+            primaryProfileRawValue: nil,
+            in: payload
+        ))
+    }
+
     func testAutomaticOwnedRouteTriesSignedA2SCandidatesInPriorityOrderAndKeepsCandidateInRouteFact() async throws {
         let payload = try routedPayload()
         let context = GameContext(gameID: "route-fixture", market: "BR", platform: .pc)

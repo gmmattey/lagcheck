@@ -140,6 +140,11 @@ public enum NLTypography {
 
     // MARK: - Técnica e Telemetria (Chakra Petch)
 
+    /// Números de telemetria principais em destaque no Resultado (40pt Chakra Petch)
+    public static var metricsNumberHero: Font {
+        custom("ChakraPetch-SemiBold", size: 40, relativeTo: .largeTitle).monospacedDigit()
+    }
+
     /// Números de telemetria principais em destaque
     public static var metricsNumberLarge: Font {
         custom("ChakraPetch-SemiBold", size: 32, relativeTo: .title).monospacedDigit()

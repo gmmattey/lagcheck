@@ -14,6 +14,9 @@ import com.lagcheck.domain.model.ProbeAcceptancePolicy
 import com.lagcheck.domain.model.ProbeOutcome
 import com.lagcheck.domain.model.ProbeSample
 import com.lagcheck.domain.model.QualityProfileId
+import com.lagcheck.domain.rules.CheckReadingResult
+import com.lagcheck.network.local.GatewayExchange
+import com.lagcheck.network.local.GatewayProber
 import com.lagcheck.network.transport.ProbeCollection
 import com.lagcheck.network.transport.ProbeProgress
 import com.lagcheck.network.worker.LoadOutcome
@@ -168,5 +171,55 @@ class CheckOrchestratorTest {
             .isEqualTo(GameReadinessVerdict.NOT_READY)
         assertThat(CheckOrchestrator(script(good(120.0), good(120.0)), { LoadOutcome.Completed(1) }).run(casual).assessment.verdict)
             .isEqualTo(GameReadinessVerdict.READY)
+    }
+
+    // Decisão 160: jogo achado via IGDB com classificação ambígua (candidateProfileIds
+    // preenchido) usa o resultado mais rigoroso entre os perfis candidatos, não só o
+    // profileId "principal" do contexto.
+    @Test fun orchestratorUsesTheMostRigorousVerdictWhenContextHasCandidateProfileIds() = runBlocking {
+        // 120 ms: NOT_READY pro competitivo (guardrail 100), READY/CAUTION pro casual (guardrail 180).
+        val ambiguous = ctx.copy(
+            profileId = QualityProfileId.CASUAL_REALTIME,
+            candidateProfileIds = setOf(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, QualityProfileId.CASUAL_REALTIME)
+        )
+        val r = CheckOrchestrator(script(good(120.0), good(120.0)), { LoadOutcome.Completed(1) }).run(ambiguous)
+        assertThat(r.assessment.verdict).isEqualTo(GameReadinessVerdict.NOT_READY)
+    }
+
+    @Test fun orchestratorIgnoresCandidateProfileIdsWhenNull() = runBlocking {
+        assertThat(ctx.candidateProfileIds).isNull()
+        val r = CheckOrchestrator(script(good(25.0), good(25.0)), { LoadOutcome.Completed(1) }).run(ctx)
+        assertThat(r.assessment.verdict).isEqualTo(GameReadinessVerdict.READY)
+    }
+
+    @Test fun wifiLocalReadingIsEvaluatedOnWifiAndNullWhenInsufficientOrCellular() = runBlocking {
+        val wifiLocal = LocalDiagnostics(
+            gateway = GatewayProber(GatewayExchange { _, _ -> 4.5 })
+        )
+        var callbackReading: CheckReadingResult? = null
+        val wifiRes = CheckOrchestrator(
+            probes = script(good(25.0), good(25.0)),
+            load = { LoadOutcome.Completed(1) },
+            local = wifiLocal
+        ).run(
+            context = ctx,
+            env = CheckEnvironment(isWiFi = true, gatewayAddress = "192.168.1.1"),
+            onLocalMeasured = { callbackReading = it }
+        )
+        assertThat(wifiRes.wifiReading).isNotNull()
+        assertThat(wifiRes.wifiReading).isEqualTo(callbackReading)
+        assertThat(wifiRes.wifiReading!!.count).isEqualTo(5)
+        assertThat(wifiRes.wifiReading!!.minimum).isEqualTo(4.5)
+        assertThat(wifiRes.wifiReading!!.peak).isEqualTo(4.5)
+
+        val cellRes = CheckOrchestrator(
+            probes = script(good(25.0), good(25.0)),
+            load = { LoadOutcome.Completed(1) },
+            local = wifiLocal
+        ).run(
+            context = ctx,
+            env = CheckEnvironment(isWiFi = false, gatewayAddress = "192.168.1.1")
+        )
+        assertThat(cellRes.wifiReading).isNull()
     }
 }

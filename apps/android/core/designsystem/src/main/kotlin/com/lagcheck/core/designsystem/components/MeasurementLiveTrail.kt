@@ -53,13 +53,13 @@ fun MeasurementLiveTrail(
     connectionLabel: String = "Wi-Fi",
     textStatusRest: String = "Medindo rota em repouso…",
     textStatusLoad: String = "Avaliando sob carga…",
-    textDetailRest: String = "O check preserva uma leitura estável.",
-    textDetailLoad: String = "Simulando tráfego simultâneo para detectar oscilações.",
-    textPhaseRest: String = "Fase 1 de 2 · Repouso",
-    textPhaseLoad: String = "Fase 2 de 2 · Carga",
+    textDetailRest: String = "",
+    textDetailLoad: String = "Ocupando a rede pra ver se o ping aguenta.",
+    textPhaseRest: String = "1 de 2 · Parado",
+    textPhaseLoad: String = "2 de 2 · Rede ocupada",
     textNodeDevice: String = "Seu Celular",
     textNodeLocalSubtitle: String = "Rede local",
-    textNodeServer: String = "Região Gamer",
+    textNodeServer: String = "referência",
     modifier: Modifier = Modifier
 ) {
     // Duração do ciclo de ida e volta (RTT) em milissegundos
@@ -170,11 +170,11 @@ fun MeasurementLiveTrail(
                     isHit = isHitNode2
                 )
 
-                // Nó 3: Região Gamer (Destino)
+                // Nó 3: Região de referência (nome da região em cima, "referência" embaixo)
                 RouteNode(
                     icon = { ServerRackIcon(size = 22.dp, color = if (isHitNode3) LagCheckColors.AccentPrimary else LagCheckColors.TextPrimary) },
-                    title = textNodeServer,
-                    subtitle = destinationName,
+                    title = destinationName,
+                    subtitle = textNodeServer,
                     isFinished = false,
                     isCurrent = !isPhaseRest,
                     isHit = isHitNode3
@@ -192,15 +192,17 @@ fun MeasurementLiveTrail(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
-
-        // 3. Status Subtitle
-        Text(
-            text = if (isPhaseRest) textDetailRest else textDetailLoad,
-            style = LagCheckTypography.Subtext,
-            color = LagCheckColors.TextMuted,
-            textAlign = TextAlign.Center
-        )
+        // 3. Status Subtitle (só quando não vazio)
+        val detailText = if (isPhaseRest) textDetailRest else textDetailLoad
+        if (detailText.isNotBlank()) {
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+            Text(
+                text = detailText,
+                style = LagCheckTypography.Subtext,
+                color = LagCheckColors.TextMuted,
+                textAlign = TextAlign.Center
+            )
+        }
 
         Spacer(modifier = Modifier.height(38.dp))
 

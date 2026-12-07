@@ -4,12 +4,22 @@ import NolaggyDomain
 /// Indicador tático de veredito de telemetria no padrão Dark Competitive UI (Decisão 73).
 /// Substitui os glifos Unicode crus (●, ▲, —) por um componente de hardware/cockpit.
 public struct VerdictIndicatorBadge: View {
+    @Environment(\.locale) private var locale
     public let verdict: GameReadinessVerdict
     public var size: CGFloat = 16
 
     public init(verdict: GameReadinessVerdict, size: CGFloat = 16) {
         self.verdict = verdict
         self.size = size
+    }
+
+    // Também usado pelo widget e pelo App Clip, que têm bundles próprios.
+    private func label(_ pt: String, en: String, es: String) -> String {
+        switch locale.language.languageCode?.identifier {
+        case "pt": pt
+        case "es": es
+        default: en
+        }
     }
 
     public var body: some View {
@@ -29,7 +39,7 @@ public struct VerdictIndicatorBadge: View {
                     .fill(NLColor.semanticReady)
                     .frame(width: size, height: size)
             }
-            .accessibilityLabel("Pronto")
+            .accessibilityLabel(Text(verbatim: label("Pronto", en: "Ready", es: "Listo")))
 
         case .caution:
             // Micro-tag tática chanfrada / alerta em Âmbar com ícone geométrico interno
@@ -46,7 +56,7 @@ public struct VerdictIndicatorBadge: View {
                     .font(.system(size: size * 0.65, weight: .black))
                     .foregroundStyle(NLColor.semanticCaution)
             }
-            .accessibilityLabel("Atenção")
+            .accessibilityLabel(Text(verbatim: label("Atenção", en: "Caution", es: "Atención")))
 
         case .notReady:
             // Alerta crítico / corte em Coral Solar com ícone de escudo ou xmark
@@ -63,7 +73,7 @@ public struct VerdictIndicatorBadge: View {
                     .font(.system(size: size * 0.60, weight: .black))
                     .foregroundStyle(NLColor.semanticNotReady)
             }
-            .accessibilityLabel("Não recomendado")
+            .accessibilityLabel(Text(verbatim: label("Não recomendado", en: "Not recommended", es: "No recomendado")))
 
         case .inconclusive:
             // Radar sem eco em Slate com traço técnico
@@ -76,7 +86,7 @@ public struct VerdictIndicatorBadge: View {
                     .fill(NLColor.textTertiary)
                     .frame(width: size * 0.5, height: 2)
             }
-            .accessibilityLabel("Inconclusivo")
+            .accessibilityLabel(Text(verbatim: label("Inconclusivo", en: "Inconclusive", es: "No concluyente")))
         }
     }
 }

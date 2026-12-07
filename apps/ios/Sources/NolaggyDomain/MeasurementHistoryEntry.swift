@@ -73,13 +73,24 @@ public struct MeasurementHistoryEntry: Codable, Equatable, Sendable, Identifiabl
         completedAt: Date = Date()
     ) -> MeasurementHistoryEntry {
         let arch = GameEditorialRegistry.serverArchitecture(for: resolvedContext.context.gameID)
-        let readiness = GameReadinessEvaluator.evaluate(
-            qualityResult: result,
-            loadImpact: nil,
-            profile: resolvedContext.profileID,
-            confidence: resolvedContext.confidence,
-            serverArchitecture: arch
-        )
+        let readiness: GameReadinessEvaluation
+        if let candidateProfileIds = resolvedContext.candidateProfileIds {
+            readiness = GameReadinessEvaluator.evaluateConservative(
+                qualityResult: result,
+                loadImpact: nil,
+                candidateProfiles: candidateProfileIds,
+                confidence: resolvedContext.confidence,
+                serverArchitecture: arch
+            )
+        } else {
+            readiness = GameReadinessEvaluator.evaluate(
+                qualityResult: result,
+                loadImpact: nil,
+                profile: resolvedContext.profileID,
+                confidence: resolvedContext.confidence,
+                serverArchitecture: arch
+            )
+        }
         return MeasurementHistoryEntry(
             completedAt: completedAt,
             resolvedContext: resolvedContext,
@@ -109,14 +120,26 @@ public struct MeasurementHistoryEntry: Codable, Equatable, Sendable, Identifiabl
             )
         }
         let arch = GameEditorialRegistry.serverArchitecture(for: resolvedContext.context.gameID)
-        let readiness = GameReadinessEvaluator.evaluate(
-            qualityResult: result.restResult,
-            loadImpact: result.metrics.loadImpact,
-            profile: resolvedContext.profileID,
-            confidence: resolvedContext.confidence,
-            serverArchitecture: arch,
-            deepCheckMetrics: result.metrics
-        )
+        let readiness: GameReadinessEvaluation
+        if let candidateProfileIds = resolvedContext.candidateProfileIds {
+            readiness = GameReadinessEvaluator.evaluateConservative(
+                qualityResult: result.restResult,
+                loadImpact: result.metrics.loadImpact,
+                candidateProfiles: candidateProfileIds,
+                confidence: resolvedContext.confidence,
+                serverArchitecture: arch,
+                deepCheckMetrics: result.metrics
+            )
+        } else {
+            readiness = GameReadinessEvaluator.evaluate(
+                qualityResult: result.restResult,
+                loadImpact: result.metrics.loadImpact,
+                profile: resolvedContext.profileID,
+                confidence: resolvedContext.confidence,
+                serverArchitecture: arch,
+                deepCheckMetrics: result.metrics
+            )
+        }
         return MeasurementHistoryEntry(
             completedAt: completedAt,
             kind: .deep,

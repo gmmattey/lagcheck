@@ -39,7 +39,8 @@ object RouteMapSupport {
 fun LagCheckRouteMap(
     controller: RouteMapController,
     regionName: (String) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    framed: Boolean = true
 ) {
     RouteMeasurementMap(
         controller = controller,
@@ -48,6 +49,7 @@ fun LagCheckRouteMap(
         accessibilityText = tr("Mapa da rota medida"),
         regionName = regionName,
         modifier = modifier,
+        framed = framed,
         reduceMotion = rememberReduceMotion()
     )
 }

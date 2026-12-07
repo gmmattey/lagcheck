@@ -153,9 +153,17 @@ public enum HostDuelWinner: String, Codable, Equatable, Sendable {
     case tie
 }
 
+public enum HostDuelResolutionReason: String, Codable, Equatable, Sendable {
+    case verdict
+    case packetLoss
+    case latency
+    case tie
+}
+
 /// Resolução calculada do embate entre dois jogadores.
 public struct HostDuelResolution: Equatable, Sendable {
     public let winner: HostDuelWinner
+    public let reason: HostDuelResolutionReason
     public let deltaMs: Double
     public let headline: String
     public let subheadline: String
@@ -163,12 +171,14 @@ public struct HostDuelResolution: Equatable, Sendable {
 
     public init(
         winner: HostDuelWinner,
+        reason: HostDuelResolutionReason,
         deltaMs: Double,
         headline: String,
         subheadline: String,
         challengerLead: Bool
     ) {
         self.winner = winner
+        self.reason = reason
         self.deltaMs = deltaMs
         self.headline = headline
         self.subheadline = subheadline
@@ -208,6 +218,7 @@ public enum HostDuelResolver {
             if cRank > oRank {
                 return HostDuelResolution(
                     winner: .challenger,
+                    reason: .verdict,
                     deltaMs: delta,
                     headline: "\(cName.uppercased()) PUXA A RANKED",
                     subheadline: "\(cName) tem rota mais estável sob carga (\(challenger.verdict.defaultHeadline)).",
@@ -216,6 +227,7 @@ public enum HostDuelResolver {
             } else {
                 return HostDuelResolution(
                     winner: .opponent,
+                    reason: .verdict,
                     deltaMs: delta,
                     headline: "\(oName.uppercased()) PUXA A RANKED",
                     subheadline: "\(oName) tem rota mais estável sob carga (\(opponent.verdict.defaultHeadline)).",
@@ -230,6 +242,7 @@ public enum HostDuelResolver {
             if lossDiff < 0 {
                 return HostDuelResolution(
                     winner: .challenger,
+                    reason: .packetLoss,
                     deltaMs: delta,
                     headline: "\(cName.uppercased()) PUXA A RANKED",
                     subheadline: "\(cName) sofreu menos perda de pacotes (\(Int(round(challenger.packetLossPercent)))% vs \(Int(round(opponent.packetLossPercent)))%).",
@@ -238,6 +251,7 @@ public enum HostDuelResolver {
             } else {
                 return HostDuelResolution(
                     winner: .opponent,
+                    reason: .packetLoss,
                     deltaMs: delta,
                     headline: "\(oName.uppercased()) PUXA A RANKED",
                     subheadline: "\(oName) sofreu menos perda de pacotes (\(Int(round(opponent.packetLossPercent)))% vs \(Int(round(challenger.packetLossPercent)))%).",
@@ -251,6 +265,7 @@ public enum HostDuelResolver {
             if challenger.p50Ms < opponent.p50Ms {
                 return HostDuelResolution(
                     winner: .challenger,
+                    reason: .latency,
                     deltaMs: delta,
                     headline: "\(cName.uppercased()) PUXA A RANKED",
                     subheadline: "Rota \(deltaRounded) ms mais rápida e estável sob carga.",
@@ -259,6 +274,7 @@ public enum HostDuelResolver {
             } else {
                 return HostDuelResolution(
                     winner: .opponent,
+                    reason: .latency,
                     deltaMs: delta,
                     headline: "\(oName.uppercased()) PUXA A RANKED",
                     subheadline: "Rota \(deltaRounded) ms mais rápida e estável sob carga.",
@@ -270,6 +286,7 @@ public enum HostDuelResolver {
         // 4. Empate técnico
         return HostDuelResolution(
             winner: .tie,
+            reason: .tie,
             deltaMs: delta,
             headline: "EMPATE NO LOBBY",
             subheadline: "Ambas as conexões têm a mesma qualidade e latência.",

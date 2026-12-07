@@ -3,7 +3,6 @@ package com.lagcheck.android.ui.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +47,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lagcheck.android.ui.games.GameCheckConfirmationDialog
+import com.lagcheck.android.ui.games.GameCard
+import com.lagcheck.android.ui.games.quickAccessAction
 import com.lagcheck.android.R
 import com.lagcheck.android.data.CheckHistoryItem
 import com.lagcheck.android.ui.components.PlatformHealthBanner
 import com.lagcheck.android.ui.components.RemoteGameArtwork
+import com.lagcheck.android.ui.components.RouteMapSupport
+import com.lagcheck.core.designsystem.components.map.RouteMapController
+import com.lagcheck.core.designsystem.components.map.RouteMeasurementMap
 import com.lagcheck.android.ui.tr
 import com.lagcheck.core.designsystem.components.PrimaryButton
 import com.lagcheck.core.designsystem.theme.LagCheckColors
@@ -62,12 +71,13 @@ import com.lagcheck.domain.model.CatalogGame
 import com.lagcheck.domain.model.FavoriteGames
 import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.network.health.PlatformHealth
+import com.lagcheck.session.CheckMode
 import kotlinx.coroutines.delay
 
 /**
  * 01 · Home Cockpit (Decisão 113).
  * Check Geral de Conexão protagonista com Gauge Circular ("TESTAR" no centro)
- * e carrossel inferior dos jogos favoritos/recentes.
+ * e atalhos fixos em três colunas.
  */
 @Composable
 fun HomeScreen(
@@ -76,10 +86,15 @@ fun HomeScreen(
     connectionType: String,
     latestCheck: CheckHistoryItem?,
     recentGameChecks: List<Pair<CatalogGame, CheckHistoryItem>> = emptyList(),
-    favoriteGames: List<CatalogGame> = emptyList(),
+    favoriteGames: List<CatalogGame>,
+    favorites: FavoriteGames,
+    onToggleFavorite: (CatalogGame) -> Unit,
     popularGames: List<CatalogGame> = emptyList(),
     onStartCheck: () -> Unit,
+    onStartGeneralWithMode: (CheckMode) -> Unit = { onStartCheck() },
     onStartGameCheck: (CatalogGame) -> Unit = {},
+    onStartGameCheckWithMode: (CatalogGame, CheckMode) -> Unit = { game, _ -> onStartGameCheck(game) },
+    defaultCheckMode: CheckMode = CheckMode.COMPLETE,
     onOpenGames: () -> Unit,
     onOpenLatestResult: () -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit = { onOpenLatestResult() },
@@ -88,6 +103,21 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val nativeAd = if (showNativeAd) com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.HOME) else null
+    var heroMode by remember(defaultCheckMode) { mutableStateOf(defaultCheckMode) }
+    var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
+
+    val toggleShortcut = quickAccessAction(favorites, onToggleFavorite)
+    pendingGameToCheck?.let { game ->
+        GameCheckConfirmationDialog(
+            game = game,
+            defaultMode = defaultCheckMode,
+            onConfirm = { chosenMode ->
+                pendingGameToCheck = null
+                onStartGameCheckWithMode(game, chosenMode)
+            },
+            onDismiss = { pendingGameToCheck = null }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -103,8 +133,10 @@ fun HomeScreen(
             HomeHeroCarousel(
                 recentGameChecks = recentGameChecks,
                 fallbackLatestCheck = latestCheck,
-                onStartGeneralCheck = onStartCheck,
-                onStartGameCheck = onStartGameCheck,
+                defaultCheckMode = heroMode,
+                onChooseMode = { heroMode = it },
+                onStartGeneralCheck = { onStartGeneralWithMode(heroMode) },
+                onStartGameCheck = { onStartGameCheckWithMode(it, heroMode) },
                 onOpenHistoryItem = onOpenHistoryItem
             )
 
@@ -135,7 +167,7 @@ fun HomeScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = tr("Buscar jogo..."),
+                        text = tr("Buscar jogo"),
                         style = LagCheckTypography.BodyMedium.copy(fontSize = 14.sp),
                         color = LagCheckColors.TextMuted,
                         maxLines = 1,
@@ -150,14 +182,15 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
-                // 3. Trilho 1: SEUS FAVORITOS (pôsteres 3:4)
-                val gamesList = favoriteGames.take(FavoriteGames.MAX)
+                // 3. Acesso Rápido (pôsteres 3:4 em 3 colunas fixas, sem rolagem lateral)
+                val maxQuickAccess = FavoriteGames.MAX
+                val gamesList = favoriteGames.take(maxQuickAccess)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                 ) {
                     HomeSectionHeader(
-                        title = tr("SEUS FAVORITOS"),
+                        title = tr("ACESSO RÁPIDO"),
                         onSeeAll = onOpenGames
                     )
 
@@ -182,27 +215,39 @@ fun HomeScreen(
                                 color = LagCheckColors.AccentPrimaryLight
                             )
                             Text(
-                                text = tr("Adicionar favorito"),
+                                text = tr("Adicionar jogo"),
                                 style = LagCheckTypography.BodyMedium.copy(fontSize = 14.sp),
                                 color = LagCheckColors.TextSecondary
                             )
                         }
                     } else {
+                        val showAddCard = gamesList.size < maxQuickAccess
+                        val emptySlots = (maxQuickAccess - gamesList.size - if (showAddCard) 1 else 0).coerceAtLeast(0)
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                         ) {
                             gamesList.forEach { game ->
-                                HomeGameCard(
+                                GameCard(
                                     game = game,
-                                    onClick = { onStartGameCheck(game) }
+                                    isFavorite = true,
+                                    onToggleFavorite = toggleShortcut,
+                                    onClick = { onStartGameCheck(game) },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
-                            if (gamesList.size < FavoriteGames.MAX) {
-                                AddFavoriteGameCard(onClick = onOpenGames)
+                            if (showAddCard) {
+                                AddFavoriteGameCard(
+                                    onClick = onOpenGames,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(0.75f)
+                                )
+                            }
+
+                            repeat(emptySlots) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -216,19 +261,10 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
-                        ) {
-                            HomeSectionHeader(
-                                title = tr("POPULARES"),
-                                onSeeAll = onOpenGames
-                            )
-                            Text(
-                                text = tr("Toque no jogo para iniciar o teste"),
-                                style = LagCheckTypography.Subtext,
-                                color = LagCheckColors.TextMuted
-                            )
-                        }
+                        HomeSectionHeader(
+                            title = tr("POPULARES"),
+                            onSeeAll = onOpenGames
+                        )
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -240,12 +276,12 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
                                 ) {
                                     rowGames.forEach { game ->
-                                        HomeGameCard(
+                                        GameCard(
                                             game = game,
-                                            onClick = { onStartGameCheck(game) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(0.75f)
+                                            isFavorite = false,
+                                            onToggleFavorite = toggleShortcut,
+                                            onClick = { pendingGameToCheck = game },
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
                                     repeat(3 - rowGames.size) {
@@ -310,21 +346,20 @@ private fun HomeSectionHeader(
                 text = tr("Ver todos"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = LagCheckColors.AccentPrimaryLight
+                color = LagCheckColors.TextSecondary
             )
             Text(
                 text = " ›",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = LagCheckColors.AccentPrimaryLight
+                color = LagCheckColors.TextSecondary
             )
         }
     }
 }
 
 @Composable
-private fun HomeGameCard(
-    game: CatalogGame,
+private fun AddFavoriteGameCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
         .width(114.dp)
@@ -335,63 +370,11 @@ private fun HomeGameCard(
         modifier = modifier
             .clip(shape)
             .background(LagCheckColors.Surface)
-            .clickable { onClick() }
-    ) {
-        RemoteGameArtwork(
-            game = game,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Gradiente escuro para contraste
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.4f to Color.Transparent,
-                        0.75f to LagCheckColors.Background.copy(alpha = 0.85f),
-                        1.0f to LagCheckColors.Background
-                    )
-                )
-        )
-
-        // Conteúdo
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(LagCheckSpacing.space2_5),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Text(
-                text = game.name,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = LagCheckColors.TextPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun AddFavoriteGameCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(LagCheckRadius.md)
-    Box(
-        modifier = modifier
-            .width(114.dp)
-            .height(152.dp)
-            .clip(shape)
-            .background(LagCheckColors.Surface)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Column(
+            modifier = Modifier.padding(horizontal = LagCheckSpacing.space2),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
         ) {
@@ -401,43 +384,71 @@ private fun AddFavoriteGameCard(
                 tint = LagCheckColors.AccentPrimaryLight
             )
             Text(
-                text = tr("Adicionar"),
+                text = tr("Adicionar jogo"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = LagCheckColors.TextSecondary
+                color = LagCheckColors.TextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
+}
+
+/** Apenas dados já disponíveis no aparelho. O banner não inicia sondas nem consulta localização. */
+@Composable
+private fun HeroBackdrop(check: CheckHistoryItem?) {
+    val controller = remember(check?.id) {
+        RouteMapController(animate = false).apply {
+            RouteMapSupport.ensureUser(this)
+            check?.regionId?.takeIf(RouteMapSupport::canDraw)?.let { selectRegion(it) }
+        }
+    }
+    RouteMeasurementMap(
+        controller = controller,
+        userLabel = tr("Você"),
+        unavailableLabel = "",
+        accessibilityText = "",
+        regionName = { it },
+        modifier = Modifier.fillMaxSize(),
+        backdropMode = true
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to LagCheckColors.Background.copy(alpha = 0.68f),
+                0.34f to LagCheckColors.Background.copy(alpha = 0.18f),
+                0.78f to LagCheckColors.Background.copy(alpha = 0.86f),
+                1f to LagCheckColors.Background
+            )
+        )
+    )
 }
 
 @Composable
 private fun HomeHeroCarousel(
     recentGameChecks: List<Pair<CatalogGame, CheckHistoryItem>>,
     fallbackLatestCheck: CheckHistoryItem?,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
     onStartGeneralCheck: () -> Unit,
     onStartGameCheck: (CatalogGame) -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val heroHeight = 288.dp + statusBarTop
+    val heroHeight = 290.dp + statusBarTop
 
     if (recentGameChecks.isEmpty()) {
         HomeHeroSlideCard(
             title = tr("PRONTO PRA RANKED?"),
             latestCheck = fallbackLatestCheck,
+            defaultCheckMode = defaultCheckMode, onChooseMode = onChooseMode,
             onStartClick = onStartGeneralCheck,
             onOpenCheck = { fallbackLatestCheck?.let(onOpenHistoryItem) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(heroHeight),
-            backgroundContent = {
-                Image(
-                    painter = painterResource(id = R.drawable.home_hero_default),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                .height(heroHeight)
         )
         return
     }
@@ -458,27 +469,25 @@ private fun HomeHeroCarousel(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
     ) {
-        HorizontalPager(
-            state = pagerState,
-            pageSpacing = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { page ->
-            val (game, check) = recentGameChecks[page]
-            HomeHeroSlideCard(
-                title = game.name.uppercase(),
-                latestCheck = check,
-                onStartClick = { onStartGameCheck(game) },
-                onOpenCheck = { onOpenHistoryItem(check) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(heroHeight),
-                backgroundContent = {
-                    RemoteGameArtwork(
-                        game = game,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            )
+        Box(Modifier.fillMaxWidth().height(heroHeight)) {
+            HeroBackdrop(recentGameChecks.getOrNull(pagerState.currentPage)?.second ?: fallbackLatestCheck)
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                val (game, check) = recentGameChecks[page]
+                HomeHeroGameSlideCard(
+                    game = game,
+                    latestCheck = check,
+                    defaultCheckMode = defaultCheckMode, onChooseMode = onChooseMode,
+                    onStartClick = { onStartGameCheck(game) },
+                    onOpenCheck = { onOpenHistoryItem(check) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(heroHeight)
+                )
+            }
         }
 
         if (recentGameChecks.size > 1) {
@@ -507,41 +516,14 @@ private fun HomeHeroCarousel(
 private fun HomeHeroSlideCard(
     title: String,
     latestCheck: CheckHistoryItem?,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
     onStartClick: () -> Unit,
     onOpenCheck: () -> Unit,
-    modifier: Modifier = Modifier,
-    backgroundContent: @Composable () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.background(LagCheckColors.Background)
-    ) {
-        backgroundContent()
-
-        // Gradiente contínuo da arte para legibilidade da status bar no topo e fusão ao fundo #0B0D10 na base
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.00f to LagCheckColors.Background.copy(alpha = 0.45f),
-                        0.26f to LagCheckColors.Background.copy(alpha = 0.10f),
-                        0.56f to LagCheckColors.Background.copy(alpha = 0.65f),
-                        0.86f to LagCheckColors.Background.copy(alpha = 0.96f),
-                        1.00f to LagCheckColors.Background
-                    )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.0f to LagCheckColors.Background.copy(alpha = 0.35f),
-                        0.70f to Color.Transparent
-                    )
-                )
-        )
-
+    Box(modifier = modifier) {
+        HeroBackdrop(latestCheck)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -554,14 +536,32 @@ private fun HomeHeroSlideCard(
                 ),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            HeroLastCheckPill(
-                latestCheck = latestCheck,
-                onClick = onOpenCheck
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    HeroLastCheckPill(
+                        latestCheck = latestCheck,
+                        onClick = onOpenCheck
+                    )
+                }
+                Spacer(modifier = Modifier.width(LagCheckSpacing.space2))
+                HeroModeBadge(defaultCheckMode, onChooseMode)
+            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
             ) {
+                Image(
+                    painter = painterResource(id = R.drawable.lagcheck_wordmark_official),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    modifier = Modifier.height(34.dp)
+                )
+
                 Text(
                     text = title,
                     style = LagCheckTypography.VerdictHero.copy(fontSize = 32.sp, lineHeight = 34.sp),
@@ -581,6 +581,119 @@ private fun HomeHeroSlideCard(
     }
 }
 
+/**
+ * Hero com jogo testado recentemente: capa inteira 3:4 à direita do nome em Barlow Semi Condensed 800,
+ * sobre o mapa da rota, pílula de status acima do nome (nunca sobrepõe a arte).
+ */
+@Composable
+private fun HomeHeroGameSlideCard(
+    game: CatalogGame,
+    latestCheck: CheckHistoryItem,
+    defaultCheckMode: CheckMode,
+    onChooseMode: (CheckMode) -> Unit,
+    onStartClick: () -> Unit,
+    onOpenCheck: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(end = LagCheckSpacing.space6, top = LagCheckSpacing.space3)
+        ) {
+            HeroModeBadge(defaultCheckMode, onChooseMode)
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(
+                    start = LagCheckSpacing.space6,
+                    end = LagCheckSpacing.space6,
+                    top = LagCheckSpacing.space3,
+                    bottom = LagCheckSpacing.space4
+                ),
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space4)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2_5)
+                ) {
+                    HeroLastCheckPill(
+                        latestCheck = latestCheck,
+                        onClick = onOpenCheck
+                    )
+
+                    Text(
+                        text = game.name.uppercase(),
+                        style = LagCheckTypography.VerdictHero.copy(fontSize = 30.sp, lineHeight = 32.sp),
+                        color = LagCheckColors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(width = 92.dp, height = 122.dp)
+                        .clip(RoundedCornerShape(LagCheckRadius.md))
+                        .background(LagCheckColors.Surface)
+                ) {
+                    RemoteGameArtwork(
+                        game = game,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
+
+            PrimaryButton(
+                text = tr("TESTAR AGORA"),
+                onClick = onStartClick,
+                height = 46.dp,
+                contentColor = Color.White
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroModeBadge(mode: CheckMode, choose: (CheckMode) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val quick = tr("Rápido · 20 s")
+    val complete = tr("Completo · ~1 min")
+    Box {
+        Text(
+            text = (if (mode == CheckMode.QUICK) quick else complete) + " ▾",
+            style = LagCheckTypography.MonoSmall,
+            color = LagCheckColors.TextPrimary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(LagCheckColors.Background.copy(alpha = 0.72f))
+                .clickable { expanded = true }
+                .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space3)
+        )
+        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(tr("Vale só para este teste."), modifier = Modifier.padding(horizontal = LagCheckSpacing.space4))
+            listOf(CheckMode.QUICK to quick, CheckMode.COMPLETE to complete).forEach { (value, label) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = { choose(value); expanded = false }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun HeroLastCheckPill(
     latestCheck: CheckHistoryItem?,
@@ -593,10 +706,16 @@ private fun HeroLastCheckPill(
                 .clip(pillShape)
                 .background(LagCheckColors.Background.copy(alpha = 0.72f))
                 .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space1_5),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1_5)
         ) {
             Text(
-                text = tr("— Nenhum check ainda"),
+                text = "—",
+                style = LagCheckTypography.MonoSmall,
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = tr("Nenhum check ainda"),
                 style = LagCheckTypography.MonoSmall,
                 color = LagCheckColors.TextMuted,
                 maxLines = 1,
@@ -614,7 +733,7 @@ private fun HeroLastCheckPill(
     val verdictName = when (latestCheck.verdict) {
         GameReadinessVerdict.READY -> tr("PRONTO PARA RANKED")
         GameReadinessVerdict.CAUTION -> tr("CONDIÇÕES INSTÁVEIS")
-        GameReadinessVerdict.NOT_READY -> tr("EVITARIA RANKED AGORA")
+        GameReadinessVerdict.NOT_READY -> tr("EU EVITARIA RANKED AGORA")
         GameReadinessVerdict.INCONCLUSIVE -> tr("INCONCLUSIVO")
     }
     val verdictColor = when (latestCheck.verdict) {
@@ -642,7 +761,7 @@ private fun HeroLastCheckPill(
             text = verdictName,
             style = LagCheckTypography.MonoSmall,
             color = LagCheckColors.TextPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )

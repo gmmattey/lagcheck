@@ -61,6 +61,26 @@ final class StabilitySummaryBridgeTests: XCTestCase {
         XCTAssertEqual(summary.latest?.pingMs, 25)
     }
 
+    func testFocusedTrendNeedsThreeMatchingChecksWithinPeriod() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        func entry(_ days: Int, game: String = "fortnite", region: String = "sa-east-1",
+                   network: NetworkKind = .wifi, verdict: GameReadinessVerdict = .ready) -> MeasurementHistoryEntry {
+            makeEntry(verdict: verdict, at: now.addingTimeInterval(-Double(days) * 86_400),
+                      p50: 20, jitter: 2, loss: 0, loadP50: nil, gameID: game, network: network, regionID: region)
+        }
+        let entries = [entry(0), entry(1), entry(2, verdict: .inconclusive), entry(3, network: .cellular),
+                       entry(4, region: "us-east-1"), entry(5, game: "valorant"), entry(9)]
+        let week = StabilityHistoryAdapter.evaluate(entries: entries, windowDays: 7, gameIdFilter: "fortnite", now: now)
+        XCTAssertFalse(week.canDrawCurve)
+        XCTAssertEqual(week.totalComparableCount, 2)
+        XCTAssertEqual(week.inconclusiveCount, 1)
+        let fortnight = StabilityHistoryAdapter.evaluate(entries: entries, windowDays: 14, gameIdFilter: "fortnite", now: now)
+        XCTAssertTrue(fortnight.canDrawCurve)
+        XCTAssertEqual(fortnight.readyCount, 3)
+        XCTAssertEqual(fortnight.points.count, 3)
+        XCTAssertEqual(fortnight.points.map(\.connectToPrevious), [false, true, true])
+    }
+
     private func makeEntry(
         verdict: GameReadinessVerdict,
         at date: Date,
@@ -134,5 +154,20 @@ final class StabilitySummaryBridgeTests: XCTestCase {
             primaryCause: .stableConnection,
             readinessVerdict: verdict
         )
+    }
+}
+
+final class CheckReadingBridgeTests: XCTestCase {
+    func testDescriptiveReadingsUseSharedPolicy() throws {
+        XCTAssertEqual(CheckReading.durationSeconds, 20)
+        XCTAssertNil(CheckReading.evaluate(Array(repeating: 16, count: 19) + [.nan, -1]))
+        let route = try XCTUnwrap(CheckReading.evaluate(Array(repeating: 16, count: 19) + [505]))
+        XCTAssertEqual(route.count, 20)
+        XCTAssertEqual(route.typical, 16)
+        XCTAssertEqual(route.peak, 505)
+        XCTAssertNil(CheckReading.evaluate([1, 5], local: true))
+        let wifi = try XCTUnwrap(CheckReading.evaluate([2, 5, 4], local: true))
+        XCTAssertEqual(wifi.minimum, 2)
+        XCTAssertEqual(wifi.peak, 5)
     }
 }

@@ -3,6 +3,14 @@ import {
   getWeeklyDateRanges,
   runWeeklyGrowthIntelligence
 } from "./growth-intelligence.js";
+import { createIgdbCatalogRoute } from "./igdb/route.js";
+
+// Decisão 159: instância única do handler de catálogo IGDB (Android/iOS),
+// isolada de /v1/load e /v1/telemetry. Sem cache de borda em testes (sem
+// `caches` global fora do runtime do Worker).
+const igdbCatalogRoute = createIgdbCatalogRoute({
+  cache: typeof caches !== "undefined" ? caches.default : null
+});
 
 const LOAD_BYTES = 10 * 1024 * 1024;
 const CHUNK_BYTES = 64 * 1024;
@@ -774,6 +782,9 @@ export async function handleRequest(request, env = {}) {
     if (!env.ASSETS) return new Response("Asset binding unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
     // A URL pública não expõe o diretório interno nem aceita segmentos livres.
     return env.ASSETS.fetch(new Request(new URL(`/games/${assetMatch[1]}`, url), request));
+  }
+  if (url.pathname.startsWith("/v1/catalog/igdb")) {
+    return igdbCatalogRoute.handle(request, env);
   }
   if (url.pathname === "/v1/click" || url.pathname === "/v1/click/appstore") {
     return handleAppStoreClick(request, env);

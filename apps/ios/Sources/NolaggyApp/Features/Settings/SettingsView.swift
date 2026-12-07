@@ -14,15 +14,18 @@ struct SettingsView: View {
     let manualRegionID: String?
     let onSelectRegion: (RegionalReferenceCandidate) -> Void
     let deleteHistory: () async throws -> Void
+    let historyEntryCount: Int
     let selectedGameID: String?
     let selectedGameName: String?
     var showsBackHeader: Bool = true
     var onDismiss: (() -> Void)? = nil
+    var analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
     @AppStorage(AppLocalization.selectedLanguageKey) private var selectedLanguage: String = AppLanguage.system.rawValue
+    @AppStorage(CheckMode.preferenceKey) private var preferredMode: CheckMode = .complete
     @ObservedObject private var adConsent = IOSAdConsent.shared
 
     @State private var showingLanguageSheet: Bool = false
@@ -99,6 +102,14 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("settings-language")
+
+                        VStack(alignment: .leading, spacing: NLSpacing.sm) {
+                            Text("check_mode.default")
+                                .font(NLTypography.bodyEmphasis)
+                                .foregroundStyle(NLColor.textPrimary)
+                            CheckModeOptions(selection: $preferredMode, identifier: "settings")
+                        }
+                        .padding(.vertical, NLSpacing.sm)
 
                         if !regionCandidates.isEmpty {
                             Menu {
@@ -293,6 +304,8 @@ struct SettingsView: View {
                         }
 
                         settingsRowButton(title: LocalizedStringKey("settings.support.rate"), isLast: true, identifier: "ajustes-avaliar") {
+                            analyticsTracker.track(.reviewPromptRequested)
+                            analyticsTracker.track(.reviewPromptLaunched)
                             requestReview()
                         }
                         }
@@ -342,14 +355,36 @@ struct SettingsView: View {
     }
 
     private func toggleReminder(_ enabled: Bool) {
-        guard enabled, let selectedGameID else { PreMatchReminderStore.shared.disable(); reminder = PreMatchReminderStore.shared.value; return }
-        Task { @MainActor in reminder = await PreMatchReminderStore.shared.enable(gameID: selectedGameID, language: AppLocalization.language) }
+        guard enabled, let selectedGameID else {
+            let gameID = reminder.gameID ?? selectedGameID
+            PreMatchReminderStore.shared.disable()
+            reminder = PreMatchReminderStore.shared.value
+            if let gameID {
+                analyticsTracker.track(.preMatchReminderChanged(action: "disabled", gameID: gameID))
+            }
+            return
+        }
+        Task { @MainActor in
+            let updated = await PreMatchReminderStore.shared.enable(gameID: selectedGameID, language: AppLocalization.language)
+            reminder = updated
+            analyticsTracker.track(.preMatchReminderChanged(
+                action: updated.enabled ? "enabled" : "permission_denied",
+                gameID: selectedGameID
+            ))
+        }
     }
 
     private var reminderTimeSheet: some View {
         VStack(spacing: 16) {
             DatePicker(LocalizedStringKey("settings.reminder.time"), selection: Binding(get: { reminder.date }, set: { date in
-                reminder = PreMatchReminderStore.shared.reschedule(hour: Calendar.current.component(.hour, from: date), minute: Calendar.current.component(.minute, from: date), language: AppLocalization.language)
+                reminder = PreMatchReminderStore.shared.reschedule(
+                    hour: Calendar.current.component(.hour, from: date),
+                    minute: Calendar.current.component(.minute, from: date),
+                    language: AppLocalization.language
+                )
+                if let gameID = reminder.gameID {
+                    analyticsTracker.track(.preMatchReminderChanged(action: "time_changed", gameID: gameID))
+                }
             }), displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
         }.padding().presentationDetents([.height(300)]).preferredColorScheme(.dark)
     }
@@ -411,7 +446,12 @@ struct SettingsView: View {
         let isSelected = selectedLanguage == code
         return Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            guard !isSelected else {
+                showingLanguageSheet = false
+                return
+            }
             selectedLanguage = code
+            analyticsTracker.track(.languageChanged(languageCode: analyticsLanguageCode(code)))
             showingLanguageSheet = false
             showToast(message: String(format: AppLocalization.string("settings.toast.language %@", comment: ""), name))
         } label: {
@@ -468,8 +508,13 @@ struct SettingsView: View {
                 Button(action: {
                     showingDeleteSheet = false
                     Task {
-                        try? await deleteHistory()
-                        showToast(message: AppLocalization.string("settings.toast.history_deleted", comment: ""))
+                        do {
+                            try await deleteHistory()
+                            analyticsTracker.track(.historyCleared(entryCount: historyEntryCount))
+                            showToast(message: AppLocalization.string("settings.toast.history_deleted", comment: ""))
+                        } catch {
+                            return
+                        }
                     }
                 }) {
                     Text(LocalizedStringKey("settings.delete_history.confirmation.action"))
@@ -500,6 +545,15 @@ struct SettingsView: View {
             withAnimation(.easeOut(duration: 0.25)) {
                 showingToast = false
             }
+        }
+    }
+
+    private func analyticsLanguageCode(_ code: String) -> String {
+        switch code {
+        case AppLanguage.ptBR.rawValue: "pt_br"
+        case AppLanguage.es.rawValue: "es"
+        case AppLanguage.en.rawValue: "en"
+        default: "system"
         }
     }
 }

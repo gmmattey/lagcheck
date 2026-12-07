@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
@@ -179,7 +180,31 @@ object RemoteCatalogVerifier {
             ).also { _ -> if (status != "verified" && status != "pendingVerification") bad() }
         }
         val contexts = o.array("contexts")?.map { decodeContext(it.jsonObject) } ?: bad()
-        return CatalogGame(o.string("id") ?: bad(), o.string("name") ?: bad(), artwork, rating, contexts)
+        return CatalogGame(o.string("id") ?: bad(), o.string("name") ?: bad(), artwork, rating, contexts, decodeIgdbMetadata(o["igdb"]))
+    }
+
+    /**
+     * Decisão 159: campo opcional e só informativo. Nunca falha o catálogo inteiro —
+     * ausente ou malformado, simplesmente não há metadado IGDB para esse jogo.
+     */
+    private fun decodeIgdbMetadata(element: JsonElement?): IgdbCatalogMetadata? {
+        val o = element as? JsonObject ?: return null
+        return runCatching {
+            val artworkCandidates = o.array("artworkCandidates")?.mapNotNull { candidateElement ->
+                val c = candidateElement as? JsonObject ?: return@mapNotNull null
+                val source = c.string("source") ?: return@mapNotNull null
+                val url = c.string("url") ?: return@mapNotNull null
+                CatalogArtworkCandidate(source, url)
+            } ?: emptyList()
+            IgdbCatalogMetadata(
+                igdbId = o.int("igdbId"),
+                slug = o.string("slug"),
+                category = o.string("category"),
+                isBaseGame = (o["isBaseGame"] as? JsonPrimitive)?.booleanOrNull,
+                networkMultiplayer = (o["networkMultiplayer"] as? JsonPrimitive)?.booleanOrNull,
+                artworkCandidates = artworkCandidates
+            )
+        }.getOrNull()
     }
 
     private fun decodeContext(o: JsonObject): CatalogGameContext {

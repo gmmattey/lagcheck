@@ -18,6 +18,10 @@ struct NolaggyApp: App {
     @State private var catalogState: CatalogState
     @Environment(\.scenePhase) private var scenePhase
 
+    private static func localHistory() -> any MeasurementHistoryRepository {
+        (try? SwiftDataMeasurementHistoryRepository()) ?? NoopMeasurementHistoryRepository()
+    }
+
     private var currentLanguage: AppLanguage {
         AppLanguage(rawValue: selectedLanguage) ?? .system
     }
@@ -33,7 +37,19 @@ struct NolaggyApp: App {
         if UITestFixtures.isEnabled(UITestFixtures.resetLanguageArgument) {
             UserDefaults.standard.removeObject(forKey: AppLocalization.selectedLanguageKey)
         }
-        historyRepository = (try? SwiftDataMeasurementHistoryRepository()) ?? NoopMeasurementHistoryRepository()
+        #if DEBUG
+        if UITestFixtures.isEnabled("-ui-fixture-onboarding-reset") {
+            UserDefaults.standard.removeObject(forKey: GamingWelcome.preferenceKey)
+        }
+        if let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-ui-history-count=") }),
+           let count = Int(argument.dropFirst("-ui-history-count=".count)), (0...8).contains(count) {
+            historyRepository = HistoryPreviewRepository(count: count)
+        } else {
+            historyRepository = Self.localHistory()
+        }
+        #else
+        historyRepository = Self.localHistory()
+        #endif
         regionalPreferenceRepository = UserDefaultsRegionalPreferenceRepository()
         let analyticsCollectionPreference = AnalyticsCollectionPreference()
         self.analyticsCollectionPreference = analyticsCollectionPreference
@@ -79,12 +95,19 @@ struct NolaggyApp: App {
                 }
             }
             .environment(\.locale, currentLocale)
+            .onChange(of: selectedLanguage, initial: true) { _, language in
+                guard let group = UserDefaults(suiteName: SharedAppGroupStore.appGroupIdentifier),
+                      group.string(forKey: AppLocalization.selectedLanguageKey) != language else { return }
+                group.set(language, forKey: AppLocalization.selectedLanguageKey)
+                WidgetArtworkSnapshotWriter.refreshWidget()
+            }
             .onOpenURL { url in
                 handleInternalAnalyticsControl(url)
             }
-            .task { IOSAdConsent.shared.updateForLaunchOrForeground() }
             .onChange(of: scenePhase, initial: false) { _, phase in
-                if phase == .active { IOSAdConsent.shared.updateForLaunchOrForeground() }
+                if phase == .active {
+                    Task { await loadCatalogForHome() }
+                }
             }
             .task {
                 // A fixture mantém o mesmo catálogo assinado e a mesma jornada da

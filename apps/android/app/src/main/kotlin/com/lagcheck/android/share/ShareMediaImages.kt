@@ -2,11 +2,17 @@ package com.lagcheck.android.share
 
 import android.content.Context
 import android.graphics.Bitmap
-import com.lagcheck.core.designsystem.components.map.RouteMapSnapshot
+import com.lagcheck.android.data.RemoteArtworkRepository
 import com.lagcheck.domain.presentation.ReadinessLanguage
 
-/** Imagens dos cards e do vídeo. Usa a arte autoral do jogo quando selecionado, ou o mapa oficial quando não houver jogo. */
-internal class ShareMediaImages(val art: Bitmap?, val wordmark: Bitmap?, val badge: Bitmap?, val tiles: List<Bitmap?>) {
+/** Imagens dos cards e do vídeo. Usa a capa do catálogo ou o símbolo neutro `lagcheck-mark` sobre grafite. */
+internal class ShareMediaImages(
+    val art: Bitmap?,
+    val brandMark: Bitmap?,
+    val wordmark: Bitmap?,
+    val badge: Bitmap?,
+    val tiles: List<Bitmap?>
+) {
     companion object {
         const val STORE_URL = "https://play.google.com/store/apps/details?id=com.lagcheck.app"
 
@@ -22,13 +28,13 @@ internal class ShareMediaImages(val art: Bitmap?, val wordmark: Bitmap?, val bad
             ReadinessLanguage.EN -> "badge_google_play_en"
         }
 
-        fun load(context: Context, scene: ShareMediaScene, language: ReadinessLanguage, withTiles: Boolean): ShareMediaImages {
+        suspend fun load(context: Context, scene: ShareMediaScene, language: ReadinessLanguage, withTiles: Boolean): ShareMediaImages {
             ShareCanvas.init(context)
             val tiles = if (withTiles) gridDrawables.filter { it != scene.artDrawableName }.take(8).map { ShareCanvas.decode(context, it) } else emptyList()
-            val resolvedArt = scene.artDrawableName.takeIf { it.isNotEmpty() }?.let { ShareCanvas.decode(context, it) }
-                ?: RouteMapSnapshot.render()
+            val resolvedArt = RemoteArtworkRepository.load(context, scene.artworkUrl, scene.artworkRevision)
             return ShareMediaImages(
                 art = resolvedArt,
+                brandMark = ShareCanvas.decode(context, "lagcheck_mark"),
                 wordmark = ShareCanvas.decode(context, "lagcheck_wordmark_official"),
                 badge = ShareCanvas.decode(context, badgeDrawable(language)),
                 tiles = tiles

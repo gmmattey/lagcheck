@@ -1,4 +1,4 @@
-# LagCheck — governança e fluxo de trabalho
+# Lagcheck — governança e fluxo de trabalho
 
 **Status:** regra operacional do projeto
 **Idioma:** PT-BR  
@@ -7,11 +7,11 @@
 
 ## 1. Objetivo
 
-Esta governança existe para manter o LagCheck simples, confiável e coerente enquanto sai do papel. Ela separa claramente uma conversa exploratória de uma decisão de produto e uma decisão de uma mudança executável.
+Esta governança existe para manter o Lagcheck simples, confiável e coerente enquanto sai do papel. Ela separa claramente uma conversa exploratória de uma decisão de produto e uma decisão de uma mudança executável.
 
 O objetivo não é criar burocracia. É evitar três erros caros: prometer precisão que a medição não entrega, transformar uma tela em uma solução visual isolada e alterar a fundação técnica sem saber o impacto no resultado para o jogador.
 
-> **Nota de simplificação operacional (atualizada na Missão 01 — 2026-11-27):** Para eliminar burocracia e handoffs em arquivo, a squad do repositório opera com **4 agentes titulares** definidos em `.codex/agents/*.toml` e detalhados em [`AGENTS.md`](../AGENTS.md) e [`.agents/WORKFLOW.md`](../.agents/WORKFLOW.md): **Marcelo** (Produto, Negócio & Orquestração / Aceite), **Priscila** (UX/UI & Design System), **Camillo** (Engenharia Full-Stack & Motor KMP) e **Renan** (QA, Testes & Aparelho Real), no **fluxo por missões de 9 etapas** integrado ao ciclo ágil de 3 passos (`Enquadramento → Construção & Auto-Teste → Prova de Fogo`). O roadmap oficial e o backlog vivo ficam centralizados em [`docs/ROADMAP.md`](ROADMAP.md). As responsabilidades técnicas, gates de integridade e a tabela histórica de frentes abaixo continuam preservadas como referência de controle de qualidade.
+> **Equipe vigente · Decisões 163 e 165 (06/12/2026).** Marco é o interlocutor de Luiz e aciona os especialistas sob demanda, conforme [AGENTS.md](../AGENTS.md) e [o fluxo atual](../.agents/WORKFLOW.md). As referências abaixo a pessoas, cartões e repasses do modelo anterior são históricas. Para aplicar os critérios técnicos e de qualidade, use a correspondência atual. Marcelo dirige produto e estratégia comercial. Bruno dirige experiência, pesquisa com jogadores, linguagem e arte. Camillo implementa. Renan audita o comportamento entregue e a fidelidade das peças. Luiz decide publicação e mudanças de negócio.
 
 ## 2. Time e responsabilidades (Mapeamento histórico de frentes)
 
@@ -76,7 +76,7 @@ Para uma decisão virar execução, ela precisa responder: qual problema resolve
 
 - Nenhuma tela segue para desenvolvimento sem objetivo, fluxo e estados de carregamento, vazio, erro, cancelamento e sucesso necessários.
 - A direção **Dark Competitive UI** em [`shared/design-system/DESIGN.md`](../shared/design-system/DESIGN.md) é a fonte de verdade visual (Decisões 51, 66, 125–128, 143–145): fundo quase preto (`#0B0D10`), superfícies grafite (`#15181E` / `#1E232B`), profundidade sem linhas de contorno em cards, busca, pílulas e anúncios, tríade tipográfica **Barlow Semi Condensed** + **Barlow** + **Chakra Petch**, títulos de tela em caixa alta, raios `8/12/26/pill`, e Roxo Gamer (`#7C3AED`) restrito à ação primária; Coral Solar (`#FF5A36`) reservado para atenção, erro e ações destrutivas.
-- A marca oficial é **LagCheck** no texto e a wordmark oficial é `Lagcheck` (`wordmark-primary.svg`, Decisão 124). O jogo é o protagonista visual na Home e em Jogos.
+- A marca oficial é **Lagcheck** em texto e na assinatura visual (`wordmark-primary.svg`, Decisões 162 e 164). O jogo é o protagonista visual na Home e em Jogos.
 - Tokens são a fonte de verdade. Valor de cor, espaço, raio ou tipografia solto na tela exige revisão de design.
 - Marca, ícones e artes vêm de arquivo-fonte aprovado e versionado. Não se redesenha, deforma, recolore ou adiciona efeito ad hoc a um asset.
 - Todo fluxo cumpre contraste adequado, alvo de toque de pelo menos 44 pt, Dynamic Type, VoiceOver e alternativa que não dependa apenas de cor. O verde (`#22C55E`) é estritamente semântico para condição de prontidão, nunca cor da marca.
@@ -125,7 +125,7 @@ Para uma decisão virar execução, ela precisa responder: qual problema resolve
 
 ### 5.5 Arquitetura Transversal — Camillo
 
-- Camillo não executa tarefas rotineiras de desenvolvimento do LagCheck; atua como arquiteto sênior transversal da Buildea.
+- Camillo não executa tarefas rotineiras de desenvolvimento do Lagcheck; atua como arquiteto sênior transversal da Buildea.
 - Conduz o **Gate Arquitetural Obrigatório** sempre que houver:
   1. Alteração de contratos ou rotas do Cloudflare Worker (`/v1/*`);
   2. Modificação ou criação de APIs e protocolos de rede;
@@ -165,7 +165,7 @@ Para uma decisão virar execução, ela precisa responder: qual problema resolve
 
 ## 6. Fluxo de trabalho e Pistas de Execução (Lanes)
 
-Em conformidade com a Decisão 63 e [`.agents/WORKFLOW.md`](../.agents/WORKFLOW.md), o LagCheck opera com 5 modalidades de fluxo:
+Em conformidade com a Decisão 63 e [`.agents/WORKFLOW.md`](../.agents/WORKFLOW.md), o Lagcheck opera com 5 modalidades de fluxo:
 
 ### 6.1 Exploração
 Discussão de ideias, análises de viabilidade ou propostas de negócio com o Luiz. Marco conduz, analisa produto e impacto. **Nenhum código é alterado.**
