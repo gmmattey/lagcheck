@@ -177,6 +177,7 @@
 | [172](#decisão-172) | Jogos novos sem atualização obrigatória dos aplicativos | **Vigente** | Complementa 171 | Luiz / Produto / Apps |
 | [173](#decisão-173) | Criativos da App Store 2.0 nos EUA | **Vigente** | Aprovação visual | Luiz / Produto / Design |
 | [174](#decisão-174) | Histórico do teste do site em `/historico`, local ao navegador | **Em implementação (site; nada publicado)** | Refina a faixa de histórico do site; segue 143 e 167 para curva e inconclusivos | Luiz / Produto Web / Camillo / Bruno |
+| [175](#decisão-175) | Região do servidor do jogo na referência de rota | **Em implementação (app e site; nada publicado)** | Refina a 90 e a 160; mantém `docs/01` §10.3 | Luiz / Produto / Camillo / Renan |
 
 
 
@@ -2105,6 +2106,19 @@ A aprovação cobre a direção visual. Antes de publicar, conferir as [capturas
 - **Retorno medido sem inflar:** `days_since_last_check` em faixas (0, 1, 2–7, 8 ou mais) e os eventos `history_viewed` e `history_cleared`, sem valores. A sessão separa reteste imediato de retorno em outro dia.
 
 Publicar o site continua exigindo pedido expresso de Luiz. Antes de publicar, o texto da política precisa cobrir também o envio de amostra por operadora (`/api/isp-sample`), que hoje não consta na política; a revisão cabe a Renan e Luiz. Aceite: testes do motor de histórico (migração v1→v2, JSON corrompido, limite e idade, inconclusivo fora das médias, regiões separadas, curva com 3 ou mais, storage que falha, duas abas, apagar), `astro check`, build do site e conferência das três rotas em celular, com teclado e leitor de tela.
+
+#### Decisão 175
+
+**11/12/2026 · Em implementação · iOS, Android e site.** Um jogador do Rio testou um jogo sem servidor no Brasil e o app e o site mostraram "São Paulo". Causa: a pré-leitura da Decisão 90 mede todas as regiões AWS e vence a de menor latência, sem saber onde o jogo roda; a tela mostrava só o nome da cidade, o que lê como "o jogo roda em SP". Luiz escolheu corrigir direto pela região real do jogo.
+
+- **Escopo regional por jogo** (`game-region-scope-1`, no motor KMP, no espelho do iOS e no site). Uma lista local, versionada e curada de jogos com **fonte oficial** e data de conferência, que diz em quais regiões o servidor do jogador no Brasil roda. Jogo com escopo: a pré-leitura mede só essas regiões (cruzadas com as homologadas) e o resultado mostra a mais próxima onde o jogo roda, como estimativa ("região do jogo"). Sem Brasil na lista, a latência maior aparece como ela é.
+- **Jogo sem escopo** (todo o lote IGDB e qualquer jogo sem fonte oficial): nada muda na medição, mas a tela nunca diz que aquela região é o jogo. O texto é "rota de referência", sempre com a ressalva.
+- **Sem invenção.** Entrada sem fonte oficial não entra na lista. Escopo com localização exata não publicada pelo jogo usa o grupo da região (ex.: América do Norte) e a pré-leitura escolhe a mais próxima do grupo. Escopo que não cruze com nenhuma região homologada é ignorado, e vale o caso sem escopo. Poucas respostas válidas continuam dando inconclusivo, sem trocar de região em silêncio.
+- **Não muda:** score, veredito, thresholds, `regional-selection-1`, Worker, telemetria, catálogo assinado (`catalog-v3`) e custo. A lista é um arquivo do build, não do envelope assinado. A versão do escopo vai no resultado para o histórico não misturar leituras de antes e de depois.
+- **Efeito esperado:** o mesmo jogador pode ver latência e veredito piores em jogos sem servidor no Brasil. É o que ele vive na partida.
+- **Lista inicial** (fonte oficial, conferida em 11/12/2026): Fortnite (Epic: região Brasil, subregião São Paulo), VALORANT (Riot: São Paulo no Server Select), League of Legends (Riot: hospedado em São Paulo) e Genshin Impact (HoYoverse: servidores América, Europa, Ásia e TW/HK/MO, nenhum na América do Sul; localização da América não publicada, então grupo América do Norte). Os demais jogos ficam sem escopo até Luiz e Renan aprovarem fonte.
+- **Fora desta entrega (pendente):** no iOS, a tela ainda diz "Rota de referência · {região}" também para jogo com escopo (não alega servidor do jogo, mas não mostra "região do jogo (estimativa)"); o Android e o site já mostram. Textos antigos do iOS com "São Paulo" fixo (`quick_check.context.reference_compact`, `quick_check.measuring.region`, `deep_check.measurement.context`) não são usados no código e ficam para limpeza.
+- **Aceite:** vetores iguais no Kotlin, no Swift e no TypeScript (jogo com Brasil, jogo sem Brasil, jogo sem escopo, escopo sem cruzamento, resposta insuficiente); texto em PT-BR, EN e ES; sem alegar servidor do jogo quando não há escopo. Conferência em aparelho no Rio e publicação seguem como provas separadas.
 
 ## Como Registrar Novas Decisões
 

@@ -85,7 +85,10 @@ class AutomaticGameRouteResolverTest {
         val plan = MeasurementPlanner.planRegionalAutomatic(payload, "fortnite", "Mobile", accepting(), now = now)!!
         assertThat(plan.isGameOwned).isFalse()
         assertThat(plan.snapshot.candidates.map { it.resolvedContext.routeKind }.toSet()).containsExactly(RouteKind.AWS_FALLBACK)
-        assertThat(plan.snapshot.candidates.size).isGreaterThan(1) // pré-leitura multirregional (Decisão 90)
+        // Decisão 175: o Fortnite tem escopo oficial (região Brasil), então a pré-leitura mede só São Paulo.
+        // A pré-leitura multirregional (Decisão 90) de jogo sem escopo é coberta em ShelfAndPlannerTest.
+        assertThat(plan.snapshot.candidates.map { it.regionId }).containsExactly("sa-east-1")
+        Unit
     }
 
     @Test fun planRegionalUsesOnlyTheValidatedOwnedRoute() = runBlocking {

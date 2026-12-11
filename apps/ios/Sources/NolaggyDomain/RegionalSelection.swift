@@ -31,6 +31,30 @@ public struct RegionalSelectionSnapshot: Equatable, Sendable {
     }
 }
 
+extension RegionalSelectionSnapshot {
+    /// Decisão 175: jogo com escopo oficial mede só as regiões onde roda (para o jogador no Brasil) e marca cada
+    /// candidato com a versão do escopo. Sem escopo, fora do Brasil, ou sem cruzamento, devolve o snapshot intacto.
+    public func applyingGameRegionScope() -> RegionalSelectionSnapshot {
+        let scoped = GameRegionScope.restrict(
+            gameID: context.gameID,
+            market: context.market,
+            items: candidates,
+            regionID: { $0.regionID }
+        )
+        guard scoped.scoped else { return self }
+        let marked = scoped.items.compactMap { candidate in
+            try? RegionalSelectionCandidate(
+                resolvedContext: candidate.resolvedContext.withRegionScope(GameRegionScope.version),
+                priority: candidate.priority
+            )
+        }
+        guard marked.count == scoped.items.count,
+              let snapshot = try? RegionalSelectionSnapshot(catalogVersion: catalogVersion, context: context, candidates: marked)
+        else { return self }
+        return snapshot
+    }
+}
+
 /// Candidato autorizado pelo snapshot validado. A prioridade menor vence apenas
 /// depois de P50 e quantidade de respostas, conforme `regional-selection-1`.
 public struct RegionalSelectionCandidate: Equatable, Sendable {

@@ -249,6 +249,7 @@
 		B35A9C4450BBD6D1F71211B2 /* LatencyGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB69FBF1D0E5521EB0D5760 /* LatencyGraph.swift */; };
 		B43FD564264C6F7360C6CF72 /* FirebaseAnalyticsTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A50492F8768BB4AB9B70EC /* FirebaseAnalyticsTracker.swift */; };
 		B545E2577CA53D754E4B9F1D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E77CA6622CA7D749461EA116 /* SwiftUI.framework */; };
+		B54A877656256ECEB5C163E4 /* GameRegionScopeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E05D99C585535557846E55D /* GameRegionScopeTests.swift */; };
 		B5D455239D63CFB8C77676F4 /* VerifiedRemoteArtworkLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06CF63E8A62E65C646FF39E /* VerifiedRemoteArtworkLoader.swift */; };
 		B60332E3D4F48D170A4C4BCF /* LocalInterfaceAddressResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F124A151B5515C3A50BBA9E /* LocalInterfaceAddressResolver.swift */; };
 		B606730AAF5C28BBB86E4431 /* RouteMeasurementMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39AEA1B9746F8686C804D771 /* RouteMeasurementMapView.swift */; };
@@ -302,6 +303,7 @@
 		ED1565FCBEB6F2C5D2C302D0 /* NLTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9430CDFD0EE74298BC956AE4 /* NLTypography.swift */; };
 		ED40F5139F22B31F7633777C /* HostDuelNickSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94A8BEA31DCEF2844B1B29C /* HostDuelNickSheet.swift */; };
 		EDAF2DD13DB5FB9A290C19BC /* CheckCompletoResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE6BA5916447AAA14BEA8F30 /* CheckCompletoResultView.swift */; };
+		EED13F999CD1E608BB61F72A /* GameRegionScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4EF885F0FE1EFD9BFE856C /* GameRegionScope.swift */; };
 		F1B1CFCF2ECC3DDF791AFC1F /* NLSpacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73BE1BDFC858FFAE9BDB5AF /* NLSpacing.swift */; };
 		F1FEB417E30B079469E02C0F /* NWPathWiFiAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883900BA98624962E85880C9 /* NWPathWiFiAvailability.swift */; };
 		F27AF560748FAF010DB280BA /* Oxanium-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1906DA4F775756D72F2804C /* Oxanium-Variable.ttf */; };
@@ -759,6 +761,7 @@
 		8CDFD0A7BECEC697C9FA38B1 /* WidgetTelemetrySnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTelemetrySnapshotTests.swift; sourceTree = "<group>"; };
 		8DA4E720AB8DCA4BDD16D67F /* MeasurementSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementSessionCoordinator.swift; sourceTree = "<group>"; };
 		8DFA12FD20AF117B1D92D579 /* LagCheckClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LagCheckClip.swift; sourceTree = "<group>"; };
+		8E05D99C585535557846E55D /* GameRegionScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameRegionScopeTests.swift; sourceTree = "<group>"; };
 		8E8315C93542EEF83E273FEF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		90AA9F2EA8E8C718C5CD5D53 /* GameEditorialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEditorialTests.swift; sourceTree = "<group>"; };
 		94012158E33E95D39FAF5ABF /* barlow_regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = barlow_regular.ttf; sourceTree = "<group>"; };
@@ -811,6 +814,7 @@
 		BBD10F339F713470FFB0C9F7 /* InMemoryAnalyticsTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryAnalyticsTracker.swift; sourceTree = "<group>"; };
 		BC74A83CD1A20A393B5BC749 /* NativeAdFrequency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdFrequency.swift; sourceTree = "<group>"; };
 		BDD0633609E8D27422F21FF4 /* SiteIgdbCoverRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteIgdbCoverRegistry.swift; sourceTree = "<group>"; };
+		BF4EF885F0FE1EFD9BFE856C /* GameRegionScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameRegionScope.swift; sourceTree = "<group>"; };
 		C06CF63E8A62E65C646FF39E /* VerifiedRemoteArtworkLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifiedRemoteArtworkLoader.swift; sourceTree = "<group>"; };
 		C07F76E6CB6AABDDC047CBB9 /* StunProbeClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StunProbeClientTests.swift; sourceTree = "<group>"; };
 		C13B733DC0854BF2E87705DA /* DarkCompetitiveHomeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkCompetitiveHomeComponents.swift; sourceTree = "<group>"; };
@@ -1471,6 +1475,7 @@
 				99515BA7218611212D69163D /* GameEditorialStructuralTests.swift */,
 				90AA9F2EA8E8C718C5CD5D53 /* GameEditorialTests.swift */,
 				F15DE17D559A9DD694687B49 /* GameReadinessDomainTests.swift */,
+				8E05D99C585535557846E55D /* GameRegionScopeTests.swift */,
 				2138CB13125F69726F372980 /* GlobalProbeRegistryTests.swift */,
 				AD335860B8DC9D718367A514 /* HighImpactOptimizationTests.swift */,
 				4EC0EB000593340A1CDECC0D /* HistoryRitualSummaryTests.swift */,
@@ -1606,6 +1611,7 @@
 				46EB759A6480C1DA7A2D7408 /* GameEditorialRegistry.swift */,
 				CC8D72D37FC2C9AC33CC470A /* GamePopularityRanking.swift */,
 				3D1C76087B7A9B27123B5359 /* GameReadinessDomain.swift */,
+				BF4EF885F0FE1EFD9BFE856C /* GameRegionScope.swift */,
 				17415AB3E8F34E9F2FD78443 /* GatewayProbeModels.swift */,
 				5F59ABE1787BB4E9581AFF31 /* GlobalProbeRegistry.swift */,
 				C8B2BA86D3C500060AB09D16 /* HighImpactOptimization.swift */,
@@ -2116,6 +2122,7 @@
 				698D5E7225D33A48697B363B /* GameEditorialRegistry.swift in Sources */,
 				CF9B1F2F39E231D4ED29B509 /* GamePopularityRanking.swift in Sources */,
 				DC8312EDC4C799D986C69923 /* GameReadinessDomain.swift in Sources */,
+				EED13F999CD1E608BB61F72A /* GameRegionScope.swift in Sources */,
 				44B31D9386DDE11C4659E055 /* GatewayProbeModels.swift in Sources */,
 				6A61F91AA7E34DC7DE4EE356 /* GlobalProbeRegistry.swift in Sources */,
 				2E9D41587BC99F27D2694C93 /* HighImpactOptimization.swift in Sources */,
@@ -2391,6 +2398,7 @@
 				9D61C9DC0AA42FFEBA7E99BC /* GameEditorialStructuralTests.swift in Sources */,
 				E748D7C867E1A74EC46BC75F /* GameEditorialTests.swift in Sources */,
 				53D879B532AC404EA81EC8DD /* GameReadinessDomainTests.swift in Sources */,
+				B54A877656256ECEB5C163E4 /* GameRegionScopeTests.swift in Sources */,
 				637CD081A2093D001151D790 /* GlobalProbeRegistryTests.swift in Sources */,
 				1F30AA8C548C4319F02102A1 /* HighImpactOptimizationTests.swift in Sources */,
 				4859F83964F339EBECD95A7F /* HistoryRitualSummaryTests.swift in Sources */,

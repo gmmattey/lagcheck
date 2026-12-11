@@ -123,7 +123,7 @@ object MeasurementPlanner {
         val platform = PlatformLabels.toPlatform(platformLabel)
         val context = GameContext(gameId, market, platform)
         return try {
-            val contexts = RemoteCatalogResolver.resolveAutomaticCandidates(context, classification, payload)
+            val contexts = scopedToGameRegions(gameId, market, RemoteCatalogResolver.resolveAutomaticCandidates(context, classification, payload))
             if (contexts.isEmpty()) null
             else com.lagcheck.domain.rules.RegionalSelectionSnapshot(
                 catalogVersion = payload.catalogVersion,
@@ -140,6 +140,16 @@ object MeasurementPlanner {
         }
     }
 
+    /**
+     * Decisão 175: jogo com escopo oficial mede só as regiões onde roda e marca o contexto com a versão do escopo.
+     * Sem escopo (ou sem cruzamento), a lista fica intacta e o contexto continua sendo só referência de rota.
+     */
+    private fun scopedToGameRegions(gameId: String, market: String, contexts: List<ResolvedMeasurementContext>): List<ResolvedMeasurementContext> {
+        val scoped = com.lagcheck.domain.rules.GameRegionScope.restrict(gameId, market, contexts) { it.regionId }
+        return if (scoped.scoped) scoped.candidates.map { it.copy(regionScopeVersion = com.lagcheck.domain.rules.GameRegionScope.VERSION) }
+        else scoped.candidates
+    }
+
     fun planRegional(
         payload: CatalogPayload,
         gameId: String,
@@ -152,7 +162,7 @@ object MeasurementPlanner {
         else GameContext(gameId, market, platform)
 
         return try {
-            val contexts = RemoteCatalogResolver.resolveCandidates(context, payload, now)
+            val contexts = scopedToGameRegions(gameId, market, RemoteCatalogResolver.resolveCandidates(context, payload, now))
             if (contexts.isEmpty()) null
             else {
                 val candidates = contexts.map { ctx ->

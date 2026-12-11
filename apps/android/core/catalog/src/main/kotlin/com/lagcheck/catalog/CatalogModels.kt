@@ -163,7 +163,12 @@ data class ResolvedMeasurementContext(
      * `null` em todo jogo do catálogo curado (`catalog-v3`) e no Check Geral — nesses dois
      * casos `profileId` sozinho sempre foi e continua sendo suficiente.
      */
-    val candidateProfileIds: Set<QualityProfileId>? = null
+    val candidateProfileIds: Set<QualityProfileId>? = null,
+    /**
+     * Decisão 175: versão do escopo regional (`GameRegionScope.VERSION`) quando a região veio de uma lista
+     * de servidores do jogo com fonte oficial. `null` = região é só referência de rota, nunca "servidor do jogo".
+     */
+    val regionScopeVersion: String? = null
 )
 
 sealed class RemoteCatalogResolution {

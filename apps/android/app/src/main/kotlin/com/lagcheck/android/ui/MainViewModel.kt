@@ -1100,11 +1100,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     declaredExternalLink = declaredExternalLink,
                     destinationName = if (selectedContext.routeKind == com.lagcheck.catalog.RouteKind.GAME_OWNED) {
                         gameServerLabel()
+                    } else if (selectedContext.regionScopeVersion != null) {
+                        trf("%s · região do jogo (estimativa)", regionLabel)
                     } else trf("%s · rota regional de referência", regionLabel),
                     confidence = selectedContext.confidence,
                     latencySeries = result.latencySeries,
                     radio = radioSnapshot,
                     regionLabel = regionLabel,
+                    regionIsGameScope = selectedContext.regionScopeVersion != null,
                     // Onde a fase sob carga começa na série. Sem carga medida, não há trecho "sob carga" para rotular.
                     loadStartIndex = if (result.loadMeasured) result.restSamples.count { it.isValidResponse } else null,
                     metrics = metrics

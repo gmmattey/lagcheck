@@ -108,7 +108,8 @@ public enum CatalogMeasurementJourney {
         guard case let .available(baseResolved) = try RemoteCatalogVerifier.resolve(context, in: payload) else {
             throw Error.unavailableContext
         }
-        var snapshot = try RemoteCatalogVerifier.regionalSelectionSnapshot(context, in: payload)
+        // Decisão 175: o escopo oficial do jogo entra antes da escolha manual, que continua sendo um override explícito.
+        var snapshot = try RemoteCatalogVerifier.regionalSelectionSnapshot(context, in: payload).applyingGameRegionScope()
         if let manualRegionID,
            !snapshot.candidates.contains(where: { $0.regionID == manualRegionID }),
            let globalDef = GlobalProbeRegistry.definition(for: manualRegionID) {
@@ -176,11 +177,11 @@ public enum CatalogMeasurementJourney {
             return try? RegionalSelectionCandidate(resolvedContext: resolved, priority: 0)
         }
 
-        return try? RegionalSelectionSnapshot(
+        return (try? RegionalSelectionSnapshot(
             catalogVersion: payload.catalogVersion,
             context: context,
             candidates: candidates
-        )
+        ))?.applyingGameRegionScope()
     }
 
     public static func viewSnapshot(

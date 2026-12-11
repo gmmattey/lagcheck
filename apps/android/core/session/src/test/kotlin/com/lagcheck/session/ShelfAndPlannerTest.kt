@@ -98,12 +98,43 @@ class ShelfAndPlannerTest {
     }
 
     @Test fun regionalPlanPreReadsEverySignedReferenceBeforeChoosing() {
-        val snapshot = MeasurementPlanner.planRegional(payload, "fortnite", "Mobile", now = now)!!
+        // cs2 não tem escopo oficial na lista da Decisão 175: continua medindo todas as regiões assinadas.
+        val snapshot = MeasurementPlanner.planRegional(payload, "cs2", "PC", now = now)!!
 
         assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
+        assertThat(snapshot.candidates.all { it.resolvedContext.regionScopeVersion == null }).isTrue()
         assertThat(snapshot.candidates.map { it.priority }.toSet()).containsExactly(0)
         assertThat(snapshot.candidates[0].resolvedContext.destination.host).isEqualTo("gamelift-ping.sa-east-1.api.aws")
         assertThat(snapshot.candidates[1].resolvedContext.destination.host).isEqualTo("gamelift-ping.us-east-1.api.aws")
+    }
+
+    // Decisão 175: jogo com escopo oficial mede só onde roda; sem escopo, nada muda.
+    @Test fun gameWithOfficialScopeMeasuresOnlyItsRegionsForBrazil() {
+        val fortnite = MeasurementPlanner.planRegional(payload, "fortnite", "Mobile", now = now)!!
+        assertThat(fortnite.candidates.map { it.regionId }).containsExactly("sa-east-1")
+        assertThat(fortnite.candidates.single().resolvedContext.regionScopeVersion)
+            .isEqualTo(com.lagcheck.domain.rules.GameRegionScope.VERSION)
+    }
+
+    @Test fun gameWithoutServerInBrazilNeverGetsSaoPauloAsCandidate() {
+        val genshin = MeasurementPlanner.planRegionalAutomaticIgdb(
+            payload, "genshin-impact",
+            classification(QualityProfileId.MOBILE_REALTIME, primary = QualityProfileId.MOBILE_REALTIME),
+            "Mobile"
+        )!!
+        assertThat(genshin.candidates.map { it.regionId })
+            .containsExactly("us-east-1", "us-east-2", "us-west-1", "us-west-2")
+        assertThat(genshin.candidates.all { it.resolvedContext.regionScopeVersion != null }).isTrue()
+    }
+
+    @Test fun scopeNeverAppliesToOtherMarkets() {
+        val us = MeasurementPlanner.planRegionalAutomaticIgdb(
+            payload, "fortnite",
+            classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
+            "Mobile", market = "US"
+        )!!
+        assertThat(us.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
+        assertThat(us.candidates.all { it.resolvedContext.regionScopeVersion == null }).isTrue()
     }
 
     @Test fun unsupportedGamePlatformCombinationFailsExplicitly() {
