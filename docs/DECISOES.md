@@ -176,6 +176,7 @@
 | [171](#decisão-171) | Catálogo complementar IGDB para iOS e Android | **Vigente** | Complementa 159 e 160 | Luiz / Produto / Apps |
 | [172](#decisão-172) | Jogos novos sem atualização obrigatória dos aplicativos | **Vigente** | Complementa 171 | Luiz / Produto / Apps |
 | [173](#decisão-173) | Criativos da App Store 2.0 nos EUA | **Vigente** | Aprovação visual | Luiz / Produto / Design |
+| [174](#decisão-174) | Histórico do teste do site em `/historico`, local ao navegador | **Em implementação (site; nada publicado)** | Refina a faixa de histórico do site; segue 143 e 167 para curva e inconclusivos | Luiz / Produto Web / Camillo / Bruno |
 
 
 
@@ -2091,6 +2092,19 @@ A revisão 3 preserva os 213 títulos e soma 20 jogos. A triagem confrontou popu
 **06/12/2026 · Vigente · Produto e Design.** Luiz aprovou a segunda proposta visual da App Store 2.0 em inglês americano. A sequência abre com o veredito positivo da capa A, mostra o Rápido até a Virgínia do Norte e traz uma ação prática no Completo. Jogos e Histórico fecham a série. As cinco peças usam a moldura oficial do iPhone 17 Pro prateado. A capa B permanece como alternativa.
 
 A aprovação cobre a direção visual. Antes de publicar, conferir as [capturas e os direitos de uso](lojas/listing-app-store.md) e obter autorização para o envio.
+
+#### Decisão 174
+
+**11/12/2026 · Em implementação · Site.** Para o jogador voltar, o site ganha uma tela própria com os checks feitos nele: `/historico/` (também em `/en/historico/` e `/es/historico/`, mesmo nome de rota nos três idiomas, `noindex`, fora do sitemap). Antes só havia uma faixa com as quatro últimas leituras dentro do resultado.
+
+- **Fica só neste navegador.** `localStorage`, sem conta, sem sincronização, sem Worker ou endpoint novo e sem custo. O histórico nunca entra em evento de analytics nem se mistura com o dos apps. A política de privacidade ganha a seção "Histórico neste navegador" nos três idiomas.
+- **Formato v2** (`lagcheck_web_history_v2`), com migração da v1 e limite de 100 checks ou 90 dias. Cada leitura tem estado: válida, parcial (sem carga validada) ou inconclusiva. A inconclusiva guarda só data, jogo e região, sem números.
+- **Regras de leitura** (Decisões 143 e 167): a curva só aparece com 3 ou mais checks válidos da mesma região e do mesmo estado, e nunca liga regiões diferentes. Parcial e inconclusivo ficam fora da curva e das médias. A média passa a comparar só região e estado iguais. Medição pelo navegador é estimativa: sem Score, sem perda de pacotes e sem causa.
+- **Entradas:** a linha "último check" (que vira link), o resultado, o menu e a home para quem já testou. Sem notificação, e-mail, sequência ou ranking.
+- **Controle do usuário:** apagar tudo, com confirmação, e apagar um item. Exportar CSV fica para a fase 2.
+- **Retorno medido sem inflar:** `days_since_last_check` em faixas (0, 1, 2–7, 8 ou mais) e os eventos `history_viewed` e `history_cleared`, sem valores. A sessão separa reteste imediato de retorno em outro dia.
+
+Publicar o site continua exigindo pedido expresso de Luiz. Antes de publicar, o texto da política precisa cobrir também o envio de amostra por operadora (`/api/isp-sample`), que hoje não consta na política; a revisão cabe a Renan e Luiz. Aceite: testes do motor de histórico (migração v1→v2, JSON corrompido, limite e idade, inconclusivo fora das médias, regiões separadas, curva com 3 ou mais, storage que falha, duas abas, apagar), `astro check`, build do site e conferência das três rotas em celular, com teclado e leitor de tela.
 
 ## Como Registrar Novas Decisões
 
