@@ -624,6 +624,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectNavigationTab(tabName: String, screen: Screen) {
+        cancelDiagnosticsSession(trackCancelled = true)
         productAnalytics.track(ProductAnalyticsEvent.NavigationTabSelected(tabName))
         navigateTo(screen)
     }
@@ -1696,6 +1697,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dnsFailed = false
         )
         navigateTo(Screen.Diagnostics)
+    }
+
+    fun openDiagnosticsTab() {
+        // Tocar de novo na aba não pode cancelar a medição em curso.
+        if (_currentScreen.value is Screen.Diagnostics) return
+        productAnalytics.track(ProductAnalyticsEvent.NavigationTabSelected("diagnostics"))
+        openDiagnostics()
     }
 
     fun closeDiagnostics() {

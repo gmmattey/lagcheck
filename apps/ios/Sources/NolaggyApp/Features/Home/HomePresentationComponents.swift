@@ -1019,6 +1019,7 @@ struct HomeCatalogView: View {
     let searchPlaceholder: String
     let clearSearchAccessibilityLabel: String
     let onReturnToHome: (() -> Void)?
+    var onOpenHistory: (() -> Void)? = nil
     let onSelectGenericGaming: (() -> Void)?
     let select: (CatalogMeasurementJourney.Game) -> Void
     let onGameSearchStarted: (Int) -> Void
@@ -1169,7 +1170,21 @@ struct HomeCatalogView: View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("games.title"),
             leadingAction: onReturnToHome,
-            leadingAccessibilityIdentifier: "games-return-home"
+            leadingAccessibilityIdentifier: "games-return-home",
+            trailing: {
+                Button {
+                    onOpenHistory?()
+                } label: {
+                    Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+                        .font(NLTypography.navigationIcon)
+                        .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(NLColor.textPrimary)
+                .accessibilityLabel(Text(LocalizedStringKey("history.title")))
+                .accessibilityIdentifier("games-open-history")
+            }
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: NLSpacing.sm) {

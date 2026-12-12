@@ -146,7 +146,7 @@ fun DiagnosticsScreen(
     state: DiagnosticsUiState,
     savedTargets: List<SavedDiagnosticsTarget>,
     history: List<DiagnosticsHistoryEntry>,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onSelectTab: (DiagnosticsTab) -> Unit,
     onRefreshNetwork: () -> Unit,
     onStartMyNetwork: () -> Unit,

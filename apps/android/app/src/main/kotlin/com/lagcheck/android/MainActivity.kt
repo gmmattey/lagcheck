@@ -143,6 +143,8 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             var gamesOpenedFromHome by rememberSaveable { mutableStateOf(false) }
+            // Histórico deixou de ser aba (Decisão 179): o voltar retorna a quem abriu.
+            var historyFromGames by rememberSaveable { mutableStateOf(false) }
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
             val catalogGames by viewModel.games.collectAsState()
@@ -184,11 +186,12 @@ class MainActivity : ComponentActivity() {
             // Back button handling nativo conforme a tela
             BackHandler(enabled = currentScreen !is Screen.Home) {
                 when (val screen = currentScreen) {
-                    is Screen.GameSelection, is Screen.History, is Screen.Settings -> {
-                        viewModel.navigateTo(Screen.Home)
+                    is Screen.GameSelection, is Screen.Settings, is Screen.Diagnostics -> {
+                        if (screen is Screen.Diagnostics) viewModel.closeDiagnostics()
+                        else viewModel.navigateTo(Screen.Home)
                     }
-                    is Screen.Diagnostics -> {
-                        viewModel.closeDiagnostics()
+                    is Screen.History -> {
+                        viewModel.navigateTo(if (historyFromGames) Screen.GameSelection else Screen.Home)
                     }
                     is Screen.Measurement, is Screen.RegionalSelection, is Screen.ConnectionRequired -> {
                         viewModel.cancelCheck()
@@ -248,7 +251,7 @@ class MainActivity : ComponentActivity() {
             )
 
             val isHomeOrGames = currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
-                currentScreen is Screen.History || currentScreen is Screen.Settings
+                currentScreen is Screen.Diagnostics || currentScreen is Screen.Settings
             val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             val showBottomBar = isHomeOrGames && !imeVisible
 
@@ -320,8 +323,9 @@ class MainActivity : ComponentActivity() {
                                 gamesOpenedFromHome = false
                                 viewModel.selectNavigationTab("games", Screen.GameSelection)
                             },
-                            onSelectHistory = {
-                                viewModel.selectNavigationTab("history", Screen.History)
+                            onSelectDiagnostics = {
+                                gamesOpenedFromHome = false
+                                viewModel.openDiagnosticsTab()
                             },
                             onSelectSettings = {
                                 viewModel.selectNavigationTab("settings", Screen.Settings)
@@ -415,8 +419,9 @@ class MainActivity : ComponentActivity() {
                                 gamesOpenedFromHome = true
                                 viewModel.navigateTo(Screen.GameSelection)
                             },
-                            onOpenDiagnostics = {
-                                viewModel.openDiagnostics()
+                            onOpenHistory = {
+                                historyFromGames = false
+                                viewModel.navigateTo(Screen.History)
                             },
                             onOpenLatestResult = {
                                 viewModel.openLatestResult()
@@ -437,6 +442,10 @@ class MainActivity : ComponentActivity() {
                             onSearchQuery = viewModel::searchCatalog,
                             onReachEnd = viewModel::loadMoreGames,
                             showBackButton = gamesOpenedFromHome,
+                            onOpenHistory = {
+                                historyFromGames = true
+                                viewModel.navigateTo(Screen.History)
+                            },
                             recentChecks = historyItems,
                             favorites = favorites,
                             onToggleFavorite = { viewModel.toggleFavorite(it.id) },
@@ -635,7 +644,7 @@ class MainActivity : ComponentActivity() {
                             catalogGames = catalogGames,
                             historyItems = historyItems,
                             onBack = {
-                                viewModel.navigateTo(Screen.Home)
+                                viewModel.navigateTo(if (historyFromGames) Screen.GameSelection else Screen.Home)
                             },
                             onSelectCheck = { item ->
                                 viewModel.openCheckDetails(item)
@@ -663,7 +672,7 @@ class MainActivity : ComponentActivity() {
                             regionCandidates = regionCandidates,
                             manualRegionId = manualRegionId,
                             onRegionSelected = { viewModel.setManualRegionId(it) },
-                            onOpenHistory = { viewModel.navigateTo(Screen.History) },
+                            onOpenHistory = { historyFromGames = false; viewModel.navigateTo(Screen.History) },
                             onClearHistory = { viewModel.clearHistory() },
                             reminderEnabled = reminderEnabled,
                             reminderHour = viewModel.reminderHour(),
@@ -696,7 +705,7 @@ class MainActivity : ComponentActivity() {
                             state = diagnosticsState,
                             savedTargets = diagnosticsSavedTargets,
                             history = diagnosticsHistory,
-                            onBack = { viewModel.closeDiagnostics() },
+                            onBack = null,
                             onSelectTab = viewModel::selectDiagnosticsTab,
                             onRefreshNetwork = viewModel::refreshDiagnosticsNetwork,
                             onStartMyNetwork = viewModel::startMyNetworkDiagnostics,
@@ -774,7 +783,7 @@ private fun FloatingBottomNavBar(
     currentScreen: Screen,
     onSelectHome: () -> Unit,
     onSelectGames: () -> Unit,
-    onSelectHistory: () -> Unit,
+    onSelectDiagnostics: () -> Unit,
     onSelectSettings: () -> Unit
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
@@ -816,12 +825,12 @@ private fun FloatingBottomNavBar(
                 GamepadTabIcon(tint = tint)
             }
             FloatingNavItem(
-                label = tr("Histórico"),
-                selected = currentScreen is Screen.History,
-                onClick = onSelectHistory,
+                label = tr("Raio-X"),
+                selected = currentScreen is Screen.Diagnostics,
+                onClick = onSelectDiagnostics,
                 modifier = Modifier.weight(1f)
             ) { tint ->
-                HistoryTabIcon(tint = tint)
+                XRayTabIcon(tint = tint)
             }
             FloatingNavItem(
                 label = tr("Ajustes"),
@@ -905,12 +914,19 @@ private fun GamepadTabIcon(tint: Color) {
 }
 
 @Composable
-private fun HistoryTabIcon(tint: Color) {
+private fun XRayTabIcon(tint: Color) {
     Canvas(modifier = Modifier.size(20.dp)) {
         val stroke = 1.8.dp.toPx()
-        drawCircle(tint, radius = size.width * 0.4f, center = center, style = Stroke(width = stroke))
-        drawLine(tint, center, Offset(center.x, size.height * 0.28f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        drawLine(tint, center, Offset(size.width * 0.66f, size.height * 0.58f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val points = listOf(0.05f to 0.55f, 0.28f to 0.55f, 0.42f to 0.18f, 0.6f to 0.85f, 0.73f to 0.55f, 0.95f to 0.55f)
+        points.zipWithNext().forEach { (from, to) ->
+            drawLine(
+                tint,
+                Offset(size.width * from.first, size.height * from.second),
+                Offset(size.width * to.first, size.height * to.second),
+                stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
     }
 }
 
@@ -920,8 +936,8 @@ private const val OneUiSlideMillis = 400
 private const val OneUiFadeMillis = 200
 
 private fun screenDepth(screen: Screen): Int = when (screen) {
-    is Screen.Home, is Screen.GameSelection, is Screen.History, is Screen.Settings -> 0
-    is Screen.Diagnostics, is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
+    is Screen.Home, is Screen.GameSelection, is Screen.Diagnostics, is Screen.Settings -> 0
+    is Screen.History, is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
     is Screen.Measurement -> 2
     is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> 3
     is Screen.TechnicalDetails -> 4

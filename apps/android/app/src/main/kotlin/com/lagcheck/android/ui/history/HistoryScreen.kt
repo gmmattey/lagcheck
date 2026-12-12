@@ -96,7 +96,6 @@ fun HistoryScreen(
 ) {
     // Mantidos na assinatura por compatibilidade com MainActivity.kt (Decisão 167 remove seções por jogo).
     @Suppress("UNUSED_VARIABLE") val unusedCatalog = catalogGames
-    @Suppress("UNUSED_VARIABLE") val unusedBack = onBack
     @Suppress("UNUSED_VARIABLE") val unusedGroupToggle = onHistoryGroupToggled
 
     var selectedWindowDays by remember { mutableIntStateOf(14) }
@@ -155,6 +154,7 @@ fun HistoryScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             HistoryTopBar(
+                onBack = onBack,
                 isCollapsed = isHeaderCollapsed,
                 showMenuButton = state.mode !is HistoryPresentationMode.Empty,
                 menuExpanded = showMenu,
@@ -513,6 +513,7 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryTopBar(
+    onBack: () -> Unit,
     isCollapsed: Boolean,
     showMenuButton: Boolean,
     menuExpanded: Boolean,
@@ -541,7 +542,20 @@ private fun HistoryTopBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val backDesc = tr("Voltar")
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .semantics { contentDescription = backDesc }
+                    .clickable { onBack() },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                com.lagcheck.core.designsystem.components.ChevronLeftIcon(size = 20.dp, color = LagCheckColors.TextPrimary)
+            }
+
             Text(
+                modifier = Modifier.weight(1f),
                 text = tr("HISTÓRICO"),
                 style = if (isCollapsed) {
                     LagCheckTypography.PageTitle.copy(

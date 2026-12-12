@@ -372,6 +372,8 @@ internal val SCREEN_STRINGS: List<Triple<String, String, String>> = listOf(
     Triple("Fazer teste completo", "Run complete test", "Hacer prueba completa"),
 
     // Diagnostics Core (Decisão 178)
+    Triple("Raio-X", "X-ray", "Rayos X"),
+    Triple("Último teste", "Last test", "Última prueba"),
     Triple("Raio-X da conexão", "Connection X-ray", "Radiografía de conexión"),
     Triple("IP, meu WiFi ou internet", "IP, my WiFi, or internet", "IP, mi WiFi o internet"),
     Triple("RAIO-X DA CONEXÃO", "CONNECTION X-RAY", "RADIOGRAFÍA"),

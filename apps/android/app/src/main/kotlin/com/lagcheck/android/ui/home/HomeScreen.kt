@@ -100,7 +100,7 @@ fun HomeScreen(
     onStartGameCheckWithMode: (CatalogGame, CheckMode) -> Unit = { game, _ -> onStartGameCheck(game) },
     defaultCheckMode: CheckMode = CheckMode.COMPLETE,
     onOpenGames: () -> Unit,
-    onOpenDiagnostics: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     onOpenLatestResult: () -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit = { onOpenLatestResult() },
     platformHealth: PlatformHealth? = null,
@@ -258,6 +258,16 @@ fun HomeScreen(
                     }
                 }
 
+                if (nativeAd != null) {
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
+                }
+                                if (nativeAd != null) {
+                    com.lagcheck.android.ads.NativeAdSlot(
+                        nativeAd,
+                        Modifier.padding(top = LagCheckSpacing.space6)
+                    )
+                }
+
                 // 4. Grade 2x3: POPULARES
                 if (popularGames.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
@@ -298,55 +308,13 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Entrada discreta para Diagnostics Core (Decisão 178) — sempre visível antes do anúncio
-                Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp)
-                        .clip(RoundedCornerShape(LagCheckRadius.md))
-                        .background(LagCheckColors.Surface)
-                        .clickable { onOpenDiagnostics() }
-                        .semantics { role = Role.Button }
-                        .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
-                    ) {
-                        Text(
-                            text = tr("Raio-X da conexão"),
-                            style = LagCheckTypography.BodySemibold,
-                            color = LagCheckColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = tr("IP, meu WiFi ou internet"),
-                            style = LagCheckTypography.Subtext,
-                            color = LagCheckColors.TextSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(LagCheckSpacing.space3))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = LagCheckColors.TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                // 5. Último teste (atalho do Histórico, Decisão 179): só existe quando há teste
+                val lastTest = (recentGameChecks.map { it.second } + listOfNotNull(latestCheck)).maxByOrNull { it.timestamp }
+                if (lastTest != null) {
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
+                    LastTestRow(lastTest, onOpenHistory)
                 }
 
-                if (nativeAd != null) {
-                    com.lagcheck.android.ads.NativeAdSlot(
-                        nativeAd,
-                        Modifier.padding(top = LagCheckSpacing.space6)
-                    )
-                }
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
             }
         }
@@ -818,6 +786,67 @@ private fun HeroLastCheckPill(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = LagCheckColors.TextMuted
+        )
+    }
+}
+
+@Composable
+private fun LastTestRow(item: CheckHistoryItem, onClick: () -> Unit) {
+    val verdictName = when (item.verdict) {
+        GameReadinessVerdict.READY -> tr("PRONTO PARA RANKED")
+        GameReadinessVerdict.CAUTION -> tr("CONDIÇÕES INSTÁVEIS")
+        GameReadinessVerdict.NOT_READY -> tr("EU EVITARIA RANKED AGORA")
+        GameReadinessVerdict.INCONCLUSIVE -> tr("INCONCLUSIVO")
+    }
+    val locale = java.util.Locale.forLanguageTag(
+        when (com.lagcheck.android.ui.AppLocale.language) {
+            com.lagcheck.domain.presentation.ReadinessLanguage.EN -> "en"
+            com.lagcheck.domain.presentation.ReadinessLanguage.ES -> "es"
+            else -> "pt-BR"
+        }
+    )
+    val relative = android.icu.text.RelativeDateTimeFormatter.getInstance(locale).let { formatter ->
+        val minutes = ((System.currentTimeMillis() - item.timestamp) / 60_000L).coerceAtLeast(0L)
+        val (amount, unit) = when {
+            minutes < 60 -> minutes to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.MINUTES
+            minutes < 1_440 -> minutes / 60 to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.HOURS
+            else -> minutes / 1_440 to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.DAYS
+        }
+        formatter.format(amount.toDouble(), android.icu.text.RelativeDateTimeFormatter.Direction.LAST, unit)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(RoundedCornerShape(LagCheckRadius.md))
+            .background(LagCheckColors.Surface)
+            .clickable { onClick() }
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
+        ) {
+            Text(text = tr("Último teste"), style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+            Text(
+                text = "${item.gameName} · $verdictName",
+                style = LagCheckTypography.BodySemibold,
+                color = LagCheckColors.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(text = relative, style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+        }
+        Spacer(modifier = Modifier.width(LagCheckSpacing.space3))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = LagCheckColors.TextSecondary,
+            modifier = Modifier.size(20.dp)
         )
     }
 }

@@ -231,6 +231,9 @@ extension QuickCheckFeatureView {
                             )
                             .padding(.bottom, NLSpacing.lg)
 
+                            NativeAdSlot(placement: .home)
+                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+
                             // 4. Grade 2x3: Jogos Populares (pôsteres 3:4)
                             if !popularGamesList.isEmpty {
                                 HomePopularGamesRail(
@@ -246,12 +249,10 @@ extension QuickCheckFeatureView {
                                 .padding(.bottom, NLSpacing.lg)
                             }
 
-                            diagnosticsEntryRow
-                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
-                                .padding(.bottom, NLSpacing.lg)
-
-                            NativeAdSlot(placement: .home)
-                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                            if let lastEntry = history.max(by: { $0.completedAt < $1.completedAt }) {
+                                lastTestRow(lastEntry)
+                                    .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                            }
                         }
                     }
                     .frame(width: containerWidth)
@@ -459,21 +460,25 @@ extension QuickCheckFeatureView {
         selectedTab = .games
     }
 
-    private var diagnosticsEntryRow: some View {
+    /// Atalho para o histórico; só existe quando há pelo menos um teste (Decisão 179).
+    private func lastTestRow(_ entry: MeasurementHistoryEntry) -> some View {
         Button {
-            showingDiagnostics = true
+            openHistory()
         } label: {
             HStack(spacing: NLSpacing.sm) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(LocalizedStringKey("dx.entry.title"))
-                        .font(NLTypography.bodyEmphasis)
-                        .foregroundStyle(NLColor.textPrimary)
-                        .lineLimit(1)
-
-                    Text(LocalizedStringKey("dx.entry.subtitle"))
+                    Text(LocalizedStringKey("home.last_test.title"))
                         .font(NLTypography.footnote)
                         .foregroundStyle(NLColor.textSecondary)
+
+                    Text("\(gameName(for: entry)) · \(lastTestVerdict(entry))")
+                        .font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.textPrimary)
                         .lineLimit(2)
+
+                    Text(entry.completedAt, format: .relative(presentation: .named))
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
                 }
 
                 Spacer(minLength: NLSpacing.xs)
@@ -486,14 +491,22 @@ extension QuickCheckFeatureView {
             .padding(.horizontal, NLSpacing.md)
             .padding(.vertical, NLSpacing.sm)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(
-                NLColor.surface,
-                in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-            )
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("home-diagnostics-entry")
+        .accessibilityIdentifier("home-last-test")
+    }
+
+    private func lastTestVerdict(_ entry: MeasurementHistoryEntry) -> String {
+        let key: String
+        switch entry.isInconclusive ? nil : entry.readinessVerdict {
+        case .ready: key = "game_readiness.verdict.ready.headline"
+        case .caution: key = "game_readiness.verdict.caution.headline"
+        case .notReady: key = "game_readiness.verdict.not_ready.headline"
+        default: key = "game_readiness.verdict.inconclusive.headline"
+        }
+        return String(AppLocalization.string(key, comment: "").drop(while: { "●▲— ".contains($0) }))
     }
 
     func category(for profile: QualityProfileID) -> CatalogCategory {
@@ -583,6 +596,7 @@ extension QuickCheckFeatureView {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 selectedTab = .home
             } : nil,
+            onOpenHistory: { openHistory() },
             onSelectGenericGaming: {
                 startGeneralGamingCheckFromGames()
             },

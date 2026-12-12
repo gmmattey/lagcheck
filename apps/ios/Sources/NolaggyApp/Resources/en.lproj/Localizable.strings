@@ -1214,3 +1214,5 @@
 "dx.metric.samples" = "Samples";
 "dx.metric.connections" = "Connections";
 "dx.internet.other_regions" = "Other regions";
+"navigation.xray" = "X-ray";
+"home.last_test.title" = "Last test";

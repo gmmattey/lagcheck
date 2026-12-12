@@ -181,6 +181,7 @@
 | [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
 | [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
 | [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
+| [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
 
 
 
@@ -2184,3 +2185,14 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
    * **Contexto, Problema e Decisão Tomada**
    * **Critérios de validação e aceite**
 3. Nunca crie arquivos separados de decisão.
+
+## Decisão 179
+
+**Raio-X na barra e Histórico como atalho** (12/12/2026, aprovada por Luiz; refina as Decisões 80, 98, 166 e 178).
+
+- **Barra:** `Início`, `Jogos`, `Raio-X` e `Ajustes` (`Configurações` no Android). O título da tela segue "Raio-X da conexão". Sai a linha de entrada do Raio-X no Início.
+- **Histórico:** deixa de ser aba e vira tela empilhada, com voltar. Entradas: card "Último teste" no Início, abaixo de `Populares`; ícone no canto superior direito de `Jogos`; e os atalhos que já existiam (detalhe do jogo e Ajustes no Android).
+- **Card "Último teste":** jogo, veredito e quando. Não aparece sem teste salvo.
+- **Anúncio do Início:** passa a ficar entre `Acesso rápido` e `Populares`. Regras de consentimento e frequência das Decisões 82 a 157 não mudam.
+- **A observar:** se a falha de carregamento do anúncio desloca `Populares` de forma perceptível e se o histórico continua sendo encontrado. Sem dado de uso ainda.
+

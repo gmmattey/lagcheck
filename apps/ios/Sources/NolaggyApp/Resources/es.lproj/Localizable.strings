@@ -1207,3 +1207,5 @@
 "dx.metric.samples" = "Muestras";
 "dx.metric.connections" = "Conexiones";
 "dx.internet.other_regions" = "Otras regiones";
+"navigation.xray" = "Rayos X";
+"home.last_test.title" = "Última prueba";

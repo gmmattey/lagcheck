@@ -95,6 +95,7 @@ import com.lagcheck.session.CheckMode
 fun GameSelectionScreen(
     allGames: List<CatalogGame>,
     showBackButton: Boolean = false,
+    onOpenHistory: () -> Unit = {},
     onBack: () -> Unit,
     onGameSelected: (game: CatalogGame, mode: CheckMode) -> Unit,
     onStartGeneralCheck: () -> Unit,
@@ -188,7 +189,25 @@ fun GameSelectionScreen(
         CollapsibleScreenTopBar(
             title = tr("Jogos"),
             isCollapsed = isHeaderCollapsed || isImeVisible,
-            onBack = if (showBackButton) onBack else null
+            onBack = if (showBackButton) onBack else null,
+            trailingAction = {
+                val historyDesc = tr("Histórico")
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .semantics { contentDescription = historyDesc }
+                        .clickable { onOpenHistory() },
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    androidx.compose.foundation.Canvas(modifier = Modifier.size(22.dp)) {
+                        val stroke = 1.8.dp.toPx()
+                        drawCircle(LagCheckColors.TextPrimary, radius = size.width * 0.4f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                        drawLine(LagCheckColors.TextPrimary, center, androidx.compose.ui.geometry.Offset(center.x, size.height * 0.28f), stroke)
+                        drawLine(LagCheckColors.TextPrimary, center, androidx.compose.ui.geometry.Offset(size.width * 0.66f, size.height * 0.58f), stroke)
+                    }
+                }
+            }
         )
 
         LazyColumn(

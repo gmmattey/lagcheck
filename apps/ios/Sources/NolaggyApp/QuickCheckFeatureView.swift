@@ -27,7 +27,7 @@ struct QuickCheckFeatureView: View {
     @State var selectedTab: AppTab = {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-ui-fixture-games-tab") { return .games }
-        if arguments.contains("-ui-fixture-history-tab") { return .history }
+        if arguments.contains("-ui-fixture-history-tab") { return .home }
         if arguments.contains("-ui-fixture-settings-tab") { return .settings }
         return .home
     }()
@@ -67,7 +67,8 @@ struct QuickCheckFeatureView: View {
     @State var requestedMeasurementContext: GameContext?
     @State var liveNetworkSignal: LiveNetworkSignal = LiveNetworkSignal()
     @State var showingCockpit = false
-    @State var showingDiagnostics = false
+    /// Aba que empilhou o histórico (o histórico deixou de ser aba na Decisão 179).
+    @State var historyHost: AppTab? = ProcessInfo.processInfo.arguments.contains("-ui-fixture-history-tab") ? .home : nil
     @State var pendingIncomingDuel: HostDuelPayload? = nil
     @State var showingDuelInvitation = false
     @AppStorage(AppLocalization.selectedLanguageKey) var selectedLanguage: String = AppLanguage.system.rawValue
@@ -248,9 +249,7 @@ struct QuickCheckFeatureView: View {
                     .background(NolaggyScreenBackground())
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
-                    .navigationDestination(isPresented: $showingDiagnostics) {
-                        DiagnosticsView(analyticsTracker: analyticsTracker)
-                    }
+                    .navigationDestination(isPresented: historyBinding(for: .home)) { historyTabContent }
                     .navigationDestination(item: $selectedGameForDetails) { game in
                         GameDetailView(
                             game: game,
@@ -263,7 +262,7 @@ struct QuickCheckFeatureView: View {
                             },
                             onOpenHistory: {
                                 selectedGameForDetails = nil
-                                selectedTab = .history
+                                openHistory()
                             },
                             analyticsTracker: analyticsTracker
                         )
@@ -280,9 +279,7 @@ struct QuickCheckFeatureView: View {
                     .background(NolaggyScreenBackground())
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
-                    .navigationDestination(isPresented: $showingDiagnostics) {
-                        DiagnosticsView(analyticsTracker: analyticsTracker)
-                    }
+                    .navigationDestination(isPresented: historyBinding(for: .games)) { historyTabContent }
                     .navigationDestination(item: $selectedGameForDetails) { game in
                         GameDetailView(
                             game: game,
@@ -295,7 +292,7 @@ struct QuickCheckFeatureView: View {
                             },
                             onOpenHistory: {
                                 selectedGameForDetails = nil
-                                selectedTab = .history
+                                openHistory()
                             },
                             analyticsTracker: analyticsTracker
                         )
@@ -306,18 +303,14 @@ struct QuickCheckFeatureView: View {
             }
             .tag(AppTab.games)
 
-            // Tab 3: Histórico. É um destino principal, não uma tela escondida
-            // atrás da Home ou de Ajustes.
+            // Tab 3: Raio-X da conexão.
             NavigationStack {
-                historyTabContent
-                .background(NolaggyScreenBackground())
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .toolbarColorScheme(.dark, for: .navigationBar)
+                DiagnosticsView(analyticsTracker: analyticsTracker, isTabRoot: true)
             }
             .tabItem {
-                Label(LocalizedStringKey("history.title"), systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+                Label(LocalizedStringKey("navigation.xray"), systemImage: "waveform.path.ecg")
             }
-            .tag(AppTab.history)
+            .tag(AppTab.diagnostics)
 
             // Tab 4: Ajustes. Mantém a composição e os controles iOS, sem
             // trazer recursos exclusivos do Android para esta plataforma.
@@ -613,15 +606,23 @@ struct QuickCheckFeatureView: View {
         }
     }
 
+    func openHistory() {
+        historyHost = selectedTab
+    }
+
+    private func historyBinding(for tab: AppTab) -> Binding<Bool> {
+        Binding(get: { historyHost == tab }, set: { if !$0, historyHost == tab { historyHost = nil } })
+    }
+
     private var historyTabContent: some View {
         HistoryView(
             entries: history,
             gameName: { entry in gameName(for: entry) },
             catalogGame: catalogGameForHistory,
-            retry: { entry in retryFromHistory(entry) },
-            returnToHome: { selectedTab = .home },
-            chooseGame: { selectedTab = .games },
-            showsBackHeader: false,
+            retry: { entry in historyHost = nil; retryFromHistory(entry) },
+            returnToHome: { historyHost = nil; selectedTab = .home },
+            chooseGame: { historyHost = nil; selectedTab = .games },
+            showsBackHeader: true,
             deleteHistory: deleteHistory,
             analyticsTracker: analyticsTracker
         )

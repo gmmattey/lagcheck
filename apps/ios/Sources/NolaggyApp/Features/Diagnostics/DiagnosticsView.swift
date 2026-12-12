@@ -367,6 +367,7 @@ struct DiagnosticsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    private let isTabRoot: Bool
 
     @StateObject private var viewModel: DiagnosticsViewModel
     @ObservedObject private var store: DiagnosticsStore
@@ -381,7 +382,8 @@ struct DiagnosticsView: View {
         case port
     }
 
-    init(analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()) {
+    init(analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker(), isTabRoot: Bool = false) {
+        self.isTabRoot = isTabRoot
         let store = DiagnosticsStore.shared
         self.analyticsTracker = analyticsTracker
         _store = ObservedObject(wrappedValue: store)
@@ -394,7 +396,7 @@ struct DiagnosticsView: View {
     var body: some View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("dx.screen.title"),
-            leadingAction: {
+            leadingAction: isTabRoot ? nil : {
                 viewModel.cancel()
                 dismiss()
             },
