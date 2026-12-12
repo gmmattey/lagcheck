@@ -228,6 +228,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Catálogo embarcado no APK como fallback imediato e sincronizado em segundo plano
     // via https://lagcheck.signallq.com/api/catalog-v3.json com validação de schema e regiões.
+    // Decisão 177: mapa de regiões de servidor por jogo (fonte única, cópia byte-idêntica do shared/catalog).
+    init {
+        getApplication<Application>().assets.open("game-server-regions.json").use {
+            com.lagcheck.domain.rules.GameRegionScope.install(
+                com.lagcheck.domain.rules.GameRegionTable.parse(String(it.readBytes(), Charsets.UTF_8))
+            )
+        }
+    }
+
     private val remoteCatalogSyncDeferred = viewModelScope.async(Dispatchers.IO) {
         val bundledEnvelope = getApplication<Application>().assets.open("catalog-base.json").use { it.readBytes() }
         com.lagcheck.android.data.RemoteCatalogSyncRepository(getApplication(), bundledEnvelope)

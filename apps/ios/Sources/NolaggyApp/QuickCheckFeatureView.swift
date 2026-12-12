@@ -630,7 +630,7 @@ struct QuickCheckFeatureView: View {
                     gameName: selectedGameName == "—" ? "Fortnite" : selectedGameName,
                     platform: .iphone,
                     regionFriendlyName: selectedRegionFriendlyName,
-                    regionID: selectedRegionalContext?.regionID ?? "sa-east-1",
+                    regionID: selectedRegionalContext?.regionID,
                     destinationKind: .regionalReference,
                     isWiFi: true,
                     showDetails: { showingDetails = true },

@@ -25,7 +25,6 @@
 "quick_check.region.sao_paulo" = "São Paulo";
 "quick_check.region.reference" = "Região de referência";
 "quick_check.context.reference_explanation" = "Esta medição estima a rota regional de referência. Não é o ping oficial do jogo.";
-"quick_check.context.reference_compact" = "Estimativa de conexão para São Paulo, não o ping oficial do jogo.";
 "regional_selection.confirming" = "Confirmando região de referência…";
 "regional_selection.suggested.title" = "Região sugerida";
 "regional_selection.suggested.message" = "Vamos medir uma rota regional de referência nesta medição. Isso não indica o servidor do jogo.";
@@ -48,7 +47,6 @@
 "catalog.fallback.title" = "Usando jogos disponíveis";
 "catalog.fallback.message" = "Não foi possível atualizar a lista agora. Você ainda pode testar os jogos mostrados aqui.";
 "quick_check.measuring.title" = "Verificando";
-"quick_check.measuring.region" = "São Paulo · região de referência";
 "quick_check.measuring.phase" = "Medindo a rota regional de referência…";
 "quick_check.measuring.waiting" = "Medindo";
 "quick_check.measuring.current_rtt" = "Ping atual";
@@ -56,7 +54,6 @@
 "quick_check.measuring.spikes" = "picos";
 "quick_check.measuring.awaiting_samples" = "Aguardando respostas da rota…";
 "quick_check.measuring.latency_graph" = "Gráfico de latência das respostas recebidas";
-"quick_check.status.context" = "Fortnite · São Paulo";
 "quick_check.back" = "Voltar";
 "quick_check.inconclusive.message" = "Não conseguimos dados suficientes para avaliar sua conexão. Tente novamente em instantes.";
 "quick_check.cancelled.network_changed" = "A conexão mudou durante a medição. Descartamos a leitura parcial. Reinicie o teste para termos um resultado confiável.";
@@ -212,7 +209,6 @@
 "deep_check.metric.load" = "CARGA";
 "deep_check.metric.active" = "ATIVA";
 "deep_check.measurement.title %@" = "Lagcheck · %@";
-"deep_check.measurement.context" = "São Paulo · rota regional de referência · confiança média";
 "deep_check.graph.rest" = "Repouso";
 "deep_check.graph.load" = "Sob carga";
 "deep_check.result.rest" = "%@ em repouso";
@@ -975,6 +971,7 @@
 "result.finding.no_packet_loss" = "Sem perda de pacotes";
 "result.finding.packet_loss %@" = "Perda de pacotes: %@";
 "result.limit.route_format %@" = "Rota de referência · %@";
+"result.limit.game_region_format %@" = "Região do jogo (estimativa) · %@";
 "result.limit.body" = "Mede o caminho do seu iPhone até a região. Não é o servidor da partida.";
 "result.send_to_squad" = "Mandar pro squad";
 "result.duel_scoreboard" = "Ver placar do duelo";

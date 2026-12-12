@@ -32,26 +32,21 @@ public struct RegionalSelectionSnapshot: Equatable, Sendable {
 }
 
 extension RegionalSelectionSnapshot {
-    /// Decisão 175: jogo com escopo oficial mede só as regiões onde roda (para o jogador no Brasil) e marca cada
-    /// candidato com a versão do escopo. Sem escopo, fora do Brasil, ou sem cruzamento, devolve o snapshot intacto.
-    public func applyingGameRegionScope() -> RegionalSelectionSnapshot {
-        let scoped = GameRegionScope.restrict(
-            gameID: context.gameID,
-            market: context.market,
-            items: candidates,
-            regionID: { $0.regionID }
-        )
-        guard scoped.scoped else { return self }
-        let marked = scoped.items.compactMap { candidate in
-            try? RegionalSelectionCandidate(
+    /// Decisão 177: só entram as regiões onde o jogo tem servidor (`game-region-scope-2`); cada candidato leva a versão
+    /// do escopo. O Check Geral (rota de referência, sem jogo) mantém todas as regiões. Sem cruzamento, lança erro:
+    /// o plano não sai e o Check fica inconclusivo, sem trocar de região em silêncio.
+    public func applyingGameRegionScope() throws -> RegionalSelectionSnapshot {
+        if context.isGenericGaming { return self }
+        guard let scoped = GameRegionScope.restrict(gameID: context.gameID, items: candidates, regionID: { $0.regionID }) else {
+            throw RegionalSelectionError.invalidSnapshot
+        }
+        let marked = try scoped.items.map { candidate in
+            try RegionalSelectionCandidate(
                 resolvedContext: candidate.resolvedContext.withRegionScope(GameRegionScope.version),
                 priority: candidate.priority
             )
         }
-        guard marked.count == scoped.items.count,
-              let snapshot = try? RegionalSelectionSnapshot(catalogVersion: catalogVersion, context: context, candidates: marked)
-        else { return self }
-        return snapshot
+        return try RegionalSelectionSnapshot(catalogVersion: catalogVersion, context: context, candidates: marked)
     }
 }
 

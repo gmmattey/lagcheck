@@ -36,6 +36,13 @@ class AutomaticGameRouteResolverTest {
     private val identity = RouteIdentity(730, "csgo", "Community")
     private val request = GameContext("fortnite", "BR", Platform.MOBILE)
 
+    init {
+        // `root` é a pasta apps/ (o mapa de regiões fica em shared/catalog, um nível acima).
+        com.lagcheck.domain.rules.GameRegionScope.install(
+            com.lagcheck.domain.rules.GameRegionTable.parse(File(root.parentFile, "shared/catalog/game-server-regions.json").readText())
+        )
+    }
+
     private fun candidate(id: String, priority: Int) = RouteCandidate(
         id = id, priority = priority,
         destination = ProbeDestination("$id.community.example", 27015, ProbeProtocolKind.STEAM_A2S),
@@ -85,9 +92,9 @@ class AutomaticGameRouteResolverTest {
         val plan = MeasurementPlanner.planRegionalAutomatic(payload, "fortnite", "Mobile", accepting(), now = now)!!
         assertThat(plan.isGameOwned).isFalse()
         assertThat(plan.snapshot.candidates.map { it.resolvedContext.routeKind }.toSet()).containsExactly(RouteKind.AWS_FALLBACK)
-        // Decisão 175: o Fortnite tem escopo oficial (região Brasil), então a pré-leitura mede só São Paulo.
-        // A pré-leitura multirregional (Decisão 90) de jogo sem escopo é coberta em ShelfAndPlannerTest.
-        assertThat(plan.snapshot.candidates.map { it.regionId }).containsExactly("sa-east-1")
+        // Decisão 177: a pré-leitura mede só as regiões do jogo (o Fortnite publica São Paulo entre elas).
+        assertThat(plan.snapshot.candidates.map { it.regionId }).contains("sa-east-1")
+        assertThat(plan.snapshot.candidates.map { it.regionId }.size).isLessThan(payload.regions.size)
         Unit
     }
 

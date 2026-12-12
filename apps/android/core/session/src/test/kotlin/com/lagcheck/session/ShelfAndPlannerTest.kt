@@ -17,6 +17,13 @@ class ShelfAndPlannerTest {
         .first { File(it, "worker/catalog/catalog-v3.candidate.json").exists() }
     private val payload = RemoteCatalogVerifier.decodeBundled(File(root, "worker/catalog/catalog-v3.candidate.json").readBytes())
 
+    init {
+        // `root` é a pasta apps/ (o mapa de regiões fica em shared/catalog, um nível acima).
+        com.lagcheck.domain.rules.GameRegionScope.install(
+            com.lagcheck.domain.rules.GameRegionTable.parse(File(root.parentFile, "shared/catalog/game-server-regions.json").readText())
+        )
+    }
+
     @Test fun shelfHasExactlyTheCatalogGames() {
         assertThat(OfficialGameCatalog.games.map { it.id }).containsExactlyElementsIn(payload.games.map { it.id })
         assertThat(OfficialGameCatalog.games.map { it.id }.toSet()).hasSize(OfficialGameCatalog.games.size)
@@ -97,23 +104,26 @@ class ShelfAndPlannerTest {
         assertThat(MeasurementPlanner.planRegional(payload, OfficialGameCatalog.genericGaming.id, "Mobile", now = now)).isNotNull()
     }
 
-    @Test fun regionalPlanPreReadsEverySignedReferenceBeforeChoosing() {
-        // cs2 não tem escopo oficial na lista da Decisão 175: continua medindo todas as regiões assinadas.
-        val snapshot = MeasurementPlanner.planRegional(payload, "cs2", "PC", now = now)!!
+    private val northAmerica = listOf("us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1")
 
-        assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
-        assertThat(snapshot.candidates.all { it.resolvedContext.regionScopeVersion == null }).isTrue()
+    // Decisão 177: todo jogo mede só as regiões onde tem servidor (game-region-scope-2); nunca todas as 21.
+    @Test fun regionalPlanPreReadsOnlyTheGameRegionsNotEverySignedReference() {
+        // apex-legends vale pelo grupo do publisher (América do Norte): São Paulo não entra.
+        val snapshot = MeasurementPlanner.planRegional(payload, "apex-legends", "PC", now = now)!!
+
+        assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id }.filter { it in northAmerica })
+        assertThat(snapshot.candidates.map { it.regionId }).doesNotContain("sa-east-1")
+        assertThat(snapshot.candidates.all {
+            it.resolvedContext.regionScopeVersion == com.lagcheck.domain.rules.GameRegionScope.VERSION
+        }).isTrue()
         assertThat(snapshot.candidates.map { it.priority }.toSet()).containsExactly(0)
-        assertThat(snapshot.candidates[0].resolvedContext.destination.host).isEqualTo("gamelift-ping.sa-east-1.api.aws")
-        assertThat(snapshot.candidates[1].resolvedContext.destination.host).isEqualTo("gamelift-ping.us-east-1.api.aws")
+        assertThat(snapshot.candidates[0].resolvedContext.destination.host).isEqualTo("gamelift-ping.us-east-1.api.aws")
     }
 
-    // Decisão 175: jogo com escopo oficial mede só onde roda; sem escopo, nada muda.
-    @Test fun gameWithOfficialScopeMeasuresOnlyItsRegionsForBrazil() {
+    @Test fun gameWithBrazilServerKeepsSaoPauloAmongItsRegions() {
         val fortnite = MeasurementPlanner.planRegional(payload, "fortnite", "Mobile", now = now)!!
-        assertThat(fortnite.candidates.map { it.regionId }).containsExactly("sa-east-1")
-        assertThat(fortnite.candidates.single().resolvedContext.regionScopeVersion)
-            .isEqualTo(com.lagcheck.domain.rules.GameRegionScope.VERSION)
+        assertThat(fortnite.candidates.map { it.regionId }).contains("sa-east-1")
+        assertThat(fortnite.candidates.map { it.regionId }.size).isLessThan(payload.regions.size)
     }
 
     @Test fun gameWithoutServerInBrazilNeverGetsSaoPauloAsCandidate() {
@@ -122,19 +132,19 @@ class ShelfAndPlannerTest {
             classification(QualityProfileId.MOBILE_REALTIME, primary = QualityProfileId.MOBILE_REALTIME),
             "Mobile"
         )!!
-        assertThat(genshin.candidates.map { it.regionId })
-            .containsExactly("us-east-1", "us-east-2", "us-west-1", "us-west-2")
+        assertThat(genshin.candidates.map { it.regionId }).doesNotContain("sa-east-1")
+        assertThat(genshin.candidates).isNotEmpty()
         assertThat(genshin.candidates.all { it.resolvedContext.regionScopeVersion != null }).isTrue()
     }
 
-    @Test fun scopeNeverAppliesToOtherMarkets() {
+    @Test fun theGameMapDoesNotDependOnTheMarket() {
         val us = MeasurementPlanner.planRegionalAutomaticIgdb(
-            payload, "fortnite",
+            payload, "apex-legends",
             classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
             "Mobile", market = "US"
         )!!
-        assertThat(us.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
-        assertThat(us.candidates.all { it.resolvedContext.regionScopeVersion == null }).isTrue()
+        assertThat(us.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id }.filter { it in northAmerica })
+        assertThat(us.candidates.all { it.resolvedContext.regionScopeVersion != null }).isTrue()
     }
 
     @Test fun unsupportedGamePlatformCombinationFailsExplicitly() {
@@ -174,13 +184,15 @@ class ShelfAndPlannerTest {
     }
 
     // É este caminho que startCheck() usa de verdade (pré-leitura de todas as regiões, não só a preferida).
-    @Test fun planRegionalAutomaticIgdbPreReadsEverySignedRegionLikeTheGeneralCheck() {
+    @Test fun planRegionalAutomaticIgdbForAGameOutsideTheMapUsesThePublisherGroupFallback() {
         val snapshot = MeasurementPlanner.planRegionalAutomaticIgdb(
             payload, "some-new-igdb-game",
             classification(QualityProfileId.BATTLE_ROYALE_COMPETITIVE, primary = QualityProfileId.BATTLE_ROYALE_COMPETITIVE),
             "Mobile"
         )!!
-        assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id })
+        val fallback = com.lagcheck.domain.rules.GameRegionScope.table!!.fallbackRegionIds
+        assertThat(snapshot.candidates.map { it.regionId }).isEqualTo(payload.regions.map { it.id }.filter { it in fallback })
+        assertThat(snapshot.candidates.map { it.regionId }).doesNotContain("sa-east-1")
         assertThat(snapshot.candidates.all { it.resolvedContext.profileId == QualityProfileId.BATTLE_ROYALE_COMPETITIVE }).isTrue()
         assertThat(snapshot.candidates.all { it.resolvedContext.candidateProfileIds == null }).isTrue()
     }
