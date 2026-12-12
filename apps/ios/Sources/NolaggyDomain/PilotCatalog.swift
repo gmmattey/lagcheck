@@ -217,6 +217,9 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
     /// Presente somente após a separação entre a declaração do equipamento e
     /// a interface observada no iPhone. Snapshots anteriores não têm esse fato.
     public let connectionFactsVersion: Int?
+    /// Decisão 175: versão do escopo regional (`GameRegionScope.version`) quando a região veio da lista de servidores
+    /// do jogo com fonte oficial. Nil = região é só referência de rota, nunca "servidor do jogo" (e snapshots legados).
+    public let regionScopeVersion: String?
 
     /// Protocolo que a sessão deve usar. Ele é carregado do destino assinado e
     /// nunca deduzido a partir da porta.
@@ -237,7 +240,8 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
         routeKind: MeasurementRouteKind? = nil,
         candidateID: String? = nil,
         observedPhoneNetwork: NetworkKind? = nil,
-        connectionFactsVersion: Int? = 1
+        connectionFactsVersion: Int? = 1,
+        regionScopeVersion: String? = nil
     ) {
         self.context = context
         self.catalogVersion = catalogVersion
@@ -254,6 +258,29 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
         self.candidateID = candidateID
         self.observedPhoneNetwork = observedPhoneNetwork
         self.connectionFactsVersion = connectionFactsVersion
+        self.regionScopeVersion = regionScopeVersion
+    }
+
+    /// Marca este contexto como região do escopo oficial do jogo (Decisão 175).
+    public func withRegionScope(_ version: String) -> ResolvedMeasurementContext {
+        ResolvedMeasurementContext(
+            context: context,
+            catalogVersion: catalogVersion,
+            profileID: profileID,
+            candidateProfileIds: candidateProfileIds,
+            profileRuleVersion: profileRuleVersion,
+            regionID: regionID,
+            destination: destination,
+            strategy: strategy,
+            confidence: confidence,
+            precisionKey: precisionKey,
+            routeID: routeID,
+            routeKind: routeKind,
+            candidateID: candidateID,
+            observedPhoneNetwork: observedPhoneNetwork,
+            connectionFactsVersion: connectionFactsVersion,
+            regionScopeVersion: version
+        )
     }
 
     /// Anexa o fato medido do iPhone sem alterar a declaração do equipamento externo.
@@ -273,7 +300,8 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
             routeKind: routeKind,
             candidateID: candidateID,
             observedPhoneNetwork: network,
-            connectionFactsVersion: connectionFactsVersion ?? 1
+            connectionFactsVersion: connectionFactsVersion ?? 1,
+            regionScopeVersion: regionScopeVersion
         )
     }
 

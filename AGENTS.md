@@ -65,15 +65,14 @@ O Lagcheck adota um **único documento vivo de decisões**: [`docs/DECISOES.md`]
 - Os arquivos originais históricos pontuais estão preservados em `docs/archive/decisoes/` para fins de auditoria.
 - Se documentos conflitarem, pare antes de codar, aponte a contradição e peça uma decisão. Código não substitui uma decisão de produto.
 
-## Equipe sob demanda (Decisões 163 e 165)
+## Equipe sob demanda (Decisões 163, 165 e 176)
 
-Marco conversa com Luiz, distingue exploração de execução e coordena uma entrega por vez. Resolva perguntas simples diretamente. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida. Evite leituras duplicadas e novas rodadas de aprovação. Consulte apenas as skills pertinentes.
+Marco conversa com Luiz, distingue exploração de execução e coordena uma entrega por vez. Marco também responde por produto (Decisão 176): público, estratégia, o que medir em SEO/ASO, retenção, receita e o aceite pelas sete perguntas. Luiz decide negócio, publicação, preço, marca e promessa pública. Resolva perguntas simples diretamente. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida. Evite leituras duplicadas e novas rodadas de aprovação. Consulte apenas as skills pertinentes.
 
 | Agente em `.codex/agents/` | Quando chamar | Acesso |
 | --- | --- | --- |
-| Marcelo (`marcelo`) | Produto, público, estratégia de marketing, SEO/ASO, conversão, retenção, receita e aceite pelas sete perguntas. | Leitura |
 | Bruno (`bruno`) | Experiência de ponta a ponta, UI/UX, botões, pesquisa com jogadores, acessibilidade, voz gamer, direção de arte e criação de campanhas e peças de loja. | Leitura |
-| Camillo (`camillo`) | Arquitetura, ciência das medições, motor KMP, infraestrutura, apps nativos, implementação e testes. | Escrita |
+| Camillo (`camillo`) | Arquitetura, ciência das medições, regra de veredito e score, motor KMP, infraestrutura, apps nativos, implementação e testes. Mudança que altere a promessa ao jogador exige aprovação de Luiz. | Escrita |
 | Renan (`renan`) | Auditoria independente do build, fidelidade das peças, acessibilidade em uso, segurança, privacidade, regressões e prova em aparelho real. | Leitura |
 
 Para implementar, defina o resultado esperado, compile e teste na plataforma afetada. Exija revisão independente em mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Preserve as provas obrigatórias de cada plataforma. Veja [o fluxo](.agents/WORKFLOW.md).
@@ -87,11 +86,11 @@ Na raiz do projeto, confira `agy agents` e `agy --print /skills`. Para abrir um 
 ### Suíte Canônica de Skills (7 Procedimentos Essenciais)
 1. **`product-communication`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
 2. **`plain-language-editing`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
-3. **`product-acceptance-review`** *(Marcelo)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
+3. **`product-acceptance-review`** *(Marco)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
 4. **`ux-design-audit`** *(Bruno)*: Jornada, posição das ações, feedback, compreensão, ergonomia, arte e acessibilidade.
 5. **`network-diagnostics-architecture`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
 6. **`real-device-qa`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
-7. **`app-store-optimization`** *(Marcelo, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
+7. **`app-store-optimization`** *(Marco, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
 
 ### Delegação a agentes externos (Codex e Antigravity)
 

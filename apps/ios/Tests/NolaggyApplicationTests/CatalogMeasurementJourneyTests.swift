@@ -3,6 +3,11 @@ import XCTest
 @testable import NolaggyDomain
 
 final class CatalogMeasurementJourneyTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        GameRegionTableTestSupport.install()
+    }
+
     func testDiscoveryExposesOnlyValidatedAvailableContexts() throws {
         let payload = try payload()
 
@@ -115,9 +120,25 @@ final class CatalogMeasurementJourneyTests: XCTestCase {
         }
     }
 
-    func testAutomaticIgdbSnapshotUsesOnlyRegionalReferencesAndRetainsAmbiguity() throws {
+    // Decisão 177: jogo fora do mapa vale pelo grupo do publisher (NA+EU); o catálogo de teste só tem São Paulo, então
+    // não há candidato e o plano não sai (nunca cai em São Paulo por falta de opção).
+    func testAutomaticIgdbGameOutsideTheMapNeverFallsBackToSaoPaulo() throws {
         let payload = try payload()
         let context = GameContext(gameID: "igdb-1905", market: "BR", platform: .iphone)
+
+        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
+            for: context,
+            eligible: true,
+            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE"],
+            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
+            in: payload
+        ))
+    }
+
+    func testAutomaticIgdbSnapshotUsesOnlyRegionalReferencesAndRetainsAmbiguity() throws {
+        let payload = try payload()
+        // igdb-125779 (Caliber) publica servidor em São Paulo entre as regiões.
+        let context = GameContext(gameID: "igdb-125779", market: "BR", platform: .iphone)
 
         let snapshot = try XCTUnwrap(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
             for: context,

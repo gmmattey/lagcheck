@@ -31,6 +31,8 @@ struct NolaggyApp: App {
     }
 
     init() {
+        // Decisão 177: mapa de regiões de servidor por jogo, antes de qualquer medição.
+        GameRegionTableLoader.installBundled()
         // Cada cenário de UI começa no idioma do sistema. Diferente de passar
         // `-app_selected_language system`, isto não cria uma camada de
         // argumentos que impeça a pessoa de trocar de idioma durante o teste.

@@ -10,10 +10,11 @@ extension QuickCheckFeatureView {
         VStack(spacing: NLSpacing.xl) {
             Spacer(minLength: NLSpacing.xs)
             VStack(spacing: NLSpacing.md) {
-                Text("quick_check.status.context")
+                // Decisão 177: o nome do jogo e a região são os da medição, nunca "Fortnite · São Paulo" fixo.
+                Text(verbatim: selectedGameName)
                     .font(NLTypography.subheadline)
                     .foregroundStyle(NLColor.textPrimary)
-                Text("quick_check.region.reference")
+                Text(verbatim: AppLocalization.format("result.limit.game_region_format %@", selectedRegionFriendlyName))
                     .font(NLTypography.footnote)
                     .foregroundStyle(NLColor.textTertiary)
                 StatusMessage(

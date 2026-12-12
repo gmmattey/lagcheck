@@ -228,6 +228,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Catálogo embarcado no APK como fallback imediato e sincronizado em segundo plano
     // via https://lagcheck.signallq.com/api/catalog-v3.json com validação de schema e regiões.
+    // Decisão 177: mapa de regiões de servidor por jogo (fonte única, cópia byte-idêntica do shared/catalog).
+    init {
+        getApplication<Application>().assets.open("game-server-regions.json").use {
+            com.lagcheck.domain.rules.GameRegionScope.install(
+                com.lagcheck.domain.rules.GameRegionTable.parse(String(it.readBytes(), Charsets.UTF_8))
+            )
+        }
+    }
+
     private val remoteCatalogSyncDeferred = viewModelScope.async(Dispatchers.IO) {
         val bundledEnvelope = getApplication<Application>().assets.open("catalog-base.json").use { it.readBytes() }
         com.lagcheck.android.data.RemoteCatalogSyncRepository(getApplication(), bundledEnvelope)
@@ -1100,11 +1109,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     declaredExternalLink = declaredExternalLink,
                     destinationName = if (selectedContext.routeKind == com.lagcheck.catalog.RouteKind.GAME_OWNED) {
                         gameServerLabel()
+                    } else if (selectedContext.regionScopeVersion != null) {
+                        trf("%s · região do jogo (estimativa)", regionLabel)
                     } else trf("%s · rota regional de referência", regionLabel),
                     confidence = selectedContext.confidence,
                     latencySeries = result.latencySeries,
                     radio = radioSnapshot,
                     regionLabel = regionLabel,
+                    regionIsGameScope = selectedContext.regionScopeVersion != null,
                     // Onde a fase sob carga começa na série. Sem carga medida, não há trecho "sob carga" para rotular.
                     loadStartIndex = if (result.loadMeasured) result.restSamples.count { it.isValidResponse } else null,
                     metrics = metrics

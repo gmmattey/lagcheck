@@ -7,7 +7,7 @@ description: Revise metadados, capturas de tela, declarações de privacidade e 
 
 Use só a parte da demanda. Reaproveite a captura identificada e o objetivo já definido.
 
-- **Estratégia · Marcelo.** Define público, busca, canal, benefício a testar e métrica de conversão por país e versão. Analisa o resultado do experimento.
+- **Estratégia · Marco.** Define público, busca, canal, benefício a testar e métrica de conversão por país e versão. Analisa o resultado do experimento.
 - **Criação · Bruno.** Escreve a copy e dirige arte, sequência e composição. Proponha uma variação por hipótese, isolando título, imagem ou ordem para facilitar a comparação. Se a demanda for só criativa, entregue a peça ou especificação e encerre.
 - **Verificação · Renan.** Confere cada tela e afirmação contra o build oferecido, idioma, disponibilidade do recurso e privacidade. Identifique divergências reproduzíveis antes da distribuição.
 
