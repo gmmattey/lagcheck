@@ -82,8 +82,8 @@ data class ShareMediaScene(
                     metric(ShareMetricKind.JITTER, jitterMs, 0, "ms", locale),
                     metric(ShareMetricKind.PACKET_LOSS, lossPercentage, 1, "%", locale)
                 ),
-                artworkUrl = artworkUrl,
-                artworkRevision = artworkRevision
+                artworkUrl = null,
+                artworkRevision = ""
             )
         }
 

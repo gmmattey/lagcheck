@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import com.lagcheck.domain.model.GameReadinessEvaluation
 import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.NetworkFinding
 import com.lagcheck.domain.model.RadioTelemetrySnapshot
+import com.lagcheck.domain.rules.CheckReadingResult
 import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
@@ -61,6 +63,7 @@ fun TechnicalDetailsScreen(
     game: CatalogGame,
     evaluation: GameReadinessEvaluation,
     onClose: () -> Unit,
+    wifiReading: CheckReadingResult? = null,
     modifier: Modifier = Modifier
 ) {
     val verdictSymbol = when (evaluation.verdict) {
@@ -107,7 +110,7 @@ fun TechnicalDetailsScreen(
                     Text(
                         text = tr("Fechar"),
                         fontSize = 14.sp,
-                        color = LagCheckColors.TextMuted
+                        color = LagCheckColors.TextSecondary
                     )
                 }
             }
@@ -183,7 +186,7 @@ fun TechnicalDetailsScreen(
                 horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
             ) {
                 MetricBox(
-                    label = tr("Latência P50"),
+                    label = tr("Ping típico"),
                     value = if (isInconclusive) "—" else (evaluation.metrics?.rest?.p50Milliseconds ?: evaluation.pingMs)
                         ?.let { "${it.roundToInt()} ms" } ?: "—",
                     modifier = Modifier.weight(1f)
@@ -210,7 +213,7 @@ fun TechnicalDetailsScreen(
                 )
                 val p99Rest = evaluation.metrics?.rest?.p99Milliseconds
                 MetricBox(
-                    label = if (p99Rest != null) "P99" else tr("Pior spike"),
+                    label = if (p99Rest != null) tr("99% das respostas até") else tr("Maior pico"),
                     value = if (isInconclusive) "—" else (p99Rest ?: evaluation.worstSpikeMs)
                         ?.let { "${it.roundToInt()} ms" } ?: "—",
                     modifier = Modifier.weight(1f)
@@ -293,42 +296,43 @@ fun TechnicalDetailsScreen(
         // 5. Origem da Evidência (Wi-Fi e roteador vs Rota externa)
         Column {
             Text(
-                text = tr("ORIGEM DA EVIDÊNCIA"),
+                text = tr("O QUE FOI TESTADO"),
                 style = LagCheckTypography.MonoSmall,
                 color = LagCheckColors.TextMuted
             )
             Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
 
             val wifi = evaluation.radioTelemetry?.wifiDetails
-            // O status descreve só o que foi lido (sinal), nunca "estabilidade" do enlace: sem probe de gateway isolado
-            // não se atribui a causa do lag ao Wi-Fi (Decisão 50).
-            val localStatus = if (wifi != null) {
-                if (wifi.isSignalCritical) "Sinal fraco" else "Sinal bom"
-            } else "Não testado nesta medição"
+            val isWiFiConn = evaluation.connectionType.contains("Wi-Fi", ignoreCase = true) || wifi != null
+            val bandPrefix = when (wifi?.band) {
+                RadioTelemetrySnapshot.WifiBand.BAND_2_4_GHZ -> "Wi-Fi 2.4 GHz"
+                RadioTelemetrySnapshot.WifiBand.BAND_5_GHZ -> "Wi-Fi 5 GHz"
+                RadioTelemetrySnapshot.WifiBand.BAND_6_GHZ -> "Wi-Fi 6 GHz"
+                else -> "Wi-Fi"
+            }
+            val localStatus = when {
+                wifiReading != null -> trf("%d–%d ms", wifiReading.minimum.roundToInt(), wifiReading.peak.roundToInt())
+                isWiFiConn -> tr("Sem respostas locais")
+                else -> tr("Não testado nesta medição")
+            }
 
-            val localStatusColor = when (localStatus) {
-                "Sinal bom" -> LagCheckColors.Good
-                "Sinal fraco" -> LagCheckColors.CoralWarning
+            val localStatusColor = when {
+                wifiReading != null -> LagCheckColors.TextPrimary
                 else -> LagCheckColors.TextMuted
             }
 
-            val localDetail = if (wifi != null) {
-                val band = when (wifi.band) {
-                    RadioTelemetrySnapshot.WifiBand.BAND_2_4_GHZ -> "Wi-Fi 2.4 GHz"
-                    RadioTelemetrySnapshot.WifiBand.BAND_5_GHZ -> "Wi-Fi 5 GHz"
-                    RadioTelemetrySnapshot.WifiBand.BAND_6_GHZ -> "Wi-Fi 6 GHz"
-                    RadioTelemetrySnapshot.WifiBand.UNKNOWN -> "Wi-Fi"
+            val localDetail = when {
+                wifiReading != null -> {
+                    val variationMs = (wifiReading.peak - wifiReading.minimum).coerceAtLeast(0.0).roundToInt()
+                    "$bandPrefix · " + trf("Variação de %d ms em %d consultas locais, separada da rota.", variationMs, wifiReading.count)
                 }
-                val rssi = wifi.rssiDbm.takeIf { it in -126..0 }?.let { " · $it dBm" } ?: ""
-                val link = wifi.txLinkSpeedMbps.takeIf { it > 0 }?.let { " · $it Mbps" } ?: ""
-                "$band$rssi$link"
-            } else {
-                tr("Sem medida direta de Wi-Fi ou gateway nesta sessão.")
+                isWiFiConn -> "$bandPrefix · " + tr("Sem faixa local observada nesta sessão.")
+                else -> tr("Não foi possível avaliar o Wi-Fi.")
             }
 
             EvidenceRow(
-                title = tr("Wi-Fi e roteador"),
-                status = tr(localStatus),
+                title = "Wi-Fi",
+                status = localStatus,
                 statusColor = localStatusColor,
                 detail = localDetail
             )
@@ -337,64 +341,47 @@ fun TechnicalDetailsScreen(
 
             EvidenceRow(
                 title = tr("Rota externa"),
-                status = if (evaluation.loadStartIndex == null) tr("Carga não medida")
-                    else if (evaluation.isUnderLoadAffected) tr("Atenção") else tr("Estável"),
-                statusColor = if (evaluation.loadStartIndex == null) LagCheckColors.TextMuted
-                    else if (evaluation.isUnderLoadAffected) LagCheckColors.CoralWarning else LagCheckColors.Good,
+                status = when {
+                    isInconclusive -> tr("Sem amostra suficiente")
+                    evaluation.loadStartIndex == null -> tr("Carga não medida")
+                    evaluation.isUnderLoadAffected -> tr("Atenção")
+                    else -> tr("Estável")
+                },
+                statusColor = when {
+                    isInconclusive || evaluation.loadStartIndex == null -> LagCheckColors.TextMuted
+                    evaluation.isUnderLoadAffected -> LagCheckColors.CoralWarning
+                    else -> LagCheckColors.Good
+                },
                 // Decisão 50: sem rota resolvida, não se inventa uma cidade específica.
                 detail = trf("Rota regional de referência · %s", evaluation.regionLabel.ifEmpty { tr("Automática") })
             )
         }
 
-        Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
+        if (evaluation.findings.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
 
-        // 6. O que apareceu (Checklist de Achados)
-        Column {
-            Text(
-                text = tr("O que apareceu").uppercase(),
-                style = LagCheckTypography.MonoSmall,
-                color = LagCheckColors.TextMuted
-            )
-            Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(LagCheckRadius.md))
-                    .background(LagCheckColors.Surface)
-                    .padding(horizontal = LagCheckSpacing.space4)
-            ) {
-                Column {
-                    evaluation.findings.forEachIndexed { index, finding ->
-                        FindingItem(finding = finding, isLast = index == evaluation.findings.lastIndex)
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
-
-        // 7. Informações Técnicas Adicionais (Nota técnica)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(LagCheckRadius.md))
-                .background(LagCheckColors.Surface)
-                .padding(LagCheckSpacing.space3)
-        ) {
+            // 6. O que apareceu (Checklist de Achados)
             Column {
                 Text(
-                    text = trf("Confiança: %s", evaluation.confidence),
-                    style = LagCheckTypography.Subtext,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LagCheckColors.TextPrimary
-                )
-                Spacer(modifier = Modifier.height(LagCheckSpacing.space1))
-                Text(
-                    text = trf("Regra %s", com.lagcheck.domain.rules.GameReadinessEvaluator.VERSION),
+                    text = tr("O que apareceu").uppercase(),
                     style = LagCheckTypography.MonoSmall,
                     color = LagCheckColors.TextMuted
                 )
+                Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LagCheckRadius.md))
+                        .background(LagCheckColors.Surface)
+                        .padding(horizontal = LagCheckSpacing.space4)
+                ) {
+                    Column {
+                        evaluation.findings.forEachIndexed { index, finding ->
+                            FindingItem(finding = finding, isLast = index == evaluation.findings.lastIndex)
+                        }
+                    }
+                }
             }
         }
 
@@ -554,88 +541,121 @@ private fun LatencyChart(
             )
         } else {
             val points = series
-            Canvas(modifier = Modifier.fillMaxSize()) {
-            val width = size.width
-            val height = size.height
+            val rawMax = maxOf(points.maxOrNull() ?: 0.0, worstSpike ?: 0.0) * 1.15
+            val topMs = (((rawMax + 9.0) / 10.0).toInt() * 10).coerceAtLeast(20)
+            val midMs = topMs / 2
+            val maxVal = topMs.toDouble()
 
-            // 1. Trecho sob carga tintado: começa onde a carga de fato começou (e só existe se foi medida)
-            if (loadStartIndex != null && loadStartIndex in 1 until points.size) {
-                val startX = width * loadStartIndex / (points.size - 1).coerceAtLeast(1)
-                drawRect(
-                    color = LagCheckColors.Panel.copy(alpha = 0.2f),
-                    topLeft = Offset(startX, 0f),
-                    size = Size(width - startX, height)
-                )
-            }
-
-            // 2. Linhas de grade sutis
-            val gridColor = LagCheckColors.Border
-            drawLine(gridColor, Offset(0f, height * 0.25f), Offset(width, height * 0.25f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, height * 0.50f), Offset(width, height * 0.50f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, height * 0.75f), Offset(width, height * 0.75f), strokeWidth = 1f)
-
-            // 3. Traçado da Linha de Latência
-            val minVal = 15.0
-            val maxVal = ((worstSpike ?: 50.0).coerceAtLeast(60.0)) * 1.15
-            val range = maxVal - minVal
-
-            val path = Path()
-            val fillPath = Path()
-
-            val stepX = width / (points.size - 1).coerceAtLeast(1)
-
-            var spikeX = 0f
-            var spikeY = 0f
-            var maxP = 0.0
-
-            points.forEachIndexed { index, value ->
-                val x = index * stepX
-                val normalizedY = 1f - ((value - minVal) / range).toFloat().coerceIn(0.05f, 0.95f)
-                val y = normalizedY * height
-
-                if (index == 0) {
-                    path.moveTo(x, y)
-                    fillPath.moveTo(x, height)
-                    fillPath.lineTo(x, y)
-                } else {
-                    path.lineTo(x, y)
-                    fillPath.lineTo(x, y)
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space2)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(end = LagCheckSpacing.space2),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text(
+                        text = "$topMs ms",
+                        style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                        color = LagCheckColors.TextMuted
+                    )
+                    Text(
+                        text = "$midMs ms",
+                        style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                        color = LagCheckColors.TextMuted
+                    )
+                    Text(
+                        text = "0 ms",
+                        style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                        color = LagCheckColors.TextMuted
+                    )
                 }
 
-                if (value >= maxP) {
-                    maxP = value
-                    spikeX = x
-                    spikeY = y
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    val width = size.width
+                    val height = size.height
+                    val padY = 6.dp.toPx()
+                    val chartH = (height - padY * 2f).coerceAtLeast(1f)
+
+                    // 1. Trecho sob carga tintado: começa onde a carga de fato começou (e só existe se foi medida)
+                    if (loadStartIndex != null && loadStartIndex in 1 until points.size) {
+                        val startX = width * loadStartIndex / (points.size - 1).coerceAtLeast(1)
+                        drawRect(
+                            color = LagCheckColors.Panel.copy(alpha = 0.2f),
+                            topLeft = Offset(startX, padY),
+                            size = Size(width - startX, chartH)
+                        )
+                    }
+
+                    // 2. Linhas de grade alinhadas à escala
+                    val gridColor = LagCheckColors.Border
+                    drawLine(gridColor, Offset(0f, padY), Offset(width, padY), strokeWidth = 1f)
+                    drawLine(gridColor, Offset(0f, padY + chartH * 0.50f), Offset(width, padY + chartH * 0.50f), strokeWidth = 1f)
+                    drawLine(gridColor, Offset(0f, padY + chartH), Offset(width, padY + chartH), strokeWidth = 1f)
+
+                    // 3. Traçado da Linha de Latência
+                    val path = Path()
+                    val fillPath = Path()
+                    val stepX = width / (points.size - 1).coerceAtLeast(1)
+
+                    var spikeX = 0f
+                    var spikeY = 0f
+                    var maxP = -1.0
+
+                    points.forEachIndexed { index, value ->
+                        val x = index * stepX
+                        val fraction = (value / maxVal).toFloat().coerceIn(0f, 1f)
+                        val y = padY + chartH * (1f - fraction)
+
+                        if (index == 0) {
+                            path.moveTo(x, y)
+                            fillPath.moveTo(x, padY + chartH)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            path.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
+
+                        if (value >= maxP) {
+                            maxP = value
+                            spikeX = x
+                            spikeY = y
+                        }
+                    }
+
+                    fillPath.lineTo(width, padY + chartH)
+                    fillPath.close()
+
+                    drawPath(
+                        path = fillPath,
+                        color = LagCheckColors.Good.copy(alpha = 0.1f)
+                    )
+
+                    drawPath(
+                        path = path,
+                        color = LagCheckColors.Good,
+                        style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+
+                    if (spikeX > 0f) {
+                        drawCircle(
+                            color = LagCheckColors.CoralWarning,
+                            radius = 4.5f,
+                            center = Offset(spikeX, spikeY)
+                        )
+                    }
                 }
-            }
-
-            fillPath.lineTo(width, height)
-            fillPath.close()
-
-            // Área sob a curva
-            drawPath(
-                path = fillPath,
-                color = LagCheckColors.Good.copy(alpha = 0.1f)
-            )
-
-            // Linha verde do traçado
-            drawPath(
-                path = path,
-                color = LagCheckColors.Good,
-                style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            // Ponto de spike com cor de Warning
-            if (spikeX > 0f) {
-                drawCircle(
-                    color = LagCheckColors.CoralWarning,
-                    radius = 4.5f,
-                    center = Offset(spikeX, spikeY)
-                )
             }
         }
     }
-}
 }
 
 @Composable
@@ -648,35 +668,71 @@ private fun PercentileChartView(
     hasSpike: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val rawMax = maxOf(p99Load, p95Rest, p95Load, p50Load, p50Rest) * 1.15
+    val topMs = (((rawMax + 9.0) / 10.0).toInt() * 10).coerceAtLeast(20)
+    val midMs = topMs / 2
+    val maxVal = topMs.toDouble()
+
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(LagCheckRadius.md))
-            .background(LagCheckColors.Surface),
-        contentAlignment = Alignment.Center
+            .background(LagCheckColors.Surface)
+            .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space2)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(end = LagCheckSpacing.space2),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = "$topMs ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = "$midMs ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = "0 ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
             val w = size.width
             val h = size.height
-            val maxVal = maxOf(100.0, maxOf(p99Load, p95Rest) * 1.25)
+            val padY = 6.dp.toPx()
+            val chartH = (h - padY * 2f).coerceAtLeast(1f)
 
-            val yRestP50 = h * (1.0f - (p50Rest / maxVal).toFloat().coerceIn(0.05f, 1.0f))
-            val yRestP95 = h * (1.0f - (p95Rest / maxVal).toFloat().coerceIn(0.05f, 1.0f))
-            val yLoadP50 = h * (1.0f - (p50Load / maxVal).toFloat().coerceIn(0.05f, 1.0f))
-            val yLoadP95 = h * (1.0f - (p95Load / maxVal).toFloat().coerceIn(0.05f, 1.0f))
-            val yLoadP99 = h * (1.0f - (p99Load / maxVal).toFloat().coerceIn(0.05f, 1.0f))
+            fun yOf(ms: Double): Float = padY + chartH * (1f - (ms / maxVal).toFloat().coerceIn(0f, 1f))
+
+            val yRestP50 = yOf(p50Rest)
+            val yRestP95 = yOf(p95Rest)
+            val yLoadP50 = yOf(p50Load)
+            val yLoadP95 = yOf(p95Load)
+            val yLoadP99 = yOf(p99Load)
 
             // Metade sob carga mais escura
             drawRect(
                 color = LagCheckColors.Panel.copy(alpha = 0.2f),
-                topLeft = Offset(w * 0.5f, 0f),
-                size = Size(w * 0.5f, h)
+                topLeft = Offset(w * 0.5f, padY),
+                size = Size(w * 0.5f, chartH)
             )
 
-            // Linhas de grade
+            // Linhas de grade alinhadas à escala
             val gridColor = LagCheckColors.Border
-            drawLine(gridColor, Offset(0f, h * 0.25f), Offset(w, h * 0.25f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, h * 0.50f), Offset(w, h * 0.50f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, h * 0.75f), Offset(w, h * 0.75f), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, padY), Offset(w, padY), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, padY + chartH * 0.50f), Offset(w, padY + chartH * 0.50f), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, padY + chartH), Offset(w, padY + chartH), strokeWidth = 1f)
 
             // Curva de percentis calculada
             val path = Path()

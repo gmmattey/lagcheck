@@ -58,6 +58,15 @@ class LocalProbesTest {
         val clean = GatewayProber(sequence(2.0, 2.2, 1.9, 2.1, 2.0)).probe("g", true)
         assertThat(clean.gatewayOutcome).isInstanceOf(GatewayProbeOutcome.Stable::class.java)
     }
+
+    @Test fun probeWithSamplesPreservesValidRttsInOrder() = runBlocking {
+        val capture = GatewayProber(sequence(2.0, null, 6.0, 3.5, 4.0)).probeWithSamples("192.168.0.1", isWiFi = true)
+        assertThat(capture.samplesMs).containsExactly(2.0, 6.0, 3.5, 4.0).inOrder()
+        assertThat(capture.telemetry.validSampleCount).isEqualTo(4)
+
+        val cellular = GatewayProber(sequence(2.0, 3.0)).probeWithSamples("192.168.0.1", isWiFi = false)
+        assertThat(cellular.samplesMs).isEmpty()
+    }
     // endregion
 
     // region UDP/53 real em loopback

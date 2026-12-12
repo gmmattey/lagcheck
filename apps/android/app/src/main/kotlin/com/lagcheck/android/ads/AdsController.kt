@@ -26,7 +26,8 @@ class AdsController(private val activity: Activity) {
     val privacyOptionsRequired: StateFlow<Boolean> = _privacyOptionsRequired.asStateFlow()
 
     private var started = false
-    private var initialized = false
+    private var initializationStarted = false
+    private var sdkReady = false
     private val consent: ConsentInformation by lazy { UserMessagingPlatform.getConsentInformation(activity) }
 
     /** requestConsentInfoUpdate a cada abertura; exibe o formulário só se exigido. */
@@ -50,13 +51,23 @@ class AdsController(private val activity: Activity) {
     }
 
     private fun refresh() {
-        _canRequestAds.value = consent.canRequestAds()
+        val allowed = consent.canRequestAds()
+        // AdLoader pode bloquear a UI se disputar a inicialização do SDK.
+        _canRequestAds.value = allowed && sdkReady
         _privacyOptionsRequired.value =
             consent.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-        if (_canRequestAds.value && !initialized) {
-            initialized = true
-            // Fora da thread principal, depois do consentimento.
-            Thread { MobileAds.initialize(activity.applicationContext) {} }.start()
-        }
+        if (!allowed || initializationStarted) return
+        initializationStarted = true
+        val context = activity.applicationContext
+        Thread {
+            MobileAds.initialize(context) {
+                activity.runOnUiThread {
+                    if (!activity.isDestroyed && !activity.isFinishing) {
+                        sdkReady = true
+                        refresh() // Revalida consentimento caso tenha mudado durante a inicialização.
+                    }
+                }
+            }
+        }.start()
     }
 }

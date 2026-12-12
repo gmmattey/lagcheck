@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.core.designsystem.components.DiscordLogo
@@ -63,38 +64,36 @@ fun HostDuelVersusScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val resolution = remember(challenger, opponent) {
-        HostDuelResolver.resolve(challenger, opponent)
+    val language = AppLocale.language
+    val resolution = remember(challenger, opponent, language) {
+        HostDuelResolver.resolve(challenger, opponent, language = language)
     }
 
     fun copyDiscordText() {
-        val winnerName = when (resolution.winner) {
-            HostDuelWinner.CHALLENGER -> challenger.challengerNick.ifBlank { "Desafiante" }
-            HostDuelWinner.OPPONENT -> opponent.challengerNick.ifBlank { "Você" }
-            HostDuelWinner.TIE -> "Empate"
+        val challengerName = challenger.challengerNick.ifBlank { tr("Desafiante") }
+        val opponentName = opponent.challengerNick.ifBlank { tr("Você") }
+        val text = buildString {
+            appendLine("**${tr("DUELO DE HOST")} — $gameTitle**")
+            appendLine("**${resolution.headline}**")
+            appendLine("_${resolution.subheadline}_")
+            appendLine()
+            appendLine("**${tr("Placar da Rota:")}**")
+            appendLine(trf("• %s: %dms (%d%% perda)", challengerName, challenger.p50Ms.roundToInt(), challenger.packetLossPercent.roundToInt()))
+            appendLine(trf("• %s: %dms (%d%% perda)", opponentName, opponent.p50Ms.roundToInt(), opponent.packetLossPercent.roundToInt()))
+            appendLine()
+            appendLine(tr("Link do confronto:"))
+            append(challenger.toWebUrl())
         }
-        val text = """
-            **DUELO DE HOST — $gameTitle**
-            **${resolution.headline}**
-            _${resolution.subheadline}_
-            
-            **Placar da Rota:**
-            • ${challenger.challengerNick.ifBlank { "Desafiante" }}: ${challenger.p50Ms.roundToInt()}ms (${challenger.packetLossPercent.roundToInt()}% perda)
-            • ${opponent.challengerNick.ifBlank { "Você" }}: ${opponent.p50Ms.roundToInt()}ms (${opponent.packetLossPercent.roundToInt()}% perda)
-            
-            Link do confronto:
-            ${challenger.toWebUrl()}
-        """.trimIndent()
 
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Duelo de Host", text))
+        clipboard?.setPrimaryClip(ClipData.newPlainText(tr("Duelo de Host"), text))
         Toast.makeText(context, tr("Veredito copiado para a call do Discord!"), Toast.LENGTH_SHORT).show()
     }
 
     fun shareDuel() {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, challenger.generateDiscordShareText(gameTitle))
+            putExtra(Intent.EXTRA_TEXT, challenger.generateDiscordShareText(gameTitle, language))
         }
         context.startActivity(Intent.createChooser(shareIntent, tr("Compartilhar Duelo de Host")))
     }
@@ -139,7 +138,7 @@ fun HostDuelVersusScreen(
                         .background(LagCheckColors.AccentPrimary)
                 )
                 Text(
-                    text = "${gameTitle.uppercase()} • ${tr("DUELO DE HOST")}",
+                    text = "${gameTitle.uppercase(AppLocale.javaLocale)} • ${tr("DUELO DE HOST")}",
                     style = LagCheckTypography.MonoSmall,
                     color = LagCheckColors.TextTertiary,
                     letterSpacing = 0.8.sp
@@ -342,7 +341,7 @@ private fun FighterCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = name.take(1).uppercase(),
+                            text = name.take(1).uppercase(AppLocale.javaLocale),
                             style = LagCheckTypography.MonoSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -403,7 +402,11 @@ private fun FighterCard(
                 }
 
                 Text(
-                    text = String.format(java.util.Locale.US, "%.1f%% perda · %dms jitter", payload.packetLossPercent, payload.jitterMs.roundToInt()),
+                    text = trf(
+                        "%s%% perda · %dms jitter",
+                        String.format(AppLocale.javaLocale, "%.1f", payload.packetLossPercent),
+                        payload.jitterMs.roundToInt()
+                    ),
                     style = LagCheckTypography.MonoData,
                     fontSize = 12.sp,
                     color = LagCheckColors.TextSecondary,

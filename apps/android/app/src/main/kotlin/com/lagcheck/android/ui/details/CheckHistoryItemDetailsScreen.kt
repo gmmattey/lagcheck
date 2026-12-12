@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -101,13 +102,17 @@ fun CheckHistoryItemDetailsScreen(
                         color = LagCheckColors.Inconclusive
                     )
                     Text(
-                        text = trf("A rota até %s quase não respondeu. Sem nota desta vez.", effectiveRegion),
+                        text = if (validResponses == 0) {
+                            trf("A rota até %s não respondeu. Sem nota desta vez.", effectiveRegion)
+                        } else {
+                            trf("A rota até %s quase não respondeu. Sem nota desta vez.", effectiveRegion)
+                        },
                         style = LagCheckTypography.BodySemibold,
                         color = LagCheckColors.TextPrimary
                     )
                     if (validResponses != null) {
                         Text(
-                            text = trf("%d de %d respostas", validResponses, 30),
+                            text = if (validResponses == 0) tr("0 respostas válidas") else trf("%d respostas válidas", validResponses),
                             style = LagCheckTypography.MonoData,
                             color = LagCheckColors.TextSecondary
                         )
@@ -168,16 +173,16 @@ fun CheckHistoryItemDetailsScreen(
                     .background(LagCheckColors.Surface)
             ) {
                 HistoryDetailRow(
-                    label = if (item.idleP50 != null) tr("Ping P50 (Repouso)") else tr("Latência P50"),
+                    label = if (item.idleP50 != null) tr("Repouso · ping típico") else tr("Ping típico"),
                     value = if (hasValidData) formatMs(item.idleP50 ?: item.pingMs) else "—",
                     isLast = false
                 )
                 if (hasValidData) {
-                    item.idleP95?.let { HistoryDetailRow(tr("Ping P95 (Repouso)"), formatMs(it), false) }
-                    item.idleP99?.let { HistoryDetailRow(tr("Ping P99 (Repouso)"), formatMs(it), false) }
-                    item.loadP50?.let { HistoryDetailRow(tr("Ping P50 (Carga)"), formatMs(it), false) }
-                    item.loadP95?.let { HistoryDetailRow(tr("Ping P95 (Carga)"), formatMs(it), false) }
-                    item.loadP99?.let { HistoryDetailRow(tr("Ping P99 (Carga)"), formatMs(it), false) }
+                    item.idleP95?.let { HistoryDetailRow(tr("Repouso · 95% das respostas até"), formatMs(it), false) }
+                    item.idleP99?.let { HistoryDetailRow(tr("Repouso · 99% das respostas até"), formatMs(it), false) }
+                    item.loadP50?.let { HistoryDetailRow(tr("Carga · ping típico"), formatMs(it), false) }
+                    item.loadP95?.let { HistoryDetailRow(tr("Carga · 95% das respostas até"), formatMs(it), false) }
+                    item.loadP99?.let { HistoryDetailRow(tr("Carga · 99% das respostas até"), formatMs(it), false) }
                 }
                 HistoryDetailRow(
                     label = tr("Oscilação (Jitter)"),
@@ -191,14 +196,14 @@ fun CheckHistoryItemDetailsScreen(
                 )
                 item.idleSpikeCount?.let { count ->
                     HistoryDetailRow(
-                        label = tr("Spikes (Repouso)"),
+                        label = tr("Picos em repouso"),
                         value = if (hasValidData) "$count" else "—",
                         isLast = false
                     )
                 }
                 val showScore = hasValidData
                 HistoryDetailRow(
-                    label = tr("Pior spike"),
+                    label = tr("Maior pico"),
                     value = if (hasValidData) formatMs(item.worstSpikeMs) else "—",
                     isLast = !showScore
                 )
@@ -260,25 +265,56 @@ private fun HistoryLatencyChart(
     worstSpike: Double?,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val points = series
+    val rawMax = maxOf(points.maxOrNull() ?: 0.0, worstSpike ?: 0.0) * 1.15
+    val topMs = (((rawMax + 9.0) / 10.0).toInt() * 10).coerceAtLeast(20)
+    val midMs = topMs / 2
+    val maxVal = topMs.toDouble()
+
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(LagCheckRadius.md))
-            .background(LagCheckColors.Surface),
-        contentAlignment = Alignment.Center
+            .background(LagCheckColors.Surface)
+            .padding(horizontal = LagCheckSpacing.space3, vertical = LagCheckSpacing.space2)
     ) {
-        val points = series
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(end = LagCheckSpacing.space2),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = "$topMs ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = "$midMs ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+            Text(
+                text = "0 ms",
+                style = LagCheckTypography.MonoSmall.copy(fontSize = 10.sp),
+                color = LagCheckColors.TextMuted
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
             val width = size.width
             val height = size.height
+            val padY = 6.dp.toPx()
+            val chartH = (height - padY * 2f).coerceAtLeast(1f)
 
             val gridColor = LagCheckColors.BorderHairline
-            drawLine(gridColor, Offset(0f, height * 0.25f), Offset(width, height * 0.25f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, height * 0.50f), Offset(width, height * 0.50f), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, height * 0.75f), Offset(width, height * 0.75f), strokeWidth = 1f)
-
-            val minVal = 15.0
-            val maxVal = ((worstSpike ?: 50.0).coerceAtLeast(60.0)) * 1.15
-            val range = maxVal - minVal
+            drawLine(gridColor, Offset(0f, padY), Offset(width, padY), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, padY + chartH * 0.50f), Offset(width, padY + chartH * 0.50f), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, padY + chartH), Offset(width, padY + chartH), strokeWidth = 1f)
 
             val path = Path()
             val fillPath = Path()
@@ -287,16 +323,16 @@ private fun HistoryLatencyChart(
 
             var spikeX = 0f
             var spikeY = 0f
-            var maxP = 0.0
+            var maxP = -1.0
 
             points.forEachIndexed { index, value ->
                 val x = index * stepX
-                val normalizedY = 1f - ((value - minVal) / range).toFloat().coerceIn(0.05f, 0.95f)
-                val y = normalizedY * height
+                val fraction = (value / maxVal).toFloat().coerceIn(0f, 1f)
+                val y = padY + chartH * (1f - fraction)
 
                 if (index == 0) {
                     path.moveTo(x, y)
-                    fillPath.moveTo(x, height)
+                    fillPath.moveTo(x, padY + chartH)
                     fillPath.lineTo(x, y)
                 } else {
                     path.lineTo(x, y)
@@ -310,7 +346,7 @@ private fun HistoryLatencyChart(
                 }
             }
 
-            fillPath.lineTo(width, height)
+            fillPath.lineTo(width, padY + chartH)
             fillPath.close()
 
             drawPath(

@@ -33,9 +33,10 @@ object RemoteArtworkRepository {
             try {
                 val uri = url?.let { URI(it) }
                 if (uri == null || uri.scheme != "https" || uri.host == null || uri.userInfo != null ||
-                    uri.query != null || uri.fragment != null || !Regex("^/artwork/games/[a-zA-Z0-9_-]+\\.(jpg|jpeg|png|webp)$").matches(uri.path)) {
-                    return@submit
-                }
+                    uri.query != null || uri.fragment != null) return@submit
+                val igdb = uri.host == "images.igdb.com" && uri.port == -1 &&
+                    Regex("^/igdb/image/upload/t_cover_[a-z0-9_]+/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)
+                if (!igdb && !Regex("^/artwork/games/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)) return@submit
                 val directory = File(context.cacheDir, "remote-artwork").apply { mkdirs() }
                 // Hash names a local cache file; it is not checked against image content.
                 val key = MessageDigest.getInstance("SHA-256").digest("$url|$revision".toByteArray()).joinToString("") { "%02x".format(it) }
@@ -44,7 +45,7 @@ object RemoteArtworkRepository {
                 result = cached
                 if (cached != null && System.currentTimeMillis() - file.lastModified() < 86_400_000) return@submit
                 if (!enabled || !continuation.isActive) return@submit
-                val requestUrl = URI("$url?revision=${URLEncoder.encode(revision, "UTF-8")}").toURL()
+                val requestUrl = if (igdb) uri.toURL() else URI("$url?revision=${URLEncoder.encode(revision, "UTF-8")}").toURL()
                 val conn = requestUrl.openConnection() as HttpURLConnection
                 connection = conn
                 synchronized(this) {

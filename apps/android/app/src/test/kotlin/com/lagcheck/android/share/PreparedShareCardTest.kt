@@ -13,6 +13,14 @@ class PreparedShareCardTest {
         assertThat(PreparedShareCard.digest(snapshot("18").cacheKey)).isEqualTo(PreparedShareCard.digest(first.cacheKey))
     }
 
+    @Test fun coverAndRevisionChangeTheFileIdentity() {
+        val original = snapshot("18")
+        val cover = original.copy(artworkUrl = "https://images.igdb.com/igdb/image/upload/t_cover_big/cod8u8.jpg")
+        assertThat(cover.scene().artworkUrl).isEqualTo(cover.artworkUrl)
+        assertThat(cover.cacheKey).isNotEqualTo(original.cacheKey)
+        assertThat(cover.copy(artworkRevision = "next").cacheKey).isNotEqualTo(cover.cacheKey)
+    }
+
     private fun snapshot(ping: String, locale: String = "pt-BR", identity: String = "1000") = PreparedShareCardSnapshot(
         gameName = "Valorant", artDrawableName = "game_valorant", tone = ShareTone.READY,
         headline = "PRONTO PARA RANKED", regionName = "São Paulo",

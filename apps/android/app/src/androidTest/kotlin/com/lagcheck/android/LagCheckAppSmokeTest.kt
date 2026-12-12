@@ -3,8 +3,8 @@ package com.lagcheck.android
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -28,8 +28,8 @@ class LagCheckAppSmokeTest {
         composeRule.onNodeWithText("Histórico").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("HISTÓRICO").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Configurações").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("CONFIGURAÇÕES").assertIsDisplayed()
+        composeRule.onNodeWithText("Ajustes").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("AJUSTES").assertIsDisplayed()
 
         composeRule.onNodeWithText("Início").performClick()
         composeRule.onNodeWithText("TESTAR AGORA").assertIsDisplayed()
@@ -39,12 +39,18 @@ class LagCheckAppSmokeTest {
     fun searchesAndSelectsGameFromGamesTab() {
         composeRule.onNodeWithText("Jogos").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("Fortnite")
-        composeRule.onAllNodesWithText("Fortnite").onFirst().assertIsDisplayed()
+        val result = composeRule.onNodeWithContentDescription("Fazer Check de Fortnite")
+        result.assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Testar agora", ignoreCase = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
+        result.assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").assertDoesNotExist()
     }
 
     @Test
     fun homeShowsCompactFavoritesAndPopularesAboveFold() {
-        composeRule.onNodeWithText("Adicionar favorito").assertIsDisplayed()
+        composeRule.onNodeWithText("ACESSO RÁPIDO").assertIsDisplayed()
+        composeRule.onNodeWithText("Adicionar jogo").assertIsDisplayed()
         composeRule.onNodeWithText("POPULARES").assertIsDisplayed()
     }
 
@@ -63,7 +69,9 @@ class LagCheckAppSmokeTest {
     fun generalCheckFromGamesTabEmptySearchStartsAndCancelsCleanly() {
         composeRule.onNodeWithText("Jogos").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("zzzzznonexistent")
-        composeRule.onNodeWithText("Fazer Check Geral").assertIsDisplayed().performClick()
+        val general = composeRule.onNodeWithText("Fazer Check Geral", ignoreCase = true)
+        composeRule.waitUntil(timeoutMillis = 15_000) { general.isDisplayed() }
+        general.assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()

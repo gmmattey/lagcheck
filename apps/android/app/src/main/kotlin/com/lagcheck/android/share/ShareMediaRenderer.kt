@@ -39,7 +39,7 @@ internal object ShareMediaRenderer {
     }
 
     fun label(m: ShareMetric): String = when (m.kind) {
-        ShareMetricKind.PING -> tr("Resposta")
+        ShareMetricKind.PING -> tr("Ping")
         ShareMetricKind.JITTER -> tr("Jitter")
         ShareMetricKind.PACKET_LOSS -> tr("Perda")
     }.uppercase(Locale.getDefault())
@@ -85,15 +85,22 @@ internal object ShareMediaRenderer {
             }
         }
 
-        // Selo do veredito (canto inferior esquerdo)
-        val tone = ShareCanvas.toneColor(scene.tone)
-        val verdict = scene.headline
-        val vw = ShareCanvas.width(verdict, 20f, 600, 2.5f, mono = true)
-        val pill = RectF(56f, 518f, 56f + 18f + 16f + 14f + vw + 22f, 574f)
-        ShareCanvas.roundRect(c, pill, 28f, withDeep(0.72f))
-        ShareCanvas.roundRect(c, pill, 28f, ShareCanvas.withAlpha(0xFFFFFFFF.toInt(), 0.14f), stroke = true)
-        ShareCanvas.circle(c, 56f + 18f + 8f, 546f, 8f, tone, glow = 18f)
-        ShareCanvas.draw(c, verdict, 56f + 18f + 16f + 14f, 554f, 20f, 600, tone, kern = 2.5f, mono = true)
+        // Selo discreto da região medida (canto inferior esquerdo, sem duplicar o veredito)
+        val regionPillText = scene.regionName.trim().uppercase(Locale.getDefault())
+        if (regionPillText.isNotEmpty()) {
+            val tone = ShareCanvas.toneColor(scene.tone)
+            val maxTextW = 440f
+            var pillLabel = regionPillText
+            while (pillLabel.length > 3 && ShareCanvas.width(pillLabel, 20f, 600, 2.5f, mono = true) > maxTextW) {
+                pillLabel = pillLabel.dropLast(2).trimEnd() + "…"
+            }
+            val vw = ShareCanvas.width(pillLabel, 20f, 600, 2.5f, mono = true)
+            val pill = RectF(56f, 518f, 56f + 18f + 16f + 14f + vw + 22f, 574f)
+            ShareCanvas.roundRect(c, pill, 28f, withDeep(0.72f))
+            ShareCanvas.roundRect(c, pill, 28f, ShareCanvas.withAlpha(0xFFFFFFFF.toInt(), 0.14f), stroke = true)
+            ShareCanvas.circle(c, 56f + 18f + 8f, 546f, 8f, tone, glow = 18f)
+            ShareCanvas.draw(c, pillLabel, 56f + 18f + 16f + 14f, 554f, 20f, 600, tone, kern = 2.5f, mono = true)
+        }
 
         // Coluna direita
         val left = 610f

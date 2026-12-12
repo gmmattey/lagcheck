@@ -168,6 +168,9 @@
 | [163](#decisão-163) | Quatro especialistas sob demanda e responsabilidades da pesquisa | **Vigente** | Organização da equipe | Luiz / Produto |
 | [164](#decisão-164) | Grafia Lagcheck e consulta estratégica por tema | **Vigente** | Atualiza a grafia da 25 e complementa 162 e 163 | Luiz / Produto |
 | [165](#decisão-165) | Bruno dirige a experiência, a voz gamer e a arte do Lagcheck | **Vigente** | Complementa 64, 163 e 164 | Luiz / Produto |
+| [166](#decisão-166) | Jornada, navegação e voz comuns no iOS e Android | **Em implementação** | Complementa 64, 154, 159 e 165 | Luiz / Produto / Apps |
+| [167](#decisão-167) | Histórico com evolução aberta e lista única | **Vigente** | Refina 143 e 166 | Luiz / Produto / Apps |
+| [168](#decisão-168) | Leitura rápida de 20 s e teste completo | **Vigente** | Refina 43, 46, 135, 166 e 167 | Luiz / Produto / Apps |
 
 
 
@@ -2003,6 +2006,42 @@ Luiz aprovou a [síntese da pesquisa por tema](INTELIGENCIA-DE-PRODUTO.md) para 
 O tom de resenha entre amigos tem mais espaço na divulgação e no compartilhamento voluntário. Diagnóstico, confiança e consentimento seguem o [guia de voz](07-voz-do-produto.md#22-humor-por-contexto). A persona é uma hipótese de criação. A avaliação distingue observação, hipótese e teste com jogadores.
 
 Para avaliar toque, adote 44 × 44 pt no iOS e 48 × 48 dp no Android, incluindo a área interativa de controles visualmente menores. Referências de [botões da Apple](https://developer.apple.com/design/human-interface-guidelines/buttons) e [acessibilidade no Compose](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A aprovação dessas diretrizes orienta o trabalho futuro. Mudanças de telas, vereditos, marca e publicação seguem o fluxo vigente.
+
+#### Decisão 166
+
+**Jornada, navegação e voz comuns no iOS e Android** · 06/12/2026 · Em implementação · Luiz, Produto, Experiência, Engenharia e QA.
+
+Luiz autorizou seis entregas de paridade após a auditoria mobile. A interface deve proteger o toque com teclado ou anúncio tardio, manter a identidade e a navegação entre Início, Jogos, Histórico e Ajustes, separar favorito de medição, explicar a espera e as interrupções, ligar o veredito à evidência e à próxima ação e facilitar a consulta ao histórico e às preferências. A voz é comum aos dois apps, com controles nativos e acessíveis. Por orientação do Luiz, o compartilhamento do resultado usa a mesma capa do IGDB que identifica o jogo no catálogo mobile. Se indisponível, usa a marca neutra. Nenhuma capa é incorporada ao binário.
+
+Luiz relatou que toques acidentais em cartões iniciam testes. A escolha deve permitir sair antes de medir e antes de registrar início ou cancelamento de teste. O Acesso Rápido tem três lugares fixos, sem rolagem lateral. Ao tentar incluir um quarto jogo, a pessoa escolhe qual remover antes de adicionar outro. Só os atalhos do Início iniciam o teste com um toque. Populares, busca e toda a aba Jogos, inclusive seu Acesso Rápido, pedem confirmação. O botão “+” adiciona e o “✓” remove, sem iniciar teste. Essa regra substitui a estrela e a troca automática do quarto jogo. Ações explícitas de teste e reteste continuam diretas, respeitando o consentimento de dados móveis. Não há mudança de score, rotas, política de anúncios ou autorização de publicação.
+
+Conforme a [anotação sobre a aba Jogos](https://app.notion.com/p/42e8625a5671813ea46fc5e7eeb4de2c) e o recorte de Luiz, a ordem é Acesso Rápido, Recentes sem os atalhos já mostrados e catálogo completo. Busca, plataforma disponível (Mobile ou PC e consoles) e histórico pessoal são combináveis. Ordenação por nome A–Z ou Z–A ou último teste pessoal, com jogos sem teste no final. Gênero e ranking da comunidade ficam fora desta rodada.
+
+O banner do Início mantém o mapa ao fundo mesmo com jogo selecionado, como no iOS. As capas de Acesso Rápido, Populares, Recentes e catálogo usam proporção vertical 3:4 e o nome abaixo. A busca usa miniatura de 48 × 64 e o banner usa 92 × 122 em unidades de cada plataforma.
+
+A [pesquisa de 05/12](https://app.notion.com/p/42d8625a567181cebdd3e3fce973e569) recomenda o registro automático e propõe comparar medições com o padrão pessoal. A auditoria encontrou o gráfico sem dados suficientes antes da lista e um anúncio que deslocava a linha do jogo. A adaptação mostra primeiro os testes recentes, com detalhes por toque e comparação de estabilidade acessível sob demanda. A ordem é uma hipótese de experiência. A pesquisa não mediu retenção por composição de tela.
+
+O aceite compara os dois apps com origem identificada, incluindo busca, favorito, desistência, consentimento, medição, resultado e retorno. Separar provas de simulador, emulador e aparelhos físicos.
+
+#### Decisão 167
+
+**Histórico com evolução aberta e lista única** · 06/12/2026 · Vigente · iOS e Android.
+
+Luiz aprovou a proposta de Bruno para comparar a conexão com o próprio histórico. Até dois testes comparáveis, destacar a última medição, explicar o que pesou e mostrar o ping durante aquele teste somente com amostras disponíveis. Indicar quantos testes comparáveis faltam. Com três ou mais, abrir a evolução no topo, com contexto, resumo, gráfico de ping por teste e comparação. Usar o motor de estabilidade vigente, sem recalcular o veredito. Não ligar contextos incompatíveis. Inconclusivos ficam consultáveis e fora da tendência.
+
+Períodos de 7, 14 e 30 dias, padrão de 14. Uma lista cronológica filtrável por jogo substitui as seções repetidas. Mostrar nome e veredito completos, abrir detalhes sem iniciar teste e oferecer todos os testes. Limpeza no menu com confirmação. Anúncio após o conteúdo, nunca no vazio. Usar os três idiomas e permitir leitura acessível. A validação compara os estados vazio, medição única, inconclusivo, histórico suficiente e troca de filtro. O gráfico de uma sessão e a curva entre sessões precisam de títulos distintos.
+
+O recorte inicial acompanha o jogo mais recente. O filtro de jogo ou rede muda o conjunto exibido. O nome da região vem do registro da medição. Uma região desconhecida recebe um rótulo genérico no idioma do app. Não mostrar chaves de tradução, identificadores de região ou versões de regra. O gráfico só une testes comparáveis.
+
+#### Decisão 168
+
+**Leitura rápida de 20 segundos e teste completo** · 06/12/2026 · Vigente para iOS e Android.
+
+Luiz aprovou dois modos, mapa nos dois, leitura de Wi-Fi e preferência persistente em Ajustes. O Completo é o padrão inicial. Alterar o modo na confirmação de um jogo vale só para aquele teste. Testar agora e os três atalhos do Início respeitam o padrão. Jogos, busca e Populares continuam exigindo confirmação. A preferência nunca substitui consentimento para uso de dados.
+
+O Rápido tem orçamento de 20 segundos desde o início autorizado, incluindo preparação da rota. A janela usa respostas UDP aceitas em repouso, com pelo menos 20 respostas válidas, e descreve ping típico e maior resposta observada. Sem base suficiente, informar que não foi possível medir. Nunca emitir nota, recomendação para ranked, evolução, anúncio ou registro de Histórico no Rápido. Oferecer iniciar um Completo, que mede as duas fases inteiras em sessão própria. Cancelamento, troca de rede e segundo plano descartam a sessão parcial. A regra de veredito do Completo permanece intacta.
+
+A etapa se chama Wi-Fi. Mostrar a variação observada nas consultas locais, separada do ping da rota, sem afirmar potência de sinal ou atribuir causa. Se faltarem respostas, informar a limitação. Manter o mapa e a leitura local na mesma jornada sem espera artificial. A pesquisa §09–10 e a comparação local de janelas demonstraram que a leitura curta pode omitir picos tardios e piora sob carga. Validar janelas, navegação, preferências, tempo e isolamento do Histórico. Prova física de rede e rádio pendente.
 
 ## Como Registrar Novas Decisões
 

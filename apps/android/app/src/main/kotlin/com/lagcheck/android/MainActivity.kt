@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -71,6 +71,7 @@ import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
 import com.lagcheck.android.ui.settings.SettingsScreen
+import com.lagcheck.android.ui.verdict.QuickResultScreen
 import com.lagcheck.android.ui.verdict.VerdictScreen
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
             val historyItems by viewModel.historyItems.collectAsState()
             val latestCheck by viewModel.latestCheck.collectAsState()
             val language by viewModel.language.collectAsState()
+            val defaultCheckMode by viewModel.defaultCheckMode.collectAsState()
             SideEffect { AppLocale.language = language.toAppLanguage() }
             val radioSnapshot by viewModel.liveRadioTelemetry.collectAsState()
             val platformHealth by viewModel.platformHealth.collectAsState()
@@ -173,14 +175,22 @@ class MainActivity : ComponentActivity() {
                     is Screen.Measurement, is Screen.RegionalSelection, is Screen.ConnectionRequired -> {
                         viewModel.cancelCheck()
                     }
-                    is Screen.Verdict, is Screen.HostDuelVersus -> {
+                    is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> {
                         viewModel.navigateTo(Screen.Home)
                     }
                     is Screen.TechnicalDetails -> {
                         if (screen.fromHistory) {
                             viewModel.navigateTo(Screen.History)
                         } else {
-                            viewModel.navigateTo(Screen.Verdict(screen.game, screen.evaluation, routeRegionId = screen.routeRegionId))
+                            viewModel.navigateTo(
+                                Screen.Verdict(
+                                    screen.game,
+                                    screen.evaluation,
+                                    routeRegionId = screen.routeRegionId,
+                                    wifiReading = screen.wifiReading,
+                                    isWiFiConnection = screen.evaluation.connectionType.contains("Wi-Fi", ignoreCase = true)
+                                )
+                            )
                         }
                     }
                     is Screen.HistoryDetails -> {
@@ -221,8 +231,13 @@ class MainActivity : ComponentActivity() {
 
             val isHomeOrGames = currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
                 currentScreen is Screen.History || currentScreen is Screen.Settings
+            val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val showBottomBar = isHomeOrGames && !imeVisible
 
-            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection || currentScreen is Screen.History)
+            val artworkAllowed = artworkForeground && (currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
+                currentScreen is Screen.History || (currentScreen as? Screen.Verdict)?.evaluation?.let {
+                    it.verdict != com.lagcheck.domain.model.GameReadinessVerdict.INCONCLUSIVE
+                } == true)
             androidx.compose.runtime.SideEffect {
                 com.lagcheck.android.data.RemoteArtworkRepository.setDownloadsEnabled(artworkAllowed)
             }
@@ -274,7 +289,7 @@ class MainActivity : ComponentActivity() {
                 containerColor = LagCheckColors.Background,
                 contentWindowInsets = WindowInsets(0),
                 bottomBar = {
-                    if (isHomeOrGames) {
+                    if (showBottomBar) {
                         FloatingBottomNavBar(
                             currentScreen = currentScreen,
                             onSelectHome = {
@@ -295,18 +310,30 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { innerPadding ->
+                val contentInsetsModifier = when {
+                    currentScreen is Screen.Home && showBottomBar -> {
+                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    }
+                    currentScreen is Screen.Home -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        )
+                    }
+                    showBottomBar -> {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                    }
+                    else -> {
+                        Modifier.safeDrawingPadding()
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(LagCheckColors.Background)
                         .padding(innerPadding)
-                        .then(
-                            if (currentScreen is Screen.Home) {
-                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            } else {
-                                Modifier.safeDrawingPadding()
-                            }
-                        )
+                        .then(contentInsetsModifier)
                 ) {
                 AnimatedContent(
                     targetState = currentScreen,
@@ -361,13 +388,20 @@ class MainActivity : ComponentActivity() {
                             recentGameChecks = recentGameChecks,
                             platformHealth = platformHealth,
                             favoriteGames = favGames,
+                            favorites = favorites,
+                            onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                             popularGames = popularGames,
+                            onStartGeneralWithMode = { viewModel.startGeneralCheck(it) },
                             onStartCheck = {
                                 viewModel.startGeneralCheck()
                             },
                             onStartGameCheck = { game ->
                                 viewModel.startCheck(targetGame = game)
                             },
+                            onStartGameCheckWithMode = { game, mode ->
+                                viewModel.startCheck(targetGame = game, mode = mode)
+                            },
+                            defaultCheckMode = defaultCheckMode,
                             onOpenGames = {
                                 gamesOpenedFromHome = true
                                 viewModel.navigateTo(Screen.GameSelection)
@@ -392,15 +426,16 @@ class MainActivity : ComponentActivity() {
                             onBack = {
                                 viewModel.navigateTo(Screen.Home)
                             },
-                            onGameSelected = { game ->
+                            onGameSelected = { game, mode ->
                                 viewModel.chooseGame(game)
                                 gamesOpenedFromHome = false
-                                viewModel.startCheck()
+                                viewModel.startCheck(targetGame = game, mode = mode)
                             },
                             onStartGeneralCheck = {
                                 gamesOpenedFromHome = false
                                 viewModel.startGeneralCheck()
                             },
+                            defaultCheckMode = defaultCheckMode,
                             showNativeAd = showNativeAd,
                             igdbResults = igdbSearchResults,
                             igdbSearchInFlight = igdbSearchInFlight,
@@ -440,6 +475,9 @@ class MainActivity : ComponentActivity() {
                             routeMap = viewModel.routeMap,
                             routeRegionName = viewModel::routeRegionName,
                             restBaseline = screen.restBaseline,
+                            mode = screen.mode,
+                            wifiStageStatus = screen.wifiStageStatus,
+                            wifiReading = screen.wifiReading,
                             showMobileDataConsent = screen.showMobileDataConsent,
                             onCancel = {
                                 viewModel.cancelCheck()
@@ -473,7 +511,8 @@ class MainActivity : ComponentActivity() {
                                         screen.game,
                                         screen.evaluation,
                                         fromHistory = false,
-                                        routeRegionId = screen.routeRegionId
+                                        routeRegionId = screen.routeRegionId,
+                                        wifiReading = screen.wifiReading
                                     )
                                 )
                             },
@@ -491,6 +530,25 @@ class MainActivity : ComponentActivity() {
                             },
                             onShareChannel = { channel ->
                                 viewModel.onResultShared(screen.game, screen.evaluation.platform, channel)
+                            },
+                            wifiReading = screen.wifiReading,
+                            isWiFiConnection = screen.isWiFiConnection
+                        )
+                    }
+
+                    is Screen.QuickResult -> {
+                        QuickResultScreen(
+                            game = screen.game,
+                            routeRegionId = screen.routeRegionId,
+                            regionLabel = screen.regionLabel,
+                            routeReading = screen.routeReading,
+                            wifiReading = screen.wifiReading,
+                            isWiFi = screen.isWiFi,
+                            onStartCompleteCheck = {
+                                viewModel.startCompleteCheck(screen.game, screen.platform)
+                            },
+                            onClose = {
+                                viewModel.navigateTo(Screen.Home)
                             }
                         )
                     }
@@ -510,11 +568,20 @@ class MainActivity : ComponentActivity() {
                         TechnicalDetailsScreen(
                             game = screen.game,
                             evaluation = screen.evaluation,
+                            wifiReading = screen.wifiReading,
                             onClose = {
                                 if (screen.fromHistory) {
                                     viewModel.navigateTo(Screen.History)
                                 } else {
-                                    viewModel.navigateTo(Screen.Verdict(screen.game, screen.evaluation, routeRegionId = screen.routeRegionId))
+                                    viewModel.navigateTo(
+                                        Screen.Verdict(
+                                            screen.game,
+                                            screen.evaluation,
+                                            routeRegionId = screen.routeRegionId,
+                                            wifiReading = screen.wifiReading,
+                                            isWiFiConnection = screen.evaluation.connectionType.contains("Wi-Fi", ignoreCase = true)
+                                        )
+                                    )
                                 }
                             }
                         )
@@ -556,8 +623,9 @@ class MainActivity : ComponentActivity() {
                             onHistoryFilterChanged = viewModel::onHistoryFilterChanged,
                             onHistoryGroupToggled = viewModel::onHistoryGroupToggled,
                             routeRegionName = viewModel::routeRegionName,
-                            onGoToHome = {
-                                viewModel.navigateTo(Screen.Home)
+                            onChooseGame = {
+                                gamesOpenedFromHome = false
+                                viewModel.navigateTo(Screen.GameSelection)
                             },
                             showNativeAd = showNativeAd
                         )
@@ -582,6 +650,8 @@ class MainActivity : ComponentActivity() {
                             analyticsCollectionAvailable = viewModel.analyticsCollectionAvailable,
                             analyticsCollectionEnabled = analyticsCollectionEnabled,
                             onAnalyticsCollectionEnabledChanged = viewModel::setAnalyticsCollectionEnabled,
+                            defaultCheckMode = defaultCheckMode,
+                            onCheckModeSelected = viewModel::setDefaultCheckMode,
                             onReminderToggle = { enabled ->
                                 if (!enabled) viewModel.disableReminder()
                                 else if (android.os.Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) viewModel.enableReminder()
@@ -659,7 +729,6 @@ private fun FloatingBottomNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .imePadding()
             .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space2_5)
     ) {
         Row(
@@ -702,7 +771,7 @@ private fun FloatingBottomNavBar(
                 HistoryTabIcon(tint = tint)
             }
             FloatingNavItem(
-                label = tr("Configurações"),
+                label = tr("Ajustes"),
                 selected = currentScreen is Screen.Settings,
                 onClick = onSelectSettings,
                 modifier = Modifier.weight(1f)
@@ -727,12 +796,12 @@ private fun FloatingNavItem(
     icon: @Composable (Color) -> Unit
 ) {
     val itemShape = RoundedCornerShape(percent = 50)
-    val contentColor = if (selected) Color.White else LagCheckColors.TextMuted
+    val contentColor = if (selected) LagCheckColors.AccentPrimaryLight else LagCheckColors.TextMuted
     Column(
         modifier = modifier
             .clip(itemShape)
             .then(
-                if (selected) Modifier.background(LagCheckColors.AccentPrimary) else Modifier
+                if (selected) Modifier.background(LagCheckColors.Panel) else Modifier
             )
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -801,7 +870,7 @@ private fun screenDepth(screen: Screen): Int = when (screen) {
     is Screen.Home, is Screen.GameSelection, is Screen.History, is Screen.Settings -> 0
     is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
     is Screen.Measurement -> 2
-    is Screen.Verdict, is Screen.HostDuelVersus -> 3
+    is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> 3
     is Screen.TechnicalDetails -> 4
 }
 
