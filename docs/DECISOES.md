@@ -179,7 +179,7 @@
 | [174](#decisão-174) | Histórico do teste do site em `/historico`, local ao navegador | **Em implementação (site; nada publicado)** | Refina a faixa de histórico do site; segue 143 e 167 para curva e inconclusivos | Luiz / Produto Web / Camillo / Bruno |
 | [175](#decisão-175) | Região do servidor do jogo na referência de rota | **Alterada pela 177** | Refina a 90 e a 160; mantém `docs/01` §10.3 | Luiz / Produto / Camillo / Renan |
 | [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
-| [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Em implementação (nada publicado)** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
+| [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
 
 
 
@@ -2137,7 +2137,7 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 
 #### Decisão 177
 
-**12/12/2026 · Aprovada por Luiz · Em implementação (nada publicado) · Android, iOS e site.** Nenhum app tem catálogo local. O catálogo do Lagcheck é remoto e vem do banco usado pelo Gamecast. Substitui o mapa de região embutido que esta decisão registrava em 11/12/2026 (commit `7042563`, não publicado).
+**12/12/2026 · Aprovada por Luiz · Rota e banco no ar em 12/12/2026; apps e leitura pelo site não publicados · Android, iOS e site.** Nenhum app tem catálogo local. O catálogo do Lagcheck é remoto e vem do banco usado pelo Gamecast. Substitui o mapa de região embutido que esta decisão registrava em 11/12/2026 (commit `7042563`, não publicado).
 
 - **Texto anterior.** Este texto substitui a primeira redação da 177 (mapa de região embutido, `game-region-scope-2`), preservada no commit `7042563`.
 - **Fonte.** D1 `gamecast-catalogo-lab`, em tabelas `lagcheck_*` acrescentadas sem tocar nas linhas do Gamecast. A carga de multiplayer do Lagcheck tem prioridade. Banco verificado em 12/12/2026 com 19% do catálogo importado.
@@ -2152,7 +2152,8 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Início direto para quem está onde o jogo tem servidor (12/12/2026, Luiz).** Regra `game-region-scope-4`: sem região confirmada, quem está num continente com região conhecida do jogo começa o teste direto nela; os demais veem o seletor. O continente vem da localização aproximada pelo IP, consultada só nesse caso e sem guardar nada (novo uso em relação à Decisão 123, que a usava no mapa).
 - **Seletor manual em quatro jogos.** Apex Legends, Call of Duty: Warzone, Call of Duty: Mobile e League of Legends: Wild Rift não têm fonte oficial de onde ficam os servidores. A estimativa de América do Norte vale só para quem está lá; para os demais o seletor abre sem sugestão e sem nada marcado (`manualRegion` na lista aprovada).
 - **Seletor com mapa (12/12/2026, Luiz).** Título "Escolha o servidor". O mapa de medição fica no topo e reage: o continente tocado é aproximado e a folha desliza para o lado com as cidades; a cidade escolhida ganha a rota a partir de "Você" antes de a folha fechar. Android, iOS e App Clip.
-- **Versões antigas.** `/api/catalog-v3.json` não muda e `expanded-v1.json` volta a responder.
+- **Versões antigas.** `/api/catalog-v3.json` não muda. Falta `expanded-v1.json` voltar a responder.
+- **Atualização do banco.** A carga de 12/12/2026 foi única (919 jogos, 556 visíveis). A atualização automática só começa quando o Worker do Gamecast for publicado com `LAGCHECK_SYNC=enabled`.
 - **Altera:** 106 (catálogo embutido), 159 (isolamento do Gamecast), 160 (perfil mais rigoroso na dúvida), 171 e 172 (arquivo complementar), 18, 44, 71 e 88 (arte autoral como principal), 175 (mapa embutido), 22 e 90 (teste começa sozinho sem região confirmada).
 - **Parada obrigatória:** antes de tirar o catálogo local dos apps, Luiz aprova o relatório dos jogos que sumiriam e dos que mudam de perfil.
 - **Limites conhecidos:** região automática só existe para jogos da Valve; cidade sem ponto de medição AWS é medida pela mais próxima; o plano grátis do D1 limita tamanho e gravações diárias, divididos com o Gamecast; a categoria online da Steam vem de um endpoint sem contrato.
