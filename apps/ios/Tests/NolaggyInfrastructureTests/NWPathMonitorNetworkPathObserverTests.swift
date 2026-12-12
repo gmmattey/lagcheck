@@ -2,67 +2,36 @@ import XCTest
 @testable import NolaggyInfrastructure
 
 final class NWPathMonitorNetworkPathObserverTests: XCTestCase {
+    private let wifi = NetworkPathSnapshot(isConnected: true, primaryInterface: .wifi, ipv4Gateways: ["192.168.0.1"])
+
     func testFirstSnapshotEstablishesBaselineWithoutInvalidatingSession() {
         let detector = NetworkPathChangeDetector()
 
-        XCTAssertFalse(detector.register(wifiSnapshot))
-        XCTAssertFalse(detector.register(wifiSnapshot))
+        XCTAssertFalse(detector.register(wifi))
+        XCTAssertFalse(detector.register(wifi))
     }
 
-    func testInterfaceChangeInvalidatesSession() {
+    func testInterfaceConnectionOrGatewayChangeIsAnotherNetwork() {
         let detector = NetworkPathChangeDetector()
-        _ = detector.register(wifiSnapshot)
+        _ = detector.register(wifi)
 
-        XCTAssertTrue(detector.register(cellularSnapshot))
+        XCTAssertTrue(detector.register(NetworkPathSnapshot(isConnected: true, primaryInterface: .cellular)))
+        XCTAssertTrue(detector.register(NetworkPathSnapshot(isConnected: false, primaryInterface: nil)))
+        XCTAssertTrue(detector.register(NetworkPathSnapshot(isConnected: true, primaryInterface: .wifi, ipv4Gateways: ["10.0.0.1"])))
     }
 
-    func testStatusAndCostChangesInvalidateSession() {
-        let disconnected = NetworkPathSnapshot(
-            status: .unsatisfied,
-            usesWiFi: false,
-            usesCellular: false,
-            usesWiredEthernet: false,
-            usesOther: false,
-            isExpensive: false,
-            isConstrained: false
-        )
-        let constrainedWiFi = NetworkPathSnapshot(
-            status: .satisfied,
-            usesWiFi: true,
-            usesCellular: false,
-            usesWiredEthernet: false,
-            usesOther: false,
-            isExpensive: false,
-            isConstrained: true
-        )
+    func testReturningToTheSameNetworkClearsTheChange() {
         let detector = NetworkPathChangeDetector()
+        _ = detector.register(wifi)
+        _ = detector.register(NetworkPathSnapshot(isConnected: false, primaryInterface: nil))
 
-        _ = detector.register(wifiSnapshot)
-        XCTAssertTrue(detector.register(disconnected))
-        XCTAssertTrue(detector.register(constrainedWiFi))
+        XCTAssertFalse(detector.register(wifi))
     }
 
-    private var wifiSnapshot: NetworkPathSnapshot {
-        NetworkPathSnapshot(
-            status: .satisfied,
-            usesWiFi: true,
-            usesCellular: false,
-            usesWiredEthernet: false,
-            usesOther: false,
-            isExpensive: false,
-            isConstrained: false
-        )
-    }
+    func testMissingGatewayIsNotAChange() {
+        let detector = NetworkPathChangeDetector()
+        _ = detector.register(wifi)
 
-    private var cellularSnapshot: NetworkPathSnapshot {
-        NetworkPathSnapshot(
-            status: .satisfied,
-            usesWiFi: false,
-            usesCellular: true,
-            usesWiredEthernet: false,
-            usesOther: false,
-            isExpensive: true,
-            isConstrained: false
-        )
+        XCTAssertFalse(detector.register(NetworkPathSnapshot(isConnected: true, primaryInterface: .wifi)))
     }
 }
