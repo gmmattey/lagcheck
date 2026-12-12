@@ -14,7 +14,8 @@ public struct DiagnosticsInternetProber: DiagnosticsInternetProbing {
     public init(
         transport: any MeasurementTransport = NWConnectionMeasurementTransport(),
         preReadCollector: any RegionalPreReadCollecting = NWRegionalPreReadCollector(),
-        sendWindowSeconds: TimeInterval = 4.0,
+        // 20 sondas a cada 450 ms, como no Android: acima de ~3/s a referência descarta e vira perda falsa.
+        sendWindowSeconds: TimeInterval = 9.0,
         closureSeconds: TimeInterval = 6.0
     ) {
         self.transport = transport
