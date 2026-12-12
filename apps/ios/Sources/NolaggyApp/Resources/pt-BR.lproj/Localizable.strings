@@ -1140,9 +1140,9 @@
 "catalog.load_failed" = "Não deu para carregar os jogos.";
 
 /* Diagnóstico de rede (Decisão 178) */
-"dx.entry.title" = "Diagnóstico de rede";
+"dx.entry.title" = "Raio-X da conexão";
 "dx.entry.subtitle" = "IP, meu WiFi ou internet";
-"dx.screen.title" = "DIAGNÓSTICO";
+"dx.screen.title" = "RAIO-X DA CONEXÃO";
 "dx.segment.my_network" = "Meu WiFi";
 "dx.segment.internet" = "Internet";
 "dx.segment.server" = "Servidor";

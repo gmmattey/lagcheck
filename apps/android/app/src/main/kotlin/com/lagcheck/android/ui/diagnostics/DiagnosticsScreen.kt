@@ -221,7 +221,7 @@ fun DiagnosticsScreen(
             .background(LagCheckColors.Background)
     ) {
         CollapsibleScreenTopBar(
-            title = tr("DIAGNÓSTICO"),
+            title = tr("RAIO-X DA CONEXÃO"),
             isCollapsed = isHeaderCollapsed,
             onBack = onBack
         )

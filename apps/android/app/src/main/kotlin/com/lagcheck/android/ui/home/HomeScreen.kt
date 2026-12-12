@@ -318,7 +318,7 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
                     ) {
                         Text(
-                            text = tr("Diagnóstico de rede"),
+                            text = tr("Raio-X da conexão"),
                             style = LagCheckTypography.BodySemibold,
                             color = LagCheckColors.TextPrimary,
                             maxLines = 1,

@@ -1140,9 +1140,9 @@
 "catalog.load_failed" = "Couldn't load the games.";
 
 /* Network diagnostics (Decision 178) */
-"dx.entry.title" = "Network diagnostics";
+"dx.entry.title" = "Connection X-ray";
 "dx.entry.subtitle" = "IP, my WiFi, or internet";
-"dx.screen.title" = "DIAGNOSTICS";
+"dx.screen.title" = "CONNECTION X-RAY";
 "dx.segment.my_network" = "My WiFi";
 "dx.segment.internet" = "Internet";
 "dx.segment.server" = "Server";
