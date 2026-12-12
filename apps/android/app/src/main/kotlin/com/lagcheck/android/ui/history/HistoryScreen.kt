@@ -520,18 +520,10 @@ private fun HistoryTopBar(
     onToggleMenu: (Boolean) -> Unit,
     onRequestClear: () -> Unit
 ) {
-    val containerColor by animateColorAsState(
-        targetValue = if (isCollapsed) LagCheckColors.Surface else LagCheckColors.Background
-    )
-    val elevation by animateDpAsState(
-        targetValue = if (isCollapsed) 4.dp else 0.dp
-    )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = elevation)
-            .background(containerColor)
+            .background(LagCheckColors.Background)
     ) {
         Row(
             modifier = Modifier
@@ -556,6 +548,7 @@ private fun HistoryTopBar(
 
             Text(
                 modifier = Modifier.weight(1f),
+                textAlign = if (isCollapsed) androidx.compose.ui.text.style.TextAlign.Center else null,
                 text = tr("HISTÓRICO"),
                 style = if (isCollapsed) {
                     LagCheckTypography.PageTitle.copy(
@@ -570,6 +563,11 @@ private fun HistoryTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (!showMenuButton) {
+                // Contrapeso do voltar, para o título ficar no centro.
+                Box(modifier = Modifier.size(48.dp))
+            }
 
             if (showMenuButton) {
                 val menuDesc = tr("Opções do histórico")
