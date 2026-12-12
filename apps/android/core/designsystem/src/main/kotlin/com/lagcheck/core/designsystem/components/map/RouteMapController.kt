@@ -77,6 +77,9 @@ class RouteMapController(
         private set
     var selectedMs: Double? by mutableStateOf(null)
         private set
+    /** Regiões em destaque e enquadradas enquanto nada foi escolhido (seletor de servidor). */
+    var focusIds: List<String> by mutableStateOf(emptyList())
+        private set
     var regions: Map<String, RouteMapRegionState> by mutableStateOf(emptyMap())
         private set
     var packets: List<RouteMapPacket> by mutableStateOf(emptyList())
@@ -96,6 +99,7 @@ class RouteMapController(
 
     /** Nova sessão: volta à visão de todos os servidores, sem pacotes nem escolha. */
     fun reset(nowMs: Long = now()) {
+        focusIds = emptyList()
         selectedId = null
         selectedMs = null
         regions = emptyMap()
@@ -115,6 +119,21 @@ class RouteMapController(
         user = null
         userCity = null
         locationUnavailable = false
+        retarget(nowMs)
+    }
+
+    /** Aproxima um conjunto de regiões; vazio volta à visão geral. */
+    fun focus(ids: List<String>, nowMs: Long = now()) {
+        if (focusIds == ids) return
+        focusIds = ids
+        retarget(nowMs)
+    }
+
+    /** Desfaz a escolha, mantendo a localização do usuário. */
+    fun clearSelection(nowMs: Long = now()) {
+        if (selectedId == null && selectedMs == null) return
+        selectedId = null
+        selectedMs = null
         retarget(nowMs)
     }
 
@@ -219,6 +238,12 @@ class RouteMapController(
                 points = points, width = width, height = height,
                 padX = min(110.0, width * 0.2), padY = 52.0,
                 maxZoom = RouteMapProjection.ROUTE_MAX_ZOOM
+            )
+        }
+        val focused = focusIds.mapNotNull { RouteMapProjection.regionPoint(it) }
+        if (focused.isNotEmpty()) {
+            return RouteMapProjection.fitCamera(
+                points = focused, width = width, height = height, padX = 56.0, padY = 40.0, maxZoom = 4.5
             )
         }
         return overviewCamera(width, height)

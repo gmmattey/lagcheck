@@ -104,10 +104,15 @@ fun GameSelectionScreen(
     onToggleFavorite: (CatalogGame) -> Unit = {},
     showNativeAd: Boolean = false,
     onGameSearchStarted: (queryLength: Int) -> Unit = {},
+    catalogFailed: Boolean = false,
+    onRetryCatalog: () -> Unit = {},
+    onSearchQuery: (String) -> Unit = {},
+    onReachEnd: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uriHandler = LocalUriHandler.current
     var searchQuery by remember { mutableStateOf("") }
+    LaunchedEffect(searchQuery) { onSearchQuery(searchQuery) }
     var hasTrackedSearchSession by remember { mutableStateOf(false) }
     var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
     var platformFilter by remember { mutableStateOf(PlatformFilter.ALL) }
@@ -246,7 +251,24 @@ fun GameSelectionScreen(
                 }
             }
 
-            if (hasActiveFilters) {
+            if (allGames.isEmpty()) {
+                item(key = "catalog_state") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = LagCheckSpacing.space8),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
+                    ) {
+                        if (catalogFailed) {
+                            Text(tr("Não deu para carregar os jogos."), style = LagCheckTypography.BodyMedium, color = LagCheckColors.TextSecondary)
+                            androidx.compose.material3.TextButton(onClick = onRetryCatalog, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                                Text(tr("Tentar de novo"), style = LagCheckTypography.BodySemibold, color = LagCheckColors.AccentPrimary)
+                            }
+                        } else {
+                            androidx.compose.material3.CircularProgressIndicator(color = LagCheckColors.AccentPrimary)
+                        }
+                    }
+                }
+            } else if (hasActiveFilters) {
                 if (content.filteredGames.isNotEmpty()) {
                     item(key = "filtered_header") {
                         RailTitle(trf("RESULTADOS (%d)", content.filteredGames.size))
@@ -319,6 +341,8 @@ fun GameSelectionScreen(
                         }
                     }
                     item(key = "igdb_credit") {
+                        // Fim da lista: pede a próxima página.
+                        LaunchedEffect(content.catalogGames.size) { onReachEnd() }
                         Text(
                             text = "IGDB",
                             style = LagCheckTypography.BodyMedium.copy(fontSize = 12.sp),

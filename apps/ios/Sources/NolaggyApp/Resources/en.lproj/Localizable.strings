@@ -25,7 +25,6 @@
 "quick_check.region.sao_paulo" = "São Paulo";
 "quick_check.region.reference" = "Reference region";
 "quick_check.context.reference_explanation" = "This measurement estimates the regional reference route. It is not the game's official ping.";
-"quick_check.context.reference_compact" = "Connection estimate for São Paulo, not the game's official ping.";
 "regional_selection.confirming" = "Confirming a reference region…";
 "regional_selection.suggested.title" = "Suggested region";
 "regional_selection.suggested.message" = "We’ll measure a regional reference route in this check. This doesn’t indicate the game server.";
@@ -48,7 +47,6 @@
 "catalog.fallback.title" = "Using available games";
 "catalog.fallback.message" = "We couldn’t update the list right now. You can still check the games shown here.";
 "quick_check.measuring.title" = "Measuring";
-"quick_check.measuring.region" = "São Paulo · reference region";
 "quick_check.measuring.phase" = "Measuring the regional reference route…";
 "quick_check.measuring.waiting" = "Measuring";
 "quick_check.measuring.current_rtt" = "Current ping";
@@ -56,7 +54,6 @@
 "quick_check.measuring.spikes" = "spikes";
 "quick_check.measuring.awaiting_samples" = "Waiting for route responses…";
 "quick_check.measuring.latency_graph" = "Latency graph of received responses";
-"quick_check.status.context" = "Fortnite · São Paulo";
 "quick_check.back" = "Back";
 "quick_check.inconclusive.message" = "We couldn't get enough data to assess your connection. Try again in a moment.";
 "quick_check.cancelled.network_changed" = "Your connection changed during the measurement. We discarded the partial reading. Restart the test for a reliable result.";
@@ -201,7 +198,6 @@
 "deep_check.metric.load" = "LOAD";
 "deep_check.metric.active" = "ACTIVE";
 "deep_check.measurement.title %@" = "Lagcheck · %@";
-"deep_check.measurement.context" = "São Paulo · regional reference route · medium confidence";
 "deep_check.graph.rest" = "At rest";
 "deep_check.graph.load" = "Under load";
 "deep_check.result.rest" = "%@ at rest";
@@ -975,6 +971,7 @@
 "result.finding.no_packet_loss" = "No packet loss";
 "result.finding.packet_loss %@" = "Packet loss: %@";
 "result.limit.route_format %@" = "Reference route · %@";
+"result.limit.game_region_format %@" = "Game region (estimate) · %@";
 "result.limit.body" = "Measures the path from your iPhone to the region. Not the match server.";
 "result.send_to_squad" = "Send to squad";
 "result.duel_scoreboard" = "View duel scoreboard";
@@ -1136,3 +1133,8 @@
 "welcome.gaming.access" = "QUICK ACCESS";
 "welcome.gaming.access_body" = "In Games, tap the + on a cover to add up to three games. On Home, tap a cover to start a test in your default mode.";
 "welcome.gaming.step" = "Step %d of 3";
+
+"region.choose.title" = "Choose the server";
+"region.choose.suggested" = "Suggested (closest)";
+"region.change" = "Change region";
+"catalog.load_failed" = "Couldn't load the games.";

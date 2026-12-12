@@ -274,47 +274,30 @@ extension QuickCheckFeatureView {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    var catalogUnavailable: some View {
-        CatalogAvailabilityState(title: "catalog.unavailable.title", message: "catalog.unavailable.message")
+    @ViewBuilder var catalogUnavailable: some View {
+        if catalog.failed {
+            CatalogAvailabilityState(
+                title: "catalog.unavailable.title",
+                message: "catalog.load_failed",
+                actionTitle: "common.retry",
+                action: { catalog.retry(pinnedIDs: favoritesStore.favoriteGameIDs) }
+            )
             .accessibilityIdentifier("catalog-unavailable")
-    }
-
-    var availableGames: [CatalogMeasurementJourney.Game] {
-        guard let remoteCatalog else { return expandedCatalogGames }
-        let market = CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog)
-        var seen = Set<String>()
-        let curated = Platform.allCases
-            .flatMap { CatalogMeasurementJourney.availableGames(in: remoteCatalog, market: market, platform: $0) }
-            .filter { seen.insert($0.id).inserted }
-        let curatedNames = Set(curated.map { normalizedCatalogName($0.name) })
-        return curated + expandedCatalogGames.filter {
-            seen.insert($0.id).inserted && !curatedNames.contains(normalizedCatalogName($0.name))
+        } else {
+            ProgressView()
+                .tint(NLColor.gamerPurpleLight)
+                .accessibilityIdentifier("catalog-loading")
         }
     }
 
-    private func normalizedCatalogName(_ name: String) -> String {
-        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
-    }
+    var availableGames: [CatalogMeasurementJourney.Game] { catalog.games }
 
     var popularGamesList: [CatalogMeasurementJourney.Game] {
         let favoriteIDs = Set(favoriteGamesList.map(\.id))
         let heroIDs = Set(recentGameHeroSlides.map(\.game.id))
-        let preferredOrder = [
-            "valorant",
-            "cs2",
-            "fortnite",
-            "league_of_legends",
-            "ea_fc",
-            "cod_mobile",
-            "apex_legends",
-            "warzone"
-        ]
-        let byID = Dictionary(uniqueKeysWithValues: availableGames.map { ($0.id, $0) })
-        let prioritized = preferredOrder.compactMap { byID[$0] } +
-            availableGames.filter { !preferredOrder.contains($0.id) }
+        // A ordem dos populares vem do servidor.
         return Array(
-            prioritized
+            availableGames
                 .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) && !heroIDs.contains($0.id) }
                 .prefix(6)
         )
@@ -542,6 +525,10 @@ extension QuickCheckFeatureView {
             isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
+            loadFailed: catalog.failed && availableGames.isEmpty,
+            onRetry: { catalog.retry(pinnedIDs: favoritesStore.favoriteGameIDs) },
+            onSearch: catalog.search,
+            onReachEnd: catalog.loadMore,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
             },

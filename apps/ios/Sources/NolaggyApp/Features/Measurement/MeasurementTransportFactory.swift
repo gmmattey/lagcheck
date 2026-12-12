@@ -6,14 +6,15 @@ import NolaggyInfrastructure
 /// Único lugar que escolhe adaptadores reais, no-op de simulador e fixtures.
 /// Não altera algoritmo, plano de probes ou contratos da sessão.
 enum MeasurementTransportFactory {
-    /// Aparelho: sempre rede real. Simulador: no-op, exceto em DEBUG com
-    /// `-simulator-real-network`, que usa os mesmos adaptadores UDP reais do
-    /// aparelho (para validar o mapa de medição com sondas de verdade).
+    /// Aparelho: sempre rede real. Simulador em DEBUG: os mesmos adaptadores do
+    /// aparelho, pela rede do Mac. Sem rede só nos testes de interface
+    /// (`LAGCHECK_NO_NETWORK` ou uma fixture `-ui-`) e fora do DEBUG.
     static var usesRealNetwork: Bool {
         #if !targetEnvironment(simulator)
         return true
         #elseif DEBUG
-        return ProcessInfo.processInfo.arguments.contains("-simulator-real-network")
+        let process = ProcessInfo.processInfo
+        return process.environment["LAGCHECK_NO_NETWORK"] == nil && !process.arguments.contains { $0.hasPrefix("-ui-") }
         #else
         return false
         #endif

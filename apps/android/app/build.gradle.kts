@@ -13,6 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "com.lagcheck.app"
+        // Catálogo remoto (Decisão 177).
+        buildConfigField("String", "CATALOG_BASE_URL", "\"https://lagcheck.signallq.com/v2/catalog\"")
         minSdk = 26
         targetSdk = 36
         // Versão do produto (MAJOR.MINOR) e build crescente. Sobrescreva com
@@ -94,6 +96,10 @@ android {
             applicationIdSuffix = ".debug"
             // O projeto Firebase só cadastra o applicationId de release. Mantemos
             // o Debug independente: ele compila, instala e nunca coleta Analytics.
+            // Só no Debug: apontar para um catálogo local de teste (-Plagcheck.catalogBaseUrl=...).
+            providers.gradleProperty("lagcheck.catalogBaseUrl").orNull?.let {
+                buildConfigField("String", "CATALOG_BASE_URL", "\"$it\"")
+            }
             buildConfigField("boolean", "FIREBASE_ANALYTICS_ENABLED", "false")
         }
     }

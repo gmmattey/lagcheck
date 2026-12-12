@@ -3,7 +3,7 @@ import XCTest
 final class DeepCheckJourneyUITests: XCTestCase {
     @MainActor
     func testGameSelectionFromHomeStartsMeasurementWithoutConsoleSelection() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
@@ -19,7 +19,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testCatalogGameTileSelectsTheHomeMeasurementAction() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -32,7 +32,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testCatalogGameCancellationDoesNotStartMeasurement() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
@@ -53,7 +53,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testCatalogShowsPCOnlyGameAndStartsItsResolvedCheck() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -67,7 +67,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testCatalogSelectionOpensTheCurrentGameDetail() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -79,7 +79,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testStartThenBackShowsCancelledWithoutScore() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-confirmed-region"]
         app.launchWithSystemLanguage()
 
@@ -96,7 +96,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testEnglishContextUsesLocalizedCopy() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -109,7 +109,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testGameSelectionDoesNotExposeAPlatformPicker() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -128,7 +128,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testLanguageChangeRefreshesTheCurrentScreenImmediately() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
@@ -144,7 +144,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testFixtureOpensLocalizedDetailsWithOnlyCompletedMetrics() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
@@ -164,7 +164,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testFixtureDetailsAccommodateAccessibilitySize() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategory", "UICTContentSizeCategoryAccessibilityXXXL",
@@ -181,7 +181,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testFixtureShowsARealHistoryEntryAndRetestAction() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
@@ -195,7 +195,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testNativeTabBarExposesHomeGamesHistoryAndSettings() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
@@ -220,7 +220,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testDeepCheckStartsFromAValidGameAndPlatformSelection() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-confirmed-region", "-ui-fixture-deep-result"]
         app.launchWithSystemLanguage()
 
@@ -231,7 +231,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testCellularConsentRefusalReturnsToTheGameWithoutAResult() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
             "-ui-fixture-confirmed-region", "-ui-fixture-cellular-consent"
@@ -249,7 +249,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testDeepCheckFixtureShowsRestScoreAndSeparateLoadImpact() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-ui-fixture-confirmed-region", "-ui-fixture-deep-result"]
         app.launchWithSystemLanguage()
 
@@ -262,7 +262,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testDeepCheckDetailsExposeExplicitReturn() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-confirmed-region", "-ui-fixture-deep-result"]
         app.launchWithSystemLanguage()
 
@@ -277,7 +277,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testDeepCheckComparisonAccommodatesAccessibilitySize() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategory", "UICTContentSizeCategoryAccessibilityXXXL",
@@ -293,7 +293,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testEnglishMeasurementUsesLocalizedWaitingCopy() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-ui-fixture-confirmed-region"]
         app.launchWithSystemLanguage()
 
@@ -303,7 +303,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testAccessibilitySizeKeepsMeasurementActionable() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -321,7 +321,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
     func testHomeStartGoesStraightToMeasuringWithoutAConfirmationScreen() {
         // A seleção regional é automática: depois de tocar "Iniciar" não deve
         // existir nenhum segundo toque de confirmação antes de medir.
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-confirmed-region"]
         app.launchWithSystemLanguage()
 
@@ -332,7 +332,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testSettingsRegionPreferenceCanBeSetAndClearedToAutomatic() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
@@ -365,7 +365,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testRegionalNoViableCandidateOffersRetryAndReturnHomeWithoutScore() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-ui-fixture-regional-no-viable"]
         app.launchWithSystemLanguage()
 
@@ -381,7 +381,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testRegionalNoViableCandidateCanReturnToHome() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-ui-fixture-regional-no-viable"]
         app.launchWithSystemLanguage()
 
@@ -392,7 +392,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testRegionalConfirmingAndManualStateAccommodateAccessibilitySize() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategory", "UICTContentSizeCategoryAccessibilityXXXL",
@@ -407,7 +407,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testBackgroundDiscardsPhysicalMeasurement() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-confirmed-region"]
         app.launchWithSystemLanguage()
 
@@ -424,7 +424,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testNewUserHomePresentsReadyStateAndExploreAction() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
@@ -441,7 +441,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testHomeDisplaysValidEvaluatedScoreHero() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
 
@@ -457,7 +457,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testHomeDisplaysInconclusiveExplanationWithoutPositiveScore() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-inconclusive-history"]
         app.launchWithSystemLanguage()
 
@@ -469,7 +469,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testHomeCTASelectsGameAndStartsMeasurement() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         // O domínio de argumentos substitui a seleção só durante esta execução.
         app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
                                "-app_selected_language", "system", "-ui-fixture-confirmed-region",
@@ -498,7 +498,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
 
     @MainActor
     func testGameDetailDoesNotExposeUnauditedEditorialOrNATClaims() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchWithSystemLanguage()
 
@@ -519,7 +519,7 @@ final class DeepCheckJourneyUITests: XCTestCase {
         throw XCTSkip("Esse smoke depende de uma rede física.")
         #endif
 
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"]
         app.launchWithSystemLanguage()
 
@@ -585,6 +585,8 @@ private extension XCUIApplication {
            !launchArguments.contains("-ui-fixture-reset-language") {
             launchArguments += ["-ui-fixture-reset-language"]
         }
+        // Decisão 177: o app não leva catálogo; os testes usam o de teste, sem rede.
+        launchArguments += ["-ui-fixture-catalog"]
         launch()
     }
 }

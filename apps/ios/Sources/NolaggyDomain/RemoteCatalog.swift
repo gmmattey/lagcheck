@@ -56,6 +56,11 @@ public struct RemoteCatalogPayload: Codable, Equatable, Sendable {
 public struct RemoteCatalogProfile: Codable, Equatable, Sendable {
     public let id: String
     public let ruleVersion: String
+
+    public init(id: String, ruleVersion: String) {
+        self.id = id
+        self.ruleVersion = ruleVersion
+    }
 }
 
 public struct RemoteCatalogRegion: Codable, Equatable, Sendable {

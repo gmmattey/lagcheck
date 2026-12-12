@@ -129,7 +129,7 @@ class VerdictAndHistorySmokeTest {
         composeRule.setContent {
             MaterialTheme {
                 HistoryScreen(
-                    catalogGames = listOf(OfficialGameCatalog.findById("fortnite")),
+                    catalogGames = listOf(com.lagcheck.domain.model.CatalogGame("fortnite", "Fortnite", "Online", drawableResName = "")),
                     historyItems = listOf(sample),
                     onBack = {},
                     onSelectCheck = { selectedItem = it },

@@ -18,3 +18,7 @@
 "clip.a11y.empty" = "Lagcheck. Run a check before you queue.";
 "clip.a11y.inconclusive" = "%1$@. Inconclusive: %2$d of %3$d replies to %4$@.";
 "clip.a11y.result" = "%1$@. %2$@. Ping %3$@ ms, jitter %4$@ ms, loss %5$@ percent.";
+
+"clip.region.choose" = "Choose the server";
+"clip.region.suggested" = "Suggested (closest)";
+"clip.map.you" = "You";

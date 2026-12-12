@@ -107,6 +107,13 @@ class PreferencesRepository internal constructor(private val prefs: SharedPrefer
         prefs.edit().putString("pref_manual_region_id", regionId).apply()
     }
 
+    /** Região escolhida no seletor, por jogo (Decisão 177). */
+    fun rememberedRegion(gameId: String): String? = prefs.getString("pref_region_$gameId", null)
+
+    fun setRememberedRegion(gameId: String, choiceId: String) {
+        prefs.edit().putString("pref_region_$gameId", choiceId).apply()
+    }
+
     private val _checkMode = MutableStateFlow(
         runCatching {
             CheckMode.valueOf(prefs.getString("pref_check_mode", CheckMode.COMPLETE.name) ?: CheckMode.COMPLETE.name)

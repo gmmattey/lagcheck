@@ -18,3 +18,7 @@
 "clip.a11y.empty" = "Lagcheck. Haz un check antes de entrar en cola.";
 "clip.a11y.inconclusive" = "%1$@. Inconcluso: %2$d de %3$d respuestas hasta %4$@.";
 "clip.a11y.result" = "%1$@. %2$@. Ping %3$@ ms, jitter %4$@ ms, pérdida %5$@ por ciento.";
+
+"clip.region.choose" = "Elige el servidor";
+"clip.region.suggested" = "Sugerida (la más cercana)";
+"clip.map.you" = "Tú";

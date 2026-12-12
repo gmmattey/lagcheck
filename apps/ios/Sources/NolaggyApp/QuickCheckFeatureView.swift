@@ -38,7 +38,6 @@ struct QuickCheckFeatureView: View {
     @State var gamesReturnToHome = false
     @State var showingFavoritesSheet = false
     @State var deepCheckDestination: DeepCheckDestination?
-    @State var showingRegionalSelection = false
     /// Mapa de medição compartilhado entre a escolha do servidor e o Check, como no site.
     @State var routeMap = RouteMapController()
     /// Mapa estático de fundo do Hero na Home (centralizado na localização do usuário até haver rota medida).
@@ -49,7 +48,6 @@ struct QuickCheckFeatureView: View {
     /// um jogo "pronto para medir" sozinha — ver `effectiveGameID`.
     @State var selectedGameID: String?
     @State var selectedRegionalContext: ResolvedMeasurementContext?
-    @State var regionalPresentation: RegionalSelectionPresentation = .confirming
     @State var gameQuery = ""
     @State var isGameSearchExpanded = false
     @State var selectedCategory: CatalogCategory = .all
@@ -75,21 +73,13 @@ struct QuickCheckFeatureView: View {
     @ObservedObject var favoritesStore = FavoriteGamesStore.shared
     @State private var hasTrackedAppOpen = false
     @State private var artworkLoaderReady = false
-    /// A descoberta expandida é local. Não esperar uma busca remota mantém a
-    /// biblioteca utilizável offline e evita tráfego enquanto a pessoa digita.
-    @State private var expandedReady = false
-    @State var expandedCatalogEntries: [IgdbCatalogEntry] = []
-    @State var expandedCatalogGames: [CatalogMeasurementJourney.Game] = []
-    @State private var expandedCatalogClassifications: [String: IgdbProfileClassification] = [:]
-
     let historyRepository: any MeasurementHistoryRepository
     let regionalPreferenceRepository: any RegionalPreferenceRepository
-    let remoteCatalog: RemoteCatalogPayload?
-    let usesCatalogFallback: Bool
+    /// Decisão 177: catálogo remoto com cache persistido; o app não leva lista de jogos.
+    @ObservedObject var catalog: LagcheckCatalogStore
     let usesUIFixture: Bool
     let appConfiguration: NolaggyAppConfiguration
     let analyticsTracker: any AnalyticsTracker
-    private let expandedCatalogRepository: IgdbExpandedCatalogRepository
 
     /// Jogo efetivamente relevante agora: a escolha explícita do usuário, ou,
     /// só na ausência de qualquer histórico (primeiro uso), o primeiro jogo do
@@ -99,6 +89,11 @@ struct QuickCheckFeatureView: View {
     var effectiveGameID: String? {
         selectedGameID ?? (history.isEmpty ? availableGames.first?.id : nil)
     }
+
+    var remoteCatalog: RemoteCatalogPayload? { catalog.payload }
+
+    /// Há lista (cache ou rede) ou já se sabe que ela não veio.
+    var catalogReady: Bool { catalog.payload != nil || catalog.failed }
 
     var context: GameContext? {
         if effectiveGameID == GameContext.genericGamingID {
@@ -111,18 +106,15 @@ struct QuickCheckFeatureView: View {
     init(
         historyRepository: any MeasurementHistoryRepository = NoopMeasurementHistoryRepository(),
         regionalPreferenceRepository: any RegionalPreferenceRepository = NoopRegionalPreferenceRepository(),
-        remoteCatalog: RemoteCatalogPayload? = nil,
-        usesCatalogFallback: Bool = false,
+        catalog: LagcheckCatalogStore,
         appConfiguration: NolaggyAppConfiguration = NolaggyAppConfiguration(),
         analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()
     ) {
         self.historyRepository = historyRepository
         self.regionalPreferenceRepository = regionalPreferenceRepository
-        self.remoteCatalog = remoteCatalog
-        self.usesCatalogFallback = usesCatalogFallback
+        _catalog = ObservedObject(wrappedValue: catalog)
         self.appConfiguration = appConfiguration
         self.analyticsTracker = analyticsTracker
-        expandedCatalogRepository = IgdbExpandedCatalogRepository()
         let measuringFixture = UITestFixtures.isEnabled("-ui-fixture-measuring")
         let inconclusiveFixture = UITestFixtures.isEnabled("-ui-fixture-inconclusive-history")
         let validResultFixture = UITestFixtures.isEnabled(UITestFixtures.launchArgument)
@@ -188,18 +180,17 @@ struct QuickCheckFeatureView: View {
                 mainJourney
                     .task {
                         IOSAdConsent.shared.updateForLaunchOrForeground()
-                        // A atualização é complementar. URL de entrada, onboarding e
-                        // medição nunca aguardam a rede do catálogo.
-                        let local = await expandedCatalogRepository.loadLocal()
-                        await applyExpandedCatalog(local.results)
-                        expandedReady = true
-                        if let url = deferredURL {
-                            deferredURL = nil
-                            handleIncomingURL(url)
-                        }
-                        if !usesUIFixture, let updated = await expandedCatalogRepository.syncIfNewer(than: local) {
-                            await applyExpandedCatalog(updated.results)
-                        }
+                        // URL de entrada espera só o cache; a medição nunca depende de baixar capa.
+                        if !usesUIFixture { await loadCatalog() }
+                        processDeferredURL()
+                    }
+                    .onChange(of: catalogReady) { _, ready in
+                        if ready { processDeferredURL() }
+                    }
+                    .task(id: catalog.payload?.catalogVersion) {
+                        // Indexa jogos no CoreSpotlight em background não-bloqueante (Decisão 76)
+                        guard let games = catalog.payload?.games else { return }
+                        await SpotlightIndexCoordinator(indexer: AppleCoreSpotlightIndexer()).indexCatalogGames(games: games)
                     }
             }
         }
@@ -221,47 +212,27 @@ struct QuickCheckFeatureView: View {
         }
     }
 
+    /// Favoritos, histórico, lembrete e últimos jogos ficam no cache mesmo fora das primeiras páginas.
     @MainActor
-    private func applyExpandedCatalog(_ entries: [IgdbCatalogEntry]) async {
-        let market = remoteCatalog.map { CatalogMeasurementJourney.resolvedMarket(in: $0) } ?? "BR"
-        let projection = await Task.detached {
-            Self.projectExpandedCatalog(entries: entries, market: market)
-        }.value
-        expandedCatalogEntries = entries
-        expandedCatalogGames = projection.games
-        expandedCatalogClassifications = projection.classifications
+    private func loadCatalog() async {
+        let entries = (try? await historyRepository.loadHistory()) ?? []
+        var pinned = favoritesStore.favoriteGameIDs
+        pinned += entries.sorted { $0.completedAt > $1.completedAt }.map(\.resolvedContext.context.gameID)
+        if let reminder = PreMatchReminderStore.shared.value.gameID { pinned.append(reminder) }
+        var seen = Set<String>()
+        await catalog.load(pinnedIDs: pinned.filter {
+            $0 != GameContext.genericGamingID && seen.insert($0).inserted
+        }.prefix(40).map { $0 })
     }
 
-    nonisolated private static func projectExpandedCatalog(
-        entries: [IgdbCatalogEntry],
-        market: String
-    ) -> (games: [CatalogMeasurementJourney.Game], classifications: [String: IgdbProfileClassification]) {
-        var games: [CatalogMeasurementJourney.Game] = []
-        var classifications: [String: IgdbProfileClassification] = [:]
-        for entry in entries {
-            let classification = entry.profileClassification
-            let id = "igdb-\(entry.igdbId)"
-            classifications[id] = classification
-            let profileID = classification.primaryProfile.flatMap(QualityProfileID.init(rawValue:))
-                ?? classification.candidateProfiles.compactMap(QualityProfileID.init(rawValue:)).first
-            guard classification.eligible,
-                  let profileID,
-                  let platform = IgdbExpandedCatalogRepository.preferredPlatform(for: entry) else { continue }
-            games.append(CatalogMeasurementJourney.Game(
-                id: id,
-                name: entry.name,
-                context: GameContext(gameID: id, market: market, platform: platform),
-                profileID: profileID,
-                igdbArtworkCandidates: entry.artworkCandidates.map {
-                    RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
-                }
-            ))
-        }
-        return (games, classifications)
+    private func processDeferredURL() {
+        guard catalogReady, let url = deferredURL else { return }
+        deferredURL = nil
+        handleIncomingURL(url)
     }
 
     private func receiveURL(_ url: URL) {
-        if !expandedReady || (!sawWelcome && !GamingWelcome.bypassForFixture) {
+        if !catalogReady || (!sawWelcome && !GamingWelcome.bypassForFixture) {
             if DeepLinkParser.parse(url: url) != nil { deferredURL = url }
         } else {
             handleIncomingURL(url)
@@ -276,19 +247,6 @@ struct QuickCheckFeatureView: View {
                     .background(NolaggyScreenBackground())
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
-                    .navigationDestination(isPresented: $showingRegionalSelection) {
-                        RegionalSelectionFeatureView(
-                            gameTitle: selectedGameName,
-                            routeMap: routeMap,
-                            presentation: $regionalPresentation,
-                            onRetry: retryRegionalPreRead,
-                            onBackOrCancel: cancelRegionalSelection
-                        )
-                        .onAppear {
-                            analyticsTracker.track(.screenViewed(screenName: "regional_selection"))
-                        }
-                        .toolbar(.hidden, for: .tabBar)
-                    }
                     .navigationDestination(item: $selectedGameForDetails) { game in
                         GameDetailView(
                             game: game,
@@ -416,11 +374,8 @@ struct QuickCheckFeatureView: View {
                 Task { @MainActor in
                     await refreshLiveNetworkSignal()
                     _ = await PreMatchReminderStore.shared.revalidatePermission()
-                    guard expandedReady, !usesUIFixture, scenePhase == .active else { return }
-                    let local = await expandedCatalogRepository.loadLocal()
-                    if let updated = await expandedCatalogRepository.syncIfNewer(than: local) {
-                        await applyExpandedCatalog(updated.results)
-                    }
+                    guard !usesUIFixture, scenePhase == .active else { return }
+                    await loadCatalog()
                 }
             }
             guard phase == .background else { return }
@@ -430,7 +385,6 @@ struct QuickCheckFeatureView: View {
                 // a cobertura devolve a pessoa ao jogo escolhido, sem reter
                 // resultado parcial nem deixar uma tela de medição órfã.
                 deepCheckDestination = nil
-                showingRegionalSelection = false
                 let next = QuickCheckPresentationMapper.map(await coordinator.sessionState())
                 if next != .measuring {
                     presentation = next
@@ -444,10 +398,10 @@ struct QuickCheckFeatureView: View {
                 analyticsTracker.track(.screenViewed(screenName: selectedTab.rawValue))
             }
         }
-        .environment(\.artworkDownloadsAllowed, artworkLoaderReady && !showingRegionalSelection && deepCheckDestination == nil && presentation != .measuring && scenePhase == .active)
-        .task(id: showingRegionalSelection || deepCheckDestination != nil || presentation == .measuring || scenePhase != .active) {
+        .environment(\.artworkDownloadsAllowed, artworkLoaderReady && deepCheckDestination == nil && presentation != .measuring && scenePhase == .active)
+        .task(id: deepCheckDestination != nil || presentation == .measuring || scenePhase != .active) {
             artworkLoaderReady = false
-            let allowed = !showingRegionalSelection && deepCheckDestination == nil && presentation != .measuring && scenePhase == .active
+            let allowed = deepCheckDestination == nil && presentation != .measuring && scenePhase == .active
             await VerifiedRemoteArtworkLoader.shared.setDownloadsEnabled(
                 allowed
             )
@@ -501,7 +455,7 @@ struct QuickCheckFeatureView: View {
                 analyticsTracker: analyticsTracker,
                 incomingDuel: destination.incomingDuel,
                 routeMap: destination.routeMap,
-                regionalSnapshotProvider: destination.regionalSnapshotProvider,
+                regionalGate: destination.regionalGate,
                 onMeasurementCompleted: { samples, entry in
                     partialSamples = samples
                     if let entry {
@@ -555,7 +509,7 @@ struct QuickCheckFeatureView: View {
         .onAppear { consumePendingPreMatchReminder() }
         .onChange(of: availableGames.map(\.id), initial: false) { _, ids in
             let reminder = PreMatchReminderStore.shared.value
-            if expandedReady, reminder.enabled, let gameID = reminder.gameID, !ids.contains(gameID) { PreMatchReminderStore.shared.disable() }
+            if catalog.payload != nil, reminder.enabled, let gameID = reminder.gameID, !ids.contains(gameID) { PreMatchReminderStore.shared.disable() }
             consumePendingPreMatchReminder()
         }
 
@@ -630,7 +584,7 @@ struct QuickCheckFeatureView: View {
                     gameName: selectedGameName == "—" ? "Fortnite" : selectedGameName,
                     platform: .iphone,
                     regionFriendlyName: selectedRegionFriendlyName,
-                    regionID: selectedRegionalContext?.regionID ?? "sa-east-1",
+                    regionID: selectedRegionalContext?.regionID,
                     destinationKind: .regionalReference,
                     isWiFi: true,
                     showDetails: { showingDetails = true },
@@ -811,11 +765,6 @@ struct QuickCheckFeatureView: View {
         if game.id == GameContext.genericGamingID {
             return order
         }
-        if game.id.hasPrefix("igdb-"), let entry = igdbEntry(for: game.id) {
-            return order.filter { platform in
-                entry.platforms.contains { IgdbExpandedCatalogRepository.platform(for: $0) == platform }
-            }
-        }
         guard let remoteCatalog,
               let catalogGame = remoteCatalog.games.first(where: { $0.id == game.id }) else {
             return []
@@ -843,16 +792,6 @@ struct QuickCheckFeatureView: View {
 
     /// Inicia a medição de 1 toque diretamente para o jogo alvo sem abrir modal intermediário (Decisão 56).
     func startCheckDirectly(for game: CatalogMeasurementJourney.Game, platform: Platform? = nil, declaredExternalLink: ExternalEquipmentLink? = nil, mode: CheckMode? = nil) {
-        if game.id.hasPrefix("igdb-") {
-            guard let entry = igdbEntry(for: game.id) else { return }
-            startCheckDirectlyIgdb(
-                for: entry,
-                classification: igdbClassification(for: entry),
-                platform: platform,
-                mode: mode ?? preferredMode
-            )
-            return
-        }
         analyticsTracker.track(.gameSelected(gameID: game.id))
         if let resolved = resolveGameContext(game, platform: platform, declaredExternalLink: declaredExternalLink) {
             openDeepCheck(resolvedContext: resolved, mode: mode)
@@ -861,52 +800,10 @@ struct QuickCheckFeatureView: View {
         }
     }
 
-    /// A descoberta IGDB só libera o Check após o classificador automático
-    /// declarar o jogo elegível. A medição continua usando exclusivamente as
-    /// referências regionais homologadas no catálogo local.
-    func startCheckDirectlyIgdb(
-        for entry: IgdbCatalogEntry,
-        classification: IgdbProfileClassification,
-        platform requestedPlatform: Platform? = nil,
-        mode: CheckMode
-    ) {
-        let entryPlatforms = Set(entry.platforms.compactMap(IgdbExpandedCatalogRepository.platform(for:)))
-        guard classification.eligible,
-              let platform = requestedPlatform.flatMap({ entryPlatforms.contains($0) ? $0 : nil })
-                    ?? IgdbExpandedCatalogRepository.preferredPlatform(for: entry),
-              let remoteCatalog else { return }
-
-        let context = GameContext(
-            gameID: "igdb-\(entry.igdbId)",
-            market: CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog),
-            platform: platform
-        )
-        guard let snapshot = CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
-            for: context,
-            eligible: classification.eligible,
-            candidateProfileRawValues: classification.candidateProfiles,
-            primaryProfileRawValue: classification.primaryProfile,
-            in: remoteCatalog
-        ) else { return }
-
-        analyticsTracker.track(.gameSelected(gameID: context.gameID))
-        selectedGameID = context.gameID
-        // A pré-leitura faz parte dos 20 s. A primeira região é só o contexto inicial.
-        guard let initial = snapshot.candidates.first?.resolvedContext else { return }
-        let preferences = regionalPreferenceRepository
-        openDeepCheck(resolvedContext: initial, selectedGameName: entry.name, mode: mode, snapshotOverride: {
-            RegionalSnapshotRequest(snapshot: snapshot, manualRegionID: await preferences.manualRegionID())
-        })
-    }
-
     /// Ação de um toque da vitrine completa (Decisão 107). Usa somente o
     /// contexto publicado pelo catálogo, priorizando iPhone quando houver e
     /// nunca trocando silenciosamente para o Check Geral.
     func startCatalogCheckDirectly(for game: CatalogMeasurementJourney.Game, mode: CheckMode? = nil) {
-        if game.id.hasPrefix("igdb-") {
-            startCheckDirectly(for: game, mode: mode)
-            return
-        }
         analyticsTracker.track(.gameSelected(gameID: game.id))
         guard let resolved = resolveGameContext(game) else { return }
         openDeepCheck(resolvedContext: resolved, mode: mode)
@@ -924,15 +821,6 @@ struct QuickCheckFeatureView: View {
         guard scenePhase == .active, deepCheckDestination == nil else { return }
         selectedGameID = game.id
         startCatalogCheckDirectly(for: game, mode: mode)
-    }
-
-    func igdbEntry(for gameID: String) -> IgdbCatalogEntry? {
-        expandedCatalogEntries.first(where: { "igdb-\($0.igdbId)" == gameID })
-    }
-
-    func igdbClassification(for entry: IgdbCatalogEntry) -> IgdbProfileClassification {
-        let id = "igdb-\(entry.igdbId)"
-        return expandedCatalogClassifications[id] ?? entry.profileClassification
     }
 
     /// Caminho exclusivo do Check Geral, cujo contexto é sempre o iPhone.
@@ -983,7 +871,7 @@ struct DeepCheckDestination: Identifiable {
     /// Mapa que já fez a varredura da escolha do servidor; nil quando o check abre direto.
     let routeMap: RouteMapController?
     /// Candidatos para a pré-leitura regional feita dentro do Check.
-    let regionalSnapshotProvider: RegionalSnapshotProvider?
+    let regionalGate: RegionalGate?
 
     init(
         resolvedContext: ResolvedMeasurementContext,
@@ -991,12 +879,12 @@ struct DeepCheckDestination: Identifiable {
         igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
-        regionalSnapshotProvider: RegionalSnapshotProvider? = nil,
+        regionalGate: RegionalGate? = nil,
         mode: CheckMode
     ) {
         self.mode = mode
         self.routeMap = routeMap
-        self.regionalSnapshotProvider = regionalSnapshotProvider
+        self.regionalGate = regionalGate
         self.resolvedContext = resolvedContext
         self.gameName = gameName
         self.igdbArtworkCandidates = igdbArtworkCandidates

@@ -602,7 +602,8 @@ fun VerdictScreen(
             verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
         ) {
             Text(
-                text = trf("Rota de referência · %s", effectiveRegion),
+                text = if (evaluation.regionIsGameScope) trf("Região do jogo (estimativa) · %s", effectiveRegion)
+                else trf("Rota de referência · %s", effectiveRegion),
                 style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
                 color = LagCheckColors.TextPrimary
             )

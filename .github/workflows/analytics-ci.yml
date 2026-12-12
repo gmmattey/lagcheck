@@ -8,7 +8,7 @@ on:
       - "shared/catalog/**"
       - "shared/distribution/store/app-store/*/*.json"
       - "apps/ios/Sources/NolaggyInfrastructure/Resources/*.json"
-      - "apps/android/app/src/main/assets/*.json"
+      - "apps/android/engine-host/src/main/resources/*.json"
       - ".github/workflows/analytics-ci.yml"
   push:
     branches: [main]
@@ -18,7 +18,7 @@ on:
       - "shared/catalog/**"
       - "shared/distribution/store/app-store/*/*.json"
       - "apps/ios/Sources/NolaggyInfrastructure/Resources/*.json"
-      - "apps/android/app/src/main/assets/*.json"
+      - "apps/android/engine-host/src/main/resources/*.json"
       - ".github/workflows/analytics-ci.yml"
   workflow_dispatch:
 

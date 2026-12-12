@@ -14,7 +14,7 @@ internal object CatalogTestSupport {
     fun realEnvelopeBytes(): ByteArray {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null) {
-            val f = File(dir, "android/app/src/main/assets/catalog-base.json")
+            val f = File(dir, "android/engine-host/src/main/resources/catalog-base.json")
             if (f.exists()) return f.readBytes()
             dir = dir.parentFile
         }

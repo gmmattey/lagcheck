@@ -80,6 +80,8 @@ public final class RouteMapController {
     public private(set) var locationUnavailable = false
     public private(set) var selectedId: String?
     public private(set) var selectedMs: Double?
+    /// Regiões em destaque e enquadradas enquanto nada foi escolhido (seletor de servidor).
+    public private(set) var focusIds: [String] = []
     public private(set) var regions: [String: RouteMapRegionState] = [:]
     public private(set) var packets: [RouteMapPacket] = []
     /// Até quando há movimento (pacotes ou câmera). A view só roda quadros até aqui.
@@ -103,6 +105,7 @@ public final class RouteMapController {
 
     /// Nova sessão: volta à visão de todos os servidores, sem pacotes nem escolha.
     public func reset(at now: TimeInterval = RouteMapController.now) {
+        focusIds = []
         selectedId = nil
         selectedMs = nil
         regions = [:]
@@ -123,6 +126,13 @@ public final class RouteMapController {
         user = nil
         userCity = nil
         locationUnavailable = false
+        retarget(now)
+    }
+
+    /// Aproxima um conjunto de regiões; vazio volta à visão geral.
+    public func focus(_ ids: [String], at now: TimeInterval = RouteMapController.now) {
+        guard focusIds != ids else { return }
+        focusIds = ids
         retarget(now)
     }
 
@@ -244,6 +254,12 @@ public final class RouteMapController {
                 points: points, width: width, height: height,
                 padX: min(110, width * 0.2), padY: 52,
                 maxZoom: RouteMapProjection.routeMaxZoom
+            )
+        }
+        let focused = focusIds.compactMap { RouteMapProjection.regionPoint(id: $0) }
+        if !focused.isEmpty {
+            return RouteMapProjection.fitCamera(
+                points: focused, width: width, height: height, padX: 56, padY: 40, maxZoom: 4.5
             )
         }
         if focusUserWhenUnselected, let user {
