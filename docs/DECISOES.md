@@ -2226,6 +2226,9 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - O usuário é o identificador anônimo de instalação que o Firebase já usa. Nenhum identificador permanente, conta ou dado pessoal novo.
 - Todo evento leva `journey_id`, aleatório, só em memória, renovado após 30 minutos sem eventos.
 - Cada tentativa de teste leva `attempt_id` do início ao resultado, detalhes, compartilhamento e reteste, além de `test_mode` (`quick` ou `complete`) e `duration_ms` no desfecho. Uma tentativa tem no máximo um desfecho.
+- Todo desfecho leva `outcome`: `valid`, `inconclusive`, `failure`, `cancelled` (só ação explícita) ou `interrupted` (segundo plano, troca de rede ou de região). `result_viewed` conta uma vez por tentativa.
+- Ambiente: `environment` (`production` ou `testing`) e `app_build` como propriedades do usuário. No Raio-X, o iOS passa a enviar os mesmos valores do Android.
+- O funil mínimo do Worker (`/v1/telemetry`) continua contando só o teste completo.
 - O modo Rápido entra no funil (`lagcheck_started`, `completed` com `result_class = quick_reading`, `inconclusive`, `cancelled`).
 - No iOS, sair no meio do teste (segundo plano ou fechar) passa a registrar o cancelamento, inclusive no Raio-X.
 - `journey_id` e `attempt_id` não devem virar dimensão personalizada no GA4 (cardinalidade alta). Analisar jornada por jornada exige exportar para o BigQuery, ação de console ainda não decidida.

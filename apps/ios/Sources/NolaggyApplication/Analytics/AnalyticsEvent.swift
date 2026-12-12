@@ -209,6 +209,8 @@ public final class AnalyticsJourney: @unchecked Sendable {
         let mode: String?
         let startedAt: Date
         var finished = false
+        var viewed = false
+        var requestedProtocol: String?
     }
 
     private static let idleLimit: TimeInterval = 30 * 60
@@ -228,6 +230,29 @@ public final class AnalyticsJourney: @unchecked Sendable {
     private var check: Attempt?
     private var dx: Attempt?
 
+    /// Desfecho comum aos dois funis; interrupção (segundo plano, troca de rede) não é cancelamento.
+    private static func outcome(name: String, parameters: [String: Any]) -> String {
+        switch name {
+        case "lagcheck_completed":
+            return "valid"
+        case "lagcheck_inconclusive":
+            return parameters["inconclusive_reason"] as? String == "measurement_error" ? "failure" : "inconclusive"
+        case "lagcheck_cancelled":
+            switch parameters["cancellation_reason"] as? String {
+            case "user_cancelled": return "cancelled"
+            case "error": return "failure"
+            default: return "interrupted"
+            }
+        default:
+            switch parameters["outcome_status"] as? String {
+            case "completed": return "valid"
+            case "cancelled": return "cancelled"
+            case "no_response", "dns_failed": return "failure"
+            default: return "inconclusive"
+            }
+        }
+    }
+
     public init(
         now: @escaping @Sendable () -> Date = { Date() },
         newID: @escaping @Sendable () -> String = {
@@ -239,7 +264,7 @@ public final class AnalyticsJourney: @unchecked Sendable {
         journeyID = newID()
     }
 
-    /// Devolve os parâmetros com a correlação, ou `nil` para um segundo desfecho da mesma tentativa.
+    /// Devolve os parâmetros com a correlação, ou `nil` para desfecho ou resultado visto repetido.
     public func enrich(name: String, parameters: [String: Any]) -> [String: Any]? {
         lock.lock()
         defer { lock.unlock() }
@@ -254,7 +279,7 @@ public final class AnalyticsJourney: @unchecked Sendable {
         switch name {
         case "game_selected", "history_check_opened": check = nil
         case "lagcheck_started": check = Attempt(id: newID(), mode: parameters["test_mode"] as? String, startedAt: time)
-        case "dx_check_started": dx = Attempt(id: newID(), mode: nil, startedAt: time)
+        case "dx_check_started": dx = Attempt(id: newID(), mode: nil, startedAt: time, requestedProtocol: parameters["protocol"] as? String)
         default: break
         }
 
@@ -264,10 +289,17 @@ public final class AnalyticsJourney: @unchecked Sendable {
         guard isDx || Self.checkEvents.contains(name), var attempt = isDx ? dx : check else { return enriched }
         enriched["attempt_id"] = attempt.id
         if let mode = attempt.mode { enriched["test_mode"] = mode }
+        if name == "result_viewed" {
+            if attempt.viewed { return nil }
+            attempt.viewed = true
+            check = attempt
+        }
         if Self.terminalEvents.contains(name) {
             if attempt.finished { return nil }
             attempt.finished = true
             enriched["duration_ms"] = max(0, Int(time.timeIntervalSince(attempt.startedAt) * 1000))
+            enriched["outcome"] = Self.outcome(name: name, parameters: parameters)
+            if let requested = attempt.requestedProtocol { enriched["requested_protocol"] = requested }
             if isDx { dx = attempt } else { check = attempt }
         }
         return enriched

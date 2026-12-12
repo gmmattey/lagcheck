@@ -28,6 +28,19 @@ class AnalyticsJourneyTest {
         assertEquals("quick", completed["test_mode"])
         assertEquals(4_000L, completed["duration_ms"])
         assertNull(send("lagcheck_cancelled"))
+        assertNull(send("result_viewed"))
+        assertEquals("valid", completed["outcome"])
+    }
+
+    @Test
+    fun interruptionIsNotCancellation() {
+        send("lagcheck_started")
+        assertEquals("interrupted",
+            send("lagcheck_cancelled", "cancellation_reason" to "background")!!.parameters["outcome"])
+        send("dx_check_started", "protocol" to "udp_steam_a2s")
+        val dx = send("dx_check_completed", "protocol" to "tcp_connect", "outcome_status" to "completed")!!.parameters
+        assertEquals("udp_steam_a2s", dx["requested_protocol"])
+        assertEquals("valid", dx["outcome"])
     }
 
     @Test

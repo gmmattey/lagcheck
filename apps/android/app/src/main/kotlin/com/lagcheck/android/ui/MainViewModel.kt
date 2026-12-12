@@ -1467,6 +1467,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (measurementGeneration.get() != sessionGen) return@launch
                 val failure = setupFailure
                 if (failure != null) {
+                    trackCheckSetupInconclusive(targetGame, platform, failure.name.lowercase())
                     _currentScreen.value = Screen.RegionalSelection(
                         game = targetGame,
                         platform = platform,
@@ -1572,6 +1573,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mode = (_currentScreen.value as? Screen.Measurement)?.mode ?: defaultCheckMode.value
         nextStartIsRetest = true
         startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value, mode = mode)
+    }
+
+    fun onQuickResultViewed(game: CatalogGame, platform: String, hasReading: Boolean) {
+        productAnalytics.track(ProductAnalyticsEvent.ResultViewed(
+            gameId = game.id,
+            gamePlatform = analyticsPlatform(platform),
+            resultClass = if (hasReading) "quick_reading" else "inconclusive"
+        ))
     }
 
     /** Chamado pela tela já composta: não confunde navegar com resultado visto. */

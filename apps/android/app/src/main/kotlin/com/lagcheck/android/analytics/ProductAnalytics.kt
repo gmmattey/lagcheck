@@ -322,8 +322,21 @@ private fun FirebaseAnalytics.setLagCheckUserProperties(context: Context, enviro
     // O variant identifica o artefato; a origem vem do PackageManager em cada abertura
     // e separa Play de APK direto mesmo quando ambos usam o variant production.
     setUserProperty("environment", environment)
+    detectBuildNumber(context)?.let { setUserProperty("app_build", it) }
     setUserProperty("app_platform", "android")
     setUserProperty("install_source", detectInstallSource(context))
+}
+
+private fun detectBuildNumber(context: Context): String? = try {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        info.longVersionCode.toString()
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toString()
+    }
+} catch (_: Exception) {
+    null
 }
 
 private fun detectInstallSource(context: Context): String = try {

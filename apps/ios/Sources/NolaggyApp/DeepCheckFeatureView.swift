@@ -273,6 +273,7 @@ struct DeepCheckFeatureView: View {
                 quickReadingMeasurementView
             case let .quickResult(reading):
                 quickReadingResultView(reading: reading)
+                    .onAppear { trackQuickResultViewed(hasReading: reading != nil) }
             case .selectingRegion:
                 selectingRegionView
                     .transition(measurementSceneTransition)
@@ -521,6 +522,14 @@ struct DeepCheckFeatureView: View {
         .accessibilityValue(unavailable ? "" : AppLocalization.string(done ? "measure.done" : active ? "measure.active" : "measure.pending"))
     }
 
+    private func trackQuickResultViewed(hasReading: Bool) {
+        analyticsTracker.track(.resultViewed(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue,
+            resultClass: hasReading ? "quick_reading" : "inconclusive"
+        ))
+    }
+
     private func quickReadingResultView(reading: CheckReadingResult?) -> some View {
         ScrollView {
             VStack(spacing: NLSpacing.lg) {
@@ -597,12 +606,12 @@ struct DeepCheckFeatureView: View {
                 let evaluation = readinessEvaluation(for: result)
                 analyticsTracker.track(.detailsViewed(
                     gameID: activeContext.context.gameID,
-                    platform: Platform.iphone.rawValue
+                    platform: activeContext.context.platform.rawValue
                 ))
                 if !evaluation.findings.isEmpty {
                     analyticsTracker.track(.recommendationsViewed(
                         gameID: activeContext.context.gameID,
-                        platform: Platform.iphone.rawValue,
+                        platform: activeContext.context.platform.rawValue,
                         count: evaluation.findings.count
                     ))
                 }
@@ -614,7 +623,7 @@ struct DeepCheckFeatureView: View {
             onShareChannel: { channel in
                 analyticsTracker.track(.resultShared(
                     gameID: activeContext.context.gameID,
-                    platform: Platform.iphone.rawValue,
+                    platform: activeContext.context.platform.rawValue,
                     channel: channel
                 ))
             }
@@ -623,7 +632,7 @@ struct DeepCheckFeatureView: View {
             let evaluation = readinessEvaluation(for: result)
             analyticsTracker.track(.resultViewed(
                 gameID: activeContext.context.gameID,
-                platform: Platform.iphone.rawValue,
+                platform: activeContext.context.platform.rawValue,
                 resultClass: evaluation.verdict.rawValue
             ))
         }
@@ -667,7 +676,7 @@ struct DeepCheckFeatureView: View {
         .onAppear {
             analyticsTracker.track(.resultViewed(
                 gameID: activeContext.context.gameID,
-                platform: Platform.iphone.rawValue,
+                platform: activeContext.context.platform.rawValue,
                 resultClass: GameReadinessVerdict.inconclusive.rawValue
             ))
         }
@@ -799,7 +808,7 @@ struct DeepCheckFeatureView: View {
                 sessionTask?.cancel()
                 cancelRegionalSelection()
                 cancelGatewayMeasurement()
-                trackQuickEnd(hasReading: false)
+                trackQuickEnd(hasReading: false, failure: "timeout")
                 presentation = .quickResult(nil)
             }
         }
@@ -937,7 +946,7 @@ struct DeepCheckFeatureView: View {
         } catch {
             guard !Task.isCancelled else { return }
             preparationTimeout?.cancel()
-            trackQuickEnd(hasReading: false)
+            trackQuickEnd(hasReading: false, failure: "measurement_error")
             presentation = .quickResult(nil)
         }
     }
@@ -964,6 +973,7 @@ struct DeepCheckFeatureView: View {
             case .unavailable:
                 preparationTimeout?.cancel()
                 if mode == .quick {
+                    trackQuickSetupInconclusive()
                     presentation = .quickResult(nil)
                     return
                 }
@@ -986,6 +996,7 @@ struct DeepCheckFeatureView: View {
                 start(withConsent: withConsent)
             case .noViable:
                 if mode == .quick {
+                    trackQuickSetupInconclusive()
                     preparationTimeout?.cancel()
                     presentation = .quickResult(nil)
                     return
@@ -1267,6 +1278,18 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    private func trackQuickSetupInconclusive() {
+        analyticsTracker.track(.checkSetupInconclusive(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue,
+            reason: "regional_selection_inconclusive"
+        ))
+    }
+
+    private var quickNetworkType: String {
+        onWiFi ? "wifi" : onCellular ? "cellular" : "unknown"
+    }
+
     private func trackQuickStart() {
         hasTrackedTerminalEvent = false
         hasTrackedStart = true
@@ -1274,18 +1297,18 @@ struct DeepCheckFeatureView: View {
         analyticsTracker.track(.lagcheckStarted(
             gameID: activeContext.context.gameID,
             platform: activeContext.context.platform.rawValue,
-            networkType: activeContext.observedPhoneNetwork?.rawValue ?? "unknown",
+            networkType: quickNetworkType,
             regionID: activeContext.regionID,
             mode: "quick"
         ))
     }
 
-    private func trackQuickEnd(hasReading: Bool) {
+    private func trackQuickEnd(hasReading: Bool, failure: String = "no_samples") {
         guard hasTrackedStart, !hasTrackedTerminalEvent else { return }
         hasTrackedTerminalEvent = true
         let gameID = activeContext.context.gameID
         let platform = activeContext.context.platform.rawValue
-        let networkType = activeContext.observedPhoneNetwork?.rawValue ?? "unknown"
+        let networkType = quickNetworkType
         if hasReading {
             analyticsTracker.track(.lagcheckCompleted(
                 gameID: gameID, platform: platform, networkType: networkType, regionID: activeContext.regionID,
@@ -1295,7 +1318,7 @@ struct DeepCheckFeatureView: View {
         } else {
             analyticsTracker.track(.lagcheckInconclusive(
                 gameID: gameID, platform: platform, networkType: networkType, regionID: activeContext.regionID,
-                reason: "no_samples"
+                reason: failure
             ))
         }
     }

@@ -241,5 +241,18 @@ final class AnalyticsJourneyTests: XCTestCase {
         XCTAssertEqual(completed?["test_mode"] as? String, "quick")
         XCTAssertNotNil(completed?["duration_ms"])
         XCTAssertNil(journey.enrich(name: "lagcheck_cancelled", parameters: [:]))
+        XCTAssertNil(journey.enrich(name: "result_viewed", parameters: [:]))
+        XCTAssertEqual(completed?["outcome"] as? String, "valid")
+    }
+
+    func testInterruptionIsNotCancellationAndDxKeepsRequestedProtocol() {
+        let journey = AnalyticsJourney()
+        _ = journey.enrich(name: "lagcheck_started", parameters: [:])
+        let interrupted = journey.enrich(name: "lagcheck_cancelled", parameters: ["cancellation_reason": "background"])
+        XCTAssertEqual(interrupted?["outcome"] as? String, "interrupted")
+        _ = journey.enrich(name: "dx_check_started", parameters: ["protocol": "udp_steam_a2s"])
+        let dx = journey.enrich(name: "dx_check_completed", parameters: ["protocol": "tcp_connect", "outcome_status": "completed"])
+        XCTAssertEqual(dx?["requested_protocol"] as? String, "udp_steam_a2s")
+        XCTAssertEqual(dx?["outcome"] as? String, "valid")
     }
 }

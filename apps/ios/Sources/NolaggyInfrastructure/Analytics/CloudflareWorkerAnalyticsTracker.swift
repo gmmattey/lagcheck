@@ -66,7 +66,7 @@ public struct CloudflareWorkerAnalyticsTracker: AnalyticsTracker {
                 verdict: nil
             )
 
-        case let .lagcheckStarted(gameID, platform, _, _, _):
+        case let .lagcheckStarted(gameID, platform, _, _, mode) where mode != "quick":
             return TelemetryPayload(
                 installationId: installationID,
                 event: "check_started",
@@ -75,7 +75,7 @@ public struct CloudflareWorkerAnalyticsTracker: AnalyticsTracker {
                 verdict: nil
             )
 
-        case let .resultViewed(gameID, platform, resultClass):
+        case let .resultViewed(gameID, platform, resultClass) where resultClass != "quick_reading":
             return TelemetryPayload(
                 installationId: installationID,
                 event: "verdict_viewed",
