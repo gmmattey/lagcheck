@@ -78,7 +78,7 @@ extension QuickCheckFeatureView {
     }
 
     /// Todo Check passa pela pré-leitura regional (Decisão 90), só nas regiões que a regra da Decisão 177 decidir.
-    /// Sem rede real (simulador sem `-simulator-real-network` e fixtures), mede direto a rota resolvida, como antes.
+    /// Sem rede real (testes de interface no simulador), mede direto a rota resolvida, como antes.
     func regionalGate(for gameContext: GameContext) -> RegionalGate? {
         guard MeasurementTransportFactory.usesRealNetwork,
               !UITestFixtures.isEnabled("-ui-fixture-confirmed-region") else { return nil }

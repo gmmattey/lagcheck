@@ -3,7 +3,7 @@ import XCTest
 final class LocalizationSmokeUITests: XCTestCase {
     @MainActor
     func testQuickToCompleteRequiresConsentWithoutEnoughReplies() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-app_selected_language", "pt-BR", "-check_default_mode", "quick",
                                "-ui-fixture-confirmed-region", "-ui-fixture-cellular-consent", "-ui-history-count=0"]
         app.launch()
@@ -24,7 +24,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     private func openHistory(count: Int, language: String = "pt-BR", ireland: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "pt_BR",
                                "-app_selected_language", language, "-ui-fixture-history-tab",
                                "-ui-fixture-confirmed-region", "-ui-history-count=\(count)"]
@@ -45,7 +45,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testModePreferenceSurvivesRelaunchAndTemporaryChoice() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
                                "-app_selected_language", "pt-BR", "-ui-fixture-confirmed-region"]
         app.launch()
@@ -131,7 +131,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testResultDetailsKeepInternalCodesHidden() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-app_selected_language", "pt-BR", "-ui-fixture-deep-standalone", "-ui-fixture-deep-result"]
         app.launch()
         let details = app.buttons["check-completo-details"]
@@ -153,7 +153,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testGamesCatalogExposesFilterAndSortControls() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -202,7 +202,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testExpandedCatalogSearchAndConfirmation() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-app_selected_language", "pt-BR", "-ui-fixture-confirmed-region",
                                "-ui-fixture-games-tab", "-check_default_mode", "quick"]
         app.launch()
@@ -246,7 +246,7 @@ final class LocalizationSmokeUITests: XCTestCase {
         ]
 
         for expectation in expectations {
-            let app = XCUIApplication()
+            let app = XCUIApplication.offline()
             // A fixture usa o catálogo assinado empacotado e impede o refresh
             // remoto: a prova de idioma não depende da rede.
             app.launchArguments += [
@@ -293,7 +293,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testRecentHistoryOpensDetailsWithoutStartingMeasurement() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments = ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR",
                                "-app_selected_language", "system", "-ui-fixture-history-tab",
                                "-ui-fixture-inconclusive-history"]
@@ -311,7 +311,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testSelectedLanguageOverridesTheSystemLanguage() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -327,7 +327,7 @@ final class LocalizationSmokeUITests: XCTestCase {
 
     @MainActor
     func testSettingsScreenShowsLocalizedTitleAndNoTechnicalKeysLeaking() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -357,7 +357,7 @@ final class GamingWelcomeUITests: XCTestCase {
     @MainActor
     func testWelcomeAndSkipStayDismissed() {
         for (language, skip, lastPage) in [("pt-BR", "Pular", 3), ("en", "Skip", 1), ("es", "Omitir", 2)] {
-            let app = XCUIApplication()
+            let app = XCUIApplication.offline()
             let args = ["-ui-fixture-onboarding", "-ui-fixture-confirmed-region", "-app_selected_language", language]
             app.launchArguments = args + ["-ui-fixture-onboarding-reset"]
             app.launch()
