@@ -1,5 +1,11 @@
 package com.lagcheck.android.ui.diagnostics
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
 import com.lagcheck.domain.catalog.RegionArea
@@ -852,13 +858,39 @@ private fun ServerContent(
 
     Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
+    var historyExpanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SectionKicker(tr("HISTÓRICO RECENTE"))
-        if (history.isNotEmpty()) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(LagCheckRadius.sm))
+                .clickable(enabled = history.isNotEmpty()) { historyExpanded = !historyExpanded }
+                .semantics {
+                    role = Role.Button
+                    if (history.isNotEmpty()) {
+                        if (historyExpanded) collapse { historyExpanded = false; true }
+                        else expand { historyExpanded = true; true }
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
+        ) {
+            SectionKicker(tr("HISTÓRICO RECENTE"))
+            if (history.isNotEmpty()) {
+                Icon(
+                    imageVector = if (historyExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = LagCheckColors.TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        if (history.isNotEmpty() && historyExpanded) {
             Box(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
@@ -889,7 +921,7 @@ private fun ServerContent(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
         ) {
-            history.take(20).forEach { entry ->
+            history.take(if (historyExpanded) 20 else 0).forEach { entry ->
                 DiagnosticsHistoryRow(
                     entry = entry,
                     onSelect = { onSelectTarget(entry.host, entry.port) }

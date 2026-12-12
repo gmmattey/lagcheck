@@ -1216,3 +1216,5 @@
 "dx.internet.other_regions" = "Outras regiões";
 "navigation.xray" = "Raio-X";
 "home.last_test.title" = "Último teste";
+"dx.history.expanded" = "Aberto";
+"dx.history.collapsed" = "Fechado";

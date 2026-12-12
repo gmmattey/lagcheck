@@ -1209,3 +1209,5 @@
 "dx.internet.other_regions" = "Otras regiones";
 "navigation.xray" = "Rayos X";
 "home.last_test.title" = "Última prueba";
+"dx.history.expanded" = "Abierto";
+"dx.history.collapsed" = "Cerrado";

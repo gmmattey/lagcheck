@@ -1216,3 +1216,5 @@
 "dx.internet.other_regions" = "Other regions";
 "navigation.xray" = "X-ray";
 "home.last_test.title" = "Last test";
+"dx.history.expanded" = "Expanded";
+"dx.history.collapsed" = "Collapsed";

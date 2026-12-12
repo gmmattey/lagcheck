@@ -369,6 +369,7 @@ struct DiagnosticsView: View {
     @Environment(\.scenePhase) private var scenePhase
     private let isTabRoot: Bool
     @State private var isKeyboardVisible = false
+    @State private var isHistoryExpanded = false
 
     @StateObject private var viewModel: DiagnosticsViewModel
     @ObservedObject private var store: DiagnosticsStore
@@ -450,6 +451,7 @@ struct DiagnosticsView: View {
         }
         .onDisappear {
             viewModel.cancel()
+            isHistoryExpanded = false
         }
         .onChange(of: scenePhase, initial: false) { _, phase in
             if phase == .background {
@@ -1199,14 +1201,27 @@ struct DiagnosticsView: View {
     private var recentHistorySection: some View {
         VStack(alignment: .leading, spacing: NLSpacing.sm) {
             HStack {
-                Text(LocalizedStringKey("dx.history.title"))
-                    .font(NLTypography.sectionHeader)
-                    .tracking(NLTypography.sectionTracking)
+                Button {
+                    isHistoryExpanded.toggle()
+                } label: {
+                    HStack(spacing: NLSpacing.xs) {
+                        Text(LocalizedStringKey("dx.history.title"))
+                            .font(NLTypography.sectionHeader)
+                            .tracking(NLTypography.sectionTracking)
+                            .textCase(.uppercase)
+                        Image(systemName: isHistoryExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
                     .foregroundStyle(NLColor.textSecondary)
-                    .textCase(.uppercase)
+                    .frame(maxWidth: .infinity, minHeight: NLSizing.touchTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(Text(LocalizedStringKey(isHistoryExpanded ? "dx.history.expanded" : "dx.history.collapsed")))
+                .accessibilityIdentifier("dx-history-toggle")
 
-                Spacer()
-
+                if isHistoryExpanded {
                 Button {
                     showingClearHistoryConfirmation = true
                 } label: {
@@ -1218,9 +1233,10 @@ struct DiagnosticsView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("dx-history-clear")
+                }
             }
 
-            ForEach(store.history.prefix(20)) { entry in
+            ForEach(store.history.prefix(isHistoryExpanded ? 20 : 0)) { entry in
                 HStack(spacing: NLSpacing.sm) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.targetLabel)
