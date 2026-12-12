@@ -178,6 +178,7 @@
 | [173](#decisão-173) | Criativos da App Store 2.0 nos EUA | **Vigente** | Aprovação visual | Luiz / Produto / Design |
 | [174](#decisão-174) | Histórico do teste do site em `/historico`, local ao navegador | **Em implementação (site; nada publicado)** | Refina a faixa de histórico do site; segue 143 e 167 para curva e inconclusivos | Luiz / Produto Web / Camillo / Bruno |
 | [175](#decisão-175) | Região do servidor do jogo na referência de rota | **Em implementação (app e site; nada publicado)** | Refina a 90 e a 160; mantém `docs/01` §10.3 | Luiz / Produto / Camillo / Renan |
+| [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
 
 
 
@@ -2119,6 +2120,19 @@ Publicar o site continua exigindo pedido expresso de Luiz. Antes de publicar, o 
 - **Lista inicial** (fonte oficial, conferida em 11/12/2026): Fortnite (Epic: região Brasil, subregião São Paulo), VALORANT (Riot: São Paulo no Server Select), League of Legends (Riot: hospedado em São Paulo) e Genshin Impact (HoYoverse: servidores América, Europa, Ásia e TW/HK/MO, nenhum na América do Sul; localização da América não publicada, então grupo América do Norte). Os demais jogos ficam sem escopo até Luiz e Renan aprovarem fonte.
 - **Fora desta entrega (pendente):** no iOS, a tela ainda diz "Rota de referência · {região}" também para jogo com escopo (não alega servidor do jogo, mas não mostra "região do jogo (estimativa)"); o Android e o site já mostram. Textos antigos do iOS com "São Paulo" fixo (`quick_check.context.reference_compact`, `quick_check.measuring.region`, `deep_check.measurement.context`) não são usados no código e ficam para limpeza.
 - **Aceite:** vetores iguais no Kotlin, no Swift e no TypeScript (jogo com Brasil, jogo sem Brasil, jogo sem escopo, escopo sem cruzamento, resposta insuficiente); texto em PT-BR, EN e ES; sem alegar servidor do jogo quando não há escopo. Conferência em aparelho no Rio e publicação seguem como provas separadas.
+
+#### Decisão 176
+
+**11/12/2026 · Vigente · Governança.** Luiz pediu a redução da squad. O `docs/05` §2 ainda listava Giam, Iury, Rian, Breno e Nico e atribuía a Giam o papel de product owner e o veredito final pelas sete perguntas, enquanto o `AGENTS.md` e as Decisões 163 e 165 nomeavam Marcelo para o aceite. Havia dois donos para a mesma função e nenhum para a regra de veredito.
+
+- **Equipe:** Marco, Bruno, Camillo e Renan. Marcelo sai da squad e o seu perfil (`.codex/agents/marcelo.toml` e `.agents/agents/marcelo.md`) é removido. Giam, Iury, Rian, Breno e Nico continuam apenas como histórico.
+- **Marco** conduz a conversa com Luiz e assume o que era de Marcelo: público, estratégia, o que medir em SEO/ASO, retenção, receita e o aceite pelas sete perguntas (skill `product-acceptance-review`). Marco não tem perfil próprio: é a sessão principal.
+- **Luiz** decide negócio, publicação, preço, marca, promessa pública e mudança de escopo.
+- **Camillo** responde pela regra de veredito e de score, além da engenharia e dos testes. Mudança que altere a promessa ao jogador precisa da aprovação de Luiz.
+- **Bruno** e **Renan** não mudam: experiência, voz e arte; auditoria independente do build, segurança e privacidade. A revisão independente de Renan segue obrigatória em diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição.
+- As Decisões anteriores que citam Marcelo, Priscila ou as pessoas do `docs/05` preservam a autoria original.
+
+Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` sem referência a Marcelo como responsável vigente, e só quatro perfis em `.codex/agents/` e `.agents/agents/`.
 
 ## Como Registrar Novas Decisões
 
