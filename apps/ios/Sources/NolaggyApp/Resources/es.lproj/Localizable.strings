@@ -1134,9 +1134,9 @@
 
 /* Diagnóstico de red (Decisión 178) */
 "dx.entry.title" = "Diagnóstico de red";
-"dx.entry.subtitle" = "IP, mi red o internet";
+"dx.entry.subtitle" = "IP, mi WiFi o internet";
 "dx.screen.title" = "DIAGNÓSTICO";
-"dx.segment.my_network" = "Mi red";
+"dx.segment.my_network" = "Mi WiFi";
 "dx.segment.internet" = "Internet";
 "dx.segment.server" = "Servidor";
 "dx.action.cancel" = "Cancelar";
@@ -1149,7 +1149,7 @@
 "dx.vpn.active_badge" = "VPN activa";
 "dx.vpn.notice" = "Hay una VPN activa y puede cambiar la ruta y la latencia medidas.";
 "dx.my_network.connection_label" = "Conexión actual";
-"dx.my_network.cta" = "Medir mi red";
+"dx.my_network.cta" = "Medir mi WiFi";
 "dx.my_network.measuring" = "Consultando la puerta de enlace local…";
 "dx.my_network.ethernet_title" = "Ethernet no se mide en el móvil";
 "dx.my_network.ethernet_body" = "Esta pestaña solo mide Wi-Fi o datos móviles. Aún puedes usar Internet o Servidor.";
@@ -1206,3 +1206,4 @@
 "dx.metric.loss" = "Pérdida";
 "dx.metric.samples" = "Muestras";
 "dx.metric.connections" = "Conexiones";
+"dx.internet.other_regions" = "Otras regiones";

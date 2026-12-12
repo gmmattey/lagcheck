@@ -373,9 +373,9 @@ internal val SCREEN_STRINGS: List<Triple<String, String, String>> = listOf(
 
     // Diagnostics Core (Decisão 178)
     Triple("Diagnóstico de rede", "Network diagnostics", "Diagnóstico de red"),
-    Triple("IP, minha rede ou internet", "IP, my network, or internet", "IP, mi red o internet"),
+    Triple("IP, meu WiFi ou internet", "IP, my WiFi, or internet", "IP, mi WiFi o internet"),
     Triple("DIAGNÓSTICO", "DIAGNOSTICS", "DIAGNÓSTICO"),
-    Triple("Minha rede", "My network", "Mi red"),
+    Triple("Meu WiFi", "My WiFi", "Mi WiFi"),
     Triple("Internet", "Internet", "Internet"),
     Triple("Servidor", "Server", "Servidor"),
     Triple("Repetir", "Repeat", "Repetir"),
@@ -400,7 +400,8 @@ internal val SCREEN_STRINGS: List<Triple<String, String, String>> = listOf(
     Triple("Sem medição local disponível em dados móveis.", "Local measurement is not available on mobile data.", "No hay medición local disponible en datos móviles."),
     Triple("O gateway local não respondeu às consultas DNS. Isso não indica falha do equipamento.", "The local gateway did not reply to DNS queries. This does not mean your equipment is failing.", "El gateway local no respondió a las consultas DNS. Esto no indica fallo del equipo."),
     Triple("Nenhum gateway IPv4 observável nesta rede.", "No observable IPv4 gateway on this network.", "No hay ningún gateway IPv4 observable en esta red."),
-    Triple("Medir minha rede", "Measure my network", "Medir mi red"),
+    Triple("Medir meu WiFi", "Measure my WiFi", "Medir mi WiFi"),
+    Triple("Outras regiões", "Other regions", "Otras regiones"),
     Triple("Consultando gateway local…", "Checking local gateway…", "Consultando gateway local…"),
     Triple("Atualizar rede", "Refresh network", "Actualizar red"),
     Triple("REGIÃO DE REFERÊNCIA", "REFERENCE REGION", "REGIÓN DE REFERENCIA"),

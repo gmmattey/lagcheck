@@ -1,5 +1,9 @@
 package com.lagcheck.android.ui.diagnostics
 
+import com.lagcheck.domain.catalog.RegionArea
+import com.lagcheck.catalog.GlobalProbeRegions
+import com.lagcheck.android.ui.components.RegionSheet
+import com.lagcheck.android.ui.MainViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -277,7 +281,7 @@ private fun DiagnosticsSegmentBar(
     onSelectTab: (DiagnosticsTab) -> Unit
 ) {
     val tabs = listOf(
-        DiagnosticsTab.MY_NETWORK to tr("Minha rede"),
+        DiagnosticsTab.MY_NETWORK to tr("Meu WiFi"),
         DiagnosticsTab.INTERNET to tr("Internet"),
         DiagnosticsTab.SERVER to tr("Servidor")
     )
@@ -424,7 +428,7 @@ private fun MyNetworkContent(
         }
         val reading = state.localReading
         PrimaryButton(
-            text = if (reading != null) tr("Repetir") else tr("Medir minha rede"),
+            text = if (reading != null) tr("Repetir") else tr("Medir meu WiFi"),
             onClick = onStart,
             height = 52.dp,
             contentColor = Color.White
@@ -457,6 +461,26 @@ private fun InternetContent(
     onCancel: () -> Unit,
     regionLabel: (String) -> String
 ) {
+    var showRegionSheet by remember { mutableStateOf(false) }
+    val otherSelected = INTERNET_REGION_CHIPS.none { it.id == state.selectedInternetRegion }
+    if (showRegionSheet) {
+        val language = AppLocale.javaLocale.language
+        val options = remember(language) {
+            RegionArea.group(GlobalProbeRegions.allowedRegionIds.toList(), language).flatMap { group ->
+                group.regionIds.map { MainViewModel.RegionCandidate(it, GlobalProbeRegions.label(it, language), group.name) }
+            }
+        }
+        RegionSheet(
+            title = tr("Escolha o servidor"),
+            options = options,
+            selectedId = state.selectedInternetRegion,
+            onSelect = {
+                showRegionSheet = false
+                onSelectRegion(it)
+            },
+            onDismiss = { showRegionSheet = false }
+        )
+    }
     SectionKicker(tr("REGIÃO DE REFERÊNCIA"))
     Spacer(modifier = Modifier.height(LagCheckSpacing.space2_5))
 
@@ -491,6 +515,25 @@ private fun InternetContent(
         }
     }
 
+    Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(LagCheckRadius.pill))
+            .background(if (otherSelected) LagCheckColors.Panel else LagCheckColors.Surface)
+            .selectable(selected = otherSelected, role = Role.Tab, onClick = { showRegionSheet = true })
+            .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (otherSelected) regionLabel(state.selectedInternetRegion.orEmpty()) else tr("Outras regiões"),
+            style = LagCheckTypography.BodySemibold.copy(fontSize = 14.sp),
+            color = if (otherSelected) LagCheckColors.TextPrimary else LagCheckColors.TextSecondary,
+            maxLines = 1
+        )
+    }
     Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
 
     Row(
@@ -1442,13 +1485,8 @@ private fun hostKindLabel(kind: DiagnosticsHostKind): String = when (kind) {
     DiagnosticsHostKind.HOSTNAME -> tr("Hostname")
 }
 
-private fun regionDisplayName(regionId: String): String = when (regionId) {
-    "sa-east-1" -> tr("São Paulo")
-    "us-east-1" -> tr("Virgínia")
-    "eu-central-1" -> tr("Frankfurt")
-    "ap-northeast-1" -> tr("Tóquio")
-    else -> regionId
-}
+private fun regionDisplayName(regionId: String): String =
+    GlobalProbeRegions.label(regionId, AppLocale.javaLocale.language)
 
 private fun formatDiagnosticsMs(ms: Double?): String {
     if (ms == null || !ms.isFinite()) return "—"

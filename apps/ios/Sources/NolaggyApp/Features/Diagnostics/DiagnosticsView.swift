@@ -371,6 +371,7 @@ struct DiagnosticsView: View {
     @StateObject private var viewModel: DiagnosticsViewModel
     @ObservedObject private var store: DiagnosticsStore
     @State private var showingClearHistoryConfirmation = false
+    @State private var showingRegionChoice = false
     @FocusState private var focusedField: ServerField?
 
     private let analyticsTracker: any AnalyticsTracker
@@ -695,6 +696,25 @@ struct DiagnosticsView: View {
                 }
             }
 
+            let other = !DiagnosticsInternetPreset.allCases.contains(viewModel.selectedInternetPreset)
+            Button {
+                showingRegionChoice = true
+            } label: {
+                Text(other ? internetPresetLabel(viewModel.selectedInternetPreset) : AppLocalization.string("dx.internet.other_regions"))
+                    .font(NLTypography.captionStrong)
+                    .foregroundStyle(other ? NLColor.textPrimary : NLColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: NLSizing.touchTarget)
+                    .background(
+                        other ? NLColor.panel : NLColor.surface,
+                        in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.isMeasuring)
+            .accessibilityAddTraits(other ? .isSelected : [])
+            .accessibilityIdentifier("dx-internet-other-regions")
+
             if viewModel.isMeasuring {
                 internetProgressCard
                 PrimaryButton(
@@ -714,6 +734,20 @@ struct DiagnosticsView: View {
             if let outcome = viewModel.internetOutcome {
                 internetResultCard(outcome)
             }
+        }
+        .sheet(isPresented: $showingRegionChoice) {
+            RegionChoiceSheet(choices: allRegionChoices, selectedID: viewModel.selectedInternetPreset.rawValue) { id in
+                viewModel.selectedInternetPreset = DiagnosticsInternetPreset(rawValue: id)
+                showingRegionChoice = false
+            }
+        }
+    }
+
+    /// Todas as regiões homologadas, por continente, como no seletor dos jogos.
+    private var allRegionChoices: [RegionChoice] {
+        let language = AppLocalization.locale.identifier
+        return LagcheckRegionGroup.group(GlobalProbeRegistry.allRegions.map(\.id), language: language).flatMap { group in
+            group.regionIds.map { RegionChoice(id: $0, label: AppLocalization.regionName($0), group: group.name) }
         }
     }
 
@@ -1334,6 +1368,7 @@ struct DiagnosticsView: View {
         case .virginia: return AppLocalization.regionName("us-east-1")
         case .frankfurt: return AppLocalization.regionName("eu-central-1")
         case .tokyo: return AppLocalization.regionName("ap-northeast-1")
+        default: return AppLocalization.regionName(preset.rawValue)
         }
     }
 

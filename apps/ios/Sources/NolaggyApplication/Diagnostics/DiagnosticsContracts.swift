@@ -105,12 +105,19 @@ public protocol DiagnosticsLocalNetworkProbing: Sendable {
     ) async -> DiagnosticsLocalNetworkOutcome
 }
 
-public enum DiagnosticsInternetPreset: String, CaseIterable, Hashable, Identifiable, Sendable {
-    case nearest = "nearest"
-    case saoPaulo = "sa-east-1"
-    case virginia = "us-east-1"
-    case frankfurt = "eu-central-1"
-    case tokyo = "ap-northeast-1"
+public struct DiagnosticsInternetPreset: RawRepresentable, CaseIterable, Hashable, Identifiable, Sendable {
+    public let rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let nearest = Self(rawValue: "nearest")
+    public static let saoPaulo = Self(rawValue: "sa-east-1")
+    public static let virginia = Self(rawValue: "us-east-1")
+    public static let frankfurt = Self(rawValue: "eu-central-1")
+    public static let tokyo = Self(rawValue: "ap-northeast-1")
+
+    /// Atalhos da aba Internet; as demais regiões vêm do seletor com mapa.
+    public static let allCases: [Self] = [.nearest, .saoPaulo, .virginia, .frankfurt, .tokyo]
 
     public var id: String { rawValue }
 

@@ -1141,9 +1141,9 @@
 
 /* Network diagnostics (Decision 178) */
 "dx.entry.title" = "Network diagnostics";
-"dx.entry.subtitle" = "IP, my network, or internet";
+"dx.entry.subtitle" = "IP, my WiFi, or internet";
 "dx.screen.title" = "DIAGNOSTICS";
-"dx.segment.my_network" = "My network";
+"dx.segment.my_network" = "My WiFi";
 "dx.segment.internet" = "Internet";
 "dx.segment.server" = "Server";
 "dx.action.cancel" = "Cancel";
@@ -1156,7 +1156,7 @@
 "dx.vpn.active_badge" = "VPN active";
 "dx.vpn.notice" = "A VPN is active and may change the measured route and latency.";
 "dx.my_network.connection_label" = "Current connection";
-"dx.my_network.cta" = "Check my network";
+"dx.my_network.cta" = "Check my WiFi";
 "dx.my_network.measuring" = "Checking local gateway…";
 "dx.my_network.ethernet_title" = "Ethernet is not measured on mobile";
 "dx.my_network.ethernet_body" = "This tab only checks Wi-Fi or mobile data. You can still use Internet or Server.";
@@ -1213,3 +1213,4 @@
 "dx.metric.loss" = "Loss";
 "dx.metric.samples" = "Samples";
 "dx.metric.connections" = "Connections";
+"dx.internet.other_regions" = "Other regions";

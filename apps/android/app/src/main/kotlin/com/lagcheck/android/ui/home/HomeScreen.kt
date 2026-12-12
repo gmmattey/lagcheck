@@ -325,7 +325,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = tr("IP, minha rede ou internet"),
+                            text = tr("IP, meu WiFi ou internet"),
                             style = LagCheckTypography.Subtext,
                             color = LagCheckColors.TextSecondary,
                             maxLines = 2,
