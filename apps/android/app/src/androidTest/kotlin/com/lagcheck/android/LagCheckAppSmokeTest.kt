@@ -36,8 +36,12 @@ class LagCheckAppSmokeTest {
         composeRule.onNodeWithText("Jogos").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("JOGOS").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Histórico").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("Histórico").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("HISTÓRICO").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Voltar").performClick()
+
+        composeRule.onNodeWithText("Raio-X").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("RAIO-X DA CONEXÃO").assertIsDisplayed()
 
         composeRule.onNodeWithText("Ajustes").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("AJUSTES").assertIsDisplayed()

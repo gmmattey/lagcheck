@@ -58,6 +58,12 @@ struct LagCheckClipView: View {
     @State private var showAppStoreOverlay = false
     @State private var currentMeasurementTask: Task<Void, Never>? = nil
     @State private var activeSessionToken: UUID = UUID()
+    /// Decisão 177: o Clip usa o mesmo catálogo remoto, com o próprio cache.
+    @State private var catalogRepository = LagcheckCatalogRepository()
+    @State private var catalogSnapshot: LagcheckCatalogSnapshot?
+    @State private var chosenRegion: String?
+    @State private var showingRegionSheet = false
+    @State private var regionMap = RouteMapController()
 
     private var langCode: String {
         switch ClipLocalization.locale.language.languageCode?.identifier {
@@ -248,7 +254,14 @@ struct LagCheckClipView: View {
             SKOverlay.AppClipConfiguration(position: .bottom)
         }
         .task(id: targetGameID) {
+            chosenRegion = nil
             triggerMeasurement()
+        }
+        .sheet(isPresented: $showingRegionSheet, onDismiss: {
+            // Fechou sem escolher: o teste não saiu, então não há resultado.
+            if chosenRegion == nil { isMeasuring = false; verdict = .inconclusive }
+        }) {
+            regionSheet
         }
     }
 
@@ -266,16 +279,49 @@ struct LagCheckClipView: View {
         guard let id = targetGameID else {
             return ClipLocalization.string("clip.route.reference")
         }
-        if let basePayload = bundledCatalog,
-           let game = basePayload.games.first(where: { $0.id == id }) {
+        if let game = catalogSnapshot?.games.first(where: { $0.id == id }) {
             return game.name
         }
         return id.replacingOccurrences(of: "-", with: " ").capitalized
     }
 
-    private var bundledCatalog: RemoteCatalogPayload? {
-        guard let data = DebugCatalogBase.envelopeData() else { return nil }
-        return try? RemoteCatalogVerifier.decodeBundled(data)
+    private var regionSheet: some View {
+        RegionPicker(
+            title: ClipLocalization.string("clip.region.choose"),
+            options: regionChoices,
+            selectedID: nil,
+            map: regionMap,
+            mapView: RouteMeasurementMapView(
+                controller: regionMap,
+                userLabel: ClipLocalization.string("clip.map.you"),
+                unavailableLabel: "",
+                accessibilityText: ClipLocalization.string("clip.region.choose"),
+                regionName: { id in regionChoices.first { $0.id == id }?.label ?? id }
+            )
+        ) { choice in
+            chosenRegion = choice
+            showingRegionSheet = false
+            triggerMeasurement()
+        }
+        .presentationBackground(NLColor.surface)
+        .presentationDetents([.large])
+        .preferredColorScheme(.dark)
+        .task {
+            if let here = await ApproxLocationClient.shared.location() {
+                regionMap.setUser(MapGeoPoint(lat: here.lat, lon: here.lon), city: here.city)
+            }
+        }
+    }
+
+    private var regionChoices: [RegionPickerOption] {
+        guard let snapshot = catalogSnapshot, let id = targetGameID else { return [] }
+        let mapping = LagcheckCatalogMapping(snapshot: snapshot)
+        let suggest = !mapping.suggestedRegions(id).isEmpty && !mapping.manualRegion(id)
+        let head = suggest ? [RegionPickerOption(id: "suggested", label: ClipLocalization.string("clip.region.suggested"))] : []
+        let labels = Dictionary(snapshot.beacons.map { ($0.id, $0.label[langCode] ?? $0.id) }, uniquingKeysWith: { first, _ in first })
+        return head + LagcheckRegionGroup.group(snapshot.beacons.map(\.id), language: langCode).flatMap { group in
+            group.regionIds.map { RegionPickerOption(id: $0, label: labels[$0] ?? $0, group: group.name) }
+        }
     }
 
     private func metricColumn(label: String, value: String, unit: String?) -> some View {
@@ -361,6 +407,20 @@ struct LagCheckClipView: View {
         }
     }
 
+    /// Uma região só: mede nela. Várias: vale a de menor latência, como no app.
+    private func nearestContext(_ regional: RegionalSelectionSnapshot) async -> ResolvedMeasurementContext? {
+        if regional.candidates.count == 1 { return regional.candidates.first?.resolvedContext }
+        #if targetEnvironment(simulator)
+        return regional.candidates.first?.resolvedContext
+        #else
+        let coordinator = RegionalPreReadCoordinator(collector: NWRegionalPreReadCollector(onEvent: nil))
+        guard case let .selected(selection) = try? await coordinator.select(snapshot: regional, manualRegionID: nil) else {
+            return nil
+        }
+        return selection.selected.resolvedContext
+        #endif
+    }
+
     private func runClipCheck(sessionToken: UUID) async {
         guard !Task.isCancelled, activeSessionToken == sessionToken else { return }
 
@@ -374,55 +434,56 @@ struct LagCheckClipView: View {
         }
         isMeasuring = true
 
-        let catalog = bundledCatalog
+        var snapshot = await catalogRepository.snapshot()
+        let pinned = targetGameID.map { [$0] } ?? []
+        if let fresh = await catalogRepository.refresh(pinnedIDs: pinned) { snapshot = fresh }
+        guard !Task.isCancelled, activeSessionToken == sessionToken else { return }
+        catalogSnapshot = snapshot
+
         var destination: ProbeDestination? = nil
         var profile: QualityProfileID = .battleRoyaleCompetitive
         var resolvedRegionID: String? = nil
+        let gameID = targetGameID ?? GameContext.genericGamingID
         let sessionContext: GameContext
+        var platformContext = targetGameID.map { GameContext(gameID: $0, market: "BR", platform: .iphone) }
+            ?? GameContext.genericGaming(market: "BR", platform: .iphone)
 
-        if let gameID = targetGameID {
-            let rawContext = GameContext(gameID: gameID, market: "BR", platform: .iphone)
-            sessionContext = rawContext
-
-            if let catalog = catalog {
-                let resolution = try? RemoteCatalogVerifier.resolve(rawContext, in: catalog)
-                if case let .available(resolved) = resolution {
-                    destination = resolved.destination
-                    profile = resolved.profileID
-                    resolvedRegionID = resolved.regionID
-                } else if let catalogGame = catalog.games.first(where: { $0.id == gameID }),
-                          let firstContext = catalogGame.contexts.first(where: { $0.availability == .available }),
-                          let fallbackPlatform = firstContext.platforms.first {
-                    let platformContext = GameContext(gameID: gameID, market: firstContext.market, platform: fallbackPlatform)
-                    if case let .available(resolved) = try? RemoteCatalogVerifier.resolve(platformContext, in: catalog) {
-                        destination = resolved.destination
-                        profile = resolved.profileID
-                        resolvedRegionID = resolved.regionID
-                    }
-                }
+        if let snapshot {
+            let mapping = LagcheckCatalogMapping(snapshot: snapshot)
+            let payload = mapping.makeRemoteCatalogPayload()
+            // Jogo sem versão de iPhone: mede pela plataforma publicada, como antes.
+            if targetGameID != nil,
+               let platforms = payload.games.first(where: { $0.id == gameID })?.contexts.first?.platforms,
+               !platforms.contains(.iphone), let other = platforms.first {
+                platformContext = GameContext(gameID: gameID, market: "BR", platform: other)
             }
-
-            if destination == nil {
-                guard !Task.isCancelled, activeSessionToken == sessionToken else { return }
-                withAnimation {
-                    self.regionFriendlyName = resolvedRegionID.map { GlobalProbeRegistry.friendlyLabel(for: $0, languageCode: langCode) } ?? ""
-                    self.validResponseCount = 0
-                    self.totalResponseCount = ProbeAcceptancePolicy.plannedProbeCount
-                    self.verdict = .inconclusive
-                    self.isMeasuring = false
-                }
+            var decision = mapping.regionDecision(
+                gameID: gameID, testChoice: chosenRegion, settingsRegion: nil, remembered: nil
+            )
+            if decision?.ask == true, decision?.regionIds.isEmpty == false,
+               let position = await ApproxLocationClient.shared.playerPosition() {
+                decision = mapping.regionDecision(
+                    gameID: gameID, testChoice: chosenRegion, settingsRegion: nil, remembered: nil, position: position
+                )
+            }
+            if decision?.ask == true {
+                // Sem região confirmada: pergunta antes do teste.
+                isMeasuring = false
+                showingRegionSheet = true
                 return
             }
-        } else {
-            let genericContext = GameContext.genericGaming(market: "BR", platform: .iphone)
-            sessionContext = genericContext
-            if let catalog = catalog,
-               case let .available(resolved) = try? RemoteCatalogVerifier.resolve(genericContext, in: catalog) {
-                destination = resolved.destination
-                profile = resolved.profileID
-                resolvedRegionID = resolved.regionID
+            if let decision,
+               let regional = try? CatalogMeasurementJourney.regionalSnapshot(
+                for: platformContext, in: payload, regionIDs: decision.regionIds
+               ) {
+                let selected = await nearestContext(regional)
+                guard !Task.isCancelled, activeSessionToken == sessionToken else { return }
+                destination = selected?.destination
+                profile = selected?.profileID ?? profile
+                resolvedRegionID = selected?.regionID
             }
         }
+        sessionContext = platformContext
 
         if let resolvedRegionID {
             self.regionFriendlyName = GlobalProbeRegistry.friendlyLabel(for: resolvedRegionID, languageCode: langCode)

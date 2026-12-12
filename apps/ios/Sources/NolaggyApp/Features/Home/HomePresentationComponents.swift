@@ -1009,12 +1009,17 @@ struct HomeCatalogView: View {
     let isActive: Bool
     @Binding var query: String
     let allGames: [CatalogMeasurementJourney.Game]
+    let loadFailed: Bool
+    let onRetry: () -> Void
+    let onSearch: (String) -> Void
+    let onReachEnd: () -> Void
     let recentItems: [HomeRecentTestsSection.RecentItem]
     let historyEntries: [MeasurementHistoryEntry]
     let availablePlatforms: (CatalogMeasurementJourney.Game) -> [Platform]
     let searchPlaceholder: String
     let clearSearchAccessibilityLabel: String
     let onReturnToHome: (() -> Void)?
+    var onOpenHistory: (() -> Void)? = nil
     let onSelectGenericGaming: (() -> Void)?
     let select: (CatalogMeasurementJourney.Game) -> Void
     let onGameSearchStarted: (Int) -> Void
@@ -1165,7 +1170,21 @@ struct HomeCatalogView: View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("games.title"),
             leadingAction: onReturnToHome,
-            leadingAccessibilityIdentifier: "games-return-home"
+            leadingAccessibilityIdentifier: "games-return-home",
+            trailing: {
+                Button {
+                    onOpenHistory?()
+                } label: {
+                    Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+                        .font(NLTypography.navigationIcon)
+                        .frame(width: NLSizing.touchTarget, height: NLSizing.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(NLColor.textPrimary)
+                .accessibilityLabel(Text(LocalizedStringKey("history.title")))
+                .accessibilityIdentifier("games-open-history")
+            }
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: NLSpacing.sm) {
@@ -1194,7 +1213,15 @@ struct HomeCatalogView: View {
                     .padding(.bottom, NLSpacing.sm)
                 }
 
-                if isSearching {
+                if loadFailed {
+                    CatalogAvailabilityState(
+                        title: "catalog.unavailable.title",
+                        message: "catalog.load_failed",
+                        actionTitle: "common.retry",
+                        action: onRetry
+                    )
+                    .accessibilityIdentifier("catalog-unavailable")
+                } else if isSearching {
                     searchContent
                 } else if hasContentFilters {
                     filteredCatalogContent
@@ -1213,6 +1240,10 @@ struct HomeCatalogView: View {
                             gameRail(title: LocalizedStringKey("games.recent"), games: unpinnedRecents.map(\.game), identifier: "catalog-recent")
                         }
                         gameGrid(title: catalogHeading, games: allGamesAlphabetically, identifier: "catalog-all")
+                        // Só nasce quando o fim da lista aparece: pede a próxima página.
+                        LazyVStack(spacing: 0) {
+                            Color.clear.frame(height: 1).onAppear(perform: onReachEnd)
+                        }
                         Link("IGDB", destination: URL(string: "https://www.igdb.com")!)
                             .font(NLTypography.captionStrong)
                             .foregroundStyle(NLColor.textSecondary)
@@ -1235,6 +1266,9 @@ struct HomeCatalogView: View {
         .safeAreaPadding(.bottom, NLSizing.touchTarget * 2)
         .navigationBarBackButtonHidden(true)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onChange(of: trimmedQuery) { _, query in
+            onSearch(query)
+        }
         .onChange(of: isSearching) { _, isSearching in
             if isSearching {
                 onGameSearchStarted(trimmedQuery.count)

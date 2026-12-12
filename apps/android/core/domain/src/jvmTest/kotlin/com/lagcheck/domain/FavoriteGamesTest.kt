@@ -2,7 +2,7 @@ package com.lagcheck.domain
 
 import com.google.common.truth.Truth.assertThat
 import com.lagcheck.domain.model.FavoriteGames
-import com.lagcheck.domain.model.OfficialGameCatalog
+import com.lagcheck.domain.model.CatalogGame
 import com.lagcheck.domain.presentation.ReadinessLanguage
 import com.lagcheck.domain.presentation.UiStrings
 import org.junit.Test
@@ -52,6 +52,6 @@ class FavoriteGamesTest {
 
     @Test fun removedGamesNeverBreakTheList() {
         val f = FavoriteGames.parse("jogo-que-saiu,fortnite")
-        assertThat(f.resolve(OfficialGameCatalog.games).map { it.id }).containsExactly("fortnite")
+        assertThat(f.resolve(listOf(CatalogGame("fortnite", "Fortnite", "Online", drawableResName = ""))).map { it.id }).containsExactly("fortnite")
     }
 }

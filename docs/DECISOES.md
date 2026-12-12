@@ -176,6 +176,14 @@
 | [171](#decisão-171) | Catálogo complementar IGDB para iOS e Android | **Vigente** | Complementa 159 e 160 | Luiz / Produto / Apps |
 | [172](#decisão-172) | Jogos novos sem atualização obrigatória dos aplicativos | **Vigente** | Complementa 171 | Luiz / Produto / Apps |
 | [173](#decisão-173) | Criativos da App Store 2.0 nos EUA | **Vigente** | Aprovação visual | Luiz / Produto / Design |
+| [174](#decisão-174) | Histórico do teste do site em `/historico`, local ao navegador | **Em implementação (site; nada publicado)** | Refina a faixa de histórico do site; segue 143 e 167 para curva e inconclusivos | Luiz / Produto Web / Camillo / Bruno |
+| [175](#decisão-175) | Região do servidor do jogo na referência de rota | **Alterada pela 177** | Refina a 90 e a 160; mantém `docs/01` §10.3 | Luiz / Produto / Camillo / Renan |
+| [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
+| [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
+| [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
+| [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
+| [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; secret do CI pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
+| [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (implementado localmente)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
 
 
 
@@ -1481,7 +1489,7 @@
   1. `RouteMapController` (iOS `NolaggyDesign`, Android `core:designsystem`) é porta direta de `RouteMap` do site (`pages/lagcheck/src/lib/map/route-map.ts`): varredura dos servidores candidatos, câmera com suavização exponencial (`k = 1 - exp(-dt·3,2)`) que sai da visão geral e se aproxima da região escolhida (zoom ≤ 3,4), uma sonda por resposta UDP real (ida 420 ms, volta `clamp(RTT·8, 300, 700)` ms, até 6 em voo), rótulos sem sobreposição e quadros só enquanto há movimento. A varredura usa os envios e respostas reais da pré-leitura regional; nada se move sem evento do motor.
   2. Telas: escolha do servidor e medição (proporção 4:3) e resultado (16:10, câmera se aproximando da rota, sem sondas porque a medição terminou; inconclusivo não ganha mapa). Raio 13, borda de 1 px, fundo `#0B0D10`.
   3. "Você" vem da localização aproximada pelo IP no endpoint público do site `GET https://lagcheck.signallq.com/v1/approx-location` (o mesmo do site e do Windows; cidade e coordenadas arredondadas a 0,5°, cerca de 50 km). Consulta só ao iniciar um check, sem cookies, sem cache HTTP, sem cabeçalho de identificação, limite de 3 s e resultado mantido só em memória. Se falhar, usa o país configurado no aparelho; sem país conhecido, mostra "Localização aproximada indisponível". Nenhum Worker, endpoint ou serviço novo; o Worker `nolaggy-deep-check` não muda.
-  4. iOS: todo Check (Home, Jogos, deep link, detalhes do jogo, duelo, repetir) passa pela pré-leitura regional dentro da própria tela do Check, como o Android já fazia, cumprindo a Decisão 90 (referência pela menor latência UDP). Antes, esses caminhos mediam direto a região padrão do catálogo. Sem rede real (simulador sem `-simulator-real-network`, só em DEBUG, e fixtures de UI) o Check mede direto, como antes.
+  4. iOS: todo Check (Home, Jogos, deep link, detalhes do jogo, duelo, repetir) passa pela pré-leitura regional dentro da própria tela do Check, como o Android já fazia, cumprindo a Decisão 90 (referência pela menor latência UDP). Antes, esses caminhos mediam direto a região padrão do catálogo. Sem rede real (fixtures e testes de interface no simulador; desde 12/12/2026 o simulador em DEBUG usa a rede do Mac por padrão) o Check mede direto, como antes.
   5. Correção: `fitCamera` passa a dividir os dois eixos pela largura, como o site.
 - **Pendências:** validar em iPhone e Android físicos; revisar as declarações de privacidade das lojas (o IP chega ao servidor do site para devolver a localização aproximada, que não é guardada nem vinculada ao usuário).
 - **Critérios de aceite:** testes do controlador (iOS 23, Android 18), do cliente de localização (3 + 3) e suítes completas verdes nas duas plataformas; protótipo Windows compilando.
@@ -2092,6 +2100,83 @@ A revisão 3 preserva os 213 títulos e soma 20 jogos. A triagem confrontou popu
 
 A aprovação cobre a direção visual. Antes de publicar, conferir as [capturas e os direitos de uso](lojas/listing-app-store.md) e obter autorização para o envio.
 
+#### Decisão 174
+
+**11/12/2026 · Em implementação · Site.** Para o jogador voltar, o site ganha uma tela própria com os checks feitos nele: `/historico/` (também em `/en/historico/` e `/es/historico/`, mesmo nome de rota nos três idiomas, `noindex`, fora do sitemap). Antes só havia uma faixa com as quatro últimas leituras dentro do resultado.
+
+- **Fica só neste navegador.** `localStorage`, sem conta, sem sincronização, sem Worker ou endpoint novo e sem custo. O histórico nunca entra em evento de analytics nem se mistura com o dos apps. A política de privacidade ganha a seção "Histórico neste navegador" nos três idiomas.
+- **Formato v2** (`lagcheck_web_history_v2`), com migração da v1 e limite de 100 checks ou 90 dias. Cada leitura tem estado: válida, parcial (sem carga validada) ou inconclusiva. A inconclusiva guarda só data, jogo e região, sem números.
+- **Regras de leitura** (Decisões 143 e 167): a curva só aparece com 3 ou mais checks válidos da mesma região e do mesmo estado, e nunca liga regiões diferentes. Parcial e inconclusivo ficam fora da curva e das médias. A média passa a comparar só região e estado iguais. Medição pelo navegador é estimativa: sem Score, sem perda de pacotes e sem causa.
+- **Entradas:** a linha "último check" (que vira link), o resultado, o menu e a home para quem já testou. Sem notificação, e-mail, sequência ou ranking.
+- **Controle do usuário:** apagar tudo, com confirmação, e apagar um item. Exportar CSV fica para a fase 2.
+- **Retorno medido sem inflar:** `days_since_last_check` em faixas (0, 1, 2–7, 8 ou mais) e os eventos `history_viewed` e `history_cleared`, sem valores. A sessão separa reteste imediato de retorno em outro dia.
+
+Publicar o site continua exigindo pedido expresso de Luiz. Antes de publicar, o texto da política precisa cobrir também o envio de amostra por operadora (`/api/isp-sample`), que hoje não consta na política; a revisão cabe a Renan e Luiz. Aceite: testes do motor de histórico (migração v1→v2, JSON corrompido, limite e idade, inconclusivo fora das médias, regiões separadas, curva com 3 ou mais, storage que falha, duas abas, apagar), `astro check`, build do site e conferência das três rotas em celular, com teclado e leitor de tela.
+
+#### Decisão 175
+
+**11/12/2026 · Alterada pela Decisão 177 · iOS, Android e site.** Um jogador do Rio testou um jogo sem servidor no Brasil e o app e o site mostraram "São Paulo". Causa: a pré-leitura da Decisão 90 mede todas as regiões AWS e vence a de menor latência, sem saber onde o jogo roda; a tela mostrava só o nome da cidade, o que lê como "o jogo roda em SP". Luiz escolheu corrigir direto pela região real do jogo.
+
+- **Escopo regional por jogo** (`game-region-scope-1`, no motor KMP, no espelho do iOS e no site). Uma lista local, versionada e curada de jogos com **fonte oficial** e data de conferência, que diz em quais regiões o servidor do jogador no Brasil roda. Jogo com escopo: a pré-leitura mede só essas regiões (cruzadas com as homologadas) e o resultado mostra a mais próxima onde o jogo roda, como estimativa ("região do jogo"). Sem Brasil na lista, a latência maior aparece como ela é.
+- **Jogo sem escopo** (todo o lote IGDB e qualquer jogo sem fonte oficial): nada muda na medição, mas a tela nunca diz que aquela região é o jogo. O texto é "rota de referência", sempre com a ressalva.
+- **Sem invenção.** Entrada sem fonte oficial não entra na lista. Escopo com localização exata não publicada pelo jogo usa o grupo da região (ex.: América do Norte) e a pré-leitura escolhe a mais próxima do grupo. Escopo que não cruze com nenhuma região homologada é ignorado, e vale o caso sem escopo. Poucas respostas válidas continuam dando inconclusivo, sem trocar de região em silêncio.
+- **Não muda:** score, veredito, thresholds, `regional-selection-1`, Worker, telemetria, catálogo assinado (`catalog-v3`) e custo. A lista é um arquivo do build, não do envelope assinado. A versão do escopo vai no resultado para o histórico não misturar leituras de antes e de depois.
+- **Efeito esperado:** o mesmo jogador pode ver latência e veredito piores em jogos sem servidor no Brasil. É o que ele vive na partida.
+- **Lista inicial** (fonte oficial, conferida em 11/12/2026): Fortnite (Epic: região Brasil, subregião São Paulo), VALORANT (Riot: São Paulo no Server Select), League of Legends (Riot: hospedado em São Paulo) e Genshin Impact (HoYoverse: servidores América, Europa, Ásia e TW/HK/MO, nenhum na América do Sul; localização da América não publicada, então grupo América do Norte). Os demais jogos ficam sem escopo até Luiz e Renan aprovarem fonte.
+- **Fora desta entrega (pendente):** a tela do iOS ganhou o texto de região do jogo no commit `7042563`. Textos antigos do iOS com "São Paulo" fixo (`quick_check.context.reference_compact`, `quick_check.measuring.region`, `deep_check.measurement.context`) não são usados no código e ficam para limpeza.
+- **Aceite:** vetores iguais no Kotlin, no Swift e no TypeScript (jogo com Brasil, jogo sem Brasil, jogo sem escopo, escopo sem cruzamento, resposta insuficiente); texto em PT-BR, EN e ES; sem alegar servidor do jogo quando não há escopo. Conferência em aparelho no Rio e publicação seguem como provas separadas.
+
+#### Decisão 176
+
+**11/12/2026 · Vigente · Governança.** Luiz pediu a redução da squad. O `docs/05` §2 ainda listava Giam, Iury, Rian, Breno e Nico e atribuía a Giam o papel de product owner e o veredito final pelas sete perguntas, enquanto o `AGENTS.md` e as Decisões 163 e 165 nomeavam Marcelo para o aceite. Havia dois donos para a mesma função e nenhum para a regra de veredito.
+
+- **Equipe:** Marco, Bruno, Camillo e Renan. Marcelo sai da squad e o seu perfil (`.codex/agents/marcelo.toml` e `.agents/agents/marcelo.md`) é removido. Giam, Iury, Rian, Breno e Nico continuam apenas como histórico.
+- **Marco** conduz a conversa com Luiz e assume o que era de Marcelo: público, estratégia, o que medir em SEO/ASO, retenção, receita e o aceite pelas sete perguntas (skill `product-acceptance-review`). Marco não tem perfil próprio: é a sessão principal.
+- **Luiz** decide negócio, publicação, preço, marca, promessa pública e mudança de escopo.
+- **Camillo** responde pela regra de veredito e de score, além da engenharia e dos testes. Mudança que altere a promessa ao jogador precisa da aprovação de Luiz.
+- **Bruno** e **Renan** não mudam: experiência, voz e arte; auditoria independente do build, segurança e privacidade. A revisão independente de Renan segue obrigatória em diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição.
+- As Decisões anteriores que citam Marcelo, Priscila ou as pessoas do `docs/05` preservam a autoria original.
+
+Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` sem referência a Marcelo como responsável vigente, e só quatro perfis em `.codex/agents/` e `.agents/agents/`.
+
+#### Decisão 177
+
+**12/12/2026 · Aprovada por Luiz · Rota e banco no ar em 12/12/2026; apps e leitura pelo site não publicados · Android, iOS e site.** Nenhum app tem catálogo local. O catálogo do Lagcheck é remoto e vem do banco usado pelo Gamecast. Substitui o mapa de região embutido que esta decisão registrava em 11/12/2026 (commit `7042563`, não publicado).
+
+- **Texto anterior.** Este texto substitui a primeira redação da 177 (mapa de região embutido, `game-region-scope-2`), preservada no commit `7042563`.
+- **Fonte.** D1 `gamecast-catalogo-lab`, em tabelas `lagcheck_*` acrescentadas sem tocar nas linhas do Gamecast. A carga de multiplayer do Lagcheck tem prioridade. Banco verificado em 12/12/2026 com 19% do catálogo importado.
+- **Rota.** `/v2/catalog` no Worker `lagcheck-site`, só leitura, sem Worker novo.
+- **Cache.** Persistido no aparelho, renovado a cada 24 h. Vencido e sem internet, vale o antigo. Primeira abertura sem internet: estado de erro existente e tentar de novo.
+- **Elegibilidade.** Só jogo principal, remake ou remaster com multiplayer online comprovado: `multiplayer_modes` do IGDB, modo MMO ou Battle Royale, ou categoria online da Steam. Sem prova, o jogo não aparece.
+- **Aprovados pelo produto.** Em 12/12/2026 Luiz mandou entrar Roblox, Clash Royale, Wild Rift, Minecraft e COD Mobile, mesmo sem prova na IGDB ou classificados como port. Em seguida mandou entrar **todos os jogos que já estão no Lagcheck** e manter neles o perfil de hoje. Ficam numa lista no banco (`lagcheck_overrides`), que vale acima da regra. A prova de online e a classificação nova valem só para jogos novos.
+- **Lista.** Populares em páginas e busca no servidor.
+- **Arte.** Capa e arte do IGDB no maior tamanho do formato que cada espaço já usa, com atribuição visível. Luiz declarou ter autorização da IGDB. Sem redesenho.
+- **Perfil.** Classificação automática pelo tema ou modo principal. O que não encaixa usa `CASUAL_REALTIME` como perfil genérico. Score, veredito e limites não mudam.
+- **Região.** Só fonte oficial é região confirmada: o Check mede as confirmadas e vale a mais próxima. Sem confirmada, um seletor aparece antes do teste (ver o início direto abaixo), com a estimativa sugerida. A pessoa pode trocar a região durante o teste: o teste corrente é cancelado e outro começa. A escolha é lembrada por jogo quando Ajustes está em Automático. Região fixa em Ajustes continua mandando.
+- **Início direto para quem está onde o jogo tem servidor (12/12/2026, Luiz).** Regra `game-region-scope-4`: sem região confirmada, quem está num continente com região conhecida do jogo começa o teste direto nela; os demais veem o seletor. O continente vem da localização aproximada pelo IP, consultada só nesse caso e sem guardar nada (novo uso em relação à Decisão 123, que a usava no mapa).
+- **Seletor manual em quatro jogos.** Apex Legends, Call of Duty: Warzone, Call of Duty: Mobile e League of Legends: Wild Rift não têm fonte oficial de onde ficam os servidores. A estimativa de América do Norte vale só para quem está lá; para os demais o seletor abre sem sugestão e sem nada marcado (`manualRegion` na lista aprovada).
+- **Seletor com mapa (12/12/2026, Luiz).** Título "Escolha o servidor". O mapa de medição fica no topo e reage: o continente tocado é aproximado e a folha desliza para o lado com as cidades; a cidade escolhida ganha a rota a partir de "Você" antes de a folha fechar. Android, iOS e App Clip.
+- **Versões antigas.** `/api/catalog-v3.json` não muda. Falta `expanded-v1.json` voltar a responder.
+- **Atualização do banco.** A carga de 12/12/2026 foi única (919 jogos, 556 visíveis). A atualização automática só começa quando o Worker do Gamecast for publicado com `LAGCHECK_SYNC=enabled`.
+- **Altera:** 106 (catálogo embutido), 159 (isolamento do Gamecast), 160 (perfil mais rigoroso na dúvida), 171 e 172 (arquivo complementar), 18, 44, 71 e 88 (arte autoral como principal), 175 (mapa embutido), 22 e 90 (teste começa sozinho sem região confirmada).
+- **Parada obrigatória:** antes de tirar o catálogo local dos apps, Luiz aprova o relatório dos jogos que sumiriam e dos que mudam de perfil.
+- **Limites conhecidos:** região automática só existe para jogos da Valve; cidade sem ponto de medição AWS é medida pela mais próxima; o plano grátis do D1 limita tamanho e gravações diárias, divididos com o Gamecast; a categoria online da Steam vem de um endpoint sem contrato.
+- **Aceite:** instalação limpa com e sem internet, cache vencido, jogo sem região, troca durante o teste, região fixa em Ajustes, versão antiga funcionando, rotas do Gamecast iguais antes e depois.
+
+#### Decisão 178
+
+**12/12/2026 · Aprovada por Luiz · Em implementação · iOS e Android.** O jogador quer medir a conexão sem depender do catálogo: um servidor que ele conhece, a própria rede ou a internet. Base: PRD "Lagcheck | Diagnostics" no Notion e Discovery em `docs/auditorias/diagnostics-d0-discovery.md`.
+
+- **Leitura neutra.** Contrato `diagnostics-reading-v1` no motor KMP: mediana, p95, mínimo, máximo, jitter, perda e protocolo medido. Sem nota 0–100 e sem veredito de ranked. Não entra na curva `stability-summary-v2` nem no score de jogo.
+- **Servidor personalizado (DX-01).** IP ou hostname e porta, com os IPs resolvidos (IPv4/IPv6) à vista. Mede primeiro por UDP (Steam A2S). Se o destino não responder por UDP, cai para TCP Connect, e a tela diz "conexão TCP, não mede a perda do jogo". O protocolo usado sempre aparece. Sem varredura de portas. Cancelar, repetir e salvar.
+- **Minha rede (DX-02).** Só Wi-Fi e dados móveis: o app mobile não mede Ethernet. VPN segue como hoje. iOS declara `NSLocalNetworkUsageDescription`. Gateway é leitura observacional: sem resposta vira "não observável", nunca culpa do roteador.
+- **Internet (DX-03).** Referências regionais com os beacons AWS GameLift já usados pelo app. Sem medidor de Mbps, sem proxy de ping no backend, custo zero.
+- **Favoritos e histórico (DX-04).** Locais, por destino, separados do Acesso Rápido de jogos (Decisão 166).
+- **Entrada (Bruno, `ux-design-audit`).** No Início, uma linha `#15181E` abaixo da grade POPULARES e antes do anúncio nativo, sem card e sem roxo. "Raio-X da conexão" / "Connection X-ray" (nome escolhido por Luiz em 12/12/2026), apoio "IP, minha rede ou internet". As 4 abas não mudam.
+- **Privacidade.** Telemetria só categórica (`target_kind`, `protocol`, `network_type`, `outcome_status`). Proibido enviar IP, hostname, porta, gateway, SSID ou MAC. Sem anúncio nas telas do diagnóstico. Worker `nolaggy-deep-check` não muda.
+- **Fora do D1:** diagnóstico correlacionado (D2), regiões, carga e comparação (D3), monitoramento e rota (D4), DNS, NAT e catálogo colaborativo (D5), ICMP nativo.
+- **Aceite:** vetores de teste de `diagnostics-reading-v1` no `:core:domain`; testes de unidade e UI nas duas plataformas; prova em iPhone físico (com Rede Local negada) e Android físico (Wi-Fi, dados móveis, VPN, permissão negada); destino sem UDP caindo para TCP com o rótulo certo; host inválido não inicia; revisão do Renan para privacidade e integridade diagnóstica.
+
 ## Como Registrar Novas Decisões
 
 1. Adicione a linha correspondente no [Índice Rápido](#índice-rápido-de-decisões-e-status-de-vigência) marcando o status como `Vigente` (ou indicando se substitui alguma decisão anterior);
@@ -2102,3 +2187,34 @@ A aprovação cobre a direção visual. Antes de publicar, conferir as [capturas
    * **Contexto, Problema e Decisão Tomada**
    * **Critérios de validação e aceite**
 3. Nunca crie arquivos separados de decisão.
+
+**Ajuste (12/12/2026, pedido por Luiz):** no teste de servidor, se as 5 primeiras tentativas de conexão TCP falharem sem nenhuma resposta, o app encerra e mostra "Sem resposta", sem completar as 20. Se qualquer uma responder, a série segue até o fim.
+
+## Decisão 179
+
+**Raio-X na barra e Histórico como atalho** (12/12/2026, aprovada por Luiz; refina as Decisões 80, 98, 166 e 178).
+
+- **Barra:** `Início`, `Jogos`, `Raio-X` e `Ajustes` (`Configurações` no Android). O título da tela segue "Raio-X da conexão". Sai a linha de entrada do Raio-X no Início.
+- **Histórico:** deixa de ser aba e vira tela empilhada, com voltar. Entradas: card "Último teste" no Início, abaixo de `Populares`; ícone no canto superior direito de `Jogos`; e os atalhos que já existiam (detalhe do jogo e Ajustes no Android).
+- **Card "Último teste":** jogo, veredito e quando. Não aparece sem teste salvo.
+- **Anúncio do Início:** passa a ficar entre `Acesso rápido` e `Populares`. Regras de consentimento e frequência das Decisões 82 a 157 não mudam.
+- **A observar:** se a falha de carregamento do anúncio desloca `Populares` de forma perceptível e se o histórico continua sendo encontrado. Sem dado de uso ainda.
+
+## Decisão 180
+
+**Anúncio nativo no Raio-X** (12/12/2026, aprovada por Luiz; amplia as Decisões 82, 96, 97, 146 e 157).
+
+- O Raio-X passa a ser a quinta superfície com Native Advanced, **somente com resultado concluído na aba em vista**, no fim da tela.
+- Sem anúncio antes de medir, medindo, em falha, cancelamento, amostras insuficientes ou sem resposta, e com o teclado aberto.
+- Consentimento UMP e janela de frequência seguem as regras existentes.
+- **Blocos próprios (criados por Luiz):** Android `ca-app-pub-5542349230926522/7441677486` e iOS `ca-app-pub-5542349230926522/4595701498`. No Android o ID entra pelo release (`lagcheck.admobNativeXrayUnitId`; secret `ADMOB_NATIVE_XRAY_UNIT_ID` no CI).
+- **Antes de publicar:** criar o secret no GitHub e revisar a política pública e as declarações das lojas.
+
+## Decisão 181
+
+**Palavras-chave nos anúncios e AdMob de teste no debug** (12/12/2026, aprovada por Luiz; refina as Decisões 82, 96 e 180).
+
+- Todo pedido de anúncio leva palavras fixas sobre provedor, internet, roteador, rede doméstica e jogos online, mais o endereço público do site como contexto (ampliado a pedido de Luiz para atrair ofertas de rede no lugar de anúncios genéricos). Nenhum dado da pessoa, do jogo escolhido ou da medição vai junto. Não há garantia de anúncio de jogo.
+- Builds de debug usam somente os IDs de teste do Google, no Android e no iOS, mesmo que a máquina tenha IDs reais configurados.
+- Sem ATT e sem mediação.
+

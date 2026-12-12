@@ -83,6 +83,7 @@ public struct RouteMeasurementMapView: View {
         let locationUnavailable: Bool
         let selectedId: String?
         let selectedMs: Double?
+        let focusIds: [String]
         let regions: [String: RouteMapRegionState]
         let packets: [RouteMapPacket]
         let leaderId: String?
@@ -95,6 +96,7 @@ public struct RouteMeasurementMapView: View {
             locationUnavailable = controller.locationUnavailable
             selectedId = controller.selectedId
             selectedMs = controller.selectedMs
+            focusIds = controller.focusIds
             regions = controller.regions
             packets = controller.packets
             leaderId = controller.leaderId
@@ -133,7 +135,7 @@ public struct RouteMeasurementMapView: View {
         // 2) Regiões candidatas
         for (id, geo) in RouteMapProjection.regionCoordinates where id != s.selectedId {
             let p = RouteMapProjection.project(lat: geo.lat, lon: geo.lon, camera: cam, width: w, height: h)
-            if id == s.leaderId {
+            if id == s.leaderId || s.focusIds.contains(id) {
                 context.fill(circle(p, 4.2), with: .color(NLColor.gamerPurpleLight))
             } else if s.regions[id]?.answered == true {
                 context.fill(circle(p, 2.8), with: .color(NLColor.textSecondary))
@@ -182,7 +184,8 @@ public struct RouteMeasurementMapView: View {
         // quando há servidor medido e capa por cima, omite rótulos para não colidir com título/capa.
         if !backdropMode {
             var placed: [CGRect] = []
-            if let userPt {
+            // Fora do enquadramento, sem rótulo: preso na borda ele apontaria o lugar errado.
+            if let userPt, CGRect(origin: .zero, size: size).contains(userPt) {
                 let youText = s.userCity.map { "\(userLabel) · \($0)" } ?? userLabel
                 let text = Text(youText).font(.system(size: 12, weight: .semibold)).foregroundColor(NLColor.textPrimary)
                 placed.append(drawLabel(text, anchor: userPt, above: true, others: placed, width: w, height: h, context: &context))

@@ -1,5 +1,9 @@
 package com.lagcheck.android.ui.check
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,8 +91,17 @@ fun CheckCockpitScreen(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onConfirmMobileData: () -> Unit,
+    regionOptions: List<com.lagcheck.android.ui.MainViewModel.RegionCandidate> = emptyList(),
+    onChangeRegion: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showRegions by remember { mutableStateOf(false) }
+    if (showRegions && !isCancelled) {
+        com.lagcheck.android.ui.components.RegionSheet(
+            title = tr("Escolha o servidor"), options = regionOptions, selectedId = routeRegionId,
+            onSelect = { showRegions = false; onChangeRegion(it) }, onDismiss = { showRegions = false }
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -99,7 +112,8 @@ fun CheckCockpitScreen(
                 game.name, connectionType, mode, routeMap, routeRegionName, onCancel,
                 destination = destinationName, regionId = routeRegionId,
                 underLoad = !isPhaseRest, ping = if (isPhaseRest) currentPingMs else restBaseline?.p50Ms,
-                progress = progressRatio, wifiStatus = wifiStageStatus, wifiReading = wifiReading
+                progress = progressRatio, wifiStatus = wifiStageStatus, wifiReading = wifiReading,
+                onChangeRegion = if (regionOptions.isEmpty()) null else ({ showRegions = true })
             )
         } else if (isCancelled) {
             Column(
@@ -330,7 +344,8 @@ internal fun MeasurementLayout(
     ping: Double? = null,
     progress: Float = 0f,
     wifiStatus: WifiStageStatus = WifiStageStatus.NOT_WIFI,
-    wifiReading: CheckReadingResult? = null
+    wifiReading: CheckReadingResult? = null,
+    onChangeRegion: (() -> Unit)? = null
 ) {
     val quick = mode == CheckMode.QUICK
     val accent = LagCheckColors.AccentPrimaryLight
@@ -390,6 +405,11 @@ internal fun MeasurementLayout(
             MeasurementStep(if (locating || region.isBlank()) tr("Região de referência") else trf("Rota até %s", region), !locating, locating)
             MeasurementStep(tr("Rede em repouso"), underLoad, !locating && !underLoad)
             if (!quick) MeasurementStep(tr("Rede ocupada"), false, underLoad)
+        }
+        if (onChangeRegion != null) {
+            androidx.compose.material3.TextButton(onClick = onChangeRegion, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
+                Text(tr("Trocar região"), style = LagCheckTypography.BodySemibold, color = accent)
+            }
         }
         androidx.compose.material3.TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
             Text(tr("Cancelar"), style = LagCheckTypography.BodySemibold, color = accent)

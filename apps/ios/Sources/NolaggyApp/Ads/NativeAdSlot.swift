@@ -16,6 +16,7 @@ private extension NativeAdFrequency.Placement {
         case .history: "ca-app-pub-5542349230926522/4883886853"
         case .games: "ca-app-pub-5542349230926522/2936380361"
         case .result: "ca-app-pub-5542349230926522/7813302529"
+        case .xray: "ca-app-pub-5542349230926522/4595701498"
         }
         #endif
     }
@@ -144,7 +145,11 @@ private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoade
         let next = AdLoader(adUnitID: placement.unitID, rootViewController: nil, adTypes: [.native], options: nil)
         next.delegate = self
         loader = next
-        next.load(Request())
+        // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
+        let request = Request()
+        request.keywords = ["internet provider", "fiber internet", "broadband", "wifi router", "mesh wifi", "home network", "internet banda larga", "provedor de internet", "roteador wifi", "online games", "esports", "gaming"]
+        request.contentURL = "https://lagcheck.signallq.com/"
+        next.load(request)
     }
 
     func discard() {
@@ -193,7 +198,7 @@ struct NativeAdSlot: View {
                             .accessibilityIdentifier("native-ad-\(placement)")
                     }
                 }
-                .padding(.top, placement == .result ? NLSpacing.xl : 0)
+                .padding(.top, placement == .result || placement == .xray ? NLSpacing.xl : 0)
                 .padding(.bottom, placement == .home ? NLSpacing.xl : 0)
             }
         }

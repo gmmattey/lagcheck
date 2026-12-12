@@ -1,7 +1,7 @@
 package com.lagcheck.session.ads
 
 /** Superfícies Android autorizadas para Native Advanced (Decisão 96). */
-enum class AdPlacement { HOME, HISTORY, GAMES, RESULT }
+enum class AdPlacement { HOME, HISTORY, GAMES, RESULT, XRAY }
 
 /** Contexto avaliado pela política de anúncios. JVM puro: não conhece SDK nem UI. */
 data class AdContext(
@@ -15,7 +15,7 @@ data class AdContext(
     val measuring: Boolean
 )
 
-/** Native Advanced só nas quatro superfícies autorizadas, nunca durante Check ou sem UMP. */
+/** Native Advanced só nas cinco superfícies autorizadas, nunca durante Check ou sem UMP. */
 object AdPolicy {
     fun shouldShowNative(context: AdContext): Boolean =
         context.enabled && context.placement != null && context.canRequestAds && !context.measuring

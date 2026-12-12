@@ -67,6 +67,8 @@ import com.lagcheck.android.ui.Screen
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.check.CheckCockpitScreen
 import com.lagcheck.android.ui.details.TechnicalDetailsScreen
+import com.lagcheck.android.ui.diagnostics.DiagnosticsScreen
+import com.lagcheck.android.ui.diagnostics.hasCompletedReading
 import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
@@ -77,7 +79,6 @@ import com.lagcheck.android.ui.verdict.VerdictScreen
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
 import com.lagcheck.core.designsystem.theme.LagCheckTypography
-import com.lagcheck.domain.model.OfficialGameCatalog
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -143,6 +144,8 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             var gamesOpenedFromHome by rememberSaveable { mutableStateOf(false) }
+            // Histórico deixou de ser aba (Decisão 179): o voltar retorna a quem abriu.
+            var historyFromGames by rememberSaveable { mutableStateOf(false) }
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedGame by viewModel.selectedGame.collectAsState()
             val catalogGames by viewModel.games.collectAsState()
@@ -161,6 +164,9 @@ class MainActivity : ComponentActivity() {
             val pendingDuel by viewModel.pendingDuelInvitation.collectAsState()
             val lastDuelResolution by viewModel.lastDuelResolution.collectAsState()
             val updateState by viewModel.updateUiState.collectAsState()
+            val diagnosticsState by viewModel.diagnosticsState.collectAsState()
+            val diagnosticsSavedTargets by viewModel.diagnosticsSavedTargets.collectAsState()
+            val diagnosticsHistory by viewModel.diagnosticsHistory.collectAsState()
 
             // Firebase não enxerga transições internas de uma Activity única em Compose.
             androidx.compose.runtime.LaunchedEffect(currentScreen::class) {
@@ -181,8 +187,12 @@ class MainActivity : ComponentActivity() {
             // Back button handling nativo conforme a tela
             BackHandler(enabled = currentScreen !is Screen.Home) {
                 when (val screen = currentScreen) {
-                    is Screen.GameSelection, is Screen.History, is Screen.Settings -> {
-                        viewModel.navigateTo(Screen.Home)
+                    is Screen.GameSelection, is Screen.Settings, is Screen.Diagnostics -> {
+                        if (screen is Screen.Diagnostics) viewModel.closeDiagnostics()
+                        else viewModel.navigateTo(Screen.Home)
+                    }
+                    is Screen.History -> {
+                        viewModel.navigateTo(if (historyFromGames) Screen.GameSelection else Screen.Home)
                     }
                     is Screen.Measurement, is Screen.RegionalSelection, is Screen.ConnectionRequired -> {
                         viewModel.cancelCheck()
@@ -224,6 +234,7 @@ class MainActivity : ComponentActivity() {
                 is Screen.Home -> com.lagcheck.session.ads.AdPlacement.HOME
                 is Screen.History -> com.lagcheck.session.ads.AdPlacement.HISTORY
                 is Screen.GameSelection -> com.lagcheck.session.ads.AdPlacement.GAMES
+                is Screen.Diagnostics -> if (diagnosticsState.hasCompletedReading) com.lagcheck.session.ads.AdPlacement.XRAY else null
                 is Screen.Verdict -> if (screen.evaluation.verdict != com.lagcheck.domain.model.GameReadinessVerdict.INCONCLUSIVE) {
                     com.lagcheck.session.ads.AdPlacement.RESULT
                 } else {
@@ -237,12 +248,13 @@ class MainActivity : ComponentActivity() {
                     placement = adPlacement,
                     canRequestAds = canRequestAds,
                     measuring = currentScreen is Screen.Measurement || currentScreen is Screen.RegionalSelection ||
-                        currentScreen is Screen.ConnectionRequired
+                        currentScreen is Screen.ConnectionRequired ||
+                        (currentScreen is Screen.Diagnostics && diagnosticsState.isRunning)
                 )
             )
 
             val isHomeOrGames = currentScreen is Screen.Home || currentScreen is Screen.GameSelection ||
-                currentScreen is Screen.History || currentScreen is Screen.Settings
+                currentScreen is Screen.Diagnostics || currentScreen is Screen.Settings
             val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             val showBottomBar = isHomeOrGames && !imeVisible
 
@@ -272,7 +284,9 @@ class MainActivity : ComponentActivity() {
                     onDecline = { viewModel.declineDuelInvitation() }
                 )
             }
-            val isMeasuring = currentScreen is Screen.Measurement || currentScreen is Screen.RegionalSelection
+            val isMeasuring = currentScreen is Screen.Measurement ||
+                currentScreen is Screen.RegionalSelection ||
+                (currentScreen is Screen.Diagnostics && diagnosticsState.isRunning)
             val isNeedsInstallPerm = updateState is com.lagcheck.android.update.AppUpdateUiState.NeedsInstallPermission
             androidx.compose.runtime.DisposableEffect(isNeedsInstallPerm, updateState) {
                 val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -312,8 +326,9 @@ class MainActivity : ComponentActivity() {
                                 gamesOpenedFromHome = false
                                 viewModel.selectNavigationTab("games", Screen.GameSelection)
                             },
-                            onSelectHistory = {
-                                viewModel.selectNavigationTab("history", Screen.History)
+                            onSelectDiagnostics = {
+                                gamesOpenedFromHome = false
+                                viewModel.openDiagnosticsTab()
                             },
                             onSelectSettings = {
                                 viewModel.selectNavigationTab("settings", Screen.Settings)
@@ -357,16 +372,6 @@ class MainActivity : ComponentActivity() {
                     is Screen.Home -> {
                         val favGames = favorites.resolve(catalogGames)
                         val favoriteIds = favGames.map { it.id }.toSet()
-                        val preferredPopularOrder = listOf(
-                            "valorant",
-                            "cs2",
-                            "fortnite",
-                            "league_of_legends",
-                            "ea_fc",
-                            "cod_mobile",
-                            "apex_legends",
-                            "warzone"
-                        )
                         val catalogById = catalogGames.associateBy { it.id }
                         val recentGameChecks = kotlin.run {
                             val seen = mutableSetOf<String>()
@@ -382,9 +387,8 @@ class MainActivity : ComponentActivity() {
                                 .take(3)
                         }
                         val heroGameIds = recentGameChecks.map { it.first.id }.toSet()
-                        val orderedPopular = preferredPopularOrder.mapNotNull { catalogById[it] } +
-                            catalogGames.filter { it.id !in preferredPopularOrder }
-                        val popularGames = orderedPopular
+                        // A ordem dos populares vem do catálogo remoto.
+                        val popularGames = catalogGames
                             .filter {
                                 !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) &&
                                     it.id !in favoriteIds &&
@@ -418,6 +422,10 @@ class MainActivity : ComponentActivity() {
                                 gamesOpenedFromHome = true
                                 viewModel.navigateTo(Screen.GameSelection)
                             },
+                            onOpenHistory = {
+                                historyFromGames = false
+                                viewModel.navigateTo(Screen.History)
+                            },
                             onOpenLatestResult = {
                                 viewModel.openLatestResult()
                             },
@@ -429,9 +437,18 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is Screen.GameSelection -> {
+                        val catalogFailed by viewModel.catalogFailed.collectAsState()
                         GameSelectionScreen(
                             allGames = catalogGames,
+                            catalogFailed = catalogFailed,
+                            onRetryCatalog = viewModel::retryCatalog,
+                            onSearchQuery = viewModel::searchCatalog,
+                            onReachEnd = viewModel::loadMoreGames,
                             showBackButton = gamesOpenedFromHome,
+                            onOpenHistory = {
+                                historyFromGames = true
+                                viewModel.navigateTo(Screen.History)
+                            },
                             recentChecks = historyItems,
                             favorites = favorites,
                             onToggleFavorite = { viewModel.toggleFavorite(it.id) },
@@ -496,7 +513,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onConfirmMobileData = {
                                 viewModel.confirmMobileDataAndStart()
-                            }
+                            },
+                            regionOptions = viewModel.currentRegionChoices(screen.game.id),
+                            onChangeRegion = viewModel::changeRegionDuringTest
                         )
                     }
 
@@ -603,7 +622,10 @@ class MainActivity : ComponentActivity() {
                     is Screen.HistoryDetails -> {
                         val itemRegion = screen.item.regionId?.let(viewModel::routeRegionName).orEmpty()
                         val itemGame = catalogGames.firstOrNull { it.id == screen.item.gameId }
-                            ?: OfficialGameCatalog.findById(screen.item.gameId)
+                            ?: com.lagcheck.domain.model.CatalogGame(
+                                screen.item.gameId, screen.item.gameName, "Online",
+                                drawableResName = com.lagcheck.android.data.GameCover.localArtName(screen.item.gameId)
+                            )
                         com.lagcheck.android.ui.details.CheckHistoryItemDetailsScreen(
                             item = screen.item,
                             regionName = itemRegion,
@@ -625,7 +647,7 @@ class MainActivity : ComponentActivity() {
                             catalogGames = catalogGames,
                             historyItems = historyItems,
                             onBack = {
-                                viewModel.navigateTo(Screen.Home)
+                                viewModel.navigateTo(if (historyFromGames) Screen.GameSelection else Screen.Home)
                             },
                             onSelectCheck = { item ->
                                 viewModel.openCheckDetails(item)
@@ -653,7 +675,7 @@ class MainActivity : ComponentActivity() {
                             regionCandidates = regionCandidates,
                             manualRegionId = manualRegionId,
                             onRegionSelected = { viewModel.setManualRegionId(it) },
-                            onOpenHistory = { viewModel.navigateTo(Screen.History) },
+                            onOpenHistory = { historyFromGames = false; viewModel.navigateTo(Screen.History) },
                             onClearHistory = { viewModel.clearHistory() },
                             reminderEnabled = reminderEnabled,
                             reminderHour = viewModel.reminderHour(),
@@ -678,6 +700,30 @@ class MainActivity : ComponentActivity() {
                             onOpenPrivacyOptions = { ads.showPrivacyOptions() },
                             onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
                             onBack = { viewModel.navigateTo(Screen.Home) }
+                        )
+                    }
+
+                    is Screen.Diagnostics -> {
+                        DiagnosticsScreen(
+                            state = diagnosticsState,
+                            savedTargets = diagnosticsSavedTargets,
+                            history = diagnosticsHistory,
+                            onBack = null,
+                            showNativeAd = showNativeAd,
+                            onSelectTab = viewModel::selectDiagnosticsTab,
+                            onRefreshNetwork = viewModel::refreshDiagnosticsNetwork,
+                            onStartMyNetwork = viewModel::startMyNetworkDiagnostics,
+                            onSelectInternetRegion = viewModel::selectInternetDiagnosticsRegion,
+                            onStartInternet = viewModel::startInternetDiagnostics,
+                            onServerHostChange = viewModel::updateDiagnosticsServerHost,
+                            onServerPortChange = viewModel::updateDiagnosticsServerPort,
+                            onStartServer = viewModel::startServerDiagnostics,
+                            onSaveServerTarget = viewModel::saveDiagnosticsServerTarget,
+                            onRemoveSavedTarget = viewModel::removeDiagnosticsSavedTarget,
+                            onSelectTarget = viewModel::selectDiagnosticsServerTarget,
+                            onClearHistory = viewModel::clearDiagnosticsHistory,
+                            onCancelActive = viewModel::cancelActiveDiagnostics,
+                            regionLabel = viewModel::diagnosticsRegionName
                         )
                     }
                 }
@@ -741,7 +787,7 @@ private fun FloatingBottomNavBar(
     currentScreen: Screen,
     onSelectHome: () -> Unit,
     onSelectGames: () -> Unit,
-    onSelectHistory: () -> Unit,
+    onSelectDiagnostics: () -> Unit,
     onSelectSettings: () -> Unit
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
@@ -783,12 +829,12 @@ private fun FloatingBottomNavBar(
                 GamepadTabIcon(tint = tint)
             }
             FloatingNavItem(
-                label = tr("Histórico"),
-                selected = currentScreen is Screen.History,
-                onClick = onSelectHistory,
+                label = tr("Raio-X"),
+                selected = currentScreen is Screen.Diagnostics,
+                onClick = onSelectDiagnostics,
                 modifier = Modifier.weight(1f)
             ) { tint ->
-                HistoryTabIcon(tint = tint)
+                XRayTabIcon(tint = tint)
             }
             FloatingNavItem(
                 label = tr("Ajustes"),
@@ -872,12 +918,19 @@ private fun GamepadTabIcon(tint: Color) {
 }
 
 @Composable
-private fun HistoryTabIcon(tint: Color) {
+private fun XRayTabIcon(tint: Color) {
     Canvas(modifier = Modifier.size(20.dp)) {
         val stroke = 1.8.dp.toPx()
-        drawCircle(tint, radius = size.width * 0.4f, center = center, style = Stroke(width = stroke))
-        drawLine(tint, center, Offset(center.x, size.height * 0.28f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        drawLine(tint, center, Offset(size.width * 0.66f, size.height * 0.58f), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val points = listOf(0.05f to 0.55f, 0.28f to 0.55f, 0.42f to 0.18f, 0.6f to 0.85f, 0.73f to 0.55f, 0.95f to 0.55f)
+        points.zipWithNext().forEach { (from, to) ->
+            drawLine(
+                tint,
+                Offset(size.width * from.first, size.height * from.second),
+                Offset(size.width * to.first, size.height * to.second),
+                stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
     }
 }
 
@@ -887,8 +940,8 @@ private const val OneUiSlideMillis = 400
 private const val OneUiFadeMillis = 200
 
 private fun screenDepth(screen: Screen): Int = when (screen) {
-    is Screen.Home, is Screen.GameSelection, is Screen.History, is Screen.Settings -> 0
-    is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
+    is Screen.Home, is Screen.GameSelection, is Screen.Diagnostics, is Screen.Settings -> 0
+    is Screen.History, is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
     is Screen.Measurement -> 2
     is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> 3
     is Screen.TechnicalDetails -> 4

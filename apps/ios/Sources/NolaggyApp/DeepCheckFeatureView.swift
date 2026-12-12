@@ -12,7 +12,21 @@ struct RegionalSnapshotRequest {
     let manualRegionID: String?
 }
 
-typealias RegionalSnapshotProvider = @MainActor () async -> RegionalSnapshotRequest?
+/// O que a regra `game-region-scope-3` manda fazer antes de medir.
+enum RegionalPlan {
+    /// Sem região confirmada nem escolha guardada: pergunta antes do teste.
+    case ask
+    case measure(RegionalSnapshotRequest)
+    /// Sem região válida: o teste não sai (nunca cai em outra região em silêncio).
+    case unavailable
+}
+
+/// Região do teste (Decisão 177): plano, opções do seletor e memória por jogo.
+struct RegionalGate {
+    let choices: [RegionChoice]
+    let remember: @MainActor (String) -> Void
+    let plan: @MainActor (_ testChoice: String?) async -> RegionalPlan
+}
 
 struct DeepCheckFeatureView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -37,7 +51,11 @@ struct DeepCheckFeatureView: View {
     /// sonda por resposta UDP real lida do coordenador.
     @State private var routeMap: RouteMapController
     /// Pré-leitura regional antes do Check (Decisão 90, paridade com o Android).
-    private let regionalSnapshotProvider: RegionalSnapshotProvider?
+    private let regionalGate: RegionalGate?
+    @State private var testRegionChoice: String?
+    @State private var showingRegionSheet = false
+    /// O seletor está aberto antes do teste: fechar sem escolher cancela.
+    @State private var awaitingRegionChoice = false
     @State private var hasSelectedRegion = false
     @State private var preReadTask: Task<Void, Never>?
     @State private var preReadCoordinator: RegionalPreReadCoordinator?
@@ -74,11 +92,11 @@ struct DeepCheckFeatureView: View {
         autoStart: Bool = true,
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
-        regionalSnapshotProvider: RegionalSnapshotProvider? = nil,
+        regionalGate: RegionalGate? = nil,
         onMeasurementCompleted: (([ProbeSample], MeasurementHistoryEntry?) -> Void)? = nil,
         mode: CheckMode = .complete
     ) {
-        self.regionalSnapshotProvider = regionalSnapshotProvider
+        self.regionalGate = regionalGate
         _activeContext = State(initialValue: resolvedContext)
         _routeMap = State(initialValue: routeMap ?? RouteMapController())
         self.gameName = gameName
@@ -100,7 +118,7 @@ struct DeepCheckFeatureView: View {
             initialPresentation = .result(UITestFixtures.validDeepResult, .measured)
         } else if mode == .quick && autoStart {
             initialPresentation = .quickMeasuring
-        } else if autoStart && regionalSnapshotProvider != nil {
+        } else if autoStart && regionalGate != nil {
             initialPresentation = .selectingRegion
         } else if autoStart {
             initialPresentation = .measuring(.rest)
@@ -165,6 +183,8 @@ struct DeepCheckFeatureView: View {
             guard navigationScreen == .measurement else { return }
             sessionTask?.cancel()
             cancelGatewayMeasurement()
+            awaitingRegionChoice = false
+            showingRegionSheet = false
             if mode == .quick {
                 stopQuickReading()
                 cancelRegionalSelection()
@@ -190,6 +210,17 @@ struct DeepCheckFeatureView: View {
             sessionTask?.cancel()
             stopQuickReading()
             cancelRegionalSelection()
+        }
+        .sheet(isPresented: $showingRegionSheet, onDismiss: {
+            guard awaitingRegionChoice else { return }
+            awaitingRegionChoice = false
+            cancelOrDismiss()
+        }) {
+            RegionChoiceSheet(
+                choices: regionalGate?.choices ?? [],
+                selectedID: selectedRegionChoiceID,
+                select: chooseRegion
+            )
         }
         .sheet(isPresented: $showingDetails) {
             if case let .result(result, _) = presentation {
@@ -453,13 +484,23 @@ struct DeepCheckFeatureView: View {
             .padding(.vertical, NLSpacing.md)
         }
         .safeAreaInset(edge: .bottom) {
-            Button(action: cancelOrDismiss) {
-                Text("check.cancel").font(NLTypography.bodyEmphasis)
-                    .foregroundStyle(NLColor.gamerPurpleLight)
-                    .frame(maxWidth: .infinity, minHeight: 48)
+            VStack(spacing: 0) {
+                if regionalGate?.choices.isEmpty == false {
+                    Button { showingRegionSheet = true } label: {
+                        Text("region.change").font(NLTypography.bodyEmphasis)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .accessibilityIdentifier("deep-check-change-region")
+                }
+                Button(action: cancelOrDismiss) {
+                    Text("check.cancel").font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.gamerPurpleLight)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .accessibilityIdentifier("deep-check-back")
             }
             .background(NLColor.deep)
-            .accessibilityIdentifier("deep-check-back")
         }
     }
 
@@ -771,8 +812,8 @@ struct DeepCheckFeatureView: View {
             if onWiFi && gatewayProbeTask == nil {
                 startGatewayMeasurement()
             }
-            if let regionalSnapshotProvider, !hasSelectedRegion {
-                beginRegionalSelection(regionalSnapshotProvider, withConsent: withConsent)
+            if let regionalGate, !hasSelectedRegion {
+                beginRegionalSelection(regionalGate, withConsent: withConsent)
                 return
             }
 
@@ -791,12 +832,18 @@ struct DeepCheckFeatureView: View {
                 protocolKind: activeContext.destination.protocolKind
             ))
             let plan = DeepCheckPlan(restProbePlan: probePlan, loadProbePlan: probePlan, loadRequest: LoadRequest(url: DeepCheckLoadEndpoint.pilot))
+            let current = coordinator
             do {
-                let session = try await coordinator.start(
+                let session = try await current.start(
                     resolvedContext: activeContext,
                     plan: plan,
                     hasCellularConsent: withConsent || hasCellularConsent
                 )
+                // Troca de região durante a abertura: a sessão antiga não pode ficar viva.
+                guard !Task.isCancelled else {
+                    await current.cancel(id: session.id)
+                    return
+                }
                 activeContext = session.resolvedContext
                 RouteMapPresentation.ensureUser(routeMap)
                 routeMap.selectRegion(activeContext.regionID)
@@ -817,6 +864,7 @@ struct DeepCheckFeatureView: View {
             } catch DeepCheckSessionError.requiresWiFi {
                 presentRequiresWiFi()
             } catch {
+                guard !Task.isCancelled else { return }
                 presentation = .cancelled
                 if !hasTrackedTerminalEvent {
                     hasTrackedTerminalEvent = true
@@ -888,18 +936,34 @@ struct DeepCheckFeatureView: View {
 
     /// Pré-leitura regional (Decisão 90): mede os servidores candidatos e escolhe
     /// pela menor latência UDP. Cada sonda real aparece na varredura do mapa.
-    private func beginRegionalSelection(_ provider: @escaping RegionalSnapshotProvider, withConsent: Bool) {
+    private func beginRegionalSelection(_ gate: RegionalGate, withConsent: Bool) {
         transitionToMeasurementScene(.selectingRegion)
         analyticsTracker.track(.screenViewed(screenName: "regional_selection"))
         RouteMapPresentation.beginSession(routeMap)
         preReadTask?.cancel()
         preReadTask = Task { @MainActor in
-            guard let request = await provider() else {
-                // Sem snapshot de candidatos: mede a rota já resolvida pelo catálogo.
-                guard !Task.isCancelled else { return }
-                hasSelectedRegion = true
-                start(withConsent: withConsent)
+            let plan = await gate.plan(testRegionChoice)
+            guard !Task.isCancelled else { return }
+            let request: RegionalSnapshotRequest
+            switch plan {
+            case .ask:
+                // O tempo de escolher não conta nos 20 s do teste rápido.
+                preparationTimeout?.cancel()
+                quickDeadline = nil
+                awaitingRegionChoice = true
+                showingRegionSheet = true
                 return
+            case .unavailable:
+                preparationTimeout?.cancel()
+                if mode == .quick {
+                    presentation = .quickResult(nil)
+                    return
+                }
+                presentSetupInconclusive(reason: "regional_selection_inconclusive")
+                presentation = .noViableRegion
+                return
+            case let .measure(value):
+                request = value
             }
             let outcome = await runRegionalPreRead(request)
             guard !Task.isCancelled, case .selectingRegion = presentation else { return }
@@ -961,6 +1025,39 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    private var selectedRegionChoiceID: String? {
+        if let testRegionChoice { return testRegionChoice }
+        if hasSelectedRegion { return activeContext.regionID }
+        return regionalGate?.choices.first(where: { $0.id == LagcheckCatalogStore.suggestedChoiceID })?.id
+    }
+
+    /// Escolha no seletor. Durante o teste, a sessão atual é cancelada e outra começa na região nova.
+    private func chooseRegion(_ choice: String) {
+        regionalGate?.remember(choice)
+        testRegionChoice = choice
+        awaitingRegionChoice = false
+        showingRegionSheet = false
+        sessionTask?.cancel()
+        preparationTimeout?.cancel()
+        quickDeadline = nil
+        cancelRegionalSelection()
+        let previous = coordinator
+        let previousQuick = quickReadingCoordinator
+        coordinator = MeasurementTransportFactory.deepCheckCoordinator(historyRepository: historyRepository)
+        quickReadingCoordinator = MeasurementTransportFactory.quickReadingCoordinator()
+        samples = []
+        restSamples = []
+        quickReadingSamples = []
+        displayProgress = 0.04
+        hasSelectedRegion = false
+        transitionToMeasurementScene(.selectingRegion)
+        Task { @MainActor in
+            if let session = await previous.currentSession() { await previous.cancel(id: session.id) }
+            if let session = await previousQuick.currentSession() { await previousQuick.cancel(id: session.id) }
+            start(withConsent: hasCellularConsent)
+        }
+    }
+
     private func cancelRegionalSelection() {
         preReadTask?.cancel()
         preReadTask = nil
@@ -998,8 +1095,9 @@ struct DeepCheckFeatureView: View {
     }
 
     private func waitForTerminalState() async {
-        while true {
+        while !Task.isCancelled {
             if let progress = await coordinator.measurementProgress() {
+                guard !Task.isCancelled else { return }
                 samples = progress.receivedSamples
                 restSamples = progress.restSamples
                 routeMap.ingestProbeResponses(
@@ -1010,6 +1108,7 @@ struct DeepCheckFeatureView: View {
                 let rest = progress.phase == .rest ? progress.receivedSamples : progress.restSamples
                 routeMap.setSelectedMs(RouteMapPresentation.median(rest.compactMap(\.roundTripMilliseconds)))
             }
+            guard !Task.isCancelled else { return }
             await refreshState()
             updateDisplayProgress()
             guard case .measuring = presentation else {

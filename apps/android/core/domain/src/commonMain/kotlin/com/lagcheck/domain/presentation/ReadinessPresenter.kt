@@ -28,6 +28,7 @@ object ReadinessPresenter {
         latencySeries: List<Double> = emptyList(),
         radio: RadioTelemetrySnapshot? = null,
         regionLabel: String = "",
+        regionIsGameScope: Boolean = false,
         loadStartIndex: Int? = null,
         metrics: com.lagcheck.domain.rules.DeepCheckMetrics? = null,
         timestamp: Long = currentTimeMillis()
@@ -67,6 +68,7 @@ object ReadinessPresenter {
             stabilityRatio = assessment.stabilityRatio,
             stabilitySummary = t(assessment.stabilitySummaryKey),
             regionLabel = regionLabel,
+            regionIsGameScope = regionIsGameScope,
             loadStartIndex = loadStartIndex,
             metrics = metrics
         )

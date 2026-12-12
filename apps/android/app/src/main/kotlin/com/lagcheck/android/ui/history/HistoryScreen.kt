@@ -96,7 +96,6 @@ fun HistoryScreen(
 ) {
     // Mantidos na assinatura por compatibilidade com MainActivity.kt (Decisão 167 remove seções por jogo).
     @Suppress("UNUSED_VARIABLE") val unusedCatalog = catalogGames
-    @Suppress("UNUSED_VARIABLE") val unusedBack = onBack
     @Suppress("UNUSED_VARIABLE") val unusedGroupToggle = onHistoryGroupToggled
 
     var selectedWindowDays by remember { mutableIntStateOf(14) }
@@ -155,6 +154,7 @@ fun HistoryScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             HistoryTopBar(
+                onBack = onBack,
                 isCollapsed = isHeaderCollapsed,
                 showMenuButton = state.mode !is HistoryPresentationMode.Empty,
                 menuExpanded = showMenu,
@@ -513,24 +513,17 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryTopBar(
+    onBack: () -> Unit,
     isCollapsed: Boolean,
     showMenuButton: Boolean,
     menuExpanded: Boolean,
     onToggleMenu: (Boolean) -> Unit,
     onRequestClear: () -> Unit
 ) {
-    val containerColor by animateColorAsState(
-        targetValue = if (isCollapsed) LagCheckColors.Surface else LagCheckColors.Background
-    )
-    val elevation by animateDpAsState(
-        targetValue = if (isCollapsed) 4.dp else 0.dp
-    )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = elevation)
-            .background(containerColor)
+            .background(LagCheckColors.Background)
     ) {
         Row(
             modifier = Modifier
@@ -541,7 +534,21 @@ private fun HistoryTopBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val backDesc = tr("Voltar")
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .semantics { contentDescription = backDesc }
+                    .clickable { onBack() },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                com.lagcheck.core.designsystem.components.ChevronLeftIcon(size = 20.dp, color = LagCheckColors.TextPrimary)
+            }
+
             Text(
+                modifier = Modifier.weight(1f),
+                textAlign = if (isCollapsed) androidx.compose.ui.text.style.TextAlign.Center else null,
                 text = tr("HISTÓRICO"),
                 style = if (isCollapsed) {
                     LagCheckTypography.PageTitle.copy(
@@ -556,6 +563,11 @@ private fun HistoryTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (!showMenuButton) {
+                // Contrapeso do voltar, para o título ficar no centro.
+                Box(modifier = Modifier.size(48.dp))
+            }
 
             if (showMenuButton) {
                 val menuDesc = tr("Opções do histórico")

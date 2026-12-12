@@ -231,6 +231,9 @@ extension QuickCheckFeatureView {
                             )
                             .padding(.bottom, NLSpacing.lg)
 
+                            NativeAdSlot(placement: .home)
+                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+
                             // 4. Grade 2x3: Jogos Populares (pôsteres 3:4)
                             if !popularGamesList.isEmpty {
                                 HomePopularGamesRail(
@@ -246,8 +249,10 @@ extension QuickCheckFeatureView {
                                 .padding(.bottom, NLSpacing.lg)
                             }
 
-                            NativeAdSlot(placement: .home)
-                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                            if let lastEntry = history.max(by: { $0.completedAt < $1.completedAt }) {
+                                lastTestRow(lastEntry)
+                                    .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                            }
                         }
                     }
                     .frame(width: containerWidth)
@@ -274,47 +279,30 @@ extension QuickCheckFeatureView {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    var catalogUnavailable: some View {
-        CatalogAvailabilityState(title: "catalog.unavailable.title", message: "catalog.unavailable.message")
+    @ViewBuilder var catalogUnavailable: some View {
+        if catalog.failed {
+            CatalogAvailabilityState(
+                title: "catalog.unavailable.title",
+                message: "catalog.load_failed",
+                actionTitle: "common.retry",
+                action: { catalog.retry(pinnedIDs: favoritesStore.favoriteGameIDs) }
+            )
             .accessibilityIdentifier("catalog-unavailable")
-    }
-
-    var availableGames: [CatalogMeasurementJourney.Game] {
-        guard let remoteCatalog else { return expandedCatalogGames }
-        let market = CatalogMeasurementJourney.resolvedMarket(in: remoteCatalog)
-        var seen = Set<String>()
-        let curated = Platform.allCases
-            .flatMap { CatalogMeasurementJourney.availableGames(in: remoteCatalog, market: market, platform: $0) }
-            .filter { seen.insert($0.id).inserted }
-        let curatedNames = Set(curated.map { normalizedCatalogName($0.name) })
-        return curated + expandedCatalogGames.filter {
-            seen.insert($0.id).inserted && !curatedNames.contains(normalizedCatalogName($0.name))
+        } else {
+            ProgressView()
+                .tint(NLColor.gamerPurpleLight)
+                .accessibilityIdentifier("catalog-loading")
         }
     }
 
-    private func normalizedCatalogName(_ name: String) -> String {
-        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
-    }
+    var availableGames: [CatalogMeasurementJourney.Game] { catalog.games }
 
     var popularGamesList: [CatalogMeasurementJourney.Game] {
         let favoriteIDs = Set(favoriteGamesList.map(\.id))
         let heroIDs = Set(recentGameHeroSlides.map(\.game.id))
-        let preferredOrder = [
-            "valorant",
-            "cs2",
-            "fortnite",
-            "league_of_legends",
-            "ea_fc",
-            "cod_mobile",
-            "apex_legends",
-            "warzone"
-        ]
-        let byID = Dictionary(uniqueKeysWithValues: availableGames.map { ($0.id, $0) })
-        let prioritized = preferredOrder.compactMap { byID[$0] } +
-            availableGames.filter { !preferredOrder.contains($0.id) }
+        // A ordem dos populares vem do servidor.
         return Array(
-            prioritized
+            availableGames
                 .filter { $0.id != GameContext.genericGamingID && !favoriteIDs.contains($0.id) && !heroIDs.contains($0.id) }
                 .prefix(6)
         )
@@ -472,6 +460,55 @@ extension QuickCheckFeatureView {
         selectedTab = .games
     }
 
+    /// Atalho para o histórico; só existe quando há pelo menos um teste (Decisão 179).
+    private func lastTestRow(_ entry: MeasurementHistoryEntry) -> some View {
+        Button {
+            openHistory()
+        } label: {
+            HStack(spacing: NLSpacing.sm) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(LocalizedStringKey("home.last_test.title"))
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
+
+                    Text("\(gameName(for: entry)) · \(lastTestVerdict(entry))")
+                        .font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.textPrimary)
+                        .lineLimit(2)
+
+                    Text(entry.completedAt, format: .relative(presentation: .named))
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
+                }
+
+                Spacer(minLength: NLSpacing.xs)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(NLColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, NLSpacing.md)
+            .padding(.vertical, NLSpacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-last-test")
+    }
+
+    private func lastTestVerdict(_ entry: MeasurementHistoryEntry) -> String {
+        let key: String
+        switch entry.isInconclusive ? nil : entry.readinessVerdict {
+        case .ready: key = "game_readiness.verdict.ready.headline"
+        case .caution: key = "game_readiness.verdict.caution.headline"
+        case .notReady: key = "game_readiness.verdict.not_ready.headline"
+        default: key = "game_readiness.verdict.inconclusive.headline"
+        }
+        return String(AppLocalization.string(key, comment: "").drop(while: { "●▲— ".contains($0) }))
+    }
+
     func category(for profile: QualityProfileID) -> CatalogCategory {
         switch profile {
         case .battleRoyaleCompetitive: .battle
@@ -542,6 +579,10 @@ extension QuickCheckFeatureView {
             isActive: selectedTab == .games,
             query: $gameQuery,
             allGames: availableGames,
+            loadFailed: catalog.failed && availableGames.isEmpty,
+            onRetry: { catalog.retry(pinnedIDs: favoritesStore.favoriteGameIDs) },
+            onSearch: catalog.search,
+            onReachEnd: catalog.loadMore,
             recentItems: recentTestedItems.filter { recent in
                 availableGames.contains(where: { $0.id == recent.game.id })
             },
@@ -555,6 +596,7 @@ extension QuickCheckFeatureView {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 selectedTab = .home
             } : nil,
+            onOpenHistory: { openHistory() },
             onSelectGenericGaming: {
                 startGeneralGamingCheckFromGames()
             },

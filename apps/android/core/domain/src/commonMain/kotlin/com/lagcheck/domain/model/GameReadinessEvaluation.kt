@@ -71,6 +71,8 @@ data class GameReadinessEvaluation(
     val stabilitySummary: String? = null,
     /** Nome da região medida, vindo do catálogo. */
     val regionLabel: String = "",
+    /** Decisão 175: a região veio do escopo oficial do jogo (estimativa do servidor), não só da referência de rota. */
+    val regionIsGameScope: Boolean = false,
     /** Posição, na série de latência, onde começa a fase sob carga. Nulo se a carga não foi medida. */
     val loadStartIndex: Int? = null,
     /** Snapshot estruturado da medição de repouso e carga. Nulo se não foi medido. */

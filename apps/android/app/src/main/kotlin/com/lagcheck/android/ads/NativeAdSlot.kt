@@ -52,6 +52,7 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         AdPlacement.HISTORY -> BuildConfig.ADMOB_NATIVE_HISTORY_UNIT_ID
         AdPlacement.GAMES -> BuildConfig.ADMOB_NATIVE_GAMES_UNIT_ID
         AdPlacement.RESULT -> BuildConfig.ADMOB_NATIVE_RESULT_UNIT_ID
+        AdPlacement.XRAY -> BuildConfig.ADMOB_NATIVE_XRAY_UNIT_ID
     }
     var slot by remember(placement, unitId) { mutableStateOf<NativeAdState?>(null) }
     DisposableEffect(placement, unitId) {
@@ -74,7 +75,11 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
                 }
             })
             .build()
-        loader.loadAd(AdRequest.Builder().build())
+        // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
+        val request = AdRequest.Builder()
+        AD_KEYWORDS.forEach(request::addKeyword)
+        request.setContentUrl(AD_CONTENT_URL)
+        loader.loadAd(request.build())
         onDispose {
             active = false
             (slot as? NativeAdState.Ready)?.ad?.destroy()
@@ -83,6 +88,12 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
     }
     return slot
 }
+
+private const val AD_CONTENT_URL = "https://lagcheck.signallq.com/"
+
+private val AD_KEYWORDS = listOf(
+    "internet provider", "fiber internet", "broadband", "wifi router", "mesh wifi", "home network", "internet banda larga", "provedor de internet", "roteador wifi", "online games", "esports", "gaming"
+)
 
 /** A View pode ser descartada ao rolar sem perder o anúncio carregado. */
 @Composable

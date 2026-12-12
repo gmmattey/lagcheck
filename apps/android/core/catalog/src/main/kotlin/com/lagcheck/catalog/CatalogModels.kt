@@ -74,7 +74,9 @@ data class CatalogGameContext(
     val profileId: String,
     val availableForMeasurement: Boolean,
     val hasLegacyMeasurement: Boolean,
-    val routes: List<CatalogRoute>?
+    val routes: List<CatalogRoute>?,
+    /** Mais de um = avaliar todos e valer o mais rigoroso (Decisão 160). */
+    val candidateProfileIds: List<String> = emptyList()
 )
 
 data class CatalogArtwork(val path: String, val sha256: String)
@@ -163,7 +165,12 @@ data class ResolvedMeasurementContext(
      * `null` em todo jogo do catálogo curado (`catalog-v3`) e no Check Geral — nesses dois
      * casos `profileId` sozinho sempre foi e continua sendo suficiente.
      */
-    val candidateProfileIds: Set<QualityProfileId>? = null
+    val candidateProfileIds: Set<QualityProfileId>? = null,
+    /**
+     * Decisão 175: versão do escopo regional (`GameRegionScope.VERSION`) quando a região veio de uma lista
+     * de servidores do jogo com fonte oficial. `null` = região é só referência de rota, nunca "servidor do jogo".
+     */
+    val regionScopeVersion: String? = null
 )
 
 sealed class RemoteCatalogResolution {

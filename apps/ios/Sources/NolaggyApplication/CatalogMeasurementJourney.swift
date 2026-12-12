@@ -17,6 +17,8 @@ public enum CatalogMeasurementJourney {
         /// Apple), sem verificação de hash — exclusiva de jogos achados via busca
         /// IGDB ao vivo (Decisão 160). Vazio para jogos do catálogo curado.
         public let igdbArtworkCandidates: [RemoteCatalogArtworkCandidate]
+        /// Arte horizontal do catálogo, para os espaços largos.
+        public let wideArtworkCandidates: [RemoteCatalogArtworkCandidate]
 
         public init(
             id: String,
@@ -25,7 +27,8 @@ public enum CatalogMeasurementJourney {
             profileID: QualityProfileID,
             artwork: RemoteCatalogArtwork? = nil,
             assetBaseURL: String? = nil,
-            igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = []
+            igdbArtworkCandidates: [RemoteCatalogArtworkCandidate] = [],
+            wideArtworkCandidates: [RemoteCatalogArtworkCandidate] = []
         ) {
             self.id = id
             self.name = name
@@ -34,6 +37,7 @@ public enum CatalogMeasurementJourney {
             self.artwork = artwork
             self.assetBaseURL = assetBaseURL
             self.igdbArtworkCandidates = igdbArtworkCandidates
+            self.wideArtworkCandidates = wideArtworkCandidates
         }
     }
 
@@ -100,83 +104,33 @@ public enum CatalogMeasurementJourney {
         }
     }
 
+    /// Candidatos da pré-leitura: só as regiões que a regra `game-region-scope-3` devolveu (Decisão 177).
     public static func regionalSnapshot(
         for context: GameContext,
         in payload: RemoteCatalogPayload,
-        manualRegionID: String? = nil
+        regionIDs: [String],
+        candidateProfileIds: Set<QualityProfileID>? = nil,
+        regionScopeVersion: String? = nil
     ) throws -> RegionalSelectionSnapshot {
-        guard case let .available(baseResolved) = try RemoteCatalogVerifier.resolve(context, in: payload) else {
+        guard case let .available(base) = try RemoteCatalogVerifier.resolve(context, in: payload) else {
             throw Error.unavailableContext
         }
-        var snapshot = try RemoteCatalogVerifier.regionalSelectionSnapshot(context, in: payload)
-        if let manualRegionID,
-           !snapshot.candidates.contains(where: { $0.regionID == manualRegionID }),
-           let globalDef = GlobalProbeRegistry.definition(for: manualRegionID) {
-            let manualResolved = ResolvedMeasurementContext(
+        let candidates = try payload.regions.filter { regionIDs.contains($0.id) }.map { region in
+            try RegionalSelectionCandidate(resolvedContext: ResolvedMeasurementContext(
                 context: context,
                 catalogVersion: payload.catalogVersion,
-                profileID: baseResolved.profileID,
-                profileRuleVersion: baseResolved.profileRuleVersion,
-                regionID: globalDef.id,
-                destination: globalDef.probeDestination,
-                strategy: baseResolved.strategy,
-                confidence: baseResolved.confidence,
-                precisionKey: "regionalReference"
-            )
-            let manualCandidate = try RegionalSelectionCandidate(resolvedContext: manualResolved, priority: 0)
-            snapshot = try RegionalSelectionSnapshot(
-                catalogVersion: payload.catalogVersion,
-                context: context,
-                candidates: snapshot.candidates + [manualCandidate]
-            )
-        }
-        return snapshot
-    }
-
-    /// Constrói exclusivamente referências regionais já homologadas pelo
-    /// catálogo de medição para um jogo encontrado no IGDB. A descoberta não
-    /// fornece host, porta nem rota própria.
-    ///
-    /// A aplicação recebe os valores da classificação em vez de importar
-    /// `NolaggyInfrastructure`: Infrastructure depende de Domain, e fazer o
-    /// caminho inverso aqui criaria uma dependência circular entre módulos.
-    public static func automaticIgdbRegionalSnapshot(
-        for context: GameContext,
-        eligible: Bool,
-        candidateProfileRawValues: [String],
-        primaryProfileRawValue: String?,
-        in payload: RemoteCatalogPayload
-    ) -> RegionalSelectionSnapshot? {
-        guard eligible else { return nil }
-
-        let candidateProfiles = Set(candidateProfileRawValues.compactMap(QualityProfileID.init(rawValue:)))
-        guard !candidateProfiles.isEmpty else { return nil }
-
-        let primaryProfile = primaryProfileRawValue.flatMap(QualityProfileID.init(rawValue:))
-            ?? candidateProfileRawValues.compactMap(QualityProfileID.init(rawValue:)).first
-        guard let profileID = primaryProfile, candidateProfiles.contains(profileID) else { return nil }
-
-        let candidateProfileIds = candidateProfiles.count > 1 ? candidateProfiles : nil
-        let ruleVersion = payload.profiles.first(where: { $0.id == profileID.rawValue })?.ruleVersion
-            ?? QualityEvaluator.ruleVersion(for: profileID)
-
-        let candidates = payload.regions.compactMap { region -> RegionalSelectionCandidate? in
-            let resolved = ResolvedMeasurementContext(
-                context: context,
-                catalogVersion: payload.catalogVersion,
-                profileID: profileID,
+                profileID: base.profileID,
                 candidateProfileIds: candidateProfileIds,
-                profileRuleVersion: ruleVersion,
+                profileRuleVersion: base.profileRuleVersion,
                 regionID: region.id,
                 destination: region.probe,
                 strategy: .genericRegion,
                 confidence: .medium,
-                precisionKey: "regionalReference"
-            )
-            return try? RegionalSelectionCandidate(resolvedContext: resolved, priority: 0)
+                precisionKey: "regionalReference",
+                regionScopeVersion: regionScopeVersion
+            ), priority: 0)
         }
-
-        return try? RegionalSelectionSnapshot(
+        return try RegionalSelectionSnapshot(
             catalogVersion: payload.catalogVersion,
             context: context,
             candidates: candidates

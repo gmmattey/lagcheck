@@ -16,7 +16,7 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: YES
     DEVELOPMENT_TEAM: 2Z4T8228GR
-    MARKETING_VERSION: "2.0"
+    MARKETING_VERSION: "2.1"
     CURRENT_PROJECT_VERSION: "1"
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: "x86_64"
 packages:
@@ -132,7 +132,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lagcheck.app
         # Release identity. Xcode maps these values into the generated
         # CFBundleShortVersionString and CFBundleVersion entries.
-        MARKETING_VERSION: "2.0"
+        MARKETING_VERSION: "2.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -163,7 +163,7 @@ targets:
           test "$CONFIGURATION" != Release || {
             test "$LAGCHECK_ADMOB_APP_ID" = 'ca-app-pub-5542349230926522~8215990145'
             test "$LAGCHECK_ADS_ENABLED" = YES -o "$LAGCHECK_ADS_ENABLED" = NO
-            for unit in 4055030074 4883886853 2936380361 7813302529; do
+            for unit in 4055030074 4883886853 2936380361 7813302529 4595701498; do
               grep -Fq "ca-app-pub-5542349230926522/$unit" "$SRCROOT/Sources/NolaggyApp/Ads/NativeAdSlot.swift"
             done
           }
@@ -188,6 +188,7 @@ targets:
         FirebaseAutomaticScreenReportingEnabled: false
         # Não há IDFV, personalização de anúncio nem cruzamento entre apps.
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
+        NSLocalNetworkUsageDescription: "Lagcheck checks your local router reply when measuring your network."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
   LagCheckWidget:
@@ -207,7 +208,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lagcheck.app.widget
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/LagCheckWidget/Info.plist
-        MARKETING_VERSION: "2.0"
+        MARKETING_VERSION: "2.1"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: Sources/LagCheckWidget/LagCheckWidget.entitlements
   LagCheckClip:
@@ -234,7 +235,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "Lagcheck Clip"
         INFOPLIST_KEY_CFBundleName: "Lagcheck Clip"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        MARKETING_VERSION: "2.0"
+        MARKETING_VERSION: "2.1"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: Sources/LagCheckClip/LagCheckClip.entitlements
   NolaggyDomainTests:

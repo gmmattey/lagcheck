@@ -354,7 +354,10 @@ fun TechnicalDetailsScreen(
                     else -> LagCheckColors.Good
                 },
                 // Decisão 50: sem rota resolvida, não se inventa uma cidade específica.
-                detail = trf("Rota regional de referência · %s", evaluation.regionLabel.ifEmpty { tr("Automática") })
+                detail = trf(
+                    if (evaluation.regionIsGameScope) "Região do jogo (estimativa) · %s" else "Rota regional de referência · %s",
+                    evaluation.regionLabel.ifEmpty { tr("Automática") }
+                )
             )
         }
 

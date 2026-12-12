@@ -86,3 +86,18 @@ public actor ApproxLocationClient {
         return ApproxLocation(city: text("city"), country: text("country"), lat: lat, lon: lon)
     }
 }
+
+public extension ApproxLocationClient {
+    /// Posição usada para começar o teste direto (Decisão 177). Nada é guardado.
+    /// Em Debug, `LAGCHECK_TEST_LOCATION="lat,lon"` simula outro lugar.
+    func playerPosition() async -> (lat: Double, lon: Double)? {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["LAGCHECK_TEST_LOCATION"] {
+            let parts = raw.split(separator: ",").compactMap { Double($0) }
+            if parts.count == 2 { return (parts[0], parts[1]) }
+        }
+        #endif
+        guard let found = await location() else { return nil }
+        return (found.lat, found.lon)
+    }
+}

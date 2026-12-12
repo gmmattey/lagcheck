@@ -52,12 +52,7 @@ fun CollapsibleScreenTopBar(
     horizontalPadding: Dp = LagCheckSpacing.space6,
     modifier: Modifier = Modifier
 ) {
-    val containerColor by animateColorAsState(
-        targetValue = if (isCollapsed) LagCheckColors.Surface else LagCheckColors.Background
-    )
-    val elevation by animateDpAsState(
-        targetValue = if (isCollapsed) 4.dp else 0.dp
-    )
+    // Recolhida, a barra mantém o fundo da tela: título central, sem bloco nem sombra.
     val dividerAlpha by animateFloatAsState(
         targetValue = if (isCollapsed) 1f else 0f
     )
@@ -66,21 +61,20 @@ fun CollapsibleScreenTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = elevation)
-            .background(containerColor)
+            .background(LagCheckColors.Background)
             .animateContentSize()
     ) {
         if (isCollapsed) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = horizontalPadding),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = horizontalPadding)
             ) {
                 if (onBack != null) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.CenterStart)
                             .size(48.dp)
                             .clip(CircleShape)
                             .clickable { onBack() },
@@ -92,25 +86,27 @@ fun CollapsibleScreenTopBar(
                             modifier = Modifier.padding(start = LagCheckSpacing.space1)
                         )
                     }
-                    Spacer(modifier = Modifier.width(LagCheckSpacing.space1))
                 }
 
                 Text(
                     text = title.uppercase(),
                     style = LagCheckTypography.PageTitle.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 24.sp,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         letterSpacing = (-0.4).sp
                     ),
                     color = LagCheckColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    // Margem igual dos dois lados para o título ficar no centro da tela.
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 52.dp)
                 )
 
                 if (trailingAction != null) {
-                    Spacer(modifier = Modifier.width(LagCheckSpacing.space2))
-                    trailingAction()
+                    Box(modifier = Modifier.align(Alignment.CenterEnd)) { trailingAction() }
                 }
             }
         } else {

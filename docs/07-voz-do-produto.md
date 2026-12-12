@@ -139,7 +139,7 @@ Nunca mostrar score, “pronto para jogar” ou recomendação de partida em um 
 - Nomes de produto permanecem: `Lagcheck Score` e `Deep Check`. `Quick Check` pode existir somente como nome técnico interno, nunca em copy para a pessoa.
 - Unidade e número seguem a localidade do sistema quando aplicável. Siglas técnicas, como `ms` e `%`, permanecem estáveis.
 - Texto de ação é curto. A interface deve acomodar PT-BR como caso de expansão, mas a copy não pode depender de truncamento.
-- Bruno define o texto. Se mudar o sentido de uma conclusão, risco, recomendação, consentimento ou promessa, Marcelo avalia o impacto de produto e Renan verifica a correspondência com o comportamento entregue.
+- Bruno define o texto. Se mudar o sentido de uma conclusão, risco, recomendação, consentimento ou promessa, Marco avalia o impacto de produto e Renan verifica a correspondência com o comportamento entregue.
 - No widget, a capa identifica o contexto do jogo; ela nunca substitui a frase de veredito e não autoriza copy como “ping do jogo”. Para leitura vencida, a copy pede novo Check, sem sugerir que a condição antiga ainda vale.
 
 ## 7. Checklist de aprovação de copy

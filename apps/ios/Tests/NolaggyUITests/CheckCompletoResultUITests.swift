@@ -4,7 +4,7 @@ final class CheckCompletoResultUITests: XCTestCase {
 
     @MainActor
     func testValidResultScreenInPortuguese() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -74,7 +74,7 @@ final class CheckCompletoResultUITests: XCTestCase {
 
     @MainActor
     func testValidResultScreenInEnglish() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
@@ -113,7 +113,7 @@ final class CheckCompletoResultUITests: XCTestCase {
 
     @MainActor
     func testInconclusiveResultScreenHasNoScoreAndOnlyRetestAction() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",
@@ -148,7 +148,7 @@ final class CheckCompletoResultUITests: XCTestCase {
 
     @MainActor
     func testShareNetworkBarInteractions() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.offline()
         app.launchArguments += [
             "-AppleLanguages", "(pt-BR)",
             "-AppleLocale", "pt_BR",

@@ -12,12 +12,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-// O catálogo acompanha o binário. O host não baixa nem interpreta conteúdo remoto.
-sourceSets {
-    named("main") {
-        resources.srcDir("../app/src/main/assets")
-    }
-}
+// Só o Windows ainda leva o catálogo no binário (src/main/resources). Os apps de celular usam o remoto (Decisão 177).
 
 application {
     mainClass.set("com.lagcheck.enginehost.MainKt")

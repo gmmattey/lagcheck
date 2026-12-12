@@ -95,6 +95,7 @@ import com.lagcheck.session.CheckMode
 fun GameSelectionScreen(
     allGames: List<CatalogGame>,
     showBackButton: Boolean = false,
+    onOpenHistory: () -> Unit = {},
     onBack: () -> Unit,
     onGameSelected: (game: CatalogGame, mode: CheckMode) -> Unit,
     onStartGeneralCheck: () -> Unit,
@@ -104,10 +105,15 @@ fun GameSelectionScreen(
     onToggleFavorite: (CatalogGame) -> Unit = {},
     showNativeAd: Boolean = false,
     onGameSearchStarted: (queryLength: Int) -> Unit = {},
+    catalogFailed: Boolean = false,
+    onRetryCatalog: () -> Unit = {},
+    onSearchQuery: (String) -> Unit = {},
+    onReachEnd: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uriHandler = LocalUriHandler.current
     var searchQuery by remember { mutableStateOf("") }
+    LaunchedEffect(searchQuery) { onSearchQuery(searchQuery) }
     var hasTrackedSearchSession by remember { mutableStateOf(false) }
     var pendingGameToCheck by remember { mutableStateOf<CatalogGame?>(null) }
     var platformFilter by remember { mutableStateOf(PlatformFilter.ALL) }
@@ -183,7 +189,25 @@ fun GameSelectionScreen(
         CollapsibleScreenTopBar(
             title = tr("Jogos"),
             isCollapsed = isHeaderCollapsed || isImeVisible,
-            onBack = if (showBackButton) onBack else null
+            onBack = if (showBackButton) onBack else null,
+            trailingAction = {
+                val historyDesc = tr("Histórico")
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .semantics { contentDescription = historyDesc }
+                        .clickable { onOpenHistory() },
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    androidx.compose.foundation.Canvas(modifier = Modifier.size(22.dp)) {
+                        val stroke = 1.8.dp.toPx()
+                        drawCircle(LagCheckColors.TextPrimary, radius = size.width * 0.4f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                        drawLine(LagCheckColors.TextPrimary, center, androidx.compose.ui.geometry.Offset(center.x, size.height * 0.28f), stroke)
+                        drawLine(LagCheckColors.TextPrimary, center, androidx.compose.ui.geometry.Offset(size.width * 0.66f, size.height * 0.58f), stroke)
+                    }
+                }
+            }
         )
 
         LazyColumn(
@@ -246,7 +270,24 @@ fun GameSelectionScreen(
                 }
             }
 
-            if (hasActiveFilters) {
+            if (allGames.isEmpty()) {
+                item(key = "catalog_state") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = LagCheckSpacing.space8),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space3)
+                    ) {
+                        if (catalogFailed) {
+                            Text(tr("Não deu para carregar os jogos."), style = LagCheckTypography.BodyMedium, color = LagCheckColors.TextSecondary)
+                            androidx.compose.material3.TextButton(onClick = onRetryCatalog, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                                Text(tr("Tentar de novo"), style = LagCheckTypography.BodySemibold, color = LagCheckColors.AccentPrimary)
+                            }
+                        } else {
+                            androidx.compose.material3.CircularProgressIndicator(color = LagCheckColors.AccentPrimary)
+                        }
+                    }
+                }
+            } else if (hasActiveFilters) {
                 if (content.filteredGames.isNotEmpty()) {
                     item(key = "filtered_header") {
                         RailTitle(trf("RESULTADOS (%d)", content.filteredGames.size))
@@ -319,6 +360,8 @@ fun GameSelectionScreen(
                         }
                     }
                     item(key = "igdb_credit") {
+                        // Fim da lista: pede a próxima página.
+                        LaunchedEffect(content.catalogGames.size) { onReachEnd() }
                         Text(
                             text = "IGDB",
                             style = LagCheckTypography.BodyMedium.copy(fontSize = 12.sp),

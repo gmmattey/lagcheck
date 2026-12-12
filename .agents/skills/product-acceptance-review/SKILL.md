@@ -18,7 +18,7 @@ Comece pela dúvida de Marco ou Luiz. Identifique público, plataforma, versão 
 Indique a evidência que pesa na escolha, o principal contraponto e o menor teste que resolve a dúvida. Evite propor novos eventos quando os dados autorizados já respondem à pergunta. Uma análise isolada dispensa o rito de aceite.
 
 ## 3. As 7 Perguntas Canônicas de Aceite Final (Rápido & Mental)
-Antes de apresentar ao Luiz, Marcelo confere mentalmente:
+Antes de apresentar ao Luiz, Marco confere mentalmente:
 1. **Necessidade:** Resolve o problema real sem inventar escopo?
 2. **Valor:** Melhora a experiência ou destrava o negócio?
 3. **Coerência:** Respeita o DNA da marca e as decisões do projeto?

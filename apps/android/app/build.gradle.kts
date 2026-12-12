@@ -13,6 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "com.lagcheck.app"
+        // Catálogo remoto (Decisão 177).
+        buildConfigField("String", "CATALOG_BASE_URL", "\"https://lagcheck.signallq.com/v2/catalog\"")
         minSdk = 26
         targetSdk = 36
         // Versão do produto (MAJOR.MINOR) e build crescente. Sobrescreva com
@@ -29,7 +31,7 @@ android {
         manifestPlaceholders["admobAppId"] =
             (project.findProperty("lagcheck.admobAppId") as String?) ?: "ca-app-pub-3940256099942544~3347511713"
         val testNativeUnitId = "ca-app-pub-3940256099942544/2247696110"
-        listOf("Home", "History", "Games", "Result").forEach { placement ->
+        listOf("Home", "History", "Games", "Result", "Xray").forEach { placement ->
             val propertyName = "lagcheck.admobNative${placement}UnitId"
             val unitId = (project.findProperty(propertyName) as String?) ?: testNativeUnitId
             buildConfigField("String", "ADMOB_NATIVE_${placement.uppercase()}_UNIT_ID", "\"$unitId\"")
@@ -94,7 +96,17 @@ android {
             applicationIdSuffix = ".debug"
             // O projeto Firebase só cadastra o applicationId de release. Mantemos
             // o Debug independente: ele compila, instala e nunca coleta Analytics.
+            // Só no Debug: apontar para um catálogo local de teste (-Plagcheck.catalogBaseUrl=...).
+            providers.gradleProperty("lagcheck.catalogBaseUrl").orNull?.let {
+                buildConfigField("String", "CATALOG_BASE_URL", "\"$it\"")
+            }
             buildConfigField("boolean", "FIREBASE_ANALYTICS_ENABLED", "false")
+            // Debug sempre usa o AdMob de teste, mesmo com IDs reais nas propriedades locais:
+            // clicar em anúncio real durante o teste pode suspender a conta.
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            listOf("HOME", "HISTORY", "GAMES", "RESULT", "XRAY").forEach {
+                buildConfigField("String", "ADMOB_NATIVE_${it}_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+            }
         }
     }
 

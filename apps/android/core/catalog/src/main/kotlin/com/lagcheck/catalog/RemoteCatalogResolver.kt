@@ -42,7 +42,8 @@ object RemoteCatalogResolver {
                 confidence = route.confidence,
                 precisionKey = route.precisionKey,
                 routeId = route.id,
-                routeKind = route.kind
+                routeKind = route.kind,
+                candidateProfileIds = gameContext.strictProfiles()
             )
         )
     }
@@ -116,10 +117,14 @@ object RemoteCatalogResolver {
                 confidence = route.confidence,
                 precisionKey = route.precisionKey,
                 routeId = route.id,
-                routeKind = route.kind
+                routeKind = route.kind,
+                candidateProfileIds = gameContext.strictProfiles()
             )
         }
     }
+
+    private fun CatalogGameContext.strictProfiles(): Set<QualityProfileId>? =
+        candidateProfileIds.mapNotNull(QualityProfileId::fromRaw).toSet().takeIf { it.size > 1 }
 
     /**
      * Decisão 160 (corrigida em 29/11/2026): resolve um jogo achado via busca IGDB e já

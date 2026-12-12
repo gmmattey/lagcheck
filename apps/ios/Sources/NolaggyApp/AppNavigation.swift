@@ -10,7 +10,7 @@ enum AppDestination: Hashable {
 enum AppTab: String, Hashable, CaseIterable {
     case home
     case games
-    case history
+    case diagnostics
     case settings
 }
 
@@ -177,13 +177,6 @@ struct NolaggyBackHeader: View {
     }
 }
 
-private struct NamedScrollOffsetPreferenceKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 /// Cabeçalho canônico das telas nomeadas no iOS (Apple HIG + Dark Competitive UI).
 /// Quando não há botão voltar nem ação à direita, omite a barra fantasma superior de 52 pt;
 /// ao rolar, recolhe suavemente para barra fixa compacta com título centralizado e fundo translúcido.
@@ -310,14 +303,6 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
         ZStack(alignment: .top) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    GeometryReader { geo in
-                        Color.clear.preference(
-                            key: NamedScrollOffsetPreferenceKey.self,
-                            value: geo.frame(in: .named("nolaggyNamedScroll")).minY
-                        )
-                    }
-                    .frame(height: 0)
-
                     VStack(alignment: .leading, spacing: 2) {
                         Spacer().frame(height: showsActionRow ? 54 : NLSpacing.sm)
 
@@ -339,12 +324,14 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
                     content()
                         .padding(.horizontal, horizontalContentPadding)
                 }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .named("nolaggyNamedScroll")).minY
+                } action: { value in
+                    scrollOffset = value
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .coordinateSpace(name: "nolaggyNamedScroll")
-            .onPreferenceChange(NamedScrollOffsetPreferenceKey.self) { value in
-                scrollOffset = value
-            }
 
             if showsActionRow || collapseProgress > 0.01 {
                 collapsedBar
@@ -358,7 +345,7 @@ struct NolaggyCollapsibleScreen<Trailing: View, Content: View>: View {
             if collapseProgress > (showsActionRow ? 0 : 0.05) {
                 Rectangle()
                     .fill(.ultraThinMaterial)
-                    .overlay(NLColor.deep.opacity(0.68))
+                    .overlay(NLColor.deep.opacity(0.45))
                     .overlay(alignment: .bottom) {
                         Rectangle()
                             .fill(NLColor.borderHairline)

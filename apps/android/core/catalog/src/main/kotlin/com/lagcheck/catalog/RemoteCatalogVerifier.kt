@@ -156,7 +156,7 @@ object RemoteCatalogVerifier {
         return ProbeDestination(host, port, kind)
     }
 
-    private fun decodeRegion(o: JsonObject): CatalogRegion {
+    internal fun decodeRegion(o: JsonObject): CatalogRegion {
         fun bad(): Nothing = throw RemoteCatalogException(RemoteCatalogError.MALFORMED_PAYLOAD)
         val label = (o["label"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull ?: bad() } ?: bad()
         val evidence = (o["evidence"] as? JsonObject)?.let {

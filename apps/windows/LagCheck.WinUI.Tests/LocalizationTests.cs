@@ -6,6 +6,7 @@ using Xunit;
 
 namespace LagCheck.WinUI.Tests;
 
+[Collection("Idioma")]
 public sealed class LocalizationTests
 {
     [Fact]

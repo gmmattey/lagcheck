@@ -16,6 +16,8 @@ O transporte (UDP, HTTP de carga, gateway, rádio, upload do site) é nativo de 
 | `LagCheckEngine.rootCause(requestJson)` | `{gateway: {kind, rttMs, lossPercentage}, wanP50Ms, wanJitterMs, wanLossPercentage, platformDegraded, platformServiceName}` | `{culprit: localWiFi \| internetProvider \| gamePlatform \| allClear \| unobservable, ruleVersion}` (`root-cause-v2`: operadora só com roteador impecável) |
 | `LagCheckEngine.bufferbloatGrade(increaseMilliseconds)` | aumento de P50 sob carga, em ms | `A+` a `F` (`bufferbloat-grade-v1`, descritiva) |
 | `LagCheckEngine.stabilitySummary(requestJson)` | `{entries, windowDays, nowEpochMs, gameIdFilter?, networkFilter?, maxPoints?}` | série cronológica segmentada, contagens, faixa de ping e 4 anéis (`stability-summary-v2`, Decisão 143) |
+| `LagCheckEngine.diagnosticsReading(requestJson)` | `{protocol, samples}` | leitura neutra `diagnostics-reading-v1` (métricas factuais sem `score` nem `verdict`, Decisão 178) |
+| `LagCheckEngine.validateDiagnosticsTarget(requestJson)` | `{host, port?, defaultPort?}` | `{valid, target: {host, port, kind} \| null, error: EMPTY_HOST \| INVALID_HOST \| UNSPECIFIED_HOST \| INVALID_PORT \| null}` |
 
 - Swift: `LagCheckEngine.shared.evaluate(requestJson:)`. JS: `import { LagCheckEngine } from 'lagcheck-engine'`. JVM: `com.lagcheck.engine.LagCheckEngine`.
 - Campos desconhecidos são ignorados; enums são as strings em MAIÚSCULAS abaixo.
@@ -261,4 +263,20 @@ Resposta:
 - `EngineNormativeVectorsTest`: os vetores das Decisões 135 e 136 (verificando também as recomendações) passam pela API JSON em JVM, simulador iOS, Node e navegador.
 - `EngineDiagnosticsFacadeTest`: roteador (3 de 5), causa raiz sem culpar sem evidência e nota de bufferbloat, nos três alvos.
 - `SiteUseCaseParityTest`: 6.285 combinações (todos os limites exatos e +0,1) idênticas à função do site; validado por teste de mutação.
+- `DiagnosticsReadingTest`: vetores de `diagnostics-reading-v1` e `DiagnosticsTargetValidator` no `:core:domain` (`commonTest`).
 - Mudança de qualquer número exige nova versão de regra, vetores atualizados e revisão do Iury (AGENTS.md).
+
+## Diagnóstico neutro (`diagnostics-reading-v1`, Decisão 178)
+
+`LagCheckEngine.diagnosticsReading(requestJson)` calcula uma leitura puramente factual para servidor personalizado, minha rede e internet, **sem** gerar `score` nem `GameReadinessVerdict`:
+
+- **Entrada:** `{ "protocol": "UDP_GAMELIFT" | "UDP_STEAM_A2S" | "UDP_DNS_LOCAL" | "TCP_CONNECT", "samples": [Sample] }`.
+- **Filtragem e ordenação:** ordena `samples` por `sequence` crescente e aceita apenas `outcome == "RECEIVED"` com `rttMs` finito e `>= 0.0`. Demais `RECEIVED` (nulos, negativos ou não finitos) entram em `invalidResponseCount` e `failureCount`.
+- **Métricas e cortes:**
+  - `p50Ms`, `minMs`, `maxMs`: presentes quando `validCount >= 1`.
+  - `jitterMs`: presente quando `validCount >= 2`. Fórmula `mean_adjacent_rtt_diff_ms` — média das diferenças absolutas adjacentes $|RTT_i - RTT_{i-1}|$ das amostras válidas ordenadas por `sequence`.
+  - `p95Ms`: presente **somente** quando `validCount >= 10` (`p95MinSamples = 10`); caso contrário `null`.
+  - `packetLossPercentage`: `failureCount / plannedCount * 100.0` quando `plannedCount > 0`; `null` se `plannedCount == 0`.
+- **Status (`DiagnosticsReadingStatus`):** `plannedCount == 0` → `UNOBSERVABLE`; `validCount == 0` → `NO_RESPONSE`; `validCount < 3` (`MINIMUM_VALID_SAMPLES`) → `INSUFFICIENT_SAMPLES`; senão `COMPLETED`.
+
+`LagCheckEngine.validateDiagnosticsTarget(requestJson)` valida e normaliza alvos (`host`, `port?`, `defaultPort?`) em KMP puro antes da abertura de socket: aceita IPv4, IPv6 (`[ipv6]` e `[ipv6]:port`, sem zone `%`, minúsculas), `host:port`/`ipv4:port` (sem conflito quando `port` também é informada) e hostname (minúsculas, ponto final único opcional, último label não numérico), rejeitando `0.0.0.0`, `::` / tudo zero (`UNSPECIFIED_HOST`), esquemas/espaços/caminhos (`INVALID_HOST`), vazio (`EMPTY_HOST`) e portas fora de `1..65535` (`INVALID_PORT`).

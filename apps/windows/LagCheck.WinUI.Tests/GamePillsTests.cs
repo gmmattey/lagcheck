@@ -2,12 +2,21 @@ using System;
 using System.Collections.Generic;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Library;
+using LagCheck.WinUI.Localization;
 using Xunit;
 
 namespace LagCheck.WinUI.Tests;
 
-public sealed class GamePillsTests
+// O idioma é global: fixa PT-BR e não roda em paralelo com os testes que o trocam.
+[Collection("Idioma")]
+public sealed class GamePillsTests : IDisposable
 {
+    private readonly AppLanguage _previousLanguage = LocalizationService.Instance.SelectedLanguage;
+
+    public GamePillsTests() => LocalizationService.Instance.SelectedLanguage = AppLanguage.PtBr;
+
+    public void Dispose() => LocalizationService.Instance.SelectedLanguage = _previousLanguage;
+
     private static LibraryGame MakeGame(
         GamePlatform platform = GamePlatform.Steam,
         GameInfo? info = null,

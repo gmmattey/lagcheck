@@ -4,11 +4,11 @@
 
 Marco conduz a conversa, preserva o trabalho existente e mantém uma entrega por vez. Uma pergunta exploratória pode ser respondida diretamente. Compartilhe apenas a questão em aberto, os arquivos relevantes e os achados já disponíveis. Cada especialista devolve conclusão, evidência e pendência relevante. Sem reuniões simuladas ou cartões em disco.
 
-Use a [divisão de responsabilidades](../AGENTS.md#equipe-sob-demanda-decisões-163-e-165) para escolher um responsável por pergunta. Em loja, Marcelo define o que medir, Bruno propõe a peça e Renan confere sua fidelidade ao build antes da distribuição. Camillo entra se houver implementação. Uma revisão de texto pode terminar com Bruno. Reaproveite capturas identificadas e encaminhe apenas a dúvida pendente.
+Use a [divisão de responsabilidades](../AGENTS.md#equipe-sob-demanda-decisões-163-165-e-176) para escolher um responsável por pergunta. Em loja, Marco define o que medir, Bruno propõe a peça e Renan confere sua fidelidade ao build antes da distribuição. Camillo entra se houver implementação. Uma revisão de texto pode terminar com Bruno. Reaproveite capturas identificadas e encaminhe apenas a dúvida pendente.
 
 ## 2. Execução
 
-Combine o comportamento esperado e a prova necessária. Reutilize o que existe. Registre decisões aprovadas em `docs/DECISOES.md`. Camillo verifica o diff, compila e testa antes da auditoria. Preserve os requisitos de prova física e rastreabilidade do AGENTS.md. Quando houver aceite de produto, Marcelo aplica as sete perguntas. Marco comunica o que foi implementado, testado, homologado e publicado e cuida dos registros da missão no roadmap e no Obsidian.
+Combine o comportamento esperado e a prova necessária. Reutilize o que existe. Registre decisões aprovadas em `docs/DECISOES.md`. Camillo verifica o diff, compila e testa antes da auditoria. Preserve os requisitos de prova física e rastreabilidade do AGENTS.md. Quando houver aceite de produto, Marco aplica as sete perguntas. Marco comunica o que foi implementado, testado, homologado e publicado e cuida dos registros da missão no roadmap e no Obsidian.
 
 ## 3. Estratégia de Validação Rápida (3 Níveis) e Comandos Canônicos
 

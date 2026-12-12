@@ -249,7 +249,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
 
     public async Task<JsonElement?> GetStabilitySummaryAsync(object requestPayload, CancellationToken cancellationToken = default)
     {
-        var response = await RequestAsync("history.stability", new { request = requestPayload }, cancellationToken).ConfigureAwait(false);
+        var response = await RequestAsync("history.stability", new Dictionary<string, object?> { ["request"] = requestPayload }, cancellationToken).ConfigureAwait(false);
         return response.Summary;
     }
 

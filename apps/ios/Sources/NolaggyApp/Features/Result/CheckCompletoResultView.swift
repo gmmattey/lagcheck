@@ -125,6 +125,13 @@ public struct CheckCompletoResultView: View {
         return GameReadinessEvaluator.evaluate(deepCheckResult: result, profile: profileID)
     }
 
+    /// Decisão 177: o resultado de um jogo mostra a região do jogo (estimativa); só o Check Geral, sem jogo, segue como
+    /// rota de referência. Nunca "o servidor da partida".
+    private var routeLimitFormatKey: String {
+        guard let gameID, gameID != GameContext.genericGamingID else { return "result.limit.route_format %@" }
+        return "result.limit.game_region_format %@"
+    }
+
     private var effectiveRegionName: String {
         regionFriendlyName.isEmpty
             ? AppLocalization.string("quick_check.region.reference", comment: "")
@@ -133,8 +140,7 @@ public struct CheckCompletoResultView: View {
 
     private func shareCoverCandidates() async -> [RemoteCatalogArtworkCandidate] {
         guard let gameID, gameID != GameContext.genericGamingID else { return [] }
-        if !igdbArtworkCandidates.isEmpty { return igdbArtworkCandidates }
-        return await CatalogIgdbArtworkResolver.shared.candidates(forGameID: gameID, name: gameName)
+        return igdbArtworkCandidates
     }
 
     /// `nil` quando nenhuma fonte trouxe a contagem: nunca vira 0 na tela.
@@ -330,7 +336,7 @@ public struct CheckCompletoResultView: View {
 
         // 6. Bloco curto do limite da medição
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: AppLocalization.format("result.limit.route_format %@", effectiveRegionName))
+            Text(verbatim: AppLocalization.format(routeLimitFormatKey, effectiveRegionName))
                 .font(NLTypography.captionStrong)
                 .foregroundStyle(NLColor.textPrimary)
 

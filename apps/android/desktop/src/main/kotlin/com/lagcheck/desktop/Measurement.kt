@@ -8,7 +8,6 @@ import com.lagcheck.catalog.RemoteCatalogResolver
 import com.lagcheck.catalog.RemoteCatalogVerifier
 import com.lagcheck.network.transport.UdpProbeTransport
 import com.lagcheck.network.worker.HttpLoadTransport
-import com.lagcheck.domain.model.OfficialGameCatalog
 import com.lagcheck.session.CheckOrchestrator
 import com.lagcheck.session.CheckProgress
 import com.lagcheck.session.CheckResult
@@ -34,10 +33,17 @@ object Measurement {
 
     /** Só jogos que o catálogo assinado deixa medir a partir de um PC. Nada é inventado. */
     val games: List<GameEntry> by lazy {
-        val approvedArtwork = OfficialGameCatalog.games.associate { it.id to it.drawableResName }
         payload?.games.orEmpty().filter { resolve(it.id) != null }.map {
-            GameEntry(it.id, it.name, approvedArtwork[it.id].orEmpty().ifBlank { null })
+            GameEntry(it.id, it.name, artworkName(it.id))
         }.sortedBy { it.name }
+    }
+
+    /** Nome da arte autoral do jogo; sem arquivo, a tela cai no título. */
+    private fun artworkName(gameId: String): String = when (gameId) {
+        "call-of-duty-mobile" -> "game_codm"
+        "eafc" -> "game_ea_fc"
+        "pubg-mobile" -> "game_pubg"
+        else -> "game_" + gameId.replace('-', '_')
     }
 
     fun measuredRegion(gameId: String?): MeasuredRegion? {

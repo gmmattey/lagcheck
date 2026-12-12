@@ -123,7 +123,7 @@ object MeasurementPlanner {
         val platform = PlatformLabels.toPlatform(platformLabel)
         val context = GameContext(gameId, market, platform)
         return try {
-            val contexts = RemoteCatalogResolver.resolveAutomaticCandidates(context, classification, payload)
+            val contexts = scopedToGameRegions(gameId, RemoteCatalogResolver.resolveAutomaticCandidates(context, classification, payload))
             if (contexts.isEmpty()) null
             else com.lagcheck.domain.rules.RegionalSelectionSnapshot(
                 catalogVersion = payload.catalogVersion,
@@ -140,19 +140,35 @@ object MeasurementPlanner {
         }
     }
 
+    /**
+     * Decisão 177: só sondamos as regiões onde o jogo tem servidor (`game-region-scope-2`). Todo jogo tem escopo; sem
+     * cruzamento (ou sem tabela instalada) a lista fica vazia e o plano não sai. O contexto leva a versão do escopo.
+     */
+    private fun scopedToGameRegions(gameId: String, contexts: List<ResolvedMeasurementContext>): List<ResolvedMeasurementContext> {
+        // O Check Geral não mede um jogo: é a rota de referência regional e mantém todas as regiões homologadas.
+        if (PlatformLabels.isGenericGameId(gameId)) return contexts
+        val scoped = com.lagcheck.domain.rules.GameRegionScope.restrict(gameId, contexts) { it.regionId } ?: return emptyList()
+        return scoped.candidates.map { it.copy(regionScopeVersion = com.lagcheck.domain.rules.GameRegionScope.VERSION) }
+    }
+
     fun planRegional(
         payload: CatalogPayload,
         gameId: String,
         platformLabel: String,
         market: String = "BR",
-        now: Instant = Instant.now()
+        now: Instant = Instant.now(),
+        regionIds: Set<String>? = null,
+        regionScopeVersion: String? = null
     ): com.lagcheck.domain.rules.RegionalSelectionSnapshot<GameContext, ResolvedCandidate>? {
         val platform = PlatformLabels.toPlatform(platformLabel)
         val context = if (PlatformLabels.isGenericGameId(gameId)) GameContext.genericGaming(market, platform)
         else GameContext(gameId, market, platform)
 
         return try {
-            val contexts = RemoteCatalogResolver.resolveCandidates(context, payload, now)
+            val all = RemoteCatalogResolver.resolveCandidates(context, payload, now)
+            // Catálogo remoto (Decisão 177): quem chama já decidiu as regiões. Sem elas, vale a tabela instalada.
+            val contexts = if (regionIds == null) scopedToGameRegions(gameId, all)
+            else all.filter { it.regionId in regionIds }.map { it.copy(regionScopeVersion = regionScopeVersion) }
             if (contexts.isEmpty()) null
             else {
                 val candidates = contexts.map { ctx ->
