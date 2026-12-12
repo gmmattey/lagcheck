@@ -332,6 +332,7 @@ public struct NWDiagnosticsCustomServerTransport: DiagnosticsCustomServerTranspo
 
 public struct DiagnosticsCustomServerProber: DiagnosticsCustomServerProbing {
     public static let defaultProbeCount = 20
+    private static let tcpGiveUpAfter = 5
     public static let handshakeAttempts = 3
 
     private let dnsResolver: any DiagnosticsDNSResolving
@@ -467,6 +468,8 @@ public struct DiagnosticsCustomServerProber: DiagnosticsCustomServerProbing {
             )
             tcpSamples.append(sample)
             await onProgress(.stage(.probingTCP(completed: seq + 1, total: Self.defaultProbeCount)))
+            // Nada respondeu nas primeiras tentativas: não insiste até o fim.
+            if seq + 1 >= Self.tcpGiveUpAfter, tcpSamples.allSatisfy({ $0.outcome != .received }) { break }
             if seq < Self.defaultProbeCount - 1, interProbeDelay > .zero {
                 try? await Task.sleep(for: interProbeDelay)
             }

@@ -2188,6 +2188,8 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
    * **Critérios de validação e aceite**
 3. Nunca crie arquivos separados de decisão.
 
+**Ajuste (12/12/2026, pedido por Luiz):** no teste de servidor, se as 5 primeiras tentativas de conexão TCP falharem sem nenhuma resposta, o app encerra e mostra "Sem resposta", sem completar as 20. Se qualquer uma responder, a série segue até o fim.
+
 ## Decisão 179
 
 **Raio-X na barra e Histórico como atalho** (12/12/2026, aprovada por Luiz; refina as Decisões 80, 98, 166 e 178).

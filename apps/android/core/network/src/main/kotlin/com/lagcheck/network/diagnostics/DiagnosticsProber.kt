@@ -393,6 +393,8 @@ class DiagnosticsProber(
         }
     }
 
+    private val TCP_GIVE_UP_AFTER = 5
+
     private suspend fun collectTcpConnectSamples(
         resolvedIps: List<ResolvedIp>,
         port: Int,
@@ -451,6 +453,8 @@ class DiagnosticsProber(
 
             samples += sample
             onProgress(index + 1, count, sample.roundTripMilliseconds)
+            // Nada respondeu nas primeiras tentativas: não insiste até o fim.
+            if (index + 1 >= TCP_GIVE_UP_AFTER && arrivalIndex == 0) break
         }
 
         return samples to activeIp
