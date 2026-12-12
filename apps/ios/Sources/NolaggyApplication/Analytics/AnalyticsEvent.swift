@@ -24,7 +24,7 @@ public enum AnalyticsEvent: Equatable, Sendable {
     case mobileDataConsentAction(gameID: String, platform: String, action: String)
     case checkSetupInconclusive(gameID: String, platform: String, reason: String)
     case platformSelected(platform: String)
-    case lagcheckStarted(gameID: String, platform: String, networkType: String, regionID: String)
+    case lagcheckStarted(gameID: String, platform: String, networkType: String, regionID: String, mode: String = "complete")
     case lagcheckCompleted(gameID: String, platform: String, networkType: String, regionID: String, resultClass: String, durationSeconds: Double)
     case lagcheckInconclusive(gameID: String, platform: String, networkType: String, regionID: String, reason: String)
     case lagcheckCancelled(gameID: String, platform: String, networkType: String, regionID: String, reason: String, stage: String = "unknown")
@@ -114,7 +114,7 @@ public enum AnalyticsEvent: Equatable, Sendable {
             return ["game_id": gameID, "game_platform": platform, "reason": reason]
         case let .platformSelected(platform):
             return ["platform": platform]
-        case let .lagcheckStarted(gameID, platform, networkType, regionID):
+        case let .lagcheckStarted(gameID, platform, networkType, regionID, _):
             return [
                 "game_id": gameID,
                 "platform": platform,
@@ -195,5 +195,81 @@ public enum AnalyticsEvent: Equatable, Sendable {
                 "network_type": networkType
             ]
         }
+    }
+}
+
+/// Correlaciona os eventos do início ao fim (Decisão 182), sem identificar ninguém: `journey_id`
+/// vale para uma visita (renovado após 30 min sem eventos) e `attempt_id` para um teste. Os dois
+/// são aleatórios e só existem em memória; o usuário continua sendo o id anônimo do Firebase.
+public final class AnalyticsJourney: @unchecked Sendable {
+    public static let shared = AnalyticsJourney()
+
+    private struct Attempt {
+        let id: String
+        let mode: String?
+        let startedAt: Date
+        var finished = false
+    }
+
+    private static let idleLimit: TimeInterval = 30 * 60
+    private static let terminalEvents: Set<String> = [
+        "lagcheck_completed", "lagcheck_inconclusive", "lagcheck_cancelled", "dx_check_completed"
+    ]
+    private static let checkEvents: Set<String> = [
+        "lagcheck_started", "lagcheck_completed", "lagcheck_inconclusive", "lagcheck_cancelled",
+        "result_viewed", "details_viewed", "recommendations_viewed", "result_shared", "retest_started"
+    ]
+
+    private let lock = NSLock()
+    private let now: @Sendable () -> Date
+    private let newID: @Sendable () -> String
+    private var journeyID: String
+    private var lastEventAt: Date?
+    private var check: Attempt?
+    private var dx: Attempt?
+
+    public init(
+        now: @escaping @Sendable () -> Date = { Date() },
+        newID: @escaping @Sendable () -> String = {
+            String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(16))
+        }
+    ) {
+        self.now = now
+        self.newID = newID
+        journeyID = newID()
+    }
+
+    /// Devolve os parâmetros com a correlação, ou `nil` para um segundo desfecho da mesma tentativa.
+    public func enrich(name: String, parameters: [String: Any]) -> [String: Any]? {
+        lock.lock()
+        defer { lock.unlock() }
+        let time = now()
+        if let last = lastEventAt, time.timeIntervalSince(last) > Self.idleLimit {
+            journeyID = newID()
+            check = nil
+            dx = nil
+        }
+        lastEventAt = time
+
+        switch name {
+        case "game_selected", "history_check_opened": check = nil
+        case "lagcheck_started": check = Attempt(id: newID(), mode: parameters["test_mode"] as? String, startedAt: time)
+        case "dx_check_started": dx = Attempt(id: newID(), mode: nil, startedAt: time)
+        default: break
+        }
+
+        var enriched = parameters
+        enriched["journey_id"] = journeyID
+        let isDx = name.hasPrefix("dx_")
+        guard isDx || Self.checkEvents.contains(name), var attempt = isDx ? dx : check else { return enriched }
+        enriched["attempt_id"] = attempt.id
+        if let mode = attempt.mode { enriched["test_mode"] = mode }
+        if Self.terminalEvents.contains(name) {
+            if attempt.finished { return nil }
+            attempt.finished = true
+            enriched["duration_ms"] = max(0, Int(time.timeIntervalSince(attempt.startedAt) * 1000))
+            if isDx { dx = attempt } else { check = attempt }
+        }
+        return enriched
     }
 }

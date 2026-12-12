@@ -66,7 +66,7 @@ public struct CloudflareWorkerAnalyticsTracker: AnalyticsTracker {
                 verdict: nil
             )
 
-        case let .lagcheckStarted(gameID, platform, _, _):
+        case let .lagcheckStarted(gameID, platform, _, _, _):
             return TelemetryPayload(
                 installationId: installationID,
                 event: "check_started",

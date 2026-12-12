@@ -968,8 +968,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hasConsentedMobileData = false // o consentimento vale para esta sessão de medição, não para as próximas
 
         if (mode == CheckMode.QUICK) {
+            val isQuickRetest = nextStartIsRetest
             nextStartIsRetest = false
-            executeQuickCheck(sessionGen, targetGame, platform, connectionType, radioSnapshot)
+            executeQuickCheck(sessionGen, targetGame, platform, connectionType, radioSnapshot, isQuickRetest)
             return
         }
 
@@ -1293,7 +1294,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         targetGame: CatalogGame,
         platform: String,
         connectionType: String,
-        radioSnapshot: RadioTelemetrySnapshot?
+        radioSnapshot: RadioTelemetrySnapshot?,
+        isRetest: Boolean
     ) {
         val startedAtNanos = System.nanoTime()
         val env = environmentOf(radioSnapshot)
@@ -1322,6 +1324,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (measurementGeneration.get() == sessionGen && job?.isActive == true) {
                         val wasSelectingRegion = _currentScreen.value is Screen.RegionalSelection
                         measurementGeneration.incrementAndGet()
+                        trackCancellation("network_changed")
                         job.cancel()
                         pathWatcher.stop()
                         if (wasSelectingRegion) {
@@ -1410,6 +1413,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 wifiStageStatus = if (env.isWiFi) WifiStageStatus.MEASURING else WifiStageStatus.NOT_WIFI
                             )
                         }
+                        startAnalyticsMeasurement(
+                            gameId = targetGame.id,
+                            platform = analyticsPlatform(platform),
+                            networkType = analyticsNetworkType(radioSnapshot),
+                            regionId = selectedContext.regionId,
+                            isRetest = isRetest,
+                            mode = "quick"
+                        )
                         selectedContext
                     }
                 ) { p ->
@@ -1466,6 +1477,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
+                if (quickResult.routeReading != null) trackCompletion("quick_reading")
+                else trackInconclusive("no_samples")
+
                 _currentScreen.value = Screen.QuickResult(
                     game = targetGame,
                     platform = platform,
@@ -1478,6 +1492,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
+                trackInconclusive("measurement_error")
                 cancelledScreen(CancelReason.UNAVAILABLE)
             } finally {
                 if (measurementGeneration.get() == sessionGen) {
@@ -1555,7 +1570,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retryCheck() {
         val mode = (_currentScreen.value as? Screen.Measurement)?.mode ?: defaultCheckMode.value
-        nextStartIsRetest = (mode == CheckMode.COMPLETE)
+        nextStartIsRetest = true
         startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value, mode = mode)
     }
 
@@ -1575,12 +1590,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         platform: String,
         networkType: String,
         regionId: String,
-        isRetest: Boolean
+        isRetest: Boolean,
+        mode: String = "complete"
     ) {
         val measurement = ActiveAnalyticsMeasurement(gameId, platform, networkType, regionId, SystemClock.elapsedRealtime())
         activeAnalyticsMeasurement = measurement
-        productAnalytics.track(ProductAnalyticsEvent.LagcheckStarted(gameId, platform, networkType, regionId))
+        // Antes do início: o reteste aponta para a tentativa que está sendo repetida.
         if (isRetest) productAnalytics.track(ProductAnalyticsEvent.RetestStarted(gameId, platform))
+        productAnalytics.track(ProductAnalyticsEvent.LagcheckStarted(gameId, platform, networkType, regionId, mode))
     }
 
     private fun trackCompletion(resultClass: String) {

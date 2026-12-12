@@ -184,6 +184,7 @@
 | [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
 | [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; secret do CI pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
 | [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (implementado localmente)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
+| [182](#decisão-182) | Funil completo e correlação por jornada e tentativa | **Vigente (implementado localmente)** | Complementa 108, 109 e 178 | Luiz / Produto / Apps |
 
 
 
@@ -2218,3 +2219,14 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - Builds de debug usam somente os IDs de teste do Google, no Android e no iOS, mesmo que a máquina tenha IDs reais configurados.
 - Sem ATT e sem mediação.
 
+## Decisão 182
+
+**Funil completo e correlação por jornada e tentativa** (12/12/2026, aprovada por Luiz; complementa as Decisões 108, 109 e 178). Só Android e iOS.
+
+- O usuário é o identificador anônimo de instalação que o Firebase já usa. Nenhum identificador permanente, conta ou dado pessoal novo.
+- Todo evento leva `journey_id`, aleatório, só em memória, renovado após 30 minutos sem eventos.
+- Cada tentativa de teste leva `attempt_id` do início ao resultado, detalhes, compartilhamento e reteste, além de `test_mode` (`quick` ou `complete`) e `duration_ms` no desfecho. Uma tentativa tem no máximo um desfecho.
+- O modo Rápido entra no funil (`lagcheck_started`, `completed` com `result_class = quick_reading`, `inconclusive`, `cancelled`).
+- No iOS, sair no meio do teste (segundo plano ou fechar) passa a registrar o cancelamento, inclusive no Raio-X.
+- `journey_id` e `attempt_id` não devem virar dimensão personalizada no GA4 (cardinalidade alta). Analisar jornada por jornada exige exportar para o BigQuery, ação de console ainda não decidida.
+- A opção de excluir a coleta continua valendo, e nada de IP, SSID ou endereço de servidor é enviado.

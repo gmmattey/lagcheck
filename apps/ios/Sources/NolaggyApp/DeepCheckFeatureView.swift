@@ -44,6 +44,7 @@ struct DeepCheckFeatureView: View {
     @State private var hasTrackedCellularConsentShown = false
     @State private var measurementStartTime: Date?
     @State private var hasTrackedTerminalEvent = false
+    @State private var hasTrackedStart = false
     @State private var cancellationReason: MeasurementCancellationReason?
     @State private var reviewPromptTask: Task<Void, Never>?
     @State private var displayProgress: Double = 0.04
@@ -181,6 +182,7 @@ struct DeepCheckFeatureView: View {
             }
             guard phase == .background else { return }
             guard navigationScreen == .measurement else { return }
+            trackCancelledIfActive(reason: "background")
             sessionTask?.cancel()
             cancelGatewayMeasurement()
             awaitingRegionChoice = false
@@ -797,6 +799,7 @@ struct DeepCheckFeatureView: View {
                 sessionTask?.cancel()
                 cancelRegionalSelection()
                 cancelGatewayMeasurement()
+                trackQuickEnd(hasReading: false)
                 presentation = .quickResult(nil)
             }
         }
@@ -850,6 +853,7 @@ struct DeepCheckFeatureView: View {
                 routeMap.setSelectedMs(nil)
                 measurementStartTime = Date()
                 hasTrackedTerminalEvent = false
+                hasTrackedStart = true
                 let networkType = activeContext.observedPhoneNetwork?.rawValue ?? "unknown"
                 analyticsTracker.track(.lagcheckStarted(
                     gameID: activeContext.context.gameID,
@@ -899,6 +903,7 @@ struct DeepCheckFeatureView: View {
             host: activeContext.destination.host, port: activeContext.destination.port,
             protocolKind: activeContext.destination.protocolKind
         ), probeCount: 40, sendWindowSeconds: seconds, closureSeconds: seconds)
+        trackQuickStart()
         do {
             let session = try await quickReadingCoordinator.start(resolvedContext: activeContext, plan: plan, deadline: deadline)
             preparationTimeout?.cancel()
@@ -917,12 +922,14 @@ struct DeepCheckFeatureView: View {
                     displayProgress = min(1, 1 - (Double(left.seconds) + Double(left.attoseconds) / 1e18) / CheckReading.durationSeconds)
                     try await Task.sleep(for: .milliseconds(100))
                 case let .cancelled(_, reason):
+                    trackCancelledIfActive(reason: "cancelled")
                     cancellationReason = reason
                     cancelGatewayMeasurement()
                     presentation = .cancelled
                     return
                 case let .completed(_, final):
                     let reading = CheckReading.evaluate(final.filter(\.isValidResponse).compactMap(\.roundTripMilliseconds))
+                    trackQuickEnd(hasReading: reading != nil)
                     presentation = .quickResult(reading)
                     return
                 }
@@ -930,6 +937,7 @@ struct DeepCheckFeatureView: View {
         } catch {
             guard !Task.isCancelled else { return }
             preparationTimeout?.cancel()
+            trackQuickEnd(hasReading: false)
             presentation = .quickResult(nil)
         }
     }
@@ -1259,6 +1267,53 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    private func trackQuickStart() {
+        hasTrackedTerminalEvent = false
+        hasTrackedStart = true
+        measurementStartTime = Date()
+        analyticsTracker.track(.lagcheckStarted(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue,
+            networkType: activeContext.observedPhoneNetwork?.rawValue ?? "unknown",
+            regionID: activeContext.regionID,
+            mode: "quick"
+        ))
+    }
+
+    private func trackQuickEnd(hasReading: Bool) {
+        guard hasTrackedStart, !hasTrackedTerminalEvent else { return }
+        hasTrackedTerminalEvent = true
+        let gameID = activeContext.context.gameID
+        let platform = activeContext.context.platform.rawValue
+        let networkType = activeContext.observedPhoneNetwork?.rawValue ?? "unknown"
+        if hasReading {
+            analyticsTracker.track(.lagcheckCompleted(
+                gameID: gameID, platform: platform, networkType: networkType, regionID: activeContext.regionID,
+                resultClass: "quick_reading",
+                durationSeconds: measurementStartTime.map { Date().timeIntervalSince($0) } ?? 0
+            ))
+        } else {
+            analyticsTracker.track(.lagcheckInconclusive(
+                gameID: gameID, platform: platform, networkType: networkType, regionID: activeContext.regionID,
+                reason: "no_samples"
+            ))
+        }
+    }
+
+    /// Quem sai no meio do teste também fecha a tentativa no funil.
+    private func trackCancelledIfActive(reason: String) {
+        guard hasTrackedStart, !hasTrackedTerminalEvent else { return }
+        hasTrackedTerminalEvent = true
+        analyticsTracker.track(.lagcheckCancelled(
+            gameID: activeContext.context.gameID,
+            platform: activeContext.context.platform.rawValue,
+            networkType: activeContext.observedPhoneNetwork?.rawValue ?? "unknown",
+            regionID: activeContext.regionID,
+            reason: reason,
+            stage: currentCancellationStage
+        ))
+    }
+
     private func restart() {
         stopQuickReading()
         quickReadingCoordinator = MeasurementTransportFactory.quickReadingCoordinator()
@@ -1272,6 +1327,7 @@ struct DeepCheckFeatureView: View {
         samples = []
         restSamples = []
         hasTrackedTerminalEvent = false
+        hasTrackedStart = false
         cancellationReason = nil
         hasTrackedCellularConsentShown = false
         hasCellularConsent = false
@@ -1290,6 +1346,7 @@ struct DeepCheckFeatureView: View {
     }
 
     private func cancelOrDismiss() {
+        trackCancelledIfActive(reason: "user_cancelled")
         sessionTask?.cancel()
         preparationTimeout?.cancel()
 

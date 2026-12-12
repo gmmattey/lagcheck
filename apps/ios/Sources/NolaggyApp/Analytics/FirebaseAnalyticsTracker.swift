@@ -9,7 +9,8 @@ import os
 struct FirebaseAnalyticsTracker: AnalyticsTracker {
     func track(_ event: AnalyticsEvent) {
         guard let payload = FirebaseAnalyticsPayload(event: event) else { return }
-        Analytics.logEvent(payload.name, parameters: payload.parameters)
+        guard let parameters = AnalyticsJourney.shared.enrich(name: payload.name, parameters: payload.parameters) else { return }
+        Analytics.logEvent(payload.name, parameters: parameters)
     }
 }
 
@@ -116,9 +117,10 @@ private struct FirebaseAnalyticsPayload {
         case let .platformSelected(platform):
             name = "platform_selected"
             parameters = ["game_platform": Self.gamePlatform(platform)]
-        case let .lagcheckStarted(gameID, platform, networkType, regionID):
+        case let .lagcheckStarted(gameID, platform, networkType, regionID, mode):
             name = "lagcheck_started"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
+                .merging(["test_mode": mode]) { _, new in new }
         case let .lagcheckCompleted(gameID, platform, networkType, regionID, resultClass, durationSeconds):
             name = "lagcheck_completed"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
