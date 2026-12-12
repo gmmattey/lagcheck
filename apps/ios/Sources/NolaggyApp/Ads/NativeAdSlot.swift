@@ -147,7 +147,8 @@ private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoade
         loader = next
         // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
         let request = Request()
-        request.keywords = ["games", "online games", "esports", "gaming"]
+        request.keywords = ["internet provider", "fiber internet", "broadband", "wifi router", "mesh wifi", "home network", "internet banda larga", "provedor de internet", "roteador wifi", "online games", "esports", "gaming"]
+        request.contentURL = "https://lagcheck.signallq.com/"
         next.load(request)
     }
 

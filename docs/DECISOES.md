@@ -2212,7 +2212,7 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 
 **Palavras-chave nos anúncios e AdMob de teste no debug** (12/12/2026, aprovada por Luiz; refina as Decisões 82, 96 e 180).
 
-- Todo pedido de anúncio leva as palavras fixas `games`, `online games`, `esports` e `gaming`. Nenhum dado da pessoa, do jogo escolhido ou da medição vai junto. Não há garantia de anúncio de jogo.
+- Todo pedido de anúncio leva palavras fixas sobre provedor, internet, roteador, rede doméstica e jogos online, mais o endereço público do site como contexto (ampliado a pedido de Luiz para atrair ofertas de rede no lugar de anúncios genéricos). Nenhum dado da pessoa, do jogo escolhido ou da medição vai junto. Não há garantia de anúncio de jogo.
 - Builds de debug usam somente os IDs de teste do Google, no Android e no iOS, mesmo que a máquina tenha IDs reais configurados.
 - Sem ATT e sem mediação.
 

@@ -78,6 +78,7 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
         val request = AdRequest.Builder()
         AD_KEYWORDS.forEach(request::addKeyword)
+        request.setContentUrl(AD_CONTENT_URL)
         loader.loadAd(request.build())
         onDispose {
             active = false
@@ -88,7 +89,11 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
     return slot
 }
 
-private val AD_KEYWORDS = listOf("games", "online games", "esports", "gaming")
+private const val AD_CONTENT_URL = "https://lagcheck.signallq.com/"
+
+private val AD_KEYWORDS = listOf(
+    "internet provider", "fiber internet", "broadband", "wifi router", "mesh wifi", "home network", "internet banda larga", "provedor de internet", "roteador wifi", "online games", "esports", "gaming"
+)
 
 /** A View pode ser descartada ao rolar sem perder o anúncio carregado. */
 @Composable
