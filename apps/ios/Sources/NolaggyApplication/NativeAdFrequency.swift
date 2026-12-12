@@ -2,7 +2,7 @@
 /// inclui o tempo em repouso e não muda com ajustes da data do aparelho.
 @MainActor
 public final class NativeAdFrequency {
-    public enum Placement: CaseIterable { case home, history, games, result }
+    public enum Placement: CaseIterable { case home, history, games, result, xray }
 
     private var lastRequest: [Placement: ContinuousClock.Instant] = [:]
 

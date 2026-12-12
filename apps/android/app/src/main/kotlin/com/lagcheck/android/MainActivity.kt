@@ -68,6 +68,7 @@ import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.check.CheckCockpitScreen
 import com.lagcheck.android.ui.details.TechnicalDetailsScreen
 import com.lagcheck.android.ui.diagnostics.DiagnosticsScreen
+import com.lagcheck.android.ui.diagnostics.hasCompletedReading
 import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
@@ -233,6 +234,7 @@ class MainActivity : ComponentActivity() {
                 is Screen.Home -> com.lagcheck.session.ads.AdPlacement.HOME
                 is Screen.History -> com.lagcheck.session.ads.AdPlacement.HISTORY
                 is Screen.GameSelection -> com.lagcheck.session.ads.AdPlacement.GAMES
+                is Screen.Diagnostics -> if (diagnosticsState.hasCompletedReading) com.lagcheck.session.ads.AdPlacement.XRAY else null
                 is Screen.Verdict -> if (screen.evaluation.verdict != com.lagcheck.domain.model.GameReadinessVerdict.INCONCLUSIVE) {
                     com.lagcheck.session.ads.AdPlacement.RESULT
                 } else {
@@ -246,7 +248,8 @@ class MainActivity : ComponentActivity() {
                     placement = adPlacement,
                     canRequestAds = canRequestAds,
                     measuring = currentScreen is Screen.Measurement || currentScreen is Screen.RegionalSelection ||
-                        currentScreen is Screen.ConnectionRequired
+                        currentScreen is Screen.ConnectionRequired ||
+                        (currentScreen is Screen.Diagnostics && diagnosticsState.isRunning)
                 )
             )
 
@@ -706,6 +709,7 @@ class MainActivity : ComponentActivity() {
                             savedTargets = diagnosticsSavedTargets,
                             history = diagnosticsHistory,
                             onBack = null,
+                            showNativeAd = showNativeAd,
                             onSelectTab = viewModel::selectDiagnosticsTab,
                             onRefreshNetwork = viewModel::refreshDiagnosticsNetwork,
                             onStartMyNetwork = viewModel::startMyNetworkDiagnostics,

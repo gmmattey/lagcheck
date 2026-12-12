@@ -368,6 +368,7 @@ struct DiagnosticsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     private let isTabRoot: Bool
+    @State private var isKeyboardVisible = false
 
     @StateObject private var viewModel: DiagnosticsViewModel
     @ObservedObject private var store: DiagnosticsStore
@@ -393,6 +394,17 @@ struct DiagnosticsView: View {
         ))
     }
 
+    private var showsNativeAd: Bool {
+        guard !isKeyboardVisible else { return false }
+        let reading: DiagnosticsReadingResult?
+        switch viewModel.selectedSegment {
+        case .myNetwork: reading = viewModel.localOutcome?.reading
+        case .internet: reading = viewModel.internetOutcome?.reading
+        case .server: reading = viewModel.serverOutcome?.reading
+        }
+        return reading?.status == .completed
+    }
+
     var body: some View {
         NolaggyCollapsibleScreen(
             title: LocalizedStringKey("dx.screen.title"),
@@ -413,6 +425,11 @@ struct DiagnosticsView: View {
                 case .server:
                     serverSection
                 }
+
+                // Só com resultado concluído na aba em vista, e nunca com o teclado aberto (Decisão 180).
+                if showsNativeAd {
+                    NativeAdSlot(placement: .xray)
+                }
             }
             .padding(.horizontal, NLSpacing.screenMarginHorizontal)
             .padding(.top, NLSpacing.md)
@@ -421,6 +438,12 @@ struct DiagnosticsView: View {
         .background(NLColor.backgroundBase.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardVisible = false
+        }
         .task {
             analyticsTracker.track(.screenViewed(screenName: "diagnostics"))
             await viewModel.onAppear()

@@ -23,7 +23,7 @@ class AdPolicyTest {
         measuring: Boolean = false
     ) = AdContext(enabled, placement, canRequestAds, measuring)
 
-    @Test fun `mostra nas quatro superficies com tudo liberado`() {
+    @Test fun `mostra nas cinco superficies com tudo liberado`() {
         AdPlacement.entries.forEach { placement ->
             assertThat(AdPolicy.shouldShowNative(ctx(placement = placement))).isTrue()
         }

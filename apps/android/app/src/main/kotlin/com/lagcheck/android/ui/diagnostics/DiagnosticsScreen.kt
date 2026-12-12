@@ -1,5 +1,7 @@
 package com.lagcheck.android.ui.diagnostics
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import com.lagcheck.domain.catalog.RegionArea
 import com.lagcheck.catalog.GlobalProbeRegions
 import com.lagcheck.android.ui.components.RegionSheet
@@ -123,6 +125,14 @@ data class DiagnosticsUiState(
     val serverReading: DiagnosticsReadingResult? = null
 )
 
+/** Há resultado concluído na aba em vista: só então o Raio-X pode exibir anúncio (Decisão 180). */
+val DiagnosticsUiState.hasCompletedReading: Boolean
+    get() = !isRunning && !cancelledMessage && when (activeTab) {
+        DiagnosticsTab.MY_NETWORK -> localReading
+        DiagnosticsTab.INTERNET -> internetReading
+        DiagnosticsTab.SERVER -> serverReading
+    }?.status == com.lagcheck.domain.rules.DiagnosticsReadingStatus.COMPLETED
+
 private data class InternetRegionChip(
     val id: String,
     val labelPt: String
@@ -147,6 +157,7 @@ fun DiagnosticsScreen(
     savedTargets: List<SavedDiagnosticsTarget>,
     history: List<DiagnosticsHistoryEntry>,
     onBack: (() -> Unit)?,
+    showNativeAd: Boolean = false,
     onSelectTab: (DiagnosticsTab) -> Unit,
     onRefreshNetwork: () -> Unit,
     onStartMyNetwork: () -> Unit,
@@ -268,6 +279,16 @@ fun DiagnosticsScreen(
                     onRequestClearHistory = { showClearHistoryDialog = true },
                     onCancel = onCancelActive
                 )
+            }
+
+            // Fora da vista enquanto o teclado está aberto, para não encostar nos botões.
+            val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val nativeAd = if (showNativeAd && state.hasCompletedReading && !imeVisible) {
+                com.lagcheck.android.ads.rememberNativeAd(com.lagcheck.session.ads.AdPlacement.XRAY)
+            } else null
+            if (nativeAd != null) {
+                Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
+                com.lagcheck.android.ads.NativeAdSlot(nativeAd)
             }
 
             Spacer(modifier = Modifier.height(LagCheckSpacing.space8))

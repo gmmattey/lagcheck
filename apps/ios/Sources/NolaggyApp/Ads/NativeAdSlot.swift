@@ -16,6 +16,8 @@ private extension NativeAdFrequency.Placement {
         case .history: "ca-app-pub-5542349230926522/4883886853"
         case .games: "ca-app-pub-5542349230926522/2936380361"
         case .result: "ca-app-pub-5542349230926522/7813302529"
+        // Provisório: divide o bloco do Resultado até o bloco próprio do Raio-X (Decisão 180).
+        case .xray: "ca-app-pub-5542349230926522/7813302529"
         }
         #endif
     }
@@ -193,7 +195,7 @@ struct NativeAdSlot: View {
                             .accessibilityIdentifier("native-ad-\(placement)")
                     }
                 }
-                .padding(.top, placement == .result ? NLSpacing.xl : 0)
+                .padding(.top, placement == .result || placement == .xray ? NLSpacing.xl : 0)
                 .padding(.bottom, placement == .home ? NLSpacing.xl : 0)
             }
         }

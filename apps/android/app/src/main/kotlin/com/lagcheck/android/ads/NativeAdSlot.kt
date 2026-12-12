@@ -52,6 +52,8 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         AdPlacement.HISTORY -> BuildConfig.ADMOB_NATIVE_HISTORY_UNIT_ID
         AdPlacement.GAMES -> BuildConfig.ADMOB_NATIVE_GAMES_UNIT_ID
         AdPlacement.RESULT -> BuildConfig.ADMOB_NATIVE_RESULT_UNIT_ID
+        // Provisório: divide o bloco do Resultado até o bloco próprio do Raio-X (Decisão 180).
+        AdPlacement.XRAY -> BuildConfig.ADMOB_NATIVE_RESULT_UNIT_ID
     }
     var slot by remember(placement, unitId) { mutableStateOf<NativeAdState?>(null) }
     DisposableEffect(placement, unitId) {

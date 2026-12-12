@@ -182,6 +182,7 @@
 | [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
 | [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
 | [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
+| [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; bloco próprio pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
 
 
 
@@ -2195,4 +2196,13 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Card "Último teste":** jogo, veredito e quando. Não aparece sem teste salvo.
 - **Anúncio do Início:** passa a ficar entre `Acesso rápido` e `Populares`. Regras de consentimento e frequência das Decisões 82 a 157 não mudam.
 - **A observar:** se a falha de carregamento do anúncio desloca `Populares` de forma perceptível e se o histórico continua sendo encontrado. Sem dado de uso ainda.
+
+## Decisão 180
+
+**Anúncio nativo no Raio-X** (12/12/2026, aprovada por Luiz; amplia as Decisões 82, 96, 97, 146 e 157).
+
+- O Raio-X passa a ser a quinta superfície com Native Advanced, **somente com resultado concluído na aba em vista**, no fim da tela.
+- Sem anúncio antes de medir, medindo, em falha, cancelamento, amostras insuficientes ou sem resposta, e com o teclado aberto.
+- Consentimento UMP e janela de frequência seguem as regras existentes.
+- **Pendente:** criar os blocos próprios no AdMob (um para iOS, um para Android). Até lá, o Raio-X usa o bloco do Resultado, e as receitas se somam. Revisar política pública e declarações das lojas antes de publicar.
 
