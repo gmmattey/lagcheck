@@ -186,15 +186,16 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.launchWithSystemLanguage()
 
         app.buttons["check-completo-back"].tap()
-        XCTAssertTrue(app.buttons["Histórico"].waitForExistence(timeout: 2))
-        app.buttons["Histórico"].tap()
+        app.tabBars.buttons["Jogos"].tap()
+        XCTAssertTrue(app.buttons["games-open-history"].waitForExistence(timeout: 2))
+        app.buttons["games-open-history"].tap()
         XCTAssertTrue(app.staticTexts["Histórico"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["Fortnite"].exists)
         captureScreenshot(of: app, named: "history-valid-entry")
     }
 
     @MainActor
-    func testNativeTabBarExposesHomeGamesHistoryAndSettings() {
+    func testNativeTabBarExposesHomeGamesXRayAndSettings() {
         let app = XCUIApplication.offline()
         app.launchArguments += ["-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR", "-ui-fixture-valid-result"]
         app.launchWithSystemLanguage()
@@ -202,20 +203,19 @@ final class DeepCheckJourneyUITests: XCTestCase {
         app.buttons["check-completo-back"].tap()
         XCTAssertTrue(app.tabBars.buttons["Início"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.tabBars.buttons["Jogos"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Histórico"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Raio-X"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Histórico"].exists)
         XCTAssertTrue(app.tabBars.buttons["Ajustes"].exists)
 
         app.tabBars.buttons["Ajustes"].tap()
         XCTAssertTrue(app.buttons["settings-language"].waitForExistence(timeout: 2))
 
-        // Histórico é raiz da sua própria aba; não depende mais de uma linha
-        // de Ajustes nem exibe volta artificial ao abrir pela tab bar.
-        app.tabBars.buttons["Histórico"].tap()
-        XCTAssertTrue(app.staticTexts["Histórico"].waitForExistence(timeout: 2))
-        XCTAssertFalse(app.buttons["history-back"].exists)
-
-        app.tabBars.buttons["Início"].tap()
-        XCTAssertTrue(app.buttons["home-circular-gauge-hero"].waitForExistence(timeout: 2))
+        // Histórico é tela empilhada a partir de Jogos, com volta (Decisão 179).
+        app.tabBars.buttons["Jogos"].tap()
+        app.buttons["games-open-history"].tap()
+        XCTAssertTrue(app.buttons["history-back"].waitForExistence(timeout: 2))
+        app.buttons["history-back"].tap()
+        XCTAssertTrue(app.buttons["games-open-history"].waitForExistence(timeout: 2))
     }
 
     @MainActor
