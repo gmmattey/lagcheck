@@ -76,7 +76,6 @@ fun RegionalSelectionScreen(
         RegionalFailureReason.NO_CANDIDATES -> tr("Nenhuma rota disponível")
         RegionalFailureReason.NO_VIABLE_ROUTE, null -> tr("Sem rota viável")
     }
-
     val txtNoViableMsg = when (failureReason) {
         RegionalFailureReason.CATALOG_UNAVAILABLE -> tr("Não foi possível carregar as rotas de referência agora.")
         RegionalFailureReason.NO_CANDIDATES -> tr("Não há rota de referência compatível para este teste agora.")

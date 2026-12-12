@@ -180,6 +180,7 @@
 | [175](#decisão-175) | Região do servidor do jogo na referência de rota | **Alterada pela 177** | Refina a 90 e a 160; mantém `docs/01` §10.3 | Luiz / Produto / Camillo / Renan |
 | [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
 | [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
+| [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
 
 
 
@@ -2158,6 +2159,20 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Parada obrigatória:** antes de tirar o catálogo local dos apps, Luiz aprova o relatório dos jogos que sumiriam e dos que mudam de perfil.
 - **Limites conhecidos:** região automática só existe para jogos da Valve; cidade sem ponto de medição AWS é medida pela mais próxima; o plano grátis do D1 limita tamanho e gravações diárias, divididos com o Gamecast; a categoria online da Steam vem de um endpoint sem contrato.
 - **Aceite:** instalação limpa com e sem internet, cache vencido, jogo sem região, troca durante o teste, região fixa em Ajustes, versão antiga funcionando, rotas do Gamecast iguais antes e depois.
+
+#### Decisão 178
+
+**12/12/2026 · Aprovada por Luiz · Em implementação · iOS e Android.** O jogador quer medir a conexão sem depender do catálogo: um servidor que ele conhece, a própria rede ou a internet. Base: PRD "Lagcheck | Diagnostics" no Notion e Discovery em `docs/auditorias/diagnostics-d0-discovery.md`.
+
+- **Leitura neutra.** Contrato `diagnostics-reading-v1` no motor KMP: mediana, p95, mínimo, máximo, jitter, perda e protocolo medido. Sem nota 0–100 e sem veredito de ranked. Não entra na curva `stability-summary-v2` nem no score de jogo.
+- **Servidor personalizado (DX-01).** IP ou hostname e porta, com os IPs resolvidos (IPv4/IPv6) à vista. Mede primeiro por UDP (Steam A2S). Se o destino não responder por UDP, cai para TCP Connect, e a tela diz "conexão TCP, não mede a perda do jogo". O protocolo usado sempre aparece. Sem varredura de portas. Cancelar, repetir e salvar.
+- **Minha rede (DX-02).** Só Wi-Fi e dados móveis: o app mobile não mede Ethernet. VPN segue como hoje. iOS declara `NSLocalNetworkUsageDescription`. Gateway é leitura observacional: sem resposta vira "não observável", nunca culpa do roteador.
+- **Internet (DX-03).** Referências regionais com os beacons AWS GameLift já usados pelo app. Sem medidor de Mbps, sem proxy de ping no backend, custo zero.
+- **Favoritos e histórico (DX-04).** Locais, por destino, separados do Acesso Rápido de jogos (Decisão 166).
+- **Entrada (Bruno, `ux-design-audit`).** No Início, uma linha `#15181E` abaixo da grade POPULARES e antes do anúncio nativo, sem card e sem roxo. "Diagnóstico de rede" / "Network diagnostics", apoio "IP, minha rede ou internet". As 4 abas não mudam.
+- **Privacidade.** Telemetria só categórica (`target_kind`, `protocol`, `network_type`, `outcome_status`). Proibido enviar IP, hostname, porta, gateway, SSID ou MAC. Sem anúncio nas telas do diagnóstico. Worker `nolaggy-deep-check` não muda.
+- **Fora do D1:** diagnóstico correlacionado (D2), regiões, carga e comparação (D3), monitoramento e rota (D4), DNS, NAT e catálogo colaborativo (D5), ICMP nativo.
+- **Aceite:** vetores de teste de `diagnostics-reading-v1` no `:core:domain`; testes de unidade e UI nas duas plataformas; prova em iPhone físico (com Rede Local negada) e Android físico (Wi-Fi, dados móveis, VPN, permissão negada); destino sem UDP caindo para TCP com o rótulo certo; host inválido não inicia; revisão do Renan para privacidade e integridade diagnóstica.
 
 ## Como Registrar Novas Decisões
 
