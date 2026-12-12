@@ -372,6 +372,8 @@ internal val SCREEN_STRINGS: List<Triple<String, String, String>> = listOf(
     Triple("Fazer teste completo", "Run complete test", "Hacer prueba completa"),
 
     // Diagnostics Core (Decisão 178)
+    Triple("Isso é uma faixa de endereços. Digite um IP só.", "That is an address range. Enter a single IP.", "Eso es un rango de direcciones. Ingresa una sola IP."),
+    Triple("Esse endereço não respondeu como servidor de jogo. Confira o IP e a porta.", "This address did not answer as a game server. Check the IP and port.", "Esta dirección no respondió como servidor de juego. Revisa la IP y el puerto."),
     Triple("Raio-X", "X-ray", "Rayos X"),
     Triple("Último teste", "Last test", "Última prueba"),
     Triple("Raio-X da conexão", "Connection X-ray", "Radiografía de conexión"),

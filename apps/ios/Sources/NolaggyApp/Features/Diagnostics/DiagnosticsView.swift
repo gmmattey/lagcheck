@@ -846,7 +846,7 @@ struct DiagnosticsView: View {
             serverInputForm
 
             if let validationError = viewModel.validationError {
-                Text(LocalizedStringKey(validationErrorMessageKey(validationError)))
+                Text(LocalizedStringKey(isAddressRange(viewModel.serverHostInput) ? "dx.server.error.address_range" : validationErrorMessageKey(validationError)))
                     .font(NLTypography.footnote)
                     .foregroundStyle(NLColor.coralSolar)
                     .fixedSize(horizontal: false, vertical: true)
@@ -977,7 +977,7 @@ struct DiagnosticsView: View {
                 HStack {
                     protocolTag(outcome.reading.protocolKind)
                     Spacer()
-                    Text("\(outcome.target.host):\(outcome.target.port)")
+                    Text(verbatim: "\(outcome.target.host):\(outcome.target.port)")
                         .font(NLTypography.statusLine)
                         .foregroundStyle(NLColor.textSecondary)
                         .lineLimit(1)
@@ -1012,6 +1012,9 @@ struct DiagnosticsView: View {
                     Text(LocalizedStringKey("dx.status.no_response"))
                         .font(NLTypography.headline)
                         .foregroundStyle(NLColor.coralSolar)
+                    Text(LocalizedStringKey("dx.server.no_response_hint"))
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
                 } else {
                     if outcome.reading.status == .insufficientSamples {
                         Text(LocalizedStringKey("dx.status.insufficient_samples"))
@@ -1411,6 +1414,12 @@ struct DiagnosticsView: View {
         case .tokyo: return AppLocalization.regionName("ap-northeast-1")
         default: return AppLocalization.regionName(preset.rawValue)
         }
+    }
+
+    /// Faixa no formato "209.197.29.0/24": o erro é explicado à parte.
+    private func isAddressRange(_ input: String) -> Bool {
+        input.trimmingCharacters(in: .whitespaces)
+            .range(of: #"^[0-9A-Fa-f.:]+/[0-9]{1,3}$"#, options: .regularExpression) != nil
     }
 
     private func validationErrorMessageKey(_ error: DiagnosticsTargetError) -> String {

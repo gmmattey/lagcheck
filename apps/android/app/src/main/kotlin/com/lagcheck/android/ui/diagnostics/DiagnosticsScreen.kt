@@ -704,7 +704,11 @@ private fun ServerContent(
     if (validationError != null) {
         Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
         Text(
-            text = validationErrorMessage(validationError),
+            text = if (ADDRESS_RANGE.matches(state.serverHostInput.trim())) {
+                tr("Isso é uma faixa de endereços. Digite um IP só.")
+            } else {
+                validationErrorMessage(validationError)
+            },
             style = LagCheckTypography.Subtext,
             color = LagCheckColors.CoralWarning
         )
@@ -826,7 +830,9 @@ private fun ServerContent(
         DiagnosticsReadingBlock(
             reading = serverReading,
             protocolLabel = protocolLabel,
-            unobservableHint = null
+            unobservableHint = if (serverReading.status == DiagnosticsReadingStatus.NO_RESPONSE) {
+                tr("Esse endereço não respondeu como servidor de jogo. Confira o IP e a porta.")
+            } else null
         )
     }
 
@@ -1524,6 +1530,8 @@ private fun InfoPairRow(
         )
     }
 }
+
+private val ADDRESS_RANGE = Regex("^[0-9A-Fa-f.:]+/[0-9]{1,3}$")
 
 private fun validationErrorMessage(error: DiagnosticsTargetError): String = when (error) {
     DiagnosticsTargetError.EMPTY_HOST -> tr("Informe um IP ou hostname.")

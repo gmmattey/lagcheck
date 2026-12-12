@@ -1218,3 +1218,5 @@
 "home.last_test.title" = "Last test";
 "dx.history.expanded" = "Expanded";
 "dx.history.collapsed" = "Collapsed";
+"dx.server.error.address_range" = "That is an address range. Enter a single IP.";
+"dx.server.no_response_hint" = "This address did not answer as a game server. Check the IP and port.";

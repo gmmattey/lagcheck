@@ -1211,3 +1211,5 @@
 "home.last_test.title" = "Última prueba";
 "dx.history.expanded" = "Abierto";
 "dx.history.collapsed" = "Cerrado";
+"dx.server.error.address_range" = "Eso es un rango de direcciones. Ingresa una sola IP.";
+"dx.server.no_response_hint" = "Esta dirección no respondió como servidor de juego. Revisa la IP y el puerto.";

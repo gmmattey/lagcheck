@@ -1218,3 +1218,5 @@
 "home.last_test.title" = "Último teste";
 "dx.history.expanded" = "Aberto";
 "dx.history.collapsed" = "Fechado";
+"dx.server.error.address_range" = "Isso é uma faixa de endereços. Digite um IP só.";
+"dx.server.no_response_hint" = "Esse endereço não respondeu como servidor de jogo. Confira o IP e a porta.";
