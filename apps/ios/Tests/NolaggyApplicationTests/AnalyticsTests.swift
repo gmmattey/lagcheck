@@ -225,3 +225,34 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(tracker.events, [.gameSelected(gameID: "fortnite")])
     }
 }
+
+final class AnalyticsJourneyTests: XCTestCase {
+    func testAttemptTiesStartToResultAndAllowsOneOutcome() {
+        let journey = AnalyticsJourney()
+        let selected = journey.enrich(name: "game_selected", parameters: [:])
+        let started = journey.enrich(name: "lagcheck_started", parameters: ["test_mode": "quick"])
+        let completed = journey.enrich(name: "lagcheck_completed", parameters: [:])
+        let viewed = journey.enrich(name: "result_viewed", parameters: [:])
+
+        XCTAssertEqual(selected?["journey_id"] as? String, viewed?["journey_id"] as? String)
+        XCTAssertNil(selected?["attempt_id"])
+        XCTAssertEqual(started?["attempt_id"] as? String, completed?["attempt_id"] as? String)
+        XCTAssertEqual(started?["attempt_id"] as? String, viewed?["attempt_id"] as? String)
+        XCTAssertEqual(completed?["test_mode"] as? String, "quick")
+        XCTAssertNotNil(completed?["duration_ms"])
+        XCTAssertNil(journey.enrich(name: "lagcheck_cancelled", parameters: [:]))
+        XCTAssertNil(journey.enrich(name: "result_viewed", parameters: [:]))
+        XCTAssertEqual(completed?["outcome"] as? String, "valid")
+    }
+
+    func testInterruptionIsNotCancellationAndDxKeepsRequestedProtocol() {
+        let journey = AnalyticsJourney()
+        _ = journey.enrich(name: "lagcheck_started", parameters: [:])
+        let interrupted = journey.enrich(name: "lagcheck_cancelled", parameters: ["cancellation_reason": "background"])
+        XCTAssertEqual(interrupted?["outcome"] as? String, "interrupted")
+        _ = journey.enrich(name: "dx_check_started", parameters: ["protocol": "udp_steam_a2s"])
+        let dx = journey.enrich(name: "dx_check_completed", parameters: ["protocol": "tcp_connect", "outcome_status": "completed"])
+        XCTAssertEqual(dx?["requested_protocol"] as? String, "udp_steam_a2s")
+        XCTAssertEqual(dx?["outcome"] as? String, "valid")
+    }
+}

@@ -567,6 +567,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is Screen.QuickResult -> {
+                        androidx.compose.runtime.LaunchedEffect(screen) {
+                            viewModel.onQuickResultViewed(screen.game, screen.platform, screen.routeReading != null)
+                        }
                         QuickResultScreen(
                             game = screen.game,
                             routeRegionId = screen.routeRegionId,

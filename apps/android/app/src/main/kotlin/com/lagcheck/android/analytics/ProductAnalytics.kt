@@ -31,7 +31,8 @@ sealed interface ProductAnalyticsEvent {
         val gameId: String,
         val gamePlatform: String,
         val networkType: String,
-        val regionId: String
+        val regionId: String,
+        val mode: String = "complete"
     ) : ProductAnalyticsEvent
     data class LagcheckCompleted(
         val gameId: String,
@@ -130,7 +131,7 @@ class FirebaseProductAnalyticsTracker(
     private val firebase: FirebaseAnalytics
 ) : ProductAnalyticsTracker {
     override fun track(event: ProductAnalyticsEvent) {
-        val payload = event.toFirebasePayload()
+        val payload = AnalyticsJourney.shared.enrich(event.toFirebasePayload()) ?: return
         firebase.logEvent(payload.name, Bundle().apply {
             payload.parameters.forEach { (key, value) ->
                 when (value) {
@@ -207,7 +208,7 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
             "game_platform" to gamePlatform,
             "reason" to reason
         ))
-        is ProductAnalyticsEvent.LagcheckStarted -> FirebaseAnalyticsPayload("lagcheck_started", context(gameId, gamePlatform, networkType, regionId))
+        is ProductAnalyticsEvent.LagcheckStarted -> FirebaseAnalyticsPayload("lagcheck_started", context(gameId, gamePlatform, networkType, regionId) + mapOf("test_mode" to mode))
         is ProductAnalyticsEvent.LagcheckCompleted -> FirebaseAnalyticsPayload("lagcheck_completed", context(gameId, gamePlatform, networkType, regionId) + mapOf(
             "result_class" to resultClass,
             "duration_seconds" to durationSeconds.coerceAtLeast(0)
@@ -321,8 +322,21 @@ private fun FirebaseAnalytics.setLagCheckUserProperties(context: Context, enviro
     // O variant identifica o artefato; a origem vem do PackageManager em cada abertura
     // e separa Play de APK direto mesmo quando ambos usam o variant production.
     setUserProperty("environment", environment)
+    detectBuildNumber(context)?.let { setUserProperty("app_build", it) }
     setUserProperty("app_platform", "android")
     setUserProperty("install_source", detectInstallSource(context))
+}
+
+private fun detectBuildNumber(context: Context): String? = try {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        info.longVersionCode.toString()
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toString()
+    }
+} catch (_: Exception) {
+    null
 }
 
 private fun detectInstallSource(context: Context): String = try {

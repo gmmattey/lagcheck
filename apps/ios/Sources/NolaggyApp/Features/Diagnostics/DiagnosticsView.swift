@@ -89,7 +89,26 @@ final class DiagnosticsViewModel: ObservableObject {
         }
     }
 
+    private var openDxAttempt: (targetKind: String, protocolName: String, networkType: String)?
+
+    private func trackDx(_ event: AnalyticsEvent) {
+        if case let .dxCheckStarted(targetKind, protocolName, networkType) = event {
+            openDxAttempt = (targetKind, protocolName, networkType)
+        } else {
+            openDxAttempt = nil
+        }
+        analyticsTracker.track(event)
+    }
+
     func cancel() {
+        if let open = openDxAttempt {
+            trackDx(.dxCheckCompleted(
+                targetKind: open.targetKind,
+                protocolName: open.protocolName,
+                networkType: open.networkType,
+                outcomeStatus: "cancelled"
+            ))
+        }
         activeTask?.cancel()
         activeTask = nil
         activeRunID = nil
@@ -123,7 +142,7 @@ final class DiagnosticsViewModel: ObservableObject {
                 return
             }
 
-            self.analyticsTracker.track(.dxCheckStarted(
+            self.trackDx(.dxCheckStarted(
                 targetKind: DiagnosticsTargetKind.myNetwork.rawValue,
                 protocolName: DiagnosticsProtocol.udpDnsLocal.rawValue,
                 networkType: snapshot.analyticsNetworkType
@@ -144,7 +163,7 @@ final class DiagnosticsViewModel: ObservableObject {
             self.activeTask = nil
             self.activeRunID = nil
 
-            self.analyticsTracker.track(.dxCheckCompleted(
+            self.trackDx(.dxCheckCompleted(
                 targetKind: DiagnosticsTargetKind.myNetwork.rawValue,
                 protocolName: outcome.reading.protocolKind.rawValue,
                 networkType: outcome.networkSnapshot.analyticsNetworkType,
@@ -189,7 +208,7 @@ final class DiagnosticsViewModel: ObservableObject {
             guard !Task.isCancelled, self.activeRunID == runID else { return }
             self.networkSnapshot = snapshot
 
-            self.analyticsTracker.track(.dxCheckStarted(
+            self.trackDx(.dxCheckStarted(
                 targetKind: DiagnosticsTargetKind.internet.rawValue,
                 protocolName: DiagnosticsProtocol.udpGameLift.rawValue,
                 networkType: snapshot.analyticsNetworkType
@@ -209,7 +228,7 @@ final class DiagnosticsViewModel: ObservableObject {
             self.activeTask = nil
             self.activeRunID = nil
 
-            self.analyticsTracker.track(.dxCheckCompleted(
+            self.trackDx(.dxCheckCompleted(
                 targetKind: DiagnosticsTargetKind.internet.rawValue,
                 protocolName: outcome.reading.protocolKind.rawValue,
                 networkType: snapshot.analyticsNetworkType,
@@ -266,8 +285,9 @@ final class DiagnosticsViewModel: ObservableObject {
             guard !Task.isCancelled, self.activeRunID == runID else { return }
             self.networkSnapshot = snapshot
 
-            self.analyticsTracker.track(.dxCheckStarted(
-                targetKind: DiagnosticsTargetKind.customServer.rawValue,
+            let analyticsKind = "custom_\(target.kind.rawValue.lowercased())"
+            self.trackDx(.dxCheckStarted(
+                targetKind: analyticsKind,
                 protocolName: DiagnosticsProtocol.udpSteamA2S.rawValue,
                 networkType: snapshot.analyticsNetworkType
             ))
@@ -298,11 +318,11 @@ final class DiagnosticsViewModel: ObservableObject {
             self.activeTask = nil
             self.activeRunID = nil
 
-            self.analyticsTracker.track(.dxCheckCompleted(
-                targetKind: DiagnosticsTargetKind.customServer.rawValue,
-                protocolName: outcome.reading.protocolKind.rawValue,
+            self.trackDx(.dxCheckCompleted(
+                targetKind: analyticsKind,
+                protocolName: outcome.dnsResolutionFailed ? "none" : outcome.reading.protocolKind.rawValue,
                 networkType: snapshot.analyticsNetworkType,
-                outcomeStatus: outcome.reading.status.rawValue
+                outcomeStatus: outcome.dnsResolutionFailed ? "dns_failed" : outcome.reading.status.rawValue
             ))
 
             if !outcome.dnsResolutionFailed {
@@ -336,7 +356,7 @@ final class DiagnosticsViewModel: ObservableObject {
         store.saveTarget(saved)
         let networkType = networkSnapshot?.analyticsNetworkType ?? "unknown"
         analyticsTracker.track(.dxTargetSaved(
-            targetKind: DiagnosticsTargetKind.customServer.rawValue,
+            targetKind: "custom_\(target.kind.rawValue.lowercased())",
             protocolName: outcome.reading.protocolKind.rawValue,
             networkType: networkType
         ))

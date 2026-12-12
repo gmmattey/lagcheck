@@ -9,7 +9,8 @@ import os
 struct FirebaseAnalyticsTracker: AnalyticsTracker {
     func track(_ event: AnalyticsEvent) {
         guard let payload = FirebaseAnalyticsPayload(event: event) else { return }
-        Analytics.logEvent(payload.name, parameters: payload.parameters)
+        guard let parameters = AnalyticsJourney.shared.enrich(name: payload.name, parameters: payload.parameters) else { return }
+        Analytics.logEvent(payload.name, parameters: parameters)
     }
 }
 
@@ -41,11 +42,20 @@ enum FirebaseAnalyticsRuntime {
 
     private static func setLagCheckUserProperties() {
         Analytics.setUserProperty("ios", forName: "app_platform")
-        Analytics.setUserProperty(distributionChannel(), forName: "distribution_channel")
+        let channel = distributionChannel()
+        Analytics.setUserProperty(channel, forName: "distribution_channel")
+        Analytics.setUserProperty(channel == "app_store" ? "production" : "testing", forName: "environment")
+        if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+            Analytics.setUserProperty(build, forName: "app_build")
+        }
     }
 
     private static func distributionChannel(receiptURL: URL? = Bundle.main.appStoreReceiptURL) -> String {
-        receiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "app_store"
+        #if DEBUG
+        return "debug"
+        #else
+        return receiptURL?.lastPathComponent == "sandboxReceipt" ? "testflight" : "app_store"
+        #endif
     }
 }
 
@@ -116,9 +126,10 @@ private struct FirebaseAnalyticsPayload {
         case let .platformSelected(platform):
             name = "platform_selected"
             parameters = ["game_platform": Self.gamePlatform(platform)]
-        case let .lagcheckStarted(gameID, platform, networkType, regionID):
+        case let .lagcheckStarted(gameID, platform, networkType, regionID, mode):
             name = "lagcheck_started"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
+                .merging(["test_mode": mode]) { _, new in new }
         case let .lagcheckCompleted(gameID, platform, networkType, regionID, resultClass, durationSeconds):
             name = "lagcheck_completed"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
@@ -173,24 +184,24 @@ private struct FirebaseAnalyticsPayload {
         case let .dxCheckStarted(targetKind, protocolName, networkType):
             name = "dx_check_started"
             parameters = [
-                "target_kind": targetKind,
-                "protocol": protocolName,
-                "network_type": networkType
+                "target_kind": targetKind == "internet" ? "internet_reference" : targetKind,
+                "protocol": protocolName.lowercased(),
+                "network_type": Self.dxNetworkType(networkType)
             ]
         case let .dxCheckCompleted(targetKind, protocolName, networkType, outcomeStatus):
             name = "dx_check_completed"
             parameters = [
-                "target_kind": targetKind,
-                "protocol": protocolName,
-                "network_type": networkType,
-                "outcome_status": outcomeStatus
+                "target_kind": targetKind == "internet" ? "internet_reference" : targetKind,
+                "protocol": protocolName.lowercased(),
+                "network_type": Self.dxNetworkType(networkType),
+                "outcome_status": outcomeStatus.lowercased()
             ]
         case let .dxTargetSaved(targetKind, protocolName, networkType):
             name = "dx_target_saved"
             parameters = [
-                "target_kind": targetKind,
-                "protocol": protocolName,
-                "network_type": networkType
+                "target_kind": targetKind == "internet" ? "internet_reference" : targetKind,
+                "protocol": protocolName.lowercased(),
+                "network_type": Self.dxNetworkType(networkType)
             ]
         case .appOpen:
             return nil
@@ -204,6 +215,10 @@ private struct FirebaseAnalyticsPayload {
             "network_type": networkType,
             "region_id": regionID
         ]
+    }
+
+    private static func dxNetworkType(_ networkType: String) -> String {
+        ["wifi", "cellular"].contains(networkType) ? networkType : "other"
     }
 
     private static func gamePlatform(_ platform: String) -> String {
