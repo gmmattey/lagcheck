@@ -75,7 +75,10 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
                 }
             })
             .build()
-        loader.loadAd(AdRequest.Builder().build())
+        // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
+        val request = AdRequest.Builder()
+        AD_KEYWORDS.forEach(request::addKeyword)
+        loader.loadAd(request.build())
         onDispose {
             active = false
             (slot as? NativeAdState.Ready)?.ad?.destroy()
@@ -84,6 +87,8 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
     }
     return slot
 }
+
+private val AD_KEYWORDS = listOf("games", "online games", "esports", "gaming")
 
 /** A View pode ser descartada ao rolar sem perder o anúncio carregado. */
 @Composable

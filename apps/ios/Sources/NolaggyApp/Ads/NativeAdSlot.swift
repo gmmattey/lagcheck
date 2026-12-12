@@ -145,7 +145,10 @@ private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoade
         let next = AdLoader(adUnitID: placement.unitID, rootViewController: nil, adTypes: [.native], options: nil)
         next.delegate = self
         loader = next
-        next.load(Request())
+        // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
+        let request = Request()
+        request.keywords = ["games", "online games", "esports", "gaming"]
+        next.load(request)
     }
 
     func discard() {

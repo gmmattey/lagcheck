@@ -183,6 +183,7 @@
 | [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
 | [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
 | [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; secret do CI pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
+| [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (implementado localmente)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
 
 
 
@@ -2206,4 +2207,12 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - Consentimento UMP e janela de frequência seguem as regras existentes.
 - **Blocos próprios (criados por Luiz):** Android `ca-app-pub-5542349230926522/7441677486` e iOS `ca-app-pub-5542349230926522/4595701498`. No Android o ID entra pelo release (`lagcheck.admobNativeXrayUnitId`; secret `ADMOB_NATIVE_XRAY_UNIT_ID` no CI).
 - **Antes de publicar:** criar o secret no GitHub e revisar a política pública e as declarações das lojas.
+
+## Decisão 181
+
+**Palavras-chave nos anúncios e AdMob de teste no debug** (12/12/2026, aprovada por Luiz; refina as Decisões 82, 96 e 180).
+
+- Todo pedido de anúncio leva as palavras fixas `games`, `online games`, `esports` e `gaming`. Nenhum dado da pessoa, do jogo escolhido ou da medição vai junto. Não há garantia de anúncio de jogo.
+- Builds de debug usam somente os IDs de teste do Google, no Android e no iOS, mesmo que a máquina tenha IDs reais configurados.
+- Sem ATT e sem mediação.
 

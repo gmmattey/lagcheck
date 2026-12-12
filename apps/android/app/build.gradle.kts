@@ -101,6 +101,12 @@ android {
                 buildConfigField("String", "CATALOG_BASE_URL", "\"$it\"")
             }
             buildConfigField("boolean", "FIREBASE_ANALYTICS_ENABLED", "false")
+            // Debug sempre usa o AdMob de teste, mesmo com IDs reais nas propriedades locais:
+            // clicar em anúncio real durante o teste pode suspender a conta.
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            listOf("HOME", "HISTORY", "GAMES", "RESULT", "XRAY").forEach {
+                buildConfigField("String", "ADMOB_NATIVE_${it}_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+            }
         }
     }
 
