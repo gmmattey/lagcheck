@@ -7,7 +7,7 @@ import java.io.File
 import org.junit.Test
 
 /**
- * Decisão 177: todo gameId dos catálogos (catalog-v3 embarcado e complemento expanded-v1) tem entrada no mapa de
+ * Decisão 177: todo gameId dos catálogos (catalog-v3 das versões antigas e do desktop) tem entrada no mapa de
  * regiões, e todo regionId do mapa é um beacon homologado do catálogo assinado.
  */
 class GameRegionCoverageTest {
@@ -29,20 +29,13 @@ class GameRegionCoverageTest {
         assertThat(missing).isEmpty()
     }
 
-    @Test fun everyExpandedGameHasRegions() {
-        val text = up("android/app/src/main/assets/expanded-v1.json").readText()
-        val ids = Regex(""""igdbId"\s*:\s*(\d+)""").findAll(text).map { "igdb-${it.groupValues[1]}" }.toList()
-        assertThat(ids).isNotEmpty()
-        assertThat(ids.filter { table.entryFor(it) == null }).isEmpty()
-    }
-
     @Test fun mapRegionsMatchTheSignedCatalogBeacons() {
         assertThat(table.regions.toSet()).isEqualTo(payload.regions.map { it.id }.toSet())
     }
 
     @Test fun assetCopyIsByteIdenticalToTheSharedSource() {
         val shared = up("shared/catalog/game-server-regions.json").readBytes()
-        val asset = up("android/app/src/main/assets/game-server-regions.json").readBytes()
+        val asset = up("android/engine-host/src/main/resources/game-server-regions.json").readBytes()
         assertThat(asset).isEqualTo(shared)
     }
 }

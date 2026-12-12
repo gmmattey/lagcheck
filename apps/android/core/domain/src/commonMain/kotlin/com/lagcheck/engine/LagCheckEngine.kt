@@ -2,6 +2,14 @@
 
 package com.lagcheck.engine
 
+import com.lagcheck.domain.catalog.CatalogPageV2
+import com.lagcheck.domain.catalog.RemoteCatalogV2
+import com.lagcheck.domain.catalog.RegionArea
+import com.lagcheck.domain.catalog.RemoteRegionRule
+import com.lagcheck.domain.catalog.RegionDecisionV3
+import com.lagcheck.domain.catalog.RegionGroup
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import com.lagcheck.domain.model.GameServerArchitecture
 import com.lagcheck.domain.model.GatewayProbeOutcome
 import com.lagcheck.domain.model.MeasurementSource
@@ -162,6 +170,31 @@ object LagCheckEngine {
      * Swift via esta ponte JSON — o cliente Kotlin (Android) chama o
      * classificador direto, sem precisar desta função.
      */
+    /** Catálogo remoto v2 (Decisão 177): resposta da rota → jogos prontos. String vazia = fora do contrato. */
+    fun normalizeCatalogV2(pageJson: String): String = runCatching {
+        json.encodeToString(CatalogPageV2.serializer(), RemoteCatalogV2.parse(pageJson))
+    }.getOrDefault("")
+
+    /** Regra `game-region-scope-4`. String vazia = pedido inválido. */
+    fun decideRegion(requestJson: String): String = runCatching {
+        val r = json.decodeFromString<RegionRequestDto>(requestJson)
+        json.encodeToString(
+            RegionDecisionV3.serializer(),
+            RemoteRegionRule.decide(
+                r.testChoice, r.settingsRegion, r.confirmed, r.suggested, r.remembered, r.available,
+                if (r.lat != null && r.lon != null) RegionArea.near(r.lat, r.lon) else null
+            )
+        )
+    }.getOrDefault("")
+
+    /** Continentes do seletor para a lista JSON de regiões. String vazia = pedido inválido. */
+    fun regionGroups(regionIdsJson: String, language: String): String = runCatching {
+        json.encodeToString(
+            ListSerializer(RegionGroup.serializer()),
+            RegionArea.group(json.decodeFromString(ListSerializer(String.serializer()), regionIdsJson), language)
+        )
+    }.getOrDefault("")
+
     fun classifyIgdbSignals(signalsJson: String): String = runCatching {
         val dto = json.decodeFromString<IgdbSignalsDto>(signalsJson)
         json.encodeToString(ClassificationDto.from(AutomaticProfileClassifier.classify(dto.toDomain())))
@@ -205,6 +238,17 @@ private data class EngineRequest(
     val serverArchitecture: ServerArchitecture = ServerArchitecture.DEDICATED_SERVER,
     val gameId: String? = null,
     val uploadMbps: Double? = null
+)
+
+@Serializable private data class RegionRequestDto(
+    val testChoice: String? = null,
+    val settingsRegion: String? = null,
+    val confirmed: List<String> = emptyList(),
+    val suggested: List<String> = emptyList(),
+    val remembered: String? = null,
+    val available: List<String>,
+    val lat: Double? = null,
+    val lon: Double? = null
 )
 
 @Serializable private enum class Source { APP_UDP, WEB_HTTPS; fun toDomain() = MeasurementSource.valueOf(name) }

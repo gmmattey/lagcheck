@@ -7,7 +7,7 @@ package com.lagcheck.domain.model
  * catálogo de medição (`catalog-v3`).
  *
  * Todos os campos de texto (`genres`, `themes`, `keywords`, `gameModes`,
- * `playerPerspectives`, `franchises`) devem chegar já normalizados em
+ * `playerPerspectives`, `franchises`, `onlineProof`) devem chegar já normalizados em
  * minúsculas pelo chamador (Worker/cliente) — o classificador normaliza de
  * novo defensivamente antes de comparar, para nunca depender silenciosamente
  * dessa convenção (achado da revisão do Renan em 29/11/2026).
@@ -22,7 +22,13 @@ data class IgdbClassificationSignals(
     val franchises: List<String> = emptyList(),
     val isBaseGame: Boolean,
     val onlineMax: Int? = null,
-    val onlineCoop: Boolean? = null
+    val onlineCoop: Boolean? = null,
+    /**
+     * Prova explícita de multiplayer online enviada pelo catálogo remoto v2
+     * (ex.: `igdb_mmo_battle_royale`, `multiplayer_modes` ou categoria online
+     * da Steam). Opcional: ignorada pela v1 e aceita pela v2.
+     */
+    val onlineProof: String? = null
 )
 
 /**

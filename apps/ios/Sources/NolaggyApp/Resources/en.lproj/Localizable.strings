@@ -1133,3 +1133,8 @@
 "welcome.gaming.access" = "QUICK ACCESS";
 "welcome.gaming.access_body" = "In Games, tap the + on a cover to add up to three games. On Home, tap a cover to start a test in your default mode.";
 "welcome.gaming.step" = "Step %d of 3";
+
+"region.choose.title" = "Choose the server";
+"region.choose.suggested" = "Suggested (closest)";
+"region.change" = "Change region";
+"catalog.load_failed" = "Couldn't load the games.";

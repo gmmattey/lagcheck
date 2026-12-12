@@ -81,7 +81,7 @@ test("Decisão 106: o catálogo embutido é o payload canônico puro, sem assina
 
   const bundledPaths = [
     "../../../apps/ios/Sources/NolaggyInfrastructure/Resources/DebugCatalogBase.json",
-    "../../../apps/android/app/src/main/assets/catalog-base.json"
+    "../../../apps/android/engine-host/src/main/resources/catalog-base.json"
   ];
   const bundledTexts = await Promise.all(
     bundledPaths.map(path => readFile(new URL(path, import.meta.url), "utf8"))

@@ -1126,3 +1126,8 @@
 "welcome.gaming.access" = "ACCESO RÁPIDO";
 "welcome.gaming.access_body" = "En Juegos, toca el + de la portada para añadir hasta tres juegos. En Inicio, toca una portada para iniciar la prueba en el modo predeterminado.";
 "welcome.gaming.step" = "Paso %d de 3";
+
+"region.choose.title" = "Elige el servidor";
+"region.choose.suggested" = "Sugerida (la más cercana)";
+"region.change" = "Cambiar región";
+"catalog.load_failed" = "No se pudieron cargar los juegos.";

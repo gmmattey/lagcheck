@@ -611,7 +611,7 @@ private extension RemoteCatalogTests {
     func publishedDebugEnvelopeData() throws -> Data {
         let sourceDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let repositoryRoot = sourceDirectory.deletingLastPathComponent().deletingLastPathComponent()
-        return try Data(contentsOf: repositoryRoot.appendingPathComponent("Sources/NolaggyInfrastructure/Resources/DebugCatalogBase.json"))
+        return try Data(contentsOf: repositoryRoot.appendingPathComponent("Tests/NolaggyDomainTests/Fixtures/published-catalog-v3.json"))
     }
 
     func receivedSamples() -> [ProbeSample] {

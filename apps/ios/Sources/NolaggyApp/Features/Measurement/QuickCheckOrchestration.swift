@@ -7,123 +7,11 @@ import NolaggyInfrastructure
 /// Ciclo de vida e navegação da sessão. Mantido fora da casca de tabs para que
 /// `QuickCheckFeatureView` fique responsável somente por compor a jornada.
 extension QuickCheckFeatureView {
-    func retest(_ entry: MeasurementHistoryEntry) {
-        let previous = entry.resolvedContext.context
-        guard availableGames.contains(where: { $0.id == previous.gameID }) else { return }
-        analyticsTracker.track(.retestStarted(gameID: previous.gameID, platform: previous.platform.rawValue))
-        selectedGameID = previous.gameID
-        requestedMeasurementContext = GameContext(
-            gameID: previous.gameID,
-            market: previous.market,
-            platform: previous.platform,
-            declaredExternalLink: previous.declaredExternalLink
-        )
-        selectedRegionalContext = nil
-        start()
-    }
-
-    func start() {
-        guard let remoteCatalog, let activeContext = requestedMeasurementContext ?? context else { return }
-        regionalPresentation = .confirming
-        RouteMapPresentation.beginSession(routeMap)
-        showingRegionalSelection = true
-        Task { @MainActor in
-            await Task.yield()
-            let manualRegionID = await regionalPreferenceRepository.manualRegionID()
-            guard let snapshot = await automaticRegionalSnapshot(for: activeContext, in: remoteCatalog, manualRegionID: manualRegionID) else { return }
-            await performRegionalPreRead(snapshot: snapshot, manualRegionID: manualRegionID)
-        }
-    }
-
-    func performRegionalPreRead(
-        snapshot: RegionalSelectionSnapshot,
-        manualRegionID: String? = nil,
-        selectedGameName: String? = nil
-    ) async {
-        await VerifiedRemoteArtworkLoader.shared.setDownloadsEnabled(false)
-        let decision: RegionalSelectionDecision
-        do {
-            decision = try await coordinator.selectRegionalCandidate(
-                snapshot: snapshot,
-                using: RegionalPreReadCoordinator(collector: MeasurementTransportFactory.regionalPreReadCollector(
-                    onEvent: RouteMapPresentation.preReadEventHandler(for: routeMap)
-                )),
-                manualRegionID: manualRegionID
-            )
-        } catch RegionalSelectionError.manualCandidateNotAllowed where manualRegionID != nil {
-            await performRegionalPreRead(snapshot: snapshot, manualRegionID: nil)
-            return
-        } catch { return }
-
-        switch decision {
-        case let .selected(selection):
-            let resolved = selection.selected.resolvedContext
-            routeMap.selectRegion(resolved.regionID)
-            openDeepCheck(
-                resolvedContext: resolved,
-                selectedGameName: selectedGameName,
-                routeMap: routeMap,
-                runsRegionalPreRead: false
-            )
-        case .inconclusive: regionalPresentation = .noViableCandidate
-        }
-    }
-
-    func retryRegionalPreRead() {
-        guard let remoteCatalog, let activeContext = requestedMeasurementContext ?? context else { return }
-        regionalPresentation = .confirming
-        RouteMapPresentation.beginSession(routeMap)
-        Task { @MainActor in
-            let manualRegionID = await regionalPreferenceRepository.manualRegionID()
-            guard let snapshot = await automaticRegionalSnapshot(for: activeContext, in: remoteCatalog, manualRegionID: manualRegionID) else { return }
-            await performRegionalPreRead(snapshot: snapshot, manualRegionID: manualRegionID)
-        }
-    }
-
-    /// O catálogo v3 pode oferecer candidatos A2S próprios. Eles são
-    /// pré-validados silenciosamente antes da pré-leitura que produz a decisão
-    /// de medição; falha de identidade/UDP devolve apenas a AWS assinada.
-    func automaticRegionalSnapshot(
-        for context: GameContext,
-        in catalog: RemoteCatalogPayload,
-        manualRegionID: String?
-    ) async -> RegionalSelectionSnapshot? {
-        guard catalog.schemaVersion == RemoteCatalogVerifier.routedCatalogSchemaVersion else {
-            return try? CatalogMeasurementJourney.regionalSnapshot(for: context, in: catalog, manualRegionID: manualRegionID)
-        }
-        guard let resolved = try? await AutomaticGameRouteResolver.resolve(
-            context,
-            in: catalog,
-            preflighting: SteamA2SRoutePreflight()
-        ) else { return nil }
-        // Uma rota própria só pode substituir a referência após a identidade
-        // passar na pré-validação. Sem isso, a Decisão 90 pré-lê as regiões
-        // AWS assinadas e escolhe pelo RTT observado.
-        guard resolved.routeKind == .gameOwned else {
-            return try? CatalogMeasurementJourney.regionalSnapshot(for: context, in: catalog, manualRegionID: manualRegionID)
-        }
-        return try? RegionalSelectionSnapshot(
-            catalogVersion: resolved.catalogVersion,
-            context: context,
-            candidates: [try RegionalSelectionCandidate(resolvedContext: resolved, priority: 0)]
-        )
-    }
-
-    func cancelRegionalSelection() {
-        Task { @MainActor in
-            await coordinator.cancelRegionalPreRead()
-            deepCheckDestination = nil
-            showingRegionalSelection = false
-            requestedMeasurementContext = nil
-        }
-    }
-
     func startQuickCheck(resolvedContext: ResolvedMeasurementContext) {
         Task { @MainActor in
             selectedRegionalContext = resolvedContext
             requestedMeasurementContext = nil
             deepCheckDestination = nil
-            showingRegionalSelection = false
             do {
                 _ = try await coordinator.startQuickCheck(resolvedContext: resolvedContext, plan: MeasurementTransportFactory.quickCheckPlan(for: resolvedContext))
                 presentation = .measuring
@@ -146,8 +34,7 @@ extension QuickCheckFeatureView {
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
         runsRegionalPreRead: Bool = true,
-        mode: CheckMode? = nil,
-        snapshotOverride: RegionalSnapshotProvider? = nil
+        mode: CheckMode? = nil
     ) {
         guard let baseContext = resolvedContext ?? selectedRegionalContext ?? completedEntry?.resolvedContext else {
             return
@@ -178,44 +65,58 @@ extension QuickCheckFeatureView {
         }
         selectedRegionalContext = context
         let matchedGame = availableGames.first(where: { $0.id == context.context.gameID })
-        let igdbCandidates: [RemoteCatalogArtworkCandidate]
-        if context.context.gameID.hasPrefix("igdb-"),
-           let entry = igdbEntry(for: context.context.gameID) {
-            igdbCandidates = entry.artworkCandidates.map {
-                RemoteCatalogArtworkCandidate(source: $0.source, url: $0.url)
-            }
-        } else {
-            igdbCandidates = matchedGame?.igdbArtworkCandidates ?? []
-        }
         deepCheckDestination = DeepCheckDestination(
             resolvedContext: context,
             gameName: selectedGameName ?? gameName(forGameID: context.context.gameID),
-            igdbArtworkCandidates: igdbCandidates,
+            igdbArtworkCandidates: matchedGame?.igdbArtworkCandidates ?? [],
             incomingDuel: incomingDuel,
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,
-            regionalSnapshotProvider: snapshotOverride ?? (runsRegionalPreRead ? regionalSnapshotProvider(for: context.context) : nil),
+            regionalGate: runsRegionalPreRead ? regionalGate(for: context.context) : nil,
             mode: incomingDuel == nil ? (mode ?? preferredMode) : .complete
         )
     }
 
-    /// Todo Check passa pela pré-leitura regional (Decisão 90), como no Android:
-    /// os servidores candidatos são medidos e o de menor latência UDP é o medido.
-    /// Sem rede real (simulador sem `-simulator-real-network` e fixtures), mede
-    /// direto a rota resolvida, como antes.
-    func regionalSnapshotProvider(for gameContext: GameContext) -> RegionalSnapshotProvider? {
+    /// Todo Check passa pela pré-leitura regional (Decisão 90), só nas regiões que a regra da Decisão 177 decidir.
+    /// Sem rede real (simulador sem `-simulator-real-network` e fixtures), mede direto a rota resolvida, como antes.
+    func regionalGate(for gameContext: GameContext) -> RegionalGate? {
         guard MeasurementTransportFactory.usesRealNetwork,
-              !UITestFixtures.isEnabled("-ui-fixture-confirmed-region"),
-              let remoteCatalog else { return nil }
-        let preferences = regionalPreferenceRepository
-        let shell = self
-        return {
-            let manualRegionID = await preferences.manualRegionID()
-            guard let snapshot = await shell.automaticRegionalSnapshot(
-                for: gameContext, in: remoteCatalog, manualRegionID: manualRegionID
-            ) else { return nil }
-            return RegionalSnapshotRequest(snapshot: snapshot, manualRegionID: manualRegionID)
+              !UITestFixtures.isEnabled("-ui-fixture-confirmed-region") else { return nil }
+        // Sem catálogo não há como saber a região: o teste não sai, em vez de repetir a anterior.
+        guard catalog.payload != nil else {
+            return RegionalGate(choices: [], remember: { _ in }, plan: { _ in .unavailable })
         }
+        let preferences = regionalPreferenceRepository
+        let store = catalog
+        let gameID = gameContext.gameID
+        return RegionalGate(
+            choices: store.regionChoices(gameID: gameID, language: regionLanguage),
+            remember: { store.remember($0, for: gameID) },
+            plan: { testChoice in
+                let settingsRegion = await preferences.manualRegionID()
+                guard var decision = store.regionDecision(
+                    gameID: gameID, testChoice: testChoice, settingsRegion: settingsRegion
+                ) else { return .unavailable }
+                // Só consulta onde a pessoa está quando isso muda o resultado.
+                if decision.ask, !decision.regionIds.isEmpty,
+                   let position = await ApproxLocationClient.shared.playerPosition(),
+                   let nearby = store.regionDecision(
+                    gameID: gameID, testChoice: testChoice, settingsRegion: settingsRegion, position: position
+                   ) {
+                    decision = nearby
+                }
+                if decision.ask { return .ask }
+                guard let payload = store.payload,
+                      let snapshot = try? CatalogMeasurementJourney.regionalSnapshot(
+                        for: gameContext,
+                        in: payload,
+                        regionIDs: decision.regionIds,
+                        candidateProfileIds: store.candidateProfileIDs(gameID),
+                        regionScopeVersion: decision.source == "confirmed" ? LagcheckCatalogStore.regionScopeVersion : nil
+                      ) else { return .unavailable }
+                return .measure(RegionalSnapshotRequest(snapshot: snapshot, manualRegionID: nil))
+            }
+        )
     }
 
     func back() {

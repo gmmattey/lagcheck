@@ -74,7 +74,9 @@ data class CatalogGameContext(
     val profileId: String,
     val availableForMeasurement: Boolean,
     val hasLegacyMeasurement: Boolean,
-    val routes: List<CatalogRoute>?
+    val routes: List<CatalogRoute>?,
+    /** Mais de um = avaliar todos e valer o mais rigoroso (Decisão 160). */
+    val candidateProfileIds: List<String> = emptyList()
 )
 
 data class CatalogArtwork(val path: String, val sha256: String)

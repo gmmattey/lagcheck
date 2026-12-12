@@ -140,8 +140,7 @@ public struct CheckCompletoResultView: View {
 
     private func shareCoverCandidates() async -> [RemoteCatalogArtworkCandidate] {
         guard let gameID, gameID != GameContext.genericGamingID else { return [] }
-        if !igdbArtworkCandidates.isEmpty { return igdbArtworkCandidates }
-        return await CatalogIgdbArtworkResolver.shared.candidates(forGameID: gameID, name: gameName)
+        return igdbArtworkCandidates
     }
 
     /// `nil` quando nenhuma fonte trouxe a contagem: nunca vira 0 na tela.

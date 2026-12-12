@@ -1133,3 +1133,8 @@
 "welcome.gaming.access" = "ACESSO RÁPIDO";
 "welcome.gaming.access_body" = "Em Jogos, toque no + da capa para adicionar até três jogos. No Início, um toque na capa já começa o teste no modo padrão.";
 "welcome.gaming.step" = "Etapa %d de 3";
+
+"region.choose.title" = "Escolha o servidor";
+"region.choose.suggested" = "Sugerida (mais próxima)";
+"region.change" = "Trocar região";
+"catalog.load_failed" = "Não deu para carregar os jogos.";

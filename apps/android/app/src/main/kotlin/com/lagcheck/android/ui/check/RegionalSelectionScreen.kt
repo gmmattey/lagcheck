@@ -58,6 +58,19 @@ fun RegionalSelectionScreen(
         return
     }
 
+    if (screenState != null && screenState.regionChoices.isNotEmpty()) {
+        Box(Modifier.fillMaxSize().background(LagCheckColors.Background))
+        com.lagcheck.android.ui.components.RegionSheet(
+            title = tr("Escolha o servidor"),
+            options = screenState.regionChoices,
+            selectedId = screenState.regionChoices.firstOrNull()?.id
+                ?.takeIf { it == com.lagcheck.domain.catalog.RemoteRegionRule.SUGGESTED },
+            onSelect = viewModel::chooseRegion,
+            onDismiss = onBack
+        )
+        return
+    }
+
     val txtNoViableTitle = when (failureReason) {
         RegionalFailureReason.CATALOG_UNAVAILABLE -> tr("Catálogo de rotas indisponível")
         RegionalFailureReason.NO_CANDIDATES -> tr("Nenhuma rota disponível")

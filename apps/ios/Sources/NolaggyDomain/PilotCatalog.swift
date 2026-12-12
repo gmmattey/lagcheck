@@ -217,7 +217,7 @@ public struct ResolvedMeasurementContext: Codable, Hashable, Sendable {
     /// Presente somente após a separação entre a declaração do equipamento e
     /// a interface observada no iPhone. Snapshots anteriores não têm esse fato.
     public let connectionFactsVersion: Int?
-    /// Decisão 175: versão do escopo regional (`GameRegionScope.version`) quando a região veio da lista de servidores
+    /// Versão do escopo regional (`game-region-scope-3`, Decisão 177) quando a região veio da lista de servidores
     /// do jogo com fonte oficial. Nil = região é só referência de rota, nunca "servidor do jogo" (e snapshots legados).
     public let regionScopeVersion: String?
 

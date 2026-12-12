@@ -88,6 +88,7 @@ fun RouteMeasurementMap(
     val regions = controller.regions
     val packets = controller.packets
     val leaderId = controller.leaderId
+    val focusIds = controller.focusIds
 
     val shape = RoundedCornerShape(LagCheckRadius.md)
     Box(
@@ -114,6 +115,7 @@ fun RouteMeasurementMap(
                 regions = regions,
                 packets = packets,
                 leaderId = leaderId,
+                focusIds = focusIds,
                 userLabel = userLabel,
                 unavailableLabel = unavailableLabel,
                 regionName = regionName,
@@ -136,6 +138,7 @@ private fun DrawScope.drawRouteMap(
     regions: Map<String, RouteMapRegionState>,
     packets: List<RouteMapPacket>,
     leaderId: String?,
+    focusIds: List<String>,
     userLabel: String,
     unavailableLabel: String,
     regionName: (String) -> String,
@@ -176,7 +179,7 @@ private fun DrawScope.drawRouteMap(
         if (id == selectedId) continue
         val c = p(geo)
         when {
-            id == leaderId -> drawCircle(LagCheckColors.AccentPrimaryLight, px(4.2), c)
+            id == leaderId || id in focusIds -> drawCircle(LagCheckColors.AccentPrimaryLight, px(4.2), c)
             regions[id]?.answered == true -> drawCircle(LagCheckColors.TextSecondary, px(2.8), c)
             else -> drawCircle(LagCheckColors.TextTertiary, px(2.8), c, style = Stroke(px(1.2)))
         }
@@ -232,7 +235,8 @@ private fun DrawScope.drawRouteMap(
 
     // 5) Rótulos: sempre inteiros dentro do mapa e sem se sobrepor
     val placed = mutableListOf<MapBox>()
-    if (userPt != null) {
+    // Fora do enquadramento, sem rótulo: preso na borda ele apontaria o lugar errado.
+    if (userPt != null && userPt.x in 0f..size.width && userPt.y in 0f..size.height) {
         val youText = userCity?.let { "$userLabel · $it" } ?: userLabel
         placed += drawLabel(AnnotatedString(youText), userPt, above = true, others = placed, textMeasurer = textMeasurer)
     }

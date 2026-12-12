@@ -31,25 +31,6 @@ public struct RegionalSelectionSnapshot: Equatable, Sendable {
     }
 }
 
-extension RegionalSelectionSnapshot {
-    /// Decisão 177: só entram as regiões onde o jogo tem servidor (`game-region-scope-2`); cada candidato leva a versão
-    /// do escopo. O Check Geral (rota de referência, sem jogo) mantém todas as regiões. Sem cruzamento, lança erro:
-    /// o plano não sai e o Check fica inconclusivo, sem trocar de região em silêncio.
-    public func applyingGameRegionScope() throws -> RegionalSelectionSnapshot {
-        if context.isGenericGaming { return self }
-        guard let scoped = GameRegionScope.restrict(gameID: context.gameID, items: candidates, regionID: { $0.regionID }) else {
-            throw RegionalSelectionError.invalidSnapshot
-        }
-        let marked = try scoped.items.map { candidate in
-            try RegionalSelectionCandidate(
-                resolvedContext: candidate.resolvedContext.withRegionScope(GameRegionScope.version),
-                priority: candidate.priority
-            )
-        }
-        return try RegionalSelectionSnapshot(catalogVersion: catalogVersion, context: context, candidates: marked)
-    }
-}
-
 /// Candidato autorizado pelo snapshot validado. A prioridade menor vence apenas
 /// depois de P50 e quantidade de respostas, conforme `regional-selection-1`.
 public struct RegionalSelectionCandidate: Equatable, Sendable {

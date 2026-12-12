@@ -156,14 +156,19 @@ object MeasurementPlanner {
         gameId: String,
         platformLabel: String,
         market: String = "BR",
-        now: Instant = Instant.now()
+        now: Instant = Instant.now(),
+        regionIds: Set<String>? = null,
+        regionScopeVersion: String? = null
     ): com.lagcheck.domain.rules.RegionalSelectionSnapshot<GameContext, ResolvedCandidate>? {
         val platform = PlatformLabels.toPlatform(platformLabel)
         val context = if (PlatformLabels.isGenericGameId(gameId)) GameContext.genericGaming(market, platform)
         else GameContext(gameId, market, platform)
 
         return try {
-            val contexts = scopedToGameRegions(gameId, RemoteCatalogResolver.resolveCandidates(context, payload, now))
+            val all = RemoteCatalogResolver.resolveCandidates(context, payload, now)
+            // Catálogo remoto (Decisão 177): quem chama já decidiu as regiões. Sem elas, vale a tabela instalada.
+            val contexts = if (regionIds == null) scopedToGameRegions(gameId, all)
+            else all.filter { it.regionId in regionIds }.map { it.copy(regionScopeVersion = regionScopeVersion) }
             if (contexts.isEmpty()) null
             else {
                 val candidates = contexts.map { ctx ->

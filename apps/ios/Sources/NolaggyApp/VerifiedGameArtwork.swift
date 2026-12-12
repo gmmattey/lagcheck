@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import NolaggyApplication
 import NolaggyDesign
+import NolaggyDomain
 import NolaggyInfrastructure
 
 private struct ArtworkDownloadsAllowedKey: EnvironmentKey {
@@ -22,7 +23,30 @@ struct VerifiedGameArtwork: View {
     @State private var verifiedImage: Image?
     @Environment(\.artworkDownloadsAllowed) private var downloadsAllowed
 
+    /// Espaço largo usa a arte horizontal; o resto, a capa (Decisão 177).
+    private var catalogCandidates: [RemoteCatalogArtworkCandidate] {
+        if (aspectRatio ?? 1) > 1, !game.wideArtworkCandidates.isEmpty { return game.wideArtworkCandidates }
+        return game.igdbArtworkCandidates
+    }
+
     var body: some View {
+        if downloadsAllowed, !catalogCandidates.isEmpty {
+            GeometryReader { proxy in
+                CascadingCatalogArtworkView(candidates: catalogCandidates) {
+                    GameArtwork(image: nil, title: game.name, aspectRatio: aspectRatio)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: NLRadius.sm, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(game.name))
+        } else {
+            signedArtwork
+        }
+    }
+
+    private var signedArtwork: some View {
         GameArtwork(
             image: verifiedImage,
             title: game.name,

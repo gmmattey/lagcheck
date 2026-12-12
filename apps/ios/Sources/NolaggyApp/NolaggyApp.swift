@@ -12,11 +12,9 @@ struct NolaggyApp: App {
     @AppStorage(AppLocalization.selectedLanguageKey) private var selectedLanguage: String = AppLanguage.system.rawValue
     private let historyRepository: any MeasurementHistoryRepository
     private let regionalPreferenceRepository: any RegionalPreferenceRepository
-    private let catalogRepository: RemoteSyncedCatalogRepository
     private let analyticsCollectionPreference: AnalyticsCollectionPreference
     private let analyticsTracker: any AnalyticsTracker
-    @State private var catalogState: CatalogState
-    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var catalog: LagcheckCatalogStore
 
     private static func localHistory() -> any MeasurementHistoryRepository {
         (try? SwiftDataMeasurementHistoryRepository()) ?? NoopMeasurementHistoryRepository()
@@ -31,8 +29,6 @@ struct NolaggyApp: App {
     }
 
     init() {
-        // Decisão 177: mapa de regiões de servidor por jogo, antes de qualquer medição.
-        GameRegionTableLoader.installBundled()
         // Cada cenário de UI começa no idioma do sistema. Diferente de passar
         // `-app_selected_language system`, isto não cria uma camada de
         // argumentos que impeça a pessoa de trocar de idioma durante o teste.
@@ -63,22 +59,24 @@ struct NolaggyApp: App {
                 FirebaseAnalyticsTracker()
             ])
         )
-        let base = DebugCatalogBase.envelopeData() ?? Data()
-        catalogRepository = RemoteSyncedCatalogRepository(bundled: BundledCatalogRepository(envelopeData: base))
-        if (UITestFixtures.isEnabled("-ui-fixture-confirmed-region") || UITestFixtures.isEnabled("-ui-fixture-inconclusive-history")),
-           let data = DebugCatalogBase.envelopeData(),
-           let payload = try? RemoteCatalogVerifier.decodeBundled(data) {
-            _catalogState = State(initialValue: .ready(payload))
+        #if DEBUG
+        let catalogFixtures = ["-ui-fixture-catalog", "-ui-fixture-confirmed-region", "-ui-fixture-inconclusive-history",
+                               "-ui-fixture-regional-confirming", "-ui-fixture-regional-no-viable"]
+        if catalogFixtures.contains(where: UITestFixtures.isEnabled) {
+            _catalog = StateObject(wrappedValue: UITestCatalogFixture.store())
         } else {
-            _catalogState = State(initialValue: .loading)
+            _catalog = StateObject(wrappedValue: LagcheckCatalogStore())
         }
+        #else
+        _catalog = StateObject(wrappedValue: LagcheckCatalogStore())
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
             Group {
                 if let regionalPresentation = RegionalSelectionUITestFixture.presentation {
-                    RegionalSelectionFixtureHost(presentation: regionalPresentation)
+                    RegionalSelectionFixtureHost(presentation: regionalPresentation, catalog: catalog)
                 } else if UITestFixtures.isEnabled("-ui-fixture-deep-standalone") {
                     DeepCheckFeatureView(
                         resolvedContext: try! PilotCatalog.pilotBase.resolve(GameContext(gameID: "fortnite", market: "BR", platform: .iphone)),
@@ -90,8 +88,7 @@ struct NolaggyApp: App {
                     QuickCheckFeatureView(
                         historyRepository: historyRepository,
                         regionalPreferenceRepository: regionalPreferenceRepository,
-                        remoteCatalog: catalogState.payload,
-                        usesCatalogFallback: catalogState.usesBundledBase,
+                        catalog: catalog,
                         analyticsTracker: analyticsTracker
                     )
                 }
@@ -106,40 +103,6 @@ struct NolaggyApp: App {
             .onOpenURL { url in
                 handleInternalAnalyticsControl(url)
             }
-            .onChange(of: scenePhase, initial: false) { _, phase in
-                if phase == .active {
-                    Task { await loadCatalogForHome() }
-                }
-            }
-            .task {
-                // A fixture mantém o mesmo catálogo assinado e a mesma jornada da
-                // aplicação durante uma prova determinística de ciclo de vida em UI test.
-                guard !UITestFixtures.isEnabled("-ui-fixture-confirmed-region"),
-                      !UITestFixtures.isEnabled("-ui-fixture-inconclusive-history") else { return }
-                await loadCatalogForHome()
-            }
-        }
-    }
-
-    @MainActor
-    private func loadCatalogForHome() async {
-        do {
-            let payload = try await catalogRepository.loadLocal()
-            catalogState = .ready(payload)
-
-            // Indexa jogos no CoreSpotlight em background não-bloqueante (Decisão 76)
-            let coordinator = SpotlightIndexCoordinator(indexer: AppleCoreSpotlightIndexer())
-            await coordinator.indexCatalogGames(games: payload.games)
-
-            if let updated = await catalogRepository.syncIfNeeded(),
-               updated.catalogVersion != payload.catalogVersion {
-                catalogState = .ready(updated)
-                await coordinator.indexCatalogGames(games: updated.games)
-            }
-        } catch {
-            // Sem base válida não existe descoberta nem sessão; a Home segue
-            // navegável e a feature apresenta indisponibilidade explícita.
-            catalogState = .unavailable
         }
     }
 
@@ -178,21 +141,6 @@ final class ReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
     }
 }
 
-private enum CatalogState {
-    case loading
-    case ready(RemoteCatalogPayload)
-    case unavailable
-
-    var payload: RemoteCatalogPayload? {
-        guard case let .ready(payload) = self else { return nil }
-        return payload
-    }
-
-    var usesBundledBase: Bool {
-        false
-    }
-}
-
 /// A seleção regional não tem mais telas intermediárias de sugestão/escolha
 /// manual — é sempre automática (ver `RegionalPreferenceRepository` para o
 /// override persistido em Configurações). Só restam dois estados visuais
@@ -204,10 +152,6 @@ private enum RegionalSelectionUITestFixture {
         return nil
     }
 
-    static let catalog: RemoteCatalogPayload? = {
-        guard let data = DebugCatalogBase.envelopeData() else { return nil }
-        return try? RemoteCatalogVerifier.decodeBundled(data)
-    }()
 }
 
 private struct RegionalSelectionFixtureHost: View {
@@ -215,17 +159,16 @@ private struct RegionalSelectionFixtureHost: View {
     @State private var returnedHome = false
 
     @State private var routeMap = RouteMapController()
+    private let catalog: LagcheckCatalogStore
 
-    init(presentation: RegionalSelectionPresentation) {
+    init(presentation: RegionalSelectionPresentation, catalog: LagcheckCatalogStore) {
         _presentation = State(initialValue: presentation)
+        self.catalog = catalog
     }
 
     var body: some View {
         if returnedHome {
-            QuickCheckFeatureView(
-                remoteCatalog: RegionalSelectionUITestFixture.catalog,
-                usesCatalogFallback: true
-            )
+            QuickCheckFeatureView(catalog: catalog)
         } else {
             RegionalSelectionFeatureView(
                 gameTitle: "Fortnite",

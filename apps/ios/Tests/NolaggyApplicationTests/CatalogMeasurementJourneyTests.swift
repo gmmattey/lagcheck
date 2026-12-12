@@ -3,11 +3,6 @@ import XCTest
 @testable import NolaggyDomain
 
 final class CatalogMeasurementJourneyTests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-        GameRegionTableTestSupport.install()
-    }
-
     func testDiscoveryExposesOnlyValidatedAvailableContexts() throws {
         let payload = try payload()
 
@@ -52,45 +47,38 @@ final class CatalogMeasurementJourneyTests: XCTestCase {
         XCTAssertEqual(game.assetBaseURL, "https://catalog.example.invalid/")
     }
 
-    func testSchemaOneContextBuildsSingleSignedRegionalCandidate() throws {
-        let payload = try payload()
+    func testRegionalSnapshotKeepsOnlyTheDecidedRegionsAndResolvesLabels() throws {
+        let payload = try twoRegionPayload()
         let context = GameContext(gameID: "fortnite", market: "BR", platform: .iphone)
 
-        let snapshot = try CatalogMeasurementJourney.regionalSnapshot(for: context, in: payload)
-        let view = CatalogMeasurementJourney.viewSnapshot(from: snapshot, in: payload, localeIdentifier: "pt_BR")
-
-        XCTAssertEqual(snapshot.candidates.map(\.regionID), ["sa-east-1"])
-        XCTAssertEqual(snapshot.candidates.map(\.priority), [0])
-        XCTAssertEqual(view.candidates.first?.label, "São Paulo")
-        XCTAssertEqual(view.candidates.first?.resolvedContext.destination.host, "gamelift-ping.sa-east-1.api.aws")
-    }
-
-    func testManualGlobalCandidateEnrichesSnapshotAndResolvesFriendlyLabel() throws {
-        let payload = try payload()
-        let context = GameContext(gameID: "fortnite", market: "BR", platform: .iphone)
-
-        let snapshot = try CatalogMeasurementJourney.regionalSnapshot(for: context, in: payload, manualRegionID: "us-east-1")
+        let snapshot = try CatalogMeasurementJourney.regionalSnapshot(
+            for: context,
+            in: payload,
+            regionIDs: ["us-east-1"],
+            candidateProfileIds: [.battleRoyaleCompetitive, .casualRealtime],
+            regionScopeVersion: "game-region-scope-3"
+        )
         let viewPt = CatalogMeasurementJourney.viewSnapshot(from: snapshot, in: payload, localeIdentifier: "pt_BR")
-        let viewEn = CatalogMeasurementJourney.viewSnapshot(from: snapshot, in: payload, localeIdentifier: "en_US")
-
-        XCTAssertEqual(snapshot.candidates.map(\.regionID), ["sa-east-1", "us-east-1"])
-        let manualCandidate = snapshot.candidates.first(where: { $0.regionID == "us-east-1" })
-        XCTAssertNotNil(manualCandidate)
-        XCTAssertEqual(manualCandidate?.resolvedContext.destination.host, "gamelift-ping.us-east-1.api.aws")
-        XCTAssertEqual(manualCandidate?.resolvedContext.destination.port, 7770)
-
-        XCTAssertEqual(viewPt.candidates.first(where: { $0.regionID == "us-east-1" })?.label, "Virgínia do Norte")
-        XCTAssertEqual(viewEn.candidates.first(where: { $0.regionID == "us-east-1" })?.label, "N. Virginia")
-    }
-
-    func testSpanishViewSnapshotResolvesSpanishLabel() throws {
-        let payload = try payload()
-        let context = GameContext(gameID: "fortnite", market: "BR", platform: .iphone)
-
-        let snapshot = try CatalogMeasurementJourney.regionalSnapshot(for: context, in: payload, manualRegionID: "us-east-1")
         let viewEs = CatalogMeasurementJourney.viewSnapshot(from: snapshot, in: payload, localeIdentifier: "es_ES")
 
-        XCTAssertEqual(viewEs.candidates.first(where: { $0.regionID == "us-east-1" })?.label, "Virginia del Norte")
+        XCTAssertEqual(snapshot.candidates.map(\.regionID), ["us-east-1"])
+        let resolved = try XCTUnwrap(snapshot.candidates.first?.resolvedContext)
+        XCTAssertEqual(resolved.destination.host, "gamelift-ping.us-east-1.api.aws")
+        XCTAssertEqual(resolved.precisionKey, "regionalReference")
+        XCTAssertEqual(resolved.regionScopeVersion, "game-region-scope-3")
+        XCTAssertEqual(resolved.candidateProfileIds, [.battleRoyaleCompetitive, .casualRealtime])
+        XCTAssertEqual(viewPt.candidates.first?.label, "Virgínia do Norte")
+        XCTAssertEqual(viewEs.candidates.first?.label, "Virginia del Norte")
+    }
+
+    func testRegionOutsideTheCatalogNeverFallsBackToAnotherRegion() throws {
+        let payload = try payload()
+
+        XCTAssertThrowsError(try CatalogMeasurementJourney.regionalSnapshot(
+            for: GameContext(gameID: "fortnite", market: "BR", platform: .iphone),
+            in: payload,
+            regionIDs: ["us-east-1"]
+        ))
     }
 
     func testResolvedMarketResolvesAvailableMarketOrGracefulFallback() throws {
@@ -114,66 +102,11 @@ final class CatalogMeasurementJourneyTests: XCTestCase {
 
         XCTAssertThrowsError(try CatalogMeasurementJourney.regionalSnapshot(
             for: GameContext(gameID: "fortnite", market: "BR", platform: .iphone),
-            in: payload
+            in: payload,
+            regionIDs: ["sa-east-1"]
         )) { error in
             XCTAssertEqual(error as? CatalogMeasurementJourney.Error, .unavailableContext)
         }
-    }
-
-    // Decisão 177: jogo fora do mapa vale pelo grupo do publisher (NA+EU); o catálogo de teste só tem São Paulo, então
-    // não há candidato e o plano não sai (nunca cai em São Paulo por falta de opção).
-    func testAutomaticIgdbGameOutsideTheMapNeverFallsBackToSaoPaulo() throws {
-        let payload = try payload()
-        let context = GameContext(gameID: "igdb-1905", market: "BR", platform: .iphone)
-
-        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
-            for: context,
-            eligible: true,
-            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE"],
-            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
-            in: payload
-        ))
-    }
-
-    func testAutomaticIgdbSnapshotUsesOnlyRegionalReferencesAndRetainsAmbiguity() throws {
-        let payload = try payload()
-        // igdb-125779 (Caliber) publica servidor em São Paulo entre as regiões.
-        let context = GameContext(gameID: "igdb-125779", market: "BR", platform: .iphone)
-
-        let snapshot = try XCTUnwrap(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
-            for: context,
-            eligible: true,
-            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE", "CASUAL_REALTIME"],
-            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
-            in: payload
-        ))
-
-        XCTAssertEqual(snapshot.candidates.map(\.regionID), ["sa-east-1"])
-        let resolved = try XCTUnwrap(snapshot.candidates.first?.resolvedContext)
-        XCTAssertEqual(resolved.strategy, .genericRegion)
-        XCTAssertEqual(resolved.confidence, .medium)
-        XCTAssertEqual(resolved.precisionKey, "regionalReference")
-        XCTAssertEqual(resolved.candidateProfileIds, [.battleRoyaleCompetitive, .casualRealtime])
-    }
-
-    func testAutomaticIgdbSnapshotRejectsIneligibleOrUnclassifiedGames() throws {
-        let payload = try payload()
-        let context = GameContext(gameID: "igdb-1905", market: "BR", platform: .iphone)
-
-        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
-            for: context,
-            eligible: false,
-            candidateProfileRawValues: ["BATTLE_ROYALE_COMPETITIVE"],
-            primaryProfileRawValue: "BATTLE_ROYALE_COMPETITIVE",
-            in: payload
-        ))
-        XCTAssertNil(CatalogMeasurementJourney.automaticIgdbRegionalSnapshot(
-            for: context,
-            eligible: true,
-            candidateProfileRawValues: [],
-            primaryProfileRawValue: nil,
-            in: payload
-        ))
     }
 
     func testAutomaticOwnedRouteTriesSignedA2SCandidatesInPriorityOrderAndKeepsCandidateInRouteFact() async throws {
@@ -269,6 +202,22 @@ final class CatalogMeasurementJourneyTests: XCTestCase {
             profiles: profiles,
             regions: [RemoteCatalogRegion(id: "sa-east-1", label: ["pt-BR": "São Paulo", "en": "São Paulo"], probe: try ProbeDestination(host: "gamelift-ping.sa-east-1.api.aws", port: 7770))],
             games: games
+        )
+    }
+
+    private func twoRegionPayload() throws -> RemoteCatalogPayload {
+        let base = try payload()
+        let virginia = RemoteCatalogRegion(
+            id: "us-east-1",
+            label: ["pt-BR": "Virgínia do Norte", "en": "N. Virginia", "es": "Virginia del Norte"],
+            probe: try ProbeDestination(host: "gamelift-ping.us-east-1.api.aws", port: 7770)
+        )
+        return RemoteCatalogPayload(
+            schemaVersion: base.schemaVersion,
+            catalogVersion: base.catalogVersion,
+            profiles: base.profiles,
+            regions: base.regions + [virginia],
+            games: base.games
         )
     }
 

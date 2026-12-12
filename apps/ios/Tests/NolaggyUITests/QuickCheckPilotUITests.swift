@@ -585,6 +585,8 @@ private extension XCUIApplication {
            !launchArguments.contains("-ui-fixture-reset-language") {
             launchArguments += ["-ui-fixture-reset-language"]
         }
+        // Decisão 177: o app não leva catálogo; os testes usam o de teste, sem rede.
+        launchArguments += ["-ui-fixture-catalog"]
         launch()
     }
 }

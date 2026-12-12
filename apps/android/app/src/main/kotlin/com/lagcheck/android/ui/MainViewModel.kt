@@ -20,7 +20,6 @@ import com.lagcheck.android.data.PrefsInstallationIdStore
 import com.lagcheck.android.widget.WidgetSnapshotStore
 import com.lagcheck.android.data.toAppLanguage
 import com.lagcheck.catalog.CatalogPayload
-import com.lagcheck.catalog.RemoteCatalogVerifier
 import com.lagcheck.core.telemetry.radio.AndroidRadioTelemetryProvider
 import com.lagcheck.domain.model.CatalogGame
 import com.lagcheck.domain.model.FavoriteGames
@@ -49,9 +48,7 @@ import com.lagcheck.session.PlatformLabels
 import com.lagcheck.session.QuickCheckOrchestrator
 import com.lagcheck.session.QuickCheckStage
 import com.lagcheck.session.TelemetryReporter
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -92,7 +89,9 @@ sealed class Screen {
         val connectionType: String,
         val isConfirming: Boolean = true,
         val failureReason: RegionalFailureReason? = null,
-        val mode: CheckMode = CheckMode.COMPLETE
+        val mode: CheckMode = CheckMode.COMPLETE,
+        /** Não vazio = a pessoa escolhe a região antes do teste. */
+        val regionChoices: List<MainViewModel.RegionCandidate> = emptyList()
     ) : Screen()
     data class RestBaselineSummary(
         val p50Ms: Double,
@@ -208,7 +207,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         })
     )
-    private val routePreflight = com.lagcheck.network.preflight.SteamA2sRoutePreflight()
     private val pathWatcher = NetworkPathWatcher(application)
     private val telemetry = TelemetryReporter(viewModelScope, PrefsInstallationIdStore(application))
     private val analyticsCollectionPreference = AnalyticsCollectionPreference.from(
@@ -226,79 +224,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         NoopProductAnalyticsTracker
     }
 
-    // Catálogo embarcado no APK como fallback imediato e sincronizado em segundo plano
-    // via https://lagcheck.signallq.com/api/catalog-v3.json com validação de schema e regiões.
-    // Decisão 177: mapa de regiões de servidor por jogo (fonte única, cópia byte-idêntica do shared/catalog).
-    init {
-        getApplication<Application>().assets.open("game-server-regions.json").use {
-            com.lagcheck.domain.rules.GameRegionScope.install(
-                com.lagcheck.domain.rules.GameRegionTable.parse(String(it.readBytes(), Charsets.UTF_8))
-            )
-        }
-    }
-
-    private val remoteCatalogSyncDeferred = viewModelScope.async(Dispatchers.IO) {
-        val bundledEnvelope = getApplication<Application>().assets.open("catalog-base.json").use { it.readBytes() }
-        com.lagcheck.android.data.RemoteCatalogSyncRepository(getApplication(), bundledEnvelope)
-    }
-    @Volatile
-    private var catalog: Deferred<CatalogPayload?> = viewModelScope.async(Dispatchers.IO) { loadCatalog() }
+    // Decisão 177: o único catálogo é o remoto, com cache persistido de 24 h. O app não leva lista de jogos.
+    private val catalogRepository = com.lagcheck.android.data.LagcheckCatalogRepository(application, BuildConfig.CATALOG_BASE_URL)
     private val catalogSyncMutex = Mutex()
     private val _catalogPayload = MutableStateFlow<CatalogPayload?>(null)
-    private val expandedCatalogRepository = com.lagcheck.android.data.ExpandedIgdbCatalogRepository(getApplication())
-    private val _expandedCatalog = MutableStateFlow<com.lagcheck.android.data.ExpandedIgdbCatalog?>(null)
-
-    /** Uma só biblioteca. A base curada sempre ganha de uma entrada complementar. */
-    val games: StateFlow<List<CatalogGame>> = combine(_catalogPayload, _expandedCatalog) { payload, expanded ->
-        availableGames(payload, expanded)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    private fun availableGames(
-        payload: CatalogPayload?,
-        expanded: com.lagcheck.android.data.ExpandedIgdbCatalog?
-    ): List<CatalogGame> {
-        val base = payload?.let(com.lagcheck.session.CatalogPresentation::games) ?: emptyList()
-        val existingNames = base.mapTo(mutableSetOf()) { catalogNameKey(it.name) }
-        val existingIds = base.mapTo(mutableSetOf()) { it.id }
-        val supplemental = expanded?.entries.orEmpty().map(::toCatalogGame)
-            .filter { it.id !in existingIds }
-            .filter { catalogNameKey(it.name) !in existingNames }
-        return (base + supplemental).distinctBy { it.id }
-    }
-
-    /** ID numérico é a identidade estável entre Android, iOS, histórico e Acesso Rápido. */
-    private fun igdbGameId(entry: com.lagcheck.android.data.IgdbCatalogEntry): String = "igdb-${entry.igdbId}"
-
-    private fun catalogNameKey(name: String): String =
-        name.lowercase().filter(Char::isLetterOrDigit)
-
-    private fun igdbPlatformLabels(raw: List<String>): List<String> {
-        val labels = mutableSetOf<String>()
-        raw.forEach { p ->
-            val l = p.lowercase()
-            when {
-                "playstation" in l -> labels += "PlayStation"
-                "xbox" in l -> labels += "Xbox"
-                "nintendo" in l || "switch" in l -> labels += "Nintendo"
-                "pc" in l || "windows" in l || "mac" in l || "linux" in l -> labels += "PC"
-                "android" in l || "ios" in l || "iphone" in l -> labels += "Mobile"
-            }
-        }
-        return labels.toList().ifEmpty { listOf("Mobile") }
-    }
-
-    private fun toCatalogGame(entry: com.lagcheck.android.data.IgdbCatalogEntry): CatalogGame {
-        val id = igdbGameId(entry)
-        return CatalogGame(
-            id = id,
-            name = entry.name,
-            category = entry.category,
-            platforms = igdbPlatformLabels(entry.platforms),
-            drawableResName = "",
-            artworkUrl = entry.artworkCandidates.firstOrNull()?.url,
-            artworkRevision = entry.igdbId.toString()
-        )
-    }
+    private val _games = MutableStateFlow<List<CatalogGame>>(emptyList())
+    val games: StateFlow<List<CatalogGame>> = _games.asStateFlow()
+    @Volatile private var remoteGames: Map<String, com.lagcheck.domain.catalog.CatalogGameV2> = emptyMap()
+    private val _catalogFailed = MutableStateFlow(false)
+    /** Sem cache e sem resposta: a tela de Jogos mostra o erro com "tentar de novo". */
+    val catalogFailed: StateFlow<Boolean> = _catalogFailed.asStateFlow()
+    private var searchJob: Job? = null
+    @Volatile private var loadingMore = false
+    /** Região trocada durante o teste: (jogo, escolha). Vale acima de Ajustes até outro jogo ser escolhido. */
+    private var testRegion: Pair<String, String>? = null
 
     private val historyRepository = HistoryRepository(application)
     private val preferencesRepository = PreferencesRepository(application)
@@ -363,7 +302,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val currentScreen: StateFlow<Screen> = _currentScreen.asStateFlow()
 
     private val _selectedGame = MutableStateFlow(
-        OfficialGameCatalog.findById(preferencesRepository.selectedGameId.value)
+        // Até o catálogo chegar (cache ou rede) vale a conexão geral.
+        OfficialGameCatalog.genericGaming
     )
     val selectedGame: StateFlow<CatalogGame> = _selectedGame.asStateFlow()
 
@@ -376,10 +316,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _declaredExternalLink = MutableStateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?>(null)
     val declaredExternalLink: StateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?> = _declaredExternalLink.asStateFlow()
 
-    val historyItems: StateFlow<List<CheckHistoryItem>> = combine(historyRepository.history, _expandedCatalog) { history, catalog ->
-        // A leitura resolve os IDs antigos sem regravar medições persistidas.
-        history.map { item -> catalog?.legacyIds?.get(item.gameId)?.let { item.copy(gameId = it) } ?: item }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, historyRepository.history.value)
+    val historyItems: StateFlow<List<CheckHistoryItem>> = historyRepository.history
 
     val latestCheck: StateFlow<CheckHistoryItem?> = historyItems.map {
         it.firstOrNull()
@@ -407,7 +344,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
-    data class RegionCandidate(val id: String, val label: String)
+    /** [group] é o continente; nulo = destaque no topo. */
+    data class RegionCandidate(val id: String, val label: String, val group: String? = null)
 
     val regionCandidates: StateFlow<List<RegionCandidate>> = kotlinx.coroutines.flow.combine(
         _catalogPayload, language
@@ -508,82 +446,113 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshPlatformHealth()
         telemetry.appOpen()
         updateCoordinator.checkForUpdates(manual = false)
-        // Valida o cache/bundle local fora da thread principal e sincroniza o catálogo remoto em seguida.
+        // Cache primeiro (mesmo vencido), depois a rota remota.
         viewModelScope.launch(Dispatchers.IO) {
-            publishLocalCatalogs()
+            publishCachedCatalog()
             synchronizeCatalogIfNeeded()
-            synchronizeExpandedCatalog()
         }
     }
 
-    /** Reavalia o catálogo ao voltar ao app; o repositório mantém o intervalo de seis horas. */
+    /** Reavalia ao voltar ao app; o repositório renova a cada 24 h. */
     fun resyncCatalogIfNeeded() {
-        viewModelScope.launch(Dispatchers.IO) {
-            synchronizeCatalogIfNeeded()
-            synchronizeExpandedCatalog()
+        viewModelScope.launch(Dispatchers.IO) { synchronizeCatalogIfNeeded() }
+    }
+
+    fun retryCatalog() {
+        _catalogFailed.value = false
+        viewModelScope.launch(Dispatchers.IO) { synchronizeCatalogIfNeeded(force = true) }
+    }
+
+    /** Busca no servidor: o que for achado entra na lista e a tela filtra como sempre. */
+    fun searchCatalog(query: String) {
+        searchJob?.cancel()
+        if (query.trim().length < 2) return
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MILLIS)
+            catalogRepository.search(query)?.let(::publishCache)
         }
     }
 
-    private suspend fun synchronizeCatalogIfNeeded() {
-        catalogSyncMutex.withLock {
-            val current = currentCatalog()
-            val synced = remoteCatalogSyncDeferred.await().syncIfNeeded()
-            if (synced != null && synced.catalogVersion != current?.catalogVersion) {
-                catalog = kotlinx.coroutines.CompletableDeferred(synced)
-                publishCatalog(synced)
+    fun loadMoreGames() {
+        if (loadingMore) return
+        loadingMore = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                catalogRepository.loadMore()?.let(::publishCache)
+            } finally {
+                loadingMore = false
             }
         }
     }
 
-    private suspend fun publishLocalCatalogs() {
-        val expanded = expandedCatalogRepository.loadLocal()
-        if (expanded != null) publishExpandedCatalog(expanded, republishBase = false)
-        val current = currentCatalog()
-        publishCatalog(current)
+    /** Jogos que a pessoa usa continuam no cache mesmo fora das primeiras páginas. */
+    private fun pinnedGameIds(): Set<String> = buildSet {
+        add(preferencesRepository.selectedGameId.value)
+        addAll(preferencesRepository.favorites.value.ids)
+        preMatchReminder.gameId?.let(::add)
+        historyRepository.history.value.take(50).forEach { add(it.gameId) }
+    }.filterTo(mutableSetOf()) { it.isNotBlank() }
+
+    private suspend fun synchronizeCatalogIfNeeded(force: Boolean = false) {
+        catalogSyncMutex.withLock {
+            val fresh = catalogRepository.refresh(pinnedGameIds(), force)
+            if (fresh != null) publishCache(fresh)
+            else if (_catalogPayload.value == null) _catalogFailed.value = true
+        }
+    }
+
+    private fun publishCachedCatalog() {
+        catalogRepository.cached()?.let(::publishCache)
         val savedRegion = preferencesRepository.manualRegionId.value
-        if (savedRegion != null && savedRegion != "automatic" && current?.regions?.none { it.id == savedRegion } == true) {
+        val regions = _catalogPayload.value?.regions ?: return
+        if (savedRegion != null && savedRegion != "automatic" && regions.none { it.id == savedRegion }) {
             preferencesRepository.setManualRegionId(null)
         }
     }
 
-    private fun publishCatalog(payload: CatalogPayload?) {
+    private fun publishCache(cache: com.lagcheck.domain.catalog.CatalogCacheV2) {
+        val payload = com.lagcheck.catalog.LagcheckCatalogMapping.payload(cache.page)
+        remoteGames = cache.page.games.associateBy { it.id }
+        _games.value = cache.page.games.map { game ->
+            CatalogGame(
+                id = game.id,
+                name = game.name,
+                category = game.category,
+                platforms = game.platformKeys.mapNotNull(PlatformLabels::labelForCatalogKey).distinct(),
+                drawableResName = com.lagcheck.android.data.GameCover.localArtName(game.id),
+                artworkUrl = game.coverUrl,
+                artworkRevision = game.igdbId.toString()
+            )
+        }
+        _catalogFailed.value = false
+        publishCatalog(payload)
+    }
+
+    private fun publishCatalog(payload: CatalogPayload) {
         _catalogPayload.value = payload
-        val available = availableGames(payload, _expandedCatalog.value)
+        val available = _games.value
         if (available.isEmpty()) return
-        preMatchReminder.clearIfGameUnavailable(available.mapTo(mutableSetOf()) { it.id })
-        _reminderEnabled.value = preMatchReminder.enabled
         pendingReminderGameID?.let { pending ->
             available.firstOrNull { it.id == pending }?.let { game ->
                 pendingReminderGameID = null; chooseGame(game); navigateTo(Screen.Home)
             }
         }
         val selected = available.firstOrNull { it.id == preferencesRepository.selectedGameId.value }
-            ?: available.firstOrNull() ?: return
+            ?: available.first()
+        val changed = _selectedGame.value.id != selected.id
         _selectedGame.value = selected
-        // Sem escolha de dispositivo (Decisão 80): Mobile quando o jogo tem contexto Mobile, senão o primeiro.
-        val routePlatform = preferredPlatformFor(selected)
-        if (_selectedPlatform.value != routePlatform) _selectedPlatform.value = routePlatform
+        // Sem escolha de dispositivo (Decisão 80): só ajusta a plataforma quando o jogo selecionado muda.
+        if (changed || _selectedPlatform.value !in selected.platforms) _selectedPlatform.value = preferredPlatformFor(selected)
     }
 
-    /** Falha da descoberta nunca interfere no catálogo assinado, no Check ou no histórico. */
-    private fun synchronizeExpandedCatalog() {
-        val synced = expandedCatalogRepository.syncIfNeeded(_expandedCatalog.value)
-        if (synced != null) publishExpandedCatalog(synced)
+    /** Catálogo vigente. Sem cache, tenta a rede; sem resposta, não mede nem inventa destino. */
+    private suspend fun currentCatalog(): CatalogPayload? {
+        _catalogPayload.value?.let { return it }
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            catalogRepository.cached()?.let(::publishCache) ?: synchronizeCatalogIfNeeded(force = true)
+        }
+        return _catalogPayload.value
     }
-
-    private fun publishExpandedCatalog(catalog: com.lagcheck.android.data.ExpandedIgdbCatalog, republishBase: Boolean = true) {
-        if (catalog.revision <= (_expandedCatalog.value?.revision ?: 0)) return
-        preferencesRepository.migrateGameIds(catalog.legacyIds)
-        _expandedCatalog.value = catalog
-        // Reavalia a seleção e os lembretes sem substituir a base ou apagar histórico.
-        if (republishBase) publishCatalog(_catalogPayload.value)
-    }
-
-    /** Catálogo vigente. Se o catálogo local não validar, não mede nem inventa destino. */
-    private suspend fun currentCatalog(): CatalogPayload? = catalog.await()
-
-    /** Catálogo local/cache validado, ou nulo se o catálogo embarcado for inválido. Nulo = não mede. */
-    private suspend fun loadCatalog(): CatalogPayload? = remoteCatalogSyncDeferred.await().loadLocal()
 
     fun navigateTo(screen: Screen) {
         reviewPromptJob?.cancel()
@@ -639,6 +608,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     fun selectGame(game: CatalogGame, platform: String, connectionType: String, declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = null) {
+        if (testRegion?.first != game.id) testRegion = null
         _selectedGame.value = game
         _selectedPlatform.value = platform
         _declaredExternalLink.value = declaredExternalLink.takeIf { PlatformLabels.toPlatform(platform) != com.lagcheck.catalog.Platform.MOBILE }
@@ -648,27 +618,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshPlatformHealth()
     }
 
-    private fun preferredPlatformFor(game: CatalogGame): String {
-        val verified = _expandedCatalog.value?.byId?.get(game.id)?.platforms
-        if (verified != null) {
-            fun has(vararg terms: String) = verified.any { platform ->
-                val lower = platform.lowercase()
-                terms.any(lower::contains)
-            }
-            return when {
-                has("android") -> "Mobile"
-                has("windows", "pc", "mac", "linux") -> "PC"
-                has("playstation") -> "PlayStation"
-                has("xbox") -> "Xbox"
-                has("nintendo", "switch") -> "Nintendo"
-                has("ios", "iphone") -> "Mobile"
-                else -> game.platforms.firstOrNull() ?: "Mobile"
-            }
-        }
-        return game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
+    private fun preferredPlatformFor(game: CatalogGame): String =
+        game.platforms.firstOrNull { it.equals("Mobile", ignoreCase = true) }
             ?: game.platforms.firstOrNull()
             ?: "Mobile"
-    }
 
     /**
      * Escolhe o jogo atual sem perguntar dispositivo (Decisão 80): o aparelho é o celular.
@@ -866,7 +819,99 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    /** Decisão 177: sem região confirmada, fixa em Ajustes ou já lembrada, a pessoa escolhe antes de medir. */
     private fun executeActualCheck(
+        targetGame: CatalogGame,
+        platform: String,
+        connectionType: String,
+        declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink?,
+        radioSnapshot: RadioTelemetrySnapshot?,
+        mode: CheckMode = CheckMode.COMPLETE
+    ) {
+        val gate = measurementGeneration.incrementAndGet()
+        measurementJob?.cancel()
+        _currentScreen.value = Screen.RegionalSelection(targetGame, platform, connectionType, isConfirming = true, mode = mode)
+        measurementJob = viewModelScope.launch {
+            val payload = currentCatalog()
+            if (measurementGeneration.get() != gate) return@launch
+            val decision = payload?.let { regionDecision(it, targetGame) }
+            if (payload != null && decision?.ask == true) {
+                _currentScreen.value = Screen.RegionalSelection(
+                    targetGame, platform, connectionType, isConfirming = false, mode = mode,
+                    regionChoices = regionChoices(payload, targetGame.id)
+                )
+                return@launch
+            }
+            measurementJob = null
+            runCheck(targetGame, platform, connectionType, declaredExternalLink, radioSnapshot, mode)
+        }
+    }
+
+    private suspend fun regionDecision(payload: CatalogPayload, game: CatalogGame): com.lagcheck.domain.catalog.RegionDecisionV3? {
+        val entry = remoteGames[game.id]
+        val generic = PlatformLabels.isGenericGameId(game.id)
+        if (entry == null && !generic) return null
+        fun decide(nearArea: String?) = com.lagcheck.domain.catalog.RemoteRegionRule.decide(
+            testChoice = testRegion?.takeIf { it.first == game.id }?.second,
+            settingsRegion = preferencesRepository.manualRegionId.value,
+            confirmed = entry?.confirmedRegions.orEmpty(),
+            suggested = entry?.suggestedRegions.orEmpty(),
+            remembered = preferencesRepository.rememberedRegion(game.id),
+            available = payload.regions.map { it.id },
+            nearArea = nearArea
+        )
+        var decision = decide(null)
+        // Só consulta onde a pessoa está quando isso muda o resultado.
+        if (decision.ask && decision.regionIds.isNotEmpty()) {
+            com.lagcheck.android.data.ApproxLocationClient.location()?.let {
+                decision = decide(com.lagcheck.domain.catalog.RegionArea.near(it.lat, it.lon))
+            }
+        }
+        // A conexão geral não é um jogo: sem escolha, mede todos os pontos de referência.
+        return if (generic && decision.ask) decision.copy(ask = false, regionIds = payload.regions.map { it.id }) else decision
+    }
+
+    /** Sugerida (quando há estimativa que pode ser sugerida) e depois as regiões por continente. */
+    fun regionChoices(payload: CatalogPayload, gameId: String): List<RegionCandidate> {
+        val language = readinessLanguage().catalogLabelKey()
+        val entry = remoteGames[gameId]
+        val suggest = entry != null && entry.suggestedRegions.isNotEmpty() && !entry.manualRegion
+        val head = if (!suggest) emptyList() else listOf(
+            RegionCandidate(
+                com.lagcheck.domain.catalog.RemoteRegionRule.SUGGESTED,
+                com.lagcheck.domain.presentation.UiStrings.translate("Sugerida (mais próxima)", this.language.value.toAppLanguage())
+            )
+        )
+        val labels = payload.regions.associate { it.id to (it.label[language] ?: it.id) }
+        return head + com.lagcheck.domain.catalog.RegionArea.group(payload.regions.map { it.id }, language).flatMap { group ->
+            group.regionIds.map { RegionCandidate(it, labels[it] ?: it, group.name) }
+        }
+    }
+
+    fun currentRegionChoices(gameId: String): List<RegionCandidate> =
+        _catalogPayload.value?.let { regionChoices(it, gameId) }.orEmpty()
+
+    /** Escolha no seletor de antes do teste: fica lembrada para o jogo. */
+    fun chooseRegion(choiceId: String) {
+        val screen = _currentScreen.value as? Screen.RegionalSelection ?: return
+        preferencesRepository.setRememberedRegion(screen.game.id, choiceId)
+        // Quem chegou aqui no modo completo já passou pelo aviso de dados móveis.
+        hasConsentedMobileData = screen.mode == CheckMode.COMPLETE
+        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode)
+    }
+
+    /** Troca durante o teste: cancela a sessão atual e começa outra na região escolhida. */
+    fun changeRegionDuringTest(choiceId: String) {
+        val screen = _currentScreen.value as? Screen.Measurement ?: return
+        if (choiceId == screen.routeRegionId) return
+        testRegion = screen.game.id to choiceId
+        if (!PlatformLabels.isGenericGameId(screen.game.id)) preferencesRepository.setRememberedRegion(screen.game.id, choiceId)
+        trackCancellation("region_changed")
+        hasConsentedMobileData = screen.mode == CheckMode.COMPLETE
+        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode)
+    }
+
+    private fun runCheck(
         targetGame: CatalogGame,
         platform: String,
         connectionType: String,
@@ -908,19 +953,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            // Decisão 160: jogo achado via busca IGDB (nunca no catálogo curado) usa a
-            // classificação automática e a referência regional genérica — nunca a rota
-            // própria por Steam A2S, que é exclusiva dos jogos curados do catálogo v3.
-            val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
-            val isGameOwnedRoute: Boolean
-            val regionalSnapshot = if (igdbClassification != null) {
-                isGameOwnedRoute = false
-                MeasurementPlanner.planRegionalAutomaticIgdb(payload, targetGame.id, igdbClassification, platform)
-            } else {
-                // Rota própria (Steam A2S) só entra após pré-validação completa de identidade; sem ela, vale a AWS assinada.
-                val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
-                isGameOwnedRoute = regionalPlan?.isGameOwned == true
-                regionalPlan?.snapshot
+            val isGameOwnedRoute = false
+            val regionalSnapshot = regionDecision(payload, targetGame)?.takeIf { !it.ask }?.let { decision ->
+                MeasurementPlanner.planRegional(
+                    payload, targetGame.id, platform, regionIds = decision.regionIds.toSet(),
+                    regionScopeVersion = com.lagcheck.domain.catalog.RemoteRegionRule.VERSION.takeIf { decision.source == "confirmed" }
+                )
             }
             if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
                 trackCheckSetupInconclusive(targetGame, platform, "no_regional_candidates")
@@ -969,10 +1007,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } }
-            val prefRegion = preferencesRepository.manualRegionId.value
-                ?.takeIf { id -> !isGameOwnedRoute && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
             val decision = try {
-                regionalPreReadCoordinator.select(regionalSnapshot, prefRegion)
+                regionalPreReadCoordinator.select(regionalSnapshot, null)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive(com.lagcheck.domain.rules.RegionalSelectionInconclusiveReason.NO_VIABLE_REGIONAL_CANDIDATE)
@@ -1279,24 +1315,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             setupFailure = RegionalFailureReason.CATALOG_UNAVAILABLE
                             return@prepare null
                         }
-                        val igdbClassification = _expandedCatalog.value?.byId?.get(targetGame.id)?.classification
-                        val isGameOwnedRoute: Boolean
-                        val regionalSnapshot = if (igdbClassification != null) {
-                            isGameOwnedRoute = false
-                            MeasurementPlanner.planRegionalAutomaticIgdb(payload, targetGame.id, igdbClassification, platform)
-                        } else {
-                            val regionalPlan = MeasurementPlanner.planRegionalAutomatic(payload, targetGame.id, platform, routePreflight)
-                            isGameOwnedRoute = regionalPlan?.isGameOwned == true
-                            regionalPlan?.snapshot
+                        val isGameOwnedRoute = false
+                        val regionalSnapshot = regionDecision(payload, targetGame)?.takeIf { !it.ask }?.let { decision ->
+                            MeasurementPlanner.planRegional(
+                                payload, targetGame.id, platform, regionIds = decision.regionIds.toSet(),
+                                regionScopeVersion = com.lagcheck.domain.catalog.RemoteRegionRule.VERSION
+                                    .takeIf { decision.source == "confirmed" }
+                            )
                         }
                         if (regionalSnapshot == null || regionalSnapshot.candidates.isEmpty()) {
                             setupFailure = RegionalFailureReason.NO_CANDIDATES
                             return@prepare null
                         }
-                        val prefRegion = preferencesRepository.manualRegionId.value
-                            ?.takeIf { id -> !isGameOwnedRoute && id != "automatic" && regionalSnapshot.candidates.any { it.regionId == id } }
                         val decision = try {
-                            regionalPreReadCoordinator.select(regionalSnapshot, prefRegion)
+                            regionalPreReadCoordinator.select(regionalSnapshot, null)
                         } catch (e: Exception) {
                             if (e is kotlinx.coroutines.CancellationException) throw e
                             com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive(
@@ -1624,4 +1656,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         _currentScreen.value = Screen.HistoryDetails(check)
     }
+
+    private companion object { const val SEARCH_DEBOUNCE_MILLIS = 350L }
 }

@@ -77,7 +77,6 @@ import com.lagcheck.android.ui.verdict.VerdictScreen
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
 import com.lagcheck.core.designsystem.theme.LagCheckTypography
-import com.lagcheck.domain.model.OfficialGameCatalog
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -357,16 +356,6 @@ class MainActivity : ComponentActivity() {
                     is Screen.Home -> {
                         val favGames = favorites.resolve(catalogGames)
                         val favoriteIds = favGames.map { it.id }.toSet()
-                        val preferredPopularOrder = listOf(
-                            "valorant",
-                            "cs2",
-                            "fortnite",
-                            "league_of_legends",
-                            "ea_fc",
-                            "cod_mobile",
-                            "apex_legends",
-                            "warzone"
-                        )
                         val catalogById = catalogGames.associateBy { it.id }
                         val recentGameChecks = kotlin.run {
                             val seen = mutableSetOf<String>()
@@ -382,9 +371,8 @@ class MainActivity : ComponentActivity() {
                                 .take(3)
                         }
                         val heroGameIds = recentGameChecks.map { it.first.id }.toSet()
-                        val orderedPopular = preferredPopularOrder.mapNotNull { catalogById[it] } +
-                            catalogGames.filter { it.id !in preferredPopularOrder }
-                        val popularGames = orderedPopular
+                        // A ordem dos populares vem do catálogo remoto.
+                        val popularGames = catalogGames
                             .filter {
                                 !com.lagcheck.session.PlatformLabels.isGenericGameId(it.id) &&
                                     it.id !in favoriteIds &&
@@ -429,8 +417,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is Screen.GameSelection -> {
+                        val catalogFailed by viewModel.catalogFailed.collectAsState()
                         GameSelectionScreen(
                             allGames = catalogGames,
+                            catalogFailed = catalogFailed,
+                            onRetryCatalog = viewModel::retryCatalog,
+                            onSearchQuery = viewModel::searchCatalog,
+                            onReachEnd = viewModel::loadMoreGames,
                             showBackButton = gamesOpenedFromHome,
                             recentChecks = historyItems,
                             favorites = favorites,
@@ -496,7 +489,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onConfirmMobileData = {
                                 viewModel.confirmMobileDataAndStart()
-                            }
+                            },
+                            regionOptions = viewModel.currentRegionChoices(screen.game.id),
+                            onChangeRegion = viewModel::changeRegionDuringTest
                         )
                     }
 
@@ -603,7 +598,10 @@ class MainActivity : ComponentActivity() {
                     is Screen.HistoryDetails -> {
                         val itemRegion = screen.item.regionId?.let(viewModel::routeRegionName).orEmpty()
                         val itemGame = catalogGames.firstOrNull { it.id == screen.item.gameId }
-                            ?: OfficialGameCatalog.findById(screen.item.gameId)
+                            ?: com.lagcheck.domain.model.CatalogGame(
+                                screen.item.gameId, screen.item.gameName, "Online",
+                                drawableResName = com.lagcheck.android.data.GameCover.localArtName(screen.item.gameId)
+                            )
                         com.lagcheck.android.ui.details.CheckHistoryItemDetailsScreen(
                             item = screen.item,
                             regionName = itemRegion,

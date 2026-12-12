@@ -10,7 +10,7 @@ import java.io.File
 import java.time.Instant
 import org.junit.Test
 
-/** Guarda de aderência: a prateleira da UI não pode se afastar do catálogo assinado. */
+/** Planejamento sobre o catálogo assinado (versões antigas, desktop) e rótulos de plataforma. */
 class ShelfAndPlannerTest {
     private val now = Instant.parse("2026-10-20T00:00:00Z")
     private val root: File = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
@@ -22,59 +22,6 @@ class ShelfAndPlannerTest {
         com.lagcheck.domain.rules.GameRegionScope.install(
             com.lagcheck.domain.rules.GameRegionTable.parse(File(root.parentFile, "shared/catalog/game-server-regions.json").readText())
         )
-    }
-
-    @Test fun shelfHasExactlyTheCatalogGames() {
-        assertThat(OfficialGameCatalog.games.map { it.id }).containsExactlyElementsIn(payload.games.map { it.id })
-        assertThat(OfficialGameCatalog.games.map { it.id }.toSet()).hasSize(OfficialGameCatalog.games.size)
-    }
-
-    @Test fun shelfNamesAndPlatformsMatchTheSignedCatalog() {
-        for (game in payload.games) {
-            val shelf = OfficialGameCatalog.games.first { it.id == game.id }
-            assertThat(shelf.name).isEqualTo(game.name)
-            val expected = game.contexts.flatMap { it.platformKeys }.mapNotNull(PlatformLabels::labelForCatalogKey).toSet()
-            assertThat(shelf.platforms.toSet()).isEqualTo(expected)
-        }
-    }
-
-    @Test fun everyShelfGameAndPlatformResolvesToAnActiveGameLiftBeacon() {
-        for (shelf in OfficialGameCatalog.games) for (label in shelf.platforms) {
-            val plan = MeasurementPlanner.plan(payload, shelf.id, label, now = now)
-            assertThat(plan).isInstanceOf(PlanResult.Ready::class.java)
-            val ctx = (plan as PlanResult.Ready).context
-            assertThat(ctx.destination.protocolKind).isEqualTo(ProbeProtocolKind.GAMELIFT_PING)
-            assertThat(ctx.destination.host).isEqualTo("gamelift-ping.sa-east-1.api.aws")
-        }
-    }
-
-    @Test fun artworkInTheAppIsExactlyTheApprovedEditorialArt() {
-        val drawables = File(root, "android/app/src/main/res/drawable")
-        for (shelf in OfficialGameCatalog.games) {
-            if (shelf.drawableResName.isEmpty()) {
-                assertThat(shelf.id).isAnyOf("rainbow-six-mobile", "rocket-league-sideswipe")
-                continue
-            }
-            val file = listOf("jpg", "png")
-                .map { extension -> File(drawables, "${shelf.drawableResName}.$extension") }
-                .firstOrNull(File::exists)
-            assertThat(file).isNotNull()
-            val artworkFile = requireNotNull(file)
-            val sha = java.security.MessageDigest.getInstance("SHA-256").digest(artworkFile.readBytes()).joinToString("") { "%02x".format(it) }
-            val declared = payload.games.first { it.id == shelf.id }.artwork!!.sha256
-            assertThat(sha).isEqualTo(declared) // mesma arte autoral aprovada do catálogo (Decisões 18 e 44)
-        }
-    }
-
-    @Test fun bundledBaseCatalogIsTheSameFileAsTheIosBase() {
-        val asset = File(root, "android/app/src/main/assets/catalog-base.json").readBytes()
-        assertThat(asset).isEqualTo(File(root, "ios/Sources/NolaggyInfrastructure/Resources/DebugCatalogBase.json").readBytes())
-    }
-
-    @Test fun legacyPrototypeIdsStillFindTheirGame() {
-        assertThat(OfficialGameCatalog.findById("codm").id).isEqualTo("call-of-duty-mobile")
-        assertThat(OfficialGameCatalog.findById("pubg").id).isEqualTo("pubg-mobile")
-        assertThat(OfficialGameCatalog.findById("ea-fc").id).isEqualTo("eafc")
     }
 
     @Test fun uiPlatformLabelsMapToCatalogPlatforms() {
