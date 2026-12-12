@@ -25,6 +25,11 @@ import com.lagcheck.domain.rules.CheckReading
 import com.lagcheck.domain.rules.DeepCheckEvaluation
 import com.lagcheck.domain.rules.DeepCheckEvaluator
 import com.lagcheck.domain.rules.DeepCheckLoadImpactRuleV4
+import com.lagcheck.domain.rules.DiagnosticsProtocol
+import com.lagcheck.domain.rules.DiagnosticsReading
+import com.lagcheck.domain.rules.DiagnosticsReadingResult
+import com.lagcheck.domain.rules.DiagnosticsTargetValidationResult
+import com.lagcheck.domain.rules.DiagnosticsTargetValidator
 import com.lagcheck.domain.rules.EvidenceRecommendationEngine
 import com.lagcheck.domain.rules.GameReadinessEvaluator
 import com.lagcheck.domain.rules.ResultInterpreter
@@ -200,6 +205,24 @@ object LagCheckEngine {
         json.encodeToString(ClassificationDto.from(AutomaticProfileClassifier.classify(dto.toDomain())))
     }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
 
+    /** Leitura neutra de diagnóstico (`diagnostics-reading-v1`, Decisão 178), sem score nem veredito. */
+    fun diagnosticsReading(requestJson: String): String = runCatching {
+        val req = json.decodeFromString<DiagnosticsReadingRequestDto>(requestJson)
+        json.encodeToString(
+            DiagnosticsReadingResult.serializer(),
+            DiagnosticsReading.evaluate(req.protocol, req.samples.map { it.toDomain() })
+        )
+    }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
+
+    /** Validação e normalização de alvo de diagnóstico (IPv4, IPv6, hostname e porta). */
+    fun validateDiagnosticsTarget(requestJson: String): String = runCatching {
+        val req = json.decodeFromString<DiagnosticsTargetRequestDto>(requestJson)
+        json.encodeToString(
+            DiagnosticsTargetValidationResult.serializer(),
+            DiagnosticsTargetValidator.validate(req.host, req.port, req.defaultPort)
+        )
+    }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
+
     fun policy(): String = json.encodeToString(EnginePolicy(
         plannedProbeCount = com.lagcheck.domain.model.ProbeAcceptancePolicy.PLANNED_PROBE_COUNT,
         sendIntervalMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.SEND_INTERVAL_MILLIS,
@@ -321,6 +344,19 @@ private fun UseCaseEvaluator.Evaluation.toDto() = UseCasesDto(overallTone.name, 
 }
 @Serializable private data class RootCauseRequest(val gateway: GatewayOutcomeDto, val wanP50Ms: Double? = null, val wanJitterMs: Double? = null, val wanLossPercentage: Double, val platformDegraded: Boolean = false, val platformServiceName: String? = null)
 @Serializable private data class RootCauseResponse(val culprit: String, val ruleVersion: String)
+
+@Serializable
+private data class DiagnosticsReadingRequestDto(
+    val protocol: DiagnosticsProtocol,
+    val samples: List<Sample>
+)
+
+@Serializable
+private data class DiagnosticsTargetRequestDto(
+    val host: String,
+    val port: String? = null,
+    val defaultPort: Int? = null
+)
 
 @Serializable
 private data class IgdbSignalsDto(

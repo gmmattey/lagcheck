@@ -33,6 +33,9 @@ public enum AnalyticsEvent: Equatable, Sendable {
     case detailsViewed(gameID: String, platform: String)
     case recommendationsViewed(gameID: String, platform: String, count: Int)
     case resultShared(gameID: String, platform: String, channel: String)
+    case dxCheckStarted(targetKind: String, protocolName: String, networkType: String)
+    case dxCheckCompleted(targetKind: String, protocolName: String, networkType: String, outcomeStatus: String)
+    case dxTargetSaved(targetKind: String, protocolName: String, networkType: String)
 
     public var name: String {
         switch self {
@@ -65,6 +68,9 @@ public enum AnalyticsEvent: Equatable, Sendable {
         case .detailsViewed: "details_viewed"
         case .recommendationsViewed: "recommendations_viewed"
         case .resultShared: "result_shared"
+        case .dxCheckStarted: "dx_check_started"
+        case .dxCheckCompleted: "dx_check_completed"
+        case .dxTargetSaved: "dx_target_saved"
         }
     }
 
@@ -168,6 +174,25 @@ public enum AnalyticsEvent: Equatable, Sendable {
                 "game_id": gameID,
                 "platform": platform,
                 "share_channel": channel
+            ]
+        case let .dxCheckStarted(targetKind, protocolName, networkType):
+            return [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType
+            ]
+        case let .dxCheckCompleted(targetKind, protocolName, networkType, outcomeStatus):
+            return [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType,
+                "outcome_status": outcomeStatus
+            ]
+        case let .dxTargetSaved(targetKind, protocolName, networkType):
+            return [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType
             ]
         }
     }

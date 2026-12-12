@@ -67,6 +67,7 @@ struct QuickCheckFeatureView: View {
     @State var requestedMeasurementContext: GameContext?
     @State var liveNetworkSignal: LiveNetworkSignal = LiveNetworkSignal()
     @State var showingCockpit = false
+    @State var showingDiagnostics = false
     @State var pendingIncomingDuel: HostDuelPayload? = nil
     @State var showingDuelInvitation = false
     @AppStorage(AppLocalization.selectedLanguageKey) var selectedLanguage: String = AppLanguage.system.rawValue
@@ -247,6 +248,9 @@ struct QuickCheckFeatureView: View {
                     .background(NolaggyScreenBackground())
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
+                    .navigationDestination(isPresented: $showingDiagnostics) {
+                        DiagnosticsView(analyticsTracker: analyticsTracker)
+                    }
                     .navigationDestination(item: $selectedGameForDetails) { game in
                         GameDetailView(
                             game: game,
@@ -276,6 +280,9 @@ struct QuickCheckFeatureView: View {
                     .background(NolaggyScreenBackground())
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
+                    .navigationDestination(isPresented: $showingDiagnostics) {
+                        DiagnosticsView(analyticsTracker: analyticsTracker)
+                    }
                     .navigationDestination(item: $selectedGameForDetails) { game in
                         GameDetailView(
                             game: game,

@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -46,6 +47,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +100,7 @@ fun HomeScreen(
     onStartGameCheckWithMode: (CatalogGame, CheckMode) -> Unit = { game, _ -> onStartGameCheck(game) },
     defaultCheckMode: CheckMode = CheckMode.COMPLETE,
     onOpenGames: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
     onOpenLatestResult: () -> Unit,
     onOpenHistoryItem: (CheckHistoryItem) -> Unit = { onOpenLatestResult() },
     platformHealth: PlatformHealth? = null,
@@ -291,6 +296,49 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+
+                // 5. Entrada discreta para Diagnostics Core (Decisão 178) — sempre visível antes do anúncio
+                Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .clip(RoundedCornerShape(LagCheckRadius.md))
+                        .background(LagCheckColors.Surface)
+                        .clickable { onOpenDiagnostics() }
+                        .semantics { role = Role.Button }
+                        .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
+                    ) {
+                        Text(
+                            text = tr("Diagnóstico de rede"),
+                            style = LagCheckTypography.BodySemibold,
+                            color = LagCheckColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = tr("IP, minha rede ou internet"),
+                            style = LagCheckTypography.Subtext,
+                            color = LagCheckColors.TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(LagCheckSpacing.space3))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = LagCheckColors.TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
 
                 if (nativeAd != null) {

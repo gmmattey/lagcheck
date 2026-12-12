@@ -61,6 +61,22 @@ sealed interface ProductAnalyticsEvent {
     data class RecommendationsViewed(val gameId: String, val gamePlatform: String, val recommendationCount: Int) : ProductAnalyticsEvent
     data class ResultShared(val gameId: String, val gamePlatform: String, val shareChannel: String) : ProductAnalyticsEvent
     data class RetestStarted(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
+    data class DxCheckStarted(
+        val targetKind: String,
+        val protocol: String,
+        val networkType: String
+    ) : ProductAnalyticsEvent
+    data class DxCheckCompleted(
+        val targetKind: String,
+        val protocol: String,
+        val networkType: String,
+        val outcomeStatus: String
+    ) : ProductAnalyticsEvent
+    data class DxTargetSaved(
+        val targetKind: String,
+        val protocol: String,
+        val networkType: String
+    ) : ProductAnalyticsEvent
 }
 
 fun interface ProductAnalyticsTracker {
@@ -227,7 +243,31 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
             "game_id" to gameId,
             "game_platform" to gamePlatform
         ))
+        is ProductAnalyticsEvent.DxCheckStarted -> FirebaseAnalyticsPayload("dx_check_started", mapOf(
+            "target_kind" to targetKind,
+            "protocol" to protocol,
+            "network_type" to networkType
+        ))
+        is ProductAnalyticsEvent.DxCheckCompleted -> FirebaseAnalyticsPayload("dx_check_completed", mapOf(
+            "target_kind" to targetKind,
+            "protocol" to protocol,
+            "network_type" to networkType,
+            "outcome_status" to outcomeStatus
+        ))
+        is ProductAnalyticsEvent.DxTargetSaved -> FirebaseAnalyticsPayload("dx_target_saved", mapOf(
+            "target_kind" to targetKind,
+            "protocol" to protocol,
+            "network_type" to networkType
+        ))
     }
+}
+
+/** Valores estritamente categóricos permitidos pelos eventos DX (Decisão 178). */
+internal object DxAnalyticsSchema {
+    val TARGET_KINDS = setOf("my_network", "internet_reference", "custom_ipv4", "custom_ipv6", "custom_hostname")
+    val PROTOCOLS = setOf("udp_gamelift", "udp_steam_a2s", "udp_dns_local", "tcp_connect", "none")
+    val NETWORK_TYPES = setOf("wifi", "cellular", "other")
+    val OUTCOME_STATUSES = setOf("completed", "insufficient_samples", "no_response", "unobservable", "cancelled", "dns_failed")
 }
 
 /**

@@ -68,18 +68,101 @@ class UiStringsCompletenessTest {
         for (pt in UiStrings.keys()) assertThat(UiStrings.translate(pt, ReadinessLanguage.PT_BR)).isEqualTo(pt)
     }
 
+    private val animationLabelCalls = Regex(
+        """^(?:AnimatedContent|AnimatedVisibility|Crossfade|rememberInfiniteTransition|updateTransition|animate\w*AsState|animate(?:Float|Dp|Color|Int|Offset|Size|Rect|IntOffset|IntSize|Value))$"""
+    )
+
+    private fun isComposeAnimationLabel(content: String, matchOffset: Int, matched: String): Boolean {
+        if (!matched.startsWith("label")) return false
+        val callName = enclosingCallName(content, matchOffset) ?: return false
+        return animationLabelCalls.matches(callName)
+    }
+
+    private fun enclosingCallName(content: String, targetOffset: Int): String? {
+        val stack = ArrayDeque<String?>()
+        var i = 0
+        while (i < targetOffset) {
+            val c = content[i]
+            when {
+                c == '/' && i + 1 < targetOffset && content[i + 1] == '/' -> {
+                    i += 2
+                    while (i < targetOffset && content[i] != '\n') i++
+                }
+                c == '/' && i + 1 < targetOffset && content[i + 1] == '*' -> {
+                    i += 2
+                    while (i + 1 < targetOffset && !(content[i] == '*' && content[i + 1] == '/')) i++
+                    i += 2
+                }
+                c == '"' && i + 2 < targetOffset && content[i + 1] == '"' && content[i + 2] == '"' -> {
+                    i += 3
+                    while (i + 2 < targetOffset && !(content[i] == '"' && content[i + 1] == '"' && content[i + 2] == '"')) i++
+                    i += 3
+                }
+                c == '"' -> {
+                    i++
+                    while (i < targetOffset && content[i] != '"') {
+                        if (content[i] == '\\') i += 2 else i++
+                    }
+                    i++
+                }
+                c == '\'' -> {
+                    i++
+                    if (i < targetOffset && content[i] == '\\') i += 2 else i++
+                    if (i < targetOffset && content[i] == '\'') i++
+                }
+                c == '(' -> {
+                    stack.addLast(identifierBefore(content, i))
+                    i++
+                }
+                c == ')' -> {
+                    if (stack.isNotEmpty()) stack.removeLast()
+                    i++
+                }
+                c == '{' -> {
+                    stack.addLast(null)
+                    i++
+                }
+                c == '}' -> {
+                    if (stack.isNotEmpty()) stack.removeLast()
+                    i++
+                }
+                else -> i++
+            }
+        }
+        return stack.lastOrNull()
+    }
+
+    private fun identifierBefore(content: String, openParenIndex: Int): String? {
+        var end = openParenIndex - 1
+        while (end >= 0 && content[end].isWhitespace()) end--
+        if (end < 0) return null
+        var start = end
+        while (start >= 0 && (content[start].isLetterOrDigit() || content[start] == '_')) start--
+        val name = content.substring(start + 1, end + 1)
+        return name.ifEmpty { null }
+    }
+
     @Test fun noLeftoverHardcodedPortugueseInUiTextCalls() {
         // Textos de tela ainda soltos (text = "..." com letras) são o que o teste de completude não enxerga.
         val loose = Regex("""\b(?:text|title|label|subtext|detail|status|placeholder|contentDescription) = "([^"$]*[A-Za-zÀ-ú]{3,}[^"$]*)"|\bText\("([^"$]*[A-Za-zÀ-ú]{3,}[^"$]*)"""")
         val allowedBrand = setOf("Discord", "WhatsApp", "lagcheck", "Wi-Fi", "PS5", "…", "Lagcheck Score", "Jitter", "Mobile", "PlayStation", "Xbox", "Nintendo", "PC", "Ethernet", "IGDB")
         val offenders = mutableListOf<String>()
         File(root, "android/app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.forEach { f ->
-            f.readLines().forEachIndexed { i, line ->
-                if (line.trimStart().startsWith("//") || line.trimStart().startsWith("*")) return@forEachIndexed
-                loose.findAll(line).forEach { m ->
-                    val text = m.groupValues[1].ifEmpty { m.groupValues[2] }
-                    if (text !in allowedBrand && !text.startsWith("mailto") && !text.startsWith("http")) offenders += "${f.name}:${i + 1} -> $text"
+            val content = f.readText()
+            var lineStart = 0
+            content.split('\n').forEachIndexed { i, rawLine ->
+                val line = rawLine.trimEnd('\r')
+                val trimmed = line.trimStart()
+                if (!trimmed.startsWith("//") && !trimmed.startsWith("*")) {
+                    loose.findAll(line).forEach { m ->
+                        val text = m.groupValues[1].ifEmpty { m.groupValues[2] }
+                        if (isComposeAnimationLabel(content, lineStart + m.range.first, m.value)) return@forEach
+                        if (text !in allowedBrand && !text.startsWith("mailto") && !text.startsWith("http")) {
+                            offenders += "${f.name}:${i + 1} -> $text"
+                        }
+                    }
                 }
+                lineStart += rawLine.length + 1
             }
         }
         assertThat(offenders).isEmpty()

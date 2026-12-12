@@ -13,13 +13,21 @@ import com.lagcheck.android.analytics.NoopProductAnalyticsTracker
 import com.lagcheck.android.analytics.ProductAnalyticsEvent
 import com.lagcheck.android.analytics.ProductAnalyticsTracker
 import com.lagcheck.android.data.CheckHistoryItem
+import com.lagcheck.android.data.DiagnosticsHistoryEntry
+import com.lagcheck.android.data.DiagnosticsRepository
 import com.lagcheck.android.data.HistoryRepository
 import com.lagcheck.android.data.NetworkPathWatcher
 import com.lagcheck.android.data.PreferencesRepository
 import com.lagcheck.android.data.PrefsInstallationIdStore
+import com.lagcheck.android.data.SavedDiagnosticsTarget
+import com.lagcheck.android.data.toTargetKey
+import com.lagcheck.android.ui.diagnostics.DiagnosticsStageLabel
+import com.lagcheck.android.ui.diagnostics.DiagnosticsTab
+import com.lagcheck.android.ui.diagnostics.DiagnosticsUiState
 import com.lagcheck.android.widget.WidgetSnapshotStore
 import com.lagcheck.android.data.toAppLanguage
 import com.lagcheck.catalog.CatalogPayload
+import com.lagcheck.catalog.GlobalProbeRegions
 import com.lagcheck.core.telemetry.radio.AndroidRadioTelemetryProvider
 import com.lagcheck.domain.model.CatalogGame
 import com.lagcheck.domain.model.FavoriteGames
@@ -31,6 +39,15 @@ import com.lagcheck.domain.model.RadioTelemetrySnapshot
 import com.lagcheck.domain.presentation.ReadinessLanguage
 import com.lagcheck.domain.presentation.ReadinessPresenter
 import com.lagcheck.domain.rules.CheckReadingResult
+import com.lagcheck.domain.rules.DiagnosticsHostKind
+import com.lagcheck.domain.rules.DiagnosticsProtocol
+import com.lagcheck.domain.rules.DiagnosticsReadingStatus
+import com.lagcheck.domain.rules.DiagnosticsTargetError
+import com.lagcheck.domain.rules.DiagnosticsTargetValidator
+import com.lagcheck.network.diagnostics.DiagnosticsInternetPresets
+import com.lagcheck.network.diagnostics.DiagnosticsProber
+import com.lagcheck.network.diagnostics.LocalNetworkProbeResult
+import com.lagcheck.network.diagnostics.Stage
 import com.lagcheck.network.health.PlatformHealth
 import com.lagcheck.network.health.PlatformHealthClient
 import com.lagcheck.network.transport.UdpProbeTransport
@@ -38,6 +55,7 @@ import com.lagcheck.network.worker.HttpLoadTransport
 import com.lagcheck.session.CheckEnvironment
 import com.lagcheck.session.CheckMode
 import com.lagcheck.session.CheckOrchestrator
+import com.lagcheck.session.DiagnosticsInternetCoordinator
 import com.lagcheck.session.LocalDiagnostics
 import com.lagcheck.session.LocalNetworkReport
 import com.lagcheck.session.LocalNetworkReporter
@@ -47,6 +65,7 @@ import com.lagcheck.session.PlanResult
 import com.lagcheck.session.PlatformLabels
 import com.lagcheck.session.QuickCheckOrchestrator
 import com.lagcheck.session.QuickCheckStage
+import com.lagcheck.session.RegionalPreReadCoordinator
 import com.lagcheck.session.TelemetryReporter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +176,7 @@ sealed class Screen {
     ) : Screen()
     data object History : Screen()
     data object Settings : Screen()
+    data object Diagnostics : Screen()
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -240,6 +260,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var testRegion: Pair<String, String>? = null
 
     private val historyRepository = HistoryRepository(application)
+    private val diagnosticsRepository = DiagnosticsRepository(application)
+    private val diagnosticsProber = DiagnosticsProber()
+    private val diagnosticsInternetCoordinator = DiagnosticsInternetCoordinator(
+        prober = diagnosticsProber,
+        preReadCoordinator = RegionalPreReadCoordinator()
+    )
     private val preferencesRepository = PreferencesRepository(application)
     private val preMatchReminder = com.lagcheck.android.data.PreMatchReminder(application)
     private val _reminderEnabled = MutableStateFlow(preMatchReminder.enabled)
@@ -317,6 +343,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val declaredExternalLink: StateFlow<com.lagcheck.domain.model.ExternalEquipmentLink?> = _declaredExternalLink.asStateFlow()
 
     val historyItems: StateFlow<List<CheckHistoryItem>> = historyRepository.history
+    val diagnosticsSavedTargets: StateFlow<List<SavedDiagnosticsTarget>> = diagnosticsRepository.savedTargets
+    val diagnosticsHistory: StateFlow<List<DiagnosticsHistoryEntry>> = diagnosticsRepository.history
+
+    private val _diagnosticsState = MutableStateFlow(DiagnosticsUiState())
+    val diagnosticsState: StateFlow<DiagnosticsUiState> = _diagnosticsState.asStateFlow()
 
     val latestCheck: StateFlow<CheckHistoryItem?> = historyItems.map {
         it.firstOrNull()
@@ -429,9 +460,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var measurementJob: Job? = null
     private val measurementGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private var dxJob: Job? = null
+    private val dxGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private var activeDxAnalytics: ActiveDxAnalytics? = null
     private var hasConsentedMobileData: Boolean = false
     private var nextStartIsRetest: Boolean = false
     private var activeAnalyticsMeasurement: ActiveAnalyticsMeasurement? = null
+
+    private data class ActiveDxAnalytics(
+        val targetKind: String,
+        val protocol: String,
+        val networkType: String
+    )
 
     private data class ActiveAnalyticsMeasurement(
         val gameId: String,
@@ -570,6 +610,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is Screen.GameSelection -> "games"
             is Screen.History -> "history"
             is Screen.Settings -> "settings"
+            is Screen.Diagnostics -> "diagnostics"
             is Screen.ConnectionRequired -> "connection_required"
             is Screen.RegionalSelection -> "regional_selection"
             is Screen.Measurement -> if (screen.showMobileDataConsent) "mobile_data_consent" else "measurement"
@@ -751,6 +792,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = _declaredExternalLink.value,
         mode: CheckMode = defaultCheckMode.value
     ) {
+        cancelDiagnosticsSession(trackCancelled = true)
         cancelActiveSession()
         // Jogo iniciado direto da Home (ex.: CS2 em POPULARES) não pode herdar plataforma incompatível do check anterior.
         val resolvedPlatform = when {
@@ -1484,6 +1526,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else if (screen is Screen.RegionalSelection && screen.isConfirming) {
             cancelActiveSession()
             _currentScreen.value = Screen.Home
+        } else if (screen is Screen.Diagnostics && _diagnosticsState.value.isRunning) {
+            cancelDiagnosticsSession(trackCancelled = true)
+            _diagnosticsState.value = _diagnosticsState.value.copy(
+                isRunning = false,
+                stage = DiagnosticsStageLabel.IDLE,
+                cancelledMessage = true
+            )
         }
     }
 
@@ -1630,9 +1679,556 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        cancelDiagnosticsSession(trackCancelled = false)
         pathWatcher.stop()
         super.onCleared()
     }
+
+    // region Diagnostics Core (Decisão 178)
+
+    fun openDiagnostics() {
+        cancelActiveSession()
+        cancelDiagnosticsSession(trackCancelled = false)
+        refreshDiagnosticsNetworkSnapshot()
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            cancelledMessage = false,
+            validationError = null,
+            dnsFailed = false
+        )
+        navigateTo(Screen.Diagnostics)
+    }
+
+    fun closeDiagnostics() {
+        cancelDiagnosticsSession(trackCancelled = true)
+        navigateTo(Screen.Home)
+    }
+
+    fun selectDiagnosticsTab(tab: DiagnosticsTab) {
+        if (_diagnosticsState.value.activeTab == tab) return
+        cancelDiagnosticsSession(trackCancelled = true)
+        refreshDiagnosticsNetworkSnapshot()
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            activeTab = tab,
+            isRunning = false,
+            stage = DiagnosticsStageLabel.IDLE,
+            cancelledMessage = false,
+            validationError = null,
+            dnsFailed = false
+        )
+    }
+
+    fun refreshDiagnosticsNetwork() {
+        refreshDiagnosticsNetworkSnapshot()
+    }
+
+    fun cancelActiveDiagnostics() {
+        cancelDiagnosticsSession(trackCancelled = true)
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            isRunning = false,
+            stage = DiagnosticsStageLabel.IDLE,
+            cancelledMessage = true
+        )
+    }
+
+    fun startMyNetworkDiagnostics() {
+        cancelActiveSession()
+        cancelDiagnosticsSession(trackCancelled = false)
+        refreshDiagnosticsNetworkSnapshot()
+
+        val radio = _liveRadioTelemetry.value
+        val transport = radio?.transportType ?: RadioTelemetrySnapshot.TransportType.OTHER
+        if (transport != RadioTelemetrySnapshot.TransportType.WIFI &&
+            transport != RadioTelemetrySnapshot.TransportType.CELLULAR
+        ) {
+            _diagnosticsState.value = _diagnosticsState.value.copy(
+                isRunning = false,
+                stage = DiagnosticsStageLabel.IDLE,
+                localUnsupportedTransport = true,
+                localReading = null,
+                cancelledMessage = false
+            )
+            return
+        }
+
+        val gen = dxGeneration.incrementAndGet()
+        val networkType = analyticsNetworkType(radio)
+        startDxAnalytics(targetKind = "my_network", protocol = "udp_dns_local", networkType = networkType)
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            isRunning = true,
+            stage = DiagnosticsStageLabel.PROBING_LOCAL_DNS,
+            progressCompleted = 0,
+            progressPlanned = if (transport == RadioTelemetrySnapshot.TransportType.WIFI && radio?.gatewayAddress != null) 5 else 0,
+            latestPingMs = null,
+            cancelledMessage = false,
+            localUnsupportedTransport = false,
+            localReading = null
+        )
+
+        dxJob = viewModelScope.launch {
+            val job = coroutineContext[Job]
+            pathWatcher.start {
+                viewModelScope.launch {
+                    if (dxGeneration.get() == gen && job?.isActive == true) {
+                        cancelDiagnosticsSession(trackCancelled = true)
+                        _diagnosticsState.value = _diagnosticsState.value.copy(
+                            isRunning = false,
+                            stage = DiagnosticsStageLabel.IDLE,
+                            cancelledMessage = true
+                        )
+                    }
+                }
+            }
+
+            try {
+                when (val result = diagnosticsProber.probeLocalNetwork(transport, radio?.gatewayAddress)) {
+                    is LocalNetworkProbeResult.UnsupportedTransport -> {
+                        if (dxGeneration.get() != gen) return@launch
+                        completeDxAnalytics("none", "unobservable")
+                        _diagnosticsState.value = _diagnosticsState.value.copy(
+                            isRunning = false,
+                            stage = DiagnosticsStageLabel.IDLE,
+                            localUnsupportedTransport = true,
+                            localReading = null
+                        )
+                    }
+                    is LocalNetworkProbeResult.Supported -> {
+                        if (dxGeneration.get() != gen) return@launch
+                        completeDxAnalytics(
+                            protocol = result.reading.protocol.analyticsDxProtocol(),
+                            outcomeStatus = result.reading.status.analyticsDxOutcome()
+                        )
+                        _diagnosticsState.value = _diagnosticsState.value.copy(
+                            isRunning = false,
+                            stage = DiagnosticsStageLabel.IDLE,
+                            localUnsupportedTransport = false,
+                            localReading = result.reading
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (dxGeneration.get() == gen) {
+                    completeDxAnalytics("udp_dns_local", "unobservable")
+                    _diagnosticsState.value = _diagnosticsState.value.copy(
+                        isRunning = false,
+                        stage = DiagnosticsStageLabel.IDLE
+                    )
+                }
+            } finally {
+                if (dxGeneration.get() == gen) {
+                    pathWatcher.stop()
+                }
+            }
+        }
+    }
+
+    fun selectInternetDiagnosticsRegion(regionId: String) {
+        if (_diagnosticsState.value.isRunning) {
+            cancelDiagnosticsSession(trackCancelled = true)
+        }
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            selectedInternetRegion = regionId,
+            resolvedInternetRegionId = null,
+            internetReading = null,
+            isRunning = false,
+            stage = DiagnosticsStageLabel.IDLE,
+            cancelledMessage = false
+        )
+    }
+
+    fun startInternetDiagnostics() {
+        cancelActiveSession()
+        cancelDiagnosticsSession(trackCancelled = false)
+        refreshDiagnosticsNetworkSnapshot()
+
+        val radio = _liveRadioTelemetry.value
+        val networkType = analyticsNetworkType(radio)
+        val selectedOption = _diagnosticsState.value.selectedInternetRegion
+        val isClosest = selectedOption == DiagnosticsInternetCoordinator.CLOSEST_OPTION_ID
+        val gen = dxGeneration.incrementAndGet()
+        val availableRegionIds = _catalogPayload.value?.regions
+            ?.map { it.id }
+            ?.filter { it in GlobalProbeRegions.allowedRegionIds }
+            ?.takeIf { it.isNotEmpty() }
+            ?: DiagnosticsInternetPresets.FIXED_REGION_IDS
+
+        startDxAnalytics(targetKind = "internet_reference", protocol = "udp_gamelift", networkType = networkType)
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            isRunning = true,
+            stage = if (isClosest) DiagnosticsStageLabel.SELECTING_CLOSEST_REGION else DiagnosticsStageLabel.PROBING_UDP_GAMELIFT,
+            progressCompleted = 0,
+            progressPlanned = DiagnosticsInternetPresets.INTERNET_PROBE_PLAN.count,
+            latestPingMs = null,
+            cancelledMessage = false,
+            resolvedInternetRegionId = if (isClosest) null else selectedOption,
+            internetReading = null
+        )
+
+        dxJob = viewModelScope.launch {
+            val job = coroutineContext[Job]
+            pathWatcher.start {
+                viewModelScope.launch {
+                    if (dxGeneration.get() == gen && job?.isActive == true) {
+                        cancelDiagnosticsSession(trackCancelled = true)
+                        _diagnosticsState.value = _diagnosticsState.value.copy(
+                            isRunning = false,
+                            stage = DiagnosticsStageLabel.IDLE,
+                            cancelledMessage = true
+                        )
+                    }
+                }
+            }
+
+            try {
+                val result = diagnosticsInternetCoordinator.probe(
+                    selectedRegionOrClosest = selectedOption,
+                    availableRegionIds = availableRegionIds,
+                    onRegionResolved = { resolvedId ->
+                        if (dxGeneration.get() == gen) {
+                            _diagnosticsState.value = _diagnosticsState.value.copy(
+                                stage = DiagnosticsStageLabel.PROBING_UDP_GAMELIFT,
+                                resolvedInternetRegionId = resolvedId
+                            )
+                        }
+                    },
+                    onProgress = { completed, planned, latestPingMs ->
+                        if (dxGeneration.get() == gen) {
+                            _diagnosticsState.value = _diagnosticsState.value.copy(
+                                progressCompleted = completed,
+                                progressPlanned = planned,
+                                latestPingMs = latestPingMs
+                            )
+                        }
+                    }
+                )
+                if (dxGeneration.get() != gen) return@launch
+                completeDxAnalytics(
+                    protocol = result.reading.protocol.analyticsDxProtocol(),
+                    outcomeStatus = result.reading.status.analyticsDxOutcome()
+                )
+                _diagnosticsState.value = _diagnosticsState.value.copy(
+                    isRunning = false,
+                    stage = DiagnosticsStageLabel.IDLE,
+                    resolvedInternetRegionId = result.regionId,
+                    internetReading = result.reading
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (dxGeneration.get() == gen) {
+                    completeDxAnalytics("udp_gamelift", "no_response")
+                    _diagnosticsState.value = _diagnosticsState.value.copy(
+                        isRunning = false,
+                        stage = DiagnosticsStageLabel.IDLE
+                    )
+                }
+            } finally {
+                if (dxGeneration.get() == gen) {
+                    pathWatcher.stop()
+                }
+            }
+        }
+    }
+
+    fun updateDiagnosticsServerHost(host: String) {
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            serverHostInput = host,
+            validationError = null,
+            dnsFailed = false
+        )
+    }
+
+    fun updateDiagnosticsServerPort(port: String) {
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            serverPortInput = port,
+            validationError = null
+        )
+    }
+
+    fun selectDiagnosticsServerTarget(host: String, port: Int) {
+        if (_diagnosticsState.value.isRunning) return
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            serverHostInput = host,
+            serverPortInput = port.toString(),
+            validationError = null,
+            dnsFailed = false
+        )
+    }
+
+    fun saveDiagnosticsServerTarget() {
+        val current = _diagnosticsState.value
+        val validation = DiagnosticsTargetValidator.validate(
+            rawHost = current.serverHostInput,
+            rawPort = current.serverPortInput,
+            defaultPort = null
+        )
+        val target = validation.target
+        if (!validation.valid || target == null) {
+            _diagnosticsState.value = current.copy(
+                validationError = validation.error ?: DiagnosticsTargetError.INVALID_HOST
+            )
+            return
+        }
+
+        _diagnosticsState.value = current.copy(validationError = null)
+        diagnosticsRepository.saveTarget(target)
+
+        refreshDiagnosticsNetworkSnapshot()
+        val lastEntry = diagnosticsRepository.historyForTarget(target.toTargetKey()).firstOrNull()
+        val protocol = lastEntry?.protocol?.analyticsDxProtocol() ?: "none"
+        val networkType = analyticsNetworkType(_liveRadioTelemetry.value)
+        productAnalytics.track(
+            ProductAnalyticsEvent.DxTargetSaved(
+                targetKind = target.kind.analyticsDxTargetKind(),
+                protocol = protocol,
+                networkType = networkType
+            )
+        )
+    }
+
+    fun removeDiagnosticsSavedTarget(targetKey: String) {
+        diagnosticsRepository.removeTarget(targetKey)
+    }
+
+    fun clearDiagnosticsHistory() {
+        diagnosticsRepository.clearHistory()
+    }
+
+    fun startServerDiagnostics() {
+        val current = _diagnosticsState.value
+        val validation = DiagnosticsTargetValidator.validate(
+            rawHost = current.serverHostInput,
+            rawPort = current.serverPortInput,
+            defaultPort = null
+        )
+        val target = validation.target
+        if (!validation.valid || target == null) {
+            _diagnosticsState.value = current.copy(
+                validationError = validation.error ?: DiagnosticsTargetError.INVALID_HOST,
+                dnsFailed = false
+            )
+            return
+        }
+
+        cancelActiveSession()
+        cancelDiagnosticsSession(trackCancelled = false)
+        refreshDiagnosticsNetworkSnapshot()
+
+        val radio = _liveRadioTelemetry.value
+        val networkType = analyticsNetworkType(radio)
+        val targetKind = target.kind.analyticsDxTargetKind()
+        val gen = dxGeneration.incrementAndGet()
+
+        startDxAnalytics(targetKind = targetKind, protocol = "udp_steam_a2s", networkType = networkType)
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            serverHostInput = target.host,
+            serverPortInput = target.port.toString(),
+            validationError = null,
+            dnsFailed = false,
+            cancelledMessage = false,
+            isRunning = true,
+            stage = DiagnosticsStageLabel.RESOLVING_ADDRESS,
+            progressCompleted = 0,
+            progressPlanned = 20,
+            latestPingMs = null,
+            resolvedIps = emptyList(),
+            usedIp = null,
+            serverReading = null
+        )
+
+        dxJob = viewModelScope.launch {
+            val job = coroutineContext[Job]
+            pathWatcher.start {
+                viewModelScope.launch {
+                    if (dxGeneration.get() == gen && job?.isActive == true) {
+                        cancelDiagnosticsSession(trackCancelled = true)
+                        _diagnosticsState.value = _diagnosticsState.value.copy(
+                            isRunning = false,
+                            stage = DiagnosticsStageLabel.IDLE,
+                            cancelledMessage = true
+                        )
+                    }
+                }
+            }
+
+            try {
+                val resolvedIps = diagnosticsProber.resolveTargetAddresses(target)
+                if (dxGeneration.get() != gen) return@launch
+                if (resolvedIps.isEmpty()) {
+                    completeDxAnalytics(protocol = "none", outcomeStatus = "dns_failed")
+                    _diagnosticsState.value = _diagnosticsState.value.copy(
+                        isRunning = false,
+                        stage = DiagnosticsStageLabel.IDLE,
+                        dnsFailed = true,
+                        resolvedIps = emptyList(),
+                        usedIp = null
+                    )
+                    return@launch
+                }
+
+                _diagnosticsState.value = _diagnosticsState.value.copy(
+                    resolvedIps = resolvedIps,
+                    stage = DiagnosticsStageLabel.PROBING_UDP_STEAM_A2S
+                )
+
+                val probeResult = diagnosticsProber.probeCustomServer(
+                    target = target,
+                    resolvedIps = resolvedIps,
+                    onStage = { stage ->
+                        if (dxGeneration.get() == gen) {
+                            val uiStage = when (stage) {
+                                Stage.UDP_STEAM_A2S -> DiagnosticsStageLabel.PROBING_UDP_STEAM_A2S
+                                Stage.TCP_FALLBACK -> DiagnosticsStageLabel.FALLBACK_TCP_CONNECT
+                            }
+                            activeDxAnalytics = activeDxAnalytics?.copy(
+                                protocol = if (stage == Stage.TCP_FALLBACK) "tcp_connect" else "udp_steam_a2s"
+                            )
+                            _diagnosticsState.value = _diagnosticsState.value.copy(
+                                stage = uiStage,
+                                progressCompleted = 0,
+                                progressPlanned = 20
+                            )
+                        }
+                    },
+                    onProgress = { completed, planned, latestPingMs ->
+                        if (dxGeneration.get() == gen) {
+                            _diagnosticsState.value = _diagnosticsState.value.copy(
+                                progressCompleted = completed,
+                                progressPlanned = planned,
+                                latestPingMs = latestPingMs
+                            )
+                        }
+                    }
+                )
+                if (dxGeneration.get() != gen) return@launch
+
+                diagnosticsRepository.recordResult(
+                    target = target,
+                    reading = probeResult.reading,
+                    usedIp = probeResult.usedIp?.address,
+                    resolvedIps = probeResult.resolvedIps.map { it.address },
+                    networkType = networkType
+                )
+                completeDxAnalytics(
+                    protocol = probeResult.reading.protocol.analyticsDxProtocol(),
+                    outcomeStatus = probeResult.reading.status.analyticsDxOutcome()
+                )
+                _diagnosticsState.value = _diagnosticsState.value.copy(
+                    isRunning = false,
+                    stage = DiagnosticsStageLabel.IDLE,
+                    resolvedIps = probeResult.resolvedIps,
+                    usedIp = probeResult.usedIp,
+                    serverReading = probeResult.reading
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (dxGeneration.get() == gen) {
+                    completeDxAnalytics(
+                        protocol = activeDxAnalytics?.protocol ?: "none",
+                        outcomeStatus = "no_response"
+                    )
+                    _diagnosticsState.value = _diagnosticsState.value.copy(
+                        isRunning = false,
+                        stage = DiagnosticsStageLabel.IDLE
+                    )
+                }
+            } finally {
+                if (dxGeneration.get() == gen) {
+                    pathWatcher.stop()
+                }
+            }
+        }
+    }
+
+    fun diagnosticsRegionName(regionId: String): String = when (regionId) {
+        "sa-east-1" -> com.lagcheck.domain.presentation.UiStrings.translate("São Paulo", readinessLanguage())
+        "us-east-1" -> com.lagcheck.domain.presentation.UiStrings.translate("Virgínia", readinessLanguage())
+        "eu-central-1" -> com.lagcheck.domain.presentation.UiStrings.translate("Frankfurt", readinessLanguage())
+        "ap-northeast-1" -> com.lagcheck.domain.presentation.UiStrings.translate("Tóquio", readinessLanguage())
+        else -> routeRegionName(regionId)
+    }
+
+    private fun refreshDiagnosticsNetworkSnapshot() {
+        refreshRadioTelemetry()
+        val radio = _liveRadioTelemetry.value
+        val vpnActive = isVpnActiveNow()
+        _diagnosticsState.value = _diagnosticsState.value.copy(
+            transportType = radio?.transportType ?: RadioTelemetrySnapshot.TransportType.OTHER,
+            isVpnActive = vpnActive,
+            gatewayAddress = radio?.gatewayAddress
+        )
+    }
+
+    private fun isVpnActiveNow(): Boolean {
+        val cm = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager ?: return false
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
+    }
+
+    private fun cancelDiagnosticsSession(trackCancelled: Boolean) {
+        dxGeneration.incrementAndGet()
+        dxJob?.cancel()
+        dxJob = null
+        pathWatcher.stop()
+        if (trackCancelled) {
+            completeDxAnalytics(
+                protocol = activeDxAnalytics?.protocol ?: "none",
+                outcomeStatus = "cancelled"
+            )
+        } else {
+            activeDxAnalytics = null
+        }
+    }
+
+    private fun startDxAnalytics(targetKind: String, protocol: String, networkType: String) {
+        activeDxAnalytics = ActiveDxAnalytics(targetKind = targetKind, protocol = protocol, networkType = networkType)
+        productAnalytics.track(
+            ProductAnalyticsEvent.DxCheckStarted(
+                targetKind = targetKind,
+                protocol = protocol,
+                networkType = networkType
+            )
+        )
+    }
+
+    private fun completeDxAnalytics(protocol: String, outcomeStatus: String) {
+        val active = activeDxAnalytics ?: return
+        activeDxAnalytics = null
+        productAnalytics.track(
+            ProductAnalyticsEvent.DxCheckCompleted(
+                targetKind = active.targetKind,
+                protocol = protocol,
+                networkType = active.networkType,
+                outcomeStatus = outcomeStatus
+            )
+        )
+    }
+
+    private fun DiagnosticsHostKind.analyticsDxTargetKind(): String = when (this) {
+        DiagnosticsHostKind.IPV4 -> "custom_ipv4"
+        DiagnosticsHostKind.IPV6 -> "custom_ipv6"
+        DiagnosticsHostKind.HOSTNAME -> "custom_hostname"
+    }
+
+    private fun DiagnosticsProtocol.analyticsDxProtocol(): String = when (this) {
+        DiagnosticsProtocol.UDP_GAMELIFT -> "udp_gamelift"
+        DiagnosticsProtocol.UDP_STEAM_A2S -> "udp_steam_a2s"
+        DiagnosticsProtocol.UDP_DNS_LOCAL -> "udp_dns_local"
+        DiagnosticsProtocol.TCP_CONNECT -> "tcp_connect"
+    }
+
+    private fun DiagnosticsReadingStatus.analyticsDxOutcome(): String = when (this) {
+        DiagnosticsReadingStatus.COMPLETED -> "completed"
+        DiagnosticsReadingStatus.INSUFFICIENT_SAMPLES -> "insufficient_samples"
+        DiagnosticsReadingStatus.NO_RESPONSE -> "no_response"
+        DiagnosticsReadingStatus.UNOBSERVABLE -> "unobservable"
+    }
+
+    // endregion
 
     fun openLatestResult() {
         val check = latestCheck.value ?: return

@@ -246,6 +246,10 @@ extension QuickCheckFeatureView {
                                 .padding(.bottom, NLSpacing.lg)
                             }
 
+                            diagnosticsEntryRow
+                                .padding(.horizontal, NLSpacing.screenMarginHorizontal)
+                                .padding(.bottom, NLSpacing.lg)
+
                             NativeAdSlot(placement: .home)
                                 .padding(.horizontal, NLSpacing.screenMarginHorizontal)
                         }
@@ -453,6 +457,43 @@ extension QuickCheckFeatureView {
     func openGamesFromHome() {
         gamesReturnToHome = true
         selectedTab = .games
+    }
+
+    private var diagnosticsEntryRow: some View {
+        Button {
+            showingDiagnostics = true
+        } label: {
+            HStack(spacing: NLSpacing.sm) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(LocalizedStringKey("dx.entry.title"))
+                        .font(NLTypography.bodyEmphasis)
+                        .foregroundStyle(NLColor.textPrimary)
+                        .lineLimit(1)
+
+                    Text(LocalizedStringKey("dx.entry.subtitle"))
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: NLSpacing.xs)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(NLColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, NLSpacing.md)
+            .padding(.vertical, NLSpacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(
+                NLColor.surface,
+                in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-diagnostics-entry")
     }
 
     func category(for profile: QualityProfileID) -> CatalogCategory {

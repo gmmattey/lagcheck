@@ -6,6 +6,22 @@ import os
 import Darwin
 #endif
 
+public struct LocalGatewayDetailedProbeResult: Equatable, Sendable {
+    public let gatewayIPv4: String?
+    public let samples: [ProbeSample]
+    public let localNetworkPermissionDenied: Bool
+
+    public init(
+        gatewayIPv4: String?,
+        samples: [ProbeSample],
+        localNetworkPermissionDenied: Bool = false
+    ) {
+        self.gatewayIPv4 = gatewayIPv4
+        self.samples = samples
+        self.localNetworkPermissionDenied = localNetworkPermissionDenied
+    }
+}
+
 public protocol WiFiLocalGatewayProbing: Sendable {
     func probeLocalGateway(sampleCount: Int, timeoutPerSampleSeconds: TimeInterval) async -> WiFiLocalTelemetry
 }
@@ -90,6 +106,59 @@ public struct BSDWiFiLocalGatewayProber: WiFiLocalGatewayProbing {
             validSampleCount: rtts.count,
             plannedSampleCount: sampleCount,
             isWiFi: true
+        )
+    }
+
+    /// Executa 5 sondas DNS UDP/53 ao gateway local com amostras detalhadas e detecção
+    /// rápida de permissão negada de Rede Local (EPERM / EACCES / .localNetworkDenied).
+    public func probeLocalGatewayDetailed(
+        sampleCount: Int = 5,
+        timeoutPerSampleSeconds: TimeInterval = 0.5,
+        onSample: (@Sendable (Int, Int) async -> Void)? = nil
+    ) async -> LocalGatewayDetailedProbeResult {
+        guard let gatewayAddress = resolveDefaultGatewayIPv4() else {
+            return LocalGatewayDetailedProbeResult(
+                gatewayIPv4: nil,
+                samples: [],
+                localNetworkPermissionDenied: false
+            )
+        }
+
+        var samples: [ProbeSample] = []
+        samples.reserveCapacity(sampleCount)
+
+        for seq in 0..<sampleCount {
+            if Task.isCancelled {
+                return LocalGatewayDetailedProbeResult(
+                    gatewayIPv4: gatewayAddress,
+                    samples: [],
+                    localNetworkPermissionDenied: false
+                )
+            }
+            let probeResult = await probeHostDNSQueryDetailed(address: gatewayAddress, timeout: timeoutPerSampleSeconds)
+            switch probeResult {
+            case .permissionDenied:
+                return LocalGatewayDetailedProbeResult(
+                    gatewayIPv4: gatewayAddress,
+                    samples: [],
+                    localNetworkPermissionDenied: true
+                )
+            case .received(let rtt):
+                samples.append(ProbeSample(sequence: seq, roundTripMilliseconds: rtt, outcome: .received))
+            case .timeout:
+                samples.append(ProbeSample(sequence: seq, outcome: .timeout))
+            case .transportError:
+                samples.append(ProbeSample(sequence: seq, outcome: .transportError))
+            case .invalidResponse:
+                samples.append(ProbeSample(sequence: seq, outcome: .invalidResponse))
+            }
+            await onSample?(seq + 1, sampleCount)
+        }
+
+        return LocalGatewayDetailedProbeResult(
+            gatewayIPv4: gatewayAddress,
+            samples: samples,
+            localNetworkPermissionDenied: false
         )
     }
 
@@ -312,103 +381,128 @@ public struct BSDWiFiLocalGatewayProber: WiFiLocalGatewayProbing {
     }
     #endif
 
-    /// Envia query DNS real (porta 53) para o roteador local e aguarda resposta UDP válida (RTT real de ida e volta).
-    /// Se o roteador não responder ou der timeout, retorna `nil` honestamente.
-    private func probeHostDNSQuery(address: String, timeout: TimeInterval) async -> Double? {
-        await withCheckedContinuation { continuation in
-            let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: 53)
-            let connection = NWConnection(to: endpoint, using: .udp)
-            let queue = DispatchQueue(label: "com.nolaggy.gateway-dns-probe")
+    private enum DNSLocalProbeOutcome: Sendable {
+        case received(Double)
+        case timeout
+        case transportError
+        case invalidResponse
+        case permissionDenied
+    }
 
-            let start = ContinuousClock.now
-            let isResumed = OSAllocatedUnfairLock(initialState: false)
-
-            // Gera Transaction ID de 16 bits para correlacionar a resposta
-            let txId = UInt16.random(in: 1...0xFFFE)
-            let queryPacket = makeDNSQuery(transactionID: txId)
-
-            let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + timeout)
-            timer.setEventHandler {
-                let shouldResume = isResumed.withLock { resumed -> Bool in
-                    if !resumed {
-                        resumed = true
-                        return true
-                    }
-                    return false
-                }
-                if shouldResume {
-                    connection.cancel()
-                    continuation.resume(returning: nil)
-                }
+    private static func isLocalNetworkDeniedError(_ error: NWError) -> Bool {
+        switch error {
+        case .posix(let code):
+            return code == .EPERM || code == .EACCES
+        case .dns(let code):
+            return code == -65570 // kDNSServiceErr_PolicyDenied
+        default:
+            let nsError = error as NSError
+            if nsError.domain == NSPOSIXErrorDomain {
+                return nsError.code == Int(EPERM) || nsError.code == Int(EACCES)
             }
-            timer.resume()
+            return false
+        }
+    }
 
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    // Envia query DNS
-                    connection.send(content: queryPacket, completion: .contentProcessed { sendError in
-                        guard sendError == nil else {
-                            let shouldResume = isResumed.withLock { resumed -> Bool in
-                                if !resumed { resumed = true; return true }
-                                return false
-                            }
-                            if shouldResume {
-                                timer.cancel()
-                                connection.cancel()
-                                continuation.resume(returning: nil)
-                            }
-                            return
-                        }
+    private static func isLocalNetworkDeniedPath(_ path: NWPath?) -> Bool {
+        guard let path else { return false }
+        return path.unsatisfiedReason == .localNetworkDenied
+    }
 
-                        // Aguarda resposta UDP real do roteador com correlation ID
-                        connection.receiveMessage { data, _, _, recvError in
-                            let shouldResume = isResumed.withLock { resumed -> Bool in
-                                if !resumed { resumed = true; return true }
-                                return false
-                            }
-                            guard shouldResume else { return }
+    private func probeHostDNSQuery(address: String, timeout: TimeInterval) async -> Double? {
+        let outcome = await probeHostDNSQueryDetailed(address: address, timeout: timeout)
+        if case .received(let rtt) = outcome { return rtt }
+        return nil
+    }
 
-                            timer.cancel()
-                            connection.cancel()
+    private func probeHostDNSQueryDetailed(address: String, timeout: TimeInterval) async -> DNSLocalProbeOutcome {
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: 53)
+        let connection = NWConnection(to: endpoint, using: .udp)
+        let queue = DispatchQueue(label: "com.nolaggy.gateway-dns-probe")
+        let timer = DispatchSource.makeTimerSource(queue: queue)
 
-                            guard recvError == nil, let data, data.count >= 2 else {
-                                continuation.resume(returning: nil)
-                                return
-                            }
-
-                            // Valida se o Transaction ID da resposta bate com o enviado
-                            let respTxId = (UInt16(data[0]) << 8) | UInt16(data[1])
-                            guard respTxId == txId else {
-                                continuation.resume(returning: nil)
-                                return
-                            }
-
-                            let elapsed = ContinuousClock.now - start
-                            let elapsedMs = Double(elapsed.components.seconds) * 1000.0 + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
-                            continuation.resume(returning: elapsedMs)
-                        }
-                    })
-
-                case .failed:
+        return await withTaskCancellationHandler(operation: {
+            await withCheckedContinuation { continuation in
+                let start = ContinuousClock.now
+                let isResumed = OSAllocatedUnfairLock(initialState: false)
+                let finish: @Sendable (DNSLocalProbeOutcome) -> Void = { result in
                     let shouldResume = isResumed.withLock { resumed -> Bool in
-                        if !resumed { resumed = true; return true }
+                        if !resumed {
+                            resumed = true
+                            return true
+                        }
                         return false
                     }
-                    if shouldResume {
-                        timer.cancel()
-                        connection.cancel()
-                        continuation.resume(returning: nil)
-                    }
-
-                default:
-                    break
+                    guard shouldResume else { return }
+                    timer.cancel()
+                    connection.cancel()
+                    continuation.resume(returning: result)
                 }
-            }
 
-            connection.start(queue: queue)
-        }
+                let txId = UInt16.random(in: 1...0xFFFE)
+                let queryPacket = makeDNSQuery(transactionID: txId)
+
+                timer.schedule(deadline: .now() + timeout)
+                timer.setEventHandler {
+                    finish(.timeout)
+                }
+                timer.resume()
+
+                connection.pathUpdateHandler = { path in
+                    if Self.isLocalNetworkDeniedPath(path) {
+                        finish(.permissionDenied)
+                    }
+                }
+
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .waiting(let error):
+                        if Self.isLocalNetworkDeniedError(error) || Self.isLocalNetworkDeniedPath(connection.currentPath) {
+                            finish(.permissionDenied)
+                        }
+                    case .ready:
+                        connection.send(content: queryPacket, completion: .contentProcessed { sendError in
+                            if let sendError {
+                                finish(Self.isLocalNetworkDeniedError(sendError) ? .permissionDenied : .transportError)
+                                return
+                            }
+
+                            connection.receiveMessage { data, _, _, recvError in
+                                if let recvError {
+                                    finish(Self.isLocalNetworkDeniedError(recvError) ? .permissionDenied : .transportError)
+                                    return
+                                }
+                                guard let data, data.count >= 2 else {
+                                    finish(.invalidResponse)
+                                    return
+                                }
+
+                                let respTxId = (UInt16(data[0]) << 8) | UInt16(data[1])
+                                guard respTxId == txId else {
+                                    finish(.invalidResponse)
+                                    return
+                                }
+
+                                let elapsed = ContinuousClock.now - start
+                                let elapsedMs = Double(elapsed.components.seconds) * 1000.0 + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
+                                finish(.received(elapsedMs))
+                            }
+                        })
+                    case .failed(let error):
+                        finish(Self.isLocalNetworkDeniedError(error) ? .permissionDenied : .transportError)
+                    case .cancelled:
+                        finish(.transportError)
+                    default:
+                        break
+                    }
+                }
+
+                connection.start(queue: queue)
+            }
+        }, onCancel: {
+            timer.cancel()
+            connection.cancel()
+        })
     }
 
     /// Constrói uma query DNS básica RFC 1035 para "local" ou "a.root-servers.net"

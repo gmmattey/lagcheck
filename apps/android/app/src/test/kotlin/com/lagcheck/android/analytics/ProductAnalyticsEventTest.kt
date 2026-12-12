@@ -35,7 +35,10 @@ class ProductAnalyticsEventTest {
             ProductAnalyticsEvent.DetailsViewed("fortnite", "mobile", "ready"),
             ProductAnalyticsEvent.RecommendationsViewed("fortnite", "mobile", 2),
             ProductAnalyticsEvent.ResultShared("fortnite", "mobile", "discord"),
-            ProductAnalyticsEvent.RetestStarted("fortnite", "mobile")
+            ProductAnalyticsEvent.RetestStarted("fortnite", "mobile"),
+            ProductAnalyticsEvent.DxCheckStarted("custom_ipv4", "udp_steam_a2s", "wifi"),
+            ProductAnalyticsEvent.DxCheckCompleted("custom_hostname", "tcp_connect", "cellular", "completed"),
+            ProductAnalyticsEvent.DxTargetSaved("custom_ipv6", "none", "other")
         ).map { it.toFirebasePayload() }
 
         assertThat(events.map { it.name }).containsExactly(
@@ -67,10 +70,13 @@ class ProductAnalyticsEventTest {
             "details_viewed",
             "recommendations_viewed",
             "result_shared",
-            "retest_started"
+            "retest_started",
+            "dx_check_started",
+            "dx_check_completed",
+            "dx_target_saved"
         ).inOrder()
         assertThat(events.flatMap { it.parameters.keys })
-            .containsNoneOf("ip", "ssid", "bssid", "mac", "server_address", "raw_samples")
+            .containsNoneOf("ip", "host", "hostname", "port", "gateway", "ssid", "bssid", "mac", "server_address", "raw_samples")
         assertThat(events[3].parameters["query_length"]).isEqualTo(8L)
         assertThat(events[4].parameters["is_favorite"]).isEqualTo("true")
         assertThat(events[8].parameters["entry_count"]).isEqualTo(4L)
@@ -78,6 +84,36 @@ class ProductAnalyticsEventTest {
         assertThat(events[23].parameters["cancellation_stage"]).isEqualTo("rest")
         assertThat(events[26].parameters["recommendation_count"]).isEqualTo(2L)
         assertThat(events[27].parameters["share_channel"]).isEqualTo("discord")
+        assertThat(events[29].parameters).containsExactly(
+            "target_kind", "custom_ipv4",
+            "protocol", "udp_steam_a2s",
+            "network_type", "wifi"
+        )
+        assertThat(events[30].parameters).containsExactly(
+            "target_kind", "custom_hostname",
+            "protocol", "tcp_connect",
+            "network_type", "cellular",
+            "outcome_status", "completed"
+        )
+        assertThat(events[31].parameters).containsExactly(
+            "target_kind", "custom_ipv6",
+            "protocol", "none",
+            "network_type", "other"
+        )
+    }
+
+    @Test
+    fun `dx analytics schema stays strictly categorical`() {
+        assertThat(DxAnalyticsSchema.TARGET_KINDS).containsExactly(
+            "my_network", "internet_reference", "custom_ipv4", "custom_ipv6", "custom_hostname"
+        )
+        assertThat(DxAnalyticsSchema.PROTOCOLS).containsExactly(
+            "udp_gamelift", "udp_steam_a2s", "udp_dns_local", "tcp_connect", "none"
+        )
+        assertThat(DxAnalyticsSchema.NETWORK_TYPES).containsExactly("wifi", "cellular", "other")
+        assertThat(DxAnalyticsSchema.OUTCOME_STATUSES).containsExactly(
+            "completed", "insufficient_samples", "no_response", "unobservable", "cancelled", "dns_failed"
+        )
     }
 
     @Test

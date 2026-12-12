@@ -188,6 +188,7 @@ targets:
         FirebaseAutomaticScreenReportingEnabled: false
         # Não há IDFV, personalização de anúncio nem cruzamento entre apps.
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
+        NSLocalNetworkUsageDescription: "Lagcheck checks your local router reply when measuring your network."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
   LagCheckWidget:

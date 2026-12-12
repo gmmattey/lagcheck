@@ -170,6 +170,28 @@ private struct FirebaseAnalyticsPayload {
                 "game_platform": Self.gamePlatform(platform),
                 "share_channel": channel
             ]
+        case let .dxCheckStarted(targetKind, protocolName, networkType):
+            name = "dx_check_started"
+            parameters = [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType
+            ]
+        case let .dxCheckCompleted(targetKind, protocolName, networkType, outcomeStatus):
+            name = "dx_check_completed"
+            parameters = [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType,
+                "outcome_status": outcomeStatus
+            ]
+        case let .dxTargetSaved(targetKind, protocolName, networkType):
+            name = "dx_target_saved"
+            parameters = [
+                "target_kind": targetKind,
+                "protocol": protocolName,
+                "network_type": networkType
+            ]
         case .appOpen:
             return nil
         }

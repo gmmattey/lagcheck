@@ -86,6 +86,58 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertNil(params["user_id"])
     }
 
+    func testDiagnosticsEventsAreStrictlyCategoricalWithoutNetworkPII() {
+        let started = AnalyticsEvent.dxCheckStarted(
+            targetKind: "custom_server",
+            protocolName: "UDP_STEAM_A2S",
+            networkType: "wifi"
+        )
+        XCTAssertEqual(started.name, "dx_check_started")
+        XCTAssertEqual(started.parameters, [
+            "target_kind": "custom_server",
+            "protocol": "UDP_STEAM_A2S",
+            "network_type": "wifi"
+        ])
+
+        let completed = AnalyticsEvent.dxCheckCompleted(
+            targetKind: "internet",
+            protocolName: "UDP_GAMELIFT",
+            networkType: "cellular",
+            outcomeStatus: "COMPLETED"
+        )
+        XCTAssertEqual(completed.name, "dx_check_completed")
+        XCTAssertEqual(completed.parameters, [
+            "target_kind": "internet",
+            "protocol": "UDP_GAMELIFT",
+            "network_type": "cellular",
+            "outcome_status": "COMPLETED"
+        ])
+
+        let saved = AnalyticsEvent.dxTargetSaved(
+            targetKind: "custom_server",
+            protocolName: "TCP_CONNECT",
+            networkType: "wifi_vpn"
+        )
+        XCTAssertEqual(saved.name, "dx_target_saved")
+        XCTAssertEqual(saved.parameters, [
+            "target_kind": "custom_server",
+            "protocol": "TCP_CONNECT",
+            "network_type": "wifi_vpn"
+        ])
+
+        for event in [started, completed, saved] {
+            let params = event.parameters
+            XCTAssertNil(params["ip"])
+            XCTAssertNil(params["host"])
+            XCTAssertNil(params["hostname"])
+            XCTAssertNil(params["port"])
+            XCTAssertNil(params["gateway"])
+            XCTAssertNil(params["ssid"])
+            XCTAssertNil(params["mac"])
+            XCTAssertNil(params["game_id"])
+        }
+    }
+
     func testTrackerRecordsEventsInOrder() {
         let tracker = MockTracker()
         tracker.track(.appOpen)

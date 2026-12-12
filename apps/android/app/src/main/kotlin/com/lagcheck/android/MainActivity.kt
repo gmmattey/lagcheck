@@ -67,6 +67,7 @@ import com.lagcheck.android.ui.Screen
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.check.CheckCockpitScreen
 import com.lagcheck.android.ui.details.TechnicalDetailsScreen
+import com.lagcheck.android.ui.diagnostics.DiagnosticsScreen
 import com.lagcheck.android.ui.games.GameSelectionScreen
 import com.lagcheck.android.ui.history.HistoryScreen
 import com.lagcheck.android.ui.home.HomeScreen
@@ -160,6 +161,9 @@ class MainActivity : ComponentActivity() {
             val pendingDuel by viewModel.pendingDuelInvitation.collectAsState()
             val lastDuelResolution by viewModel.lastDuelResolution.collectAsState()
             val updateState by viewModel.updateUiState.collectAsState()
+            val diagnosticsState by viewModel.diagnosticsState.collectAsState()
+            val diagnosticsSavedTargets by viewModel.diagnosticsSavedTargets.collectAsState()
+            val diagnosticsHistory by viewModel.diagnosticsHistory.collectAsState()
 
             // Firebase não enxerga transições internas de uma Activity única em Compose.
             androidx.compose.runtime.LaunchedEffect(currentScreen::class) {
@@ -182,6 +186,9 @@ class MainActivity : ComponentActivity() {
                 when (val screen = currentScreen) {
                     is Screen.GameSelection, is Screen.History, is Screen.Settings -> {
                         viewModel.navigateTo(Screen.Home)
+                    }
+                    is Screen.Diagnostics -> {
+                        viewModel.closeDiagnostics()
                     }
                     is Screen.Measurement, is Screen.RegionalSelection, is Screen.ConnectionRequired -> {
                         viewModel.cancelCheck()
@@ -271,7 +278,9 @@ class MainActivity : ComponentActivity() {
                     onDecline = { viewModel.declineDuelInvitation() }
                 )
             }
-            val isMeasuring = currentScreen is Screen.Measurement || currentScreen is Screen.RegionalSelection
+            val isMeasuring = currentScreen is Screen.Measurement ||
+                currentScreen is Screen.RegionalSelection ||
+                (currentScreen is Screen.Diagnostics && diagnosticsState.isRunning)
             val isNeedsInstallPerm = updateState is com.lagcheck.android.update.AppUpdateUiState.NeedsInstallPermission
             androidx.compose.runtime.DisposableEffect(isNeedsInstallPerm, updateState) {
                 val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -405,6 +414,9 @@ class MainActivity : ComponentActivity() {
                             onOpenGames = {
                                 gamesOpenedFromHome = true
                                 viewModel.navigateTo(Screen.GameSelection)
+                            },
+                            onOpenDiagnostics = {
+                                viewModel.openDiagnostics()
                             },
                             onOpenLatestResult = {
                                 viewModel.openLatestResult()
@@ -678,6 +690,29 @@ class MainActivity : ComponentActivity() {
                             onBack = { viewModel.navigateTo(Screen.Home) }
                         )
                     }
+
+                    is Screen.Diagnostics -> {
+                        DiagnosticsScreen(
+                            state = diagnosticsState,
+                            savedTargets = diagnosticsSavedTargets,
+                            history = diagnosticsHistory,
+                            onBack = { viewModel.closeDiagnostics() },
+                            onSelectTab = viewModel::selectDiagnosticsTab,
+                            onRefreshNetwork = viewModel::refreshDiagnosticsNetwork,
+                            onStartMyNetwork = viewModel::startMyNetworkDiagnostics,
+                            onSelectInternetRegion = viewModel::selectInternetDiagnosticsRegion,
+                            onStartInternet = viewModel::startInternetDiagnostics,
+                            onServerHostChange = viewModel::updateDiagnosticsServerHost,
+                            onServerPortChange = viewModel::updateDiagnosticsServerPort,
+                            onStartServer = viewModel::startServerDiagnostics,
+                            onSaveServerTarget = viewModel::saveDiagnosticsServerTarget,
+                            onRemoveSavedTarget = viewModel::removeDiagnosticsSavedTarget,
+                            onSelectTarget = viewModel::selectDiagnosticsServerTarget,
+                            onClearHistory = viewModel::clearDiagnosticsHistory,
+                            onCancelActive = viewModel::cancelActiveDiagnostics,
+                            regionLabel = viewModel::diagnosticsRegionName
+                        )
+                    }
                 }
                 }
             }
@@ -886,7 +921,7 @@ private const val OneUiFadeMillis = 200
 
 private fun screenDepth(screen: Screen): Int = when (screen) {
     is Screen.Home, is Screen.GameSelection, is Screen.History, is Screen.Settings -> 0
-    is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
+    is Screen.Diagnostics, is Screen.HistoryDetails, is Screen.RegionalSelection, is Screen.ConnectionRequired -> 1
     is Screen.Measurement -> 2
     is Screen.Verdict, is Screen.QuickResult, is Screen.HostDuelVersus -> 3
     is Screen.TechnicalDetails -> 4
