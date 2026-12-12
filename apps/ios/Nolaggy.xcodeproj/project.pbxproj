@@ -2139,7 +2139,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\ntest \"$CONFIGURATION\" != Release || {\n  test \"$LAGCHECK_ADMOB_APP_ID\" = 'ca-app-pub-5542349230926522~8215990145'\n  test \"$LAGCHECK_ADS_ENABLED\" = YES -o \"$LAGCHECK_ADS_ENABLED\" = NO\n  for unit in 4055030074 4883886853 2936380361 7813302529; do\n    grep -Fq \"ca-app-pub-5542349230926522/$unit\" \"$SRCROOT/Sources/NolaggyApp/Ads/NativeAdSlot.swift\"\n  done\n}\ntest \"$CONFIGURATION\" != Debug || test \"$LAGCHECK_ADMOB_APP_ID\" = 'ca-app-pub-3940256099942544~1458002511'\n";
+			shellScript = "set -eu\ntest \"$CONFIGURATION\" != Release || {\n  test \"$LAGCHECK_ADMOB_APP_ID\" = 'ca-app-pub-5542349230926522~8215990145'\n  test \"$LAGCHECK_ADS_ENABLED\" = YES -o \"$LAGCHECK_ADS_ENABLED\" = NO\n  for unit in 4055030074 4883886853 2936380361 7813302529 4595701498; do\n    grep -Fq \"ca-app-pub-5542349230926522/$unit\" \"$SRCROOT/Sources/NolaggyApp/Ads/NativeAdSlot.swift\"\n  done\n}\ntest \"$CONFIGURATION\" != Debug || test \"$LAGCHECK_ADMOB_APP_ID\" = 'ca-app-pub-3940256099942544~1458002511'\n";
 		};
 		C6A9576784F000A1632C7168 /* Build LagCheckEngine XCFramework */ = {
 			isa = PBXShellScriptBuildPhase;

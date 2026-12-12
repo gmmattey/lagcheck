@@ -16,8 +16,7 @@ private extension NativeAdFrequency.Placement {
         case .history: "ca-app-pub-5542349230926522/4883886853"
         case .games: "ca-app-pub-5542349230926522/2936380361"
         case .result: "ca-app-pub-5542349230926522/7813302529"
-        // Provisório: divide o bloco do Resultado até o bloco próprio do Raio-X (Decisão 180).
-        case .xray: "ca-app-pub-5542349230926522/7813302529"
+        case .xray: "ca-app-pub-5542349230926522/4595701498"
         }
         #endif
     }

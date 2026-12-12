@@ -182,7 +182,7 @@
 | [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
 | [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
 | [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
-| [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; bloco próprio pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
+| [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; secret do CI pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
 
 
 
@@ -2204,5 +2204,6 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - O Raio-X passa a ser a quinta superfície com Native Advanced, **somente com resultado concluído na aba em vista**, no fim da tela.
 - Sem anúncio antes de medir, medindo, em falha, cancelamento, amostras insuficientes ou sem resposta, e com o teclado aberto.
 - Consentimento UMP e janela de frequência seguem as regras existentes.
-- **Pendente:** criar os blocos próprios no AdMob (um para iOS, um para Android). Até lá, o Raio-X usa o bloco do Resultado, e as receitas se somam. Revisar política pública e declarações das lojas antes de publicar.
+- **Blocos próprios (criados por Luiz):** Android `ca-app-pub-5542349230926522/7441677486` e iOS `ca-app-pub-5542349230926522/4595701498`. No Android o ID entra pelo release (`lagcheck.admobNativeXrayUnitId`; secret `ADMOB_NATIVE_XRAY_UNIT_ID` no CI).
+- **Antes de publicar:** criar o secret no GitHub e revisar a política pública e as declarações das lojas.
 

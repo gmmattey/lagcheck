@@ -31,7 +31,7 @@ android {
         manifestPlaceholders["admobAppId"] =
             (project.findProperty("lagcheck.admobAppId") as String?) ?: "ca-app-pub-3940256099942544~3347511713"
         val testNativeUnitId = "ca-app-pub-3940256099942544/2247696110"
-        listOf("Home", "History", "Games", "Result").forEach { placement ->
+        listOf("Home", "History", "Games", "Result", "Xray").forEach { placement ->
             val propertyName = "lagcheck.admobNative${placement}UnitId"
             val unitId = (project.findProperty(propertyName) as String?) ?: testNativeUnitId
             buildConfigField("String", "ADMOB_NATIVE_${placement.uppercase()}_UNIT_ID", "\"$unitId\"")

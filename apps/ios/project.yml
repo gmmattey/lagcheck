@@ -163,7 +163,7 @@ targets:
           test "$CONFIGURATION" != Release || {
             test "$LAGCHECK_ADMOB_APP_ID" = 'ca-app-pub-5542349230926522~8215990145'
             test "$LAGCHECK_ADS_ENABLED" = YES -o "$LAGCHECK_ADS_ENABLED" = NO
-            for unit in 4055030074 4883886853 2936380361 7813302529; do
+            for unit in 4055030074 4883886853 2936380361 7813302529 4595701498; do
               grep -Fq "ca-app-pub-5542349230926522/$unit" "$SRCROOT/Sources/NolaggyApp/Ads/NativeAdSlot.swift"
             done
           }
