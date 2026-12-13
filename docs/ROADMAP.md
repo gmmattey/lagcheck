@@ -1,5 +1,16 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
+**2.1 distribuída e correção no iOS em 12/12/2026** · PRs [110](https://github.com/gmmattey/lagcheck/pull/110) e [111](https://github.com/gmmattey/lagcheck/pull/111) na `main`.
+
+- **Android 2.1 (18), publicado:** APK com anúncios no release [`android-v2.1-b18`](https://github.com/gmmattey/lagcheck/releases/tag/android-v2.1-b18) e AAB sem anúncios enviado à trilha `alpha` do Google Play. A revisão do Google não foi conferida. Testado em emulador.
+- **iOS 2.1, TestFlight interno:** builds 23 e 24 como `Pronta para envio`. A App Store pública exibe a 2.0.
+- **iOS, teste completo encerrado como “mudança de rede”:** relato em iPhone no Wi-Fi, 3 a 4 tentativas. O build 24 só aceita a troca quando interface ou gateway mudam, ou a conexão cai, por 2 s. Testes unitários passaram; **causa e correção ainda não confirmadas no aparelho**. Código na branch `fix/ios-falsa-troca-de-rede`. O Android não foi verificado para o mesmo problema.
+- **Site:** publicado com a telemetria, a página do Raio-X, a privacidade atualizada e o download do APK 2.1 (PRs [82](https://github.com/gmmattey/landings/pull/82) e [83](https://github.com/gmmattey/landings/pull/83)).
+- **Fichas das lojas:** textos da 2.1 preparados em pt-BR, inglês e espanhol, com instrução para o agente Dot. **Não aplicados.**
+- **Pendente:** testar o build 24 e o Android em aparelho físico; revisão do Renan; segredo `ADMOB_NATIVE_XRAY_UNIT_ID`; recebimento dos eventos no GA4/Firebase; capturas do Raio-X; conferir declarações de anúncios e de segurança dos dados na Play.
+
+As duas entradas abaixo registram a situação **antes** dessa distribuição.
+
 **Telemetria em 12/12/2026** · Decisão 182 · Branch `feature/telemetria-funil`, sem push. Funil com o modo Rápido, correlação por jornada e tentativa e cancelamentos do iOS. Testes unitários de Android e iOS passaram; falta conferir o recebimento no DebugView do Firebase em aparelho.
 
 **Preparação da 2.1 em 12/12/2026** · Branch `feature/diagnostics`, sem push, tag ou envio a loja. Reúne o catálogo remoto (Decisão 177), o Raio-X da conexão (178 a 180) e anúncios (181). Testes unitários de Android, iOS, Worker e scripts passaram neste Mac. O projeto iOS passa a `2.1`; o build vem da automação. **Antes de publicar:** criar o segredo `ADMOB_NATIVE_XRAY_UNIT_ID`; testar em iPhone e Android físicos; revisão do Renan; corrigir testes de interface já quebrados (`CheckCompletoResultUITests`, `DeepCheckJourneyUITests`); publicar `expanded-v1.json` para as versões antigas (HTTP 404 hoje); revisar política de privacidade e declarações das lojas; confirmar a situação da 2.0 na App Store.
