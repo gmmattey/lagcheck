@@ -181,10 +181,10 @@
 | [176](#decisão-176) | Squad reduzida a Marco, Bruno, Camillo e Renan; Marco assume produto e aceite | **Vigente** | Refina 163 e 165; substitui o mapeamento de pessoas do `docs/05` §2 | Luiz |
 | [177](#decisão-177) | Catálogo 100% remoto a partir do banco do Gamecast, sem catálogo local nos apps | **Rota e banco no ar; apps não publicados** | Altera 18, 22, 44, 71, 88, 90, 106, 159, 160, 171, 172 e 175 | Luiz / Camillo / Renan |
 | [178](#decisão-178) | Lagcheck Diagnostics D1 (Core): servidor personalizado, minha rede, internet e histórico por destino | **Aprovada; em implementação** | Refina 50, 64, 80, 98 e 166; não altera score nem veredito | Luiz / Bruno / Camillo / Renan |
-| [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (implementado localmente; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
+| [179](#decisão-179) | Raio-X na barra e Histórico como atalho | **Vigente (na 2.1; validação física pendente)** | Refina 80, 98, 166 e 178 | Luiz / Produto / Apps |
 | [180](#decisão-180) | Anúncio nativo no Raio-X | **Vigente (implementado localmente; secret do CI pendente)** | Amplia 82, 96, 97, 146 e 157 | Luiz / Produto / Apps |
-| [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (implementado localmente)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
-| [182](#decisão-182) | Funil completo e correlação por jornada e tentativa | **Vigente (implementado localmente)** | Complementa 108, 109 e 178 | Luiz / Produto / Apps |
+| [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (na 2.1)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
+| [182](#decisão-182) | Funil completo e correlação por jornada e tentativa | **Vigente (na 2.1; recebimento no GA4 não conferido)** | Complementa 108, 109 e 178 | Luiz / Produto / Apps |
 
 
 
