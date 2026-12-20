@@ -30,6 +30,10 @@ internal enum class CancelAttempt {
 internal class ActiveSessionCoordinator {
     private val active = AtomicReference<ActiveEntry?>(null)
 
+    // A sessão é liberada antes de o resultado sair. Um cancelar que chegue nessa fresta precisa ouvir
+    // "já concluindo", senão o app trata como erro e descarta um resultado que foi para o histórico.
+    private val lastCompleted = AtomicReference<Pair<String, SessionKind>?>(null)
+
     fun isBusy(): Boolean = active.get() != null
 
     fun tryAcquire(
@@ -57,7 +61,7 @@ internal class ActiveSessionCoordinator {
     ): CancelAttempt {
         val current = active.get()
         if (current == null || current.sessionId != sessionId || current.kind != kind) {
-            return CancelAttempt.NOT_FOUND
+            return if (lastCompleted.get() == sessionId to kind) CancelAttempt.ALREADY_COMPLETING else CancelAttempt.NOT_FOUND
         }
         val attempt = current.claimCancel(reason) {
             active.compareAndSet(current, null)
@@ -70,6 +74,7 @@ internal class ActiveSessionCoordinator {
     }
 
     fun clear(entry: ActiveEntry) {
+        if (entry.isCompleting()) lastCompleted.set(entry.sessionId to entry.kind)
         active.compareAndSet(entry, null)
     }
 
@@ -91,6 +96,8 @@ internal class ActiveSessionCoordinator {
         private val cancelledErrorEmitted = AtomicBoolean(false)
 
         fun isRunning(): Boolean = synchronized(lock) { state == SessionTerminalState.RUNNING }
+
+        fun isCompleting(): Boolean = synchronized(lock) { state == SessionTerminalState.COMPLETING }
 
         fun isCancelled(): Boolean = synchronized(lock) { state == SessionTerminalState.CANCELLED }
 

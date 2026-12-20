@@ -40,23 +40,24 @@ public sealed class WindowsSystemEnvironmentMonitor : ISystemEnvironmentMonitor
     private DeviceNotifyCallbackRoutine? _powerCallback;
 #endif
 
+    private readonly Func<NetworkEnvironmentSnapshot> _capture;
+
     public WindowsSystemEnvironmentMonitor()
+        : this(CaptureSnapshotSafe)
     {
-        _current = CaptureSnapshotSafe();
     }
 
-    public NetworkEnvironmentSnapshot Current
+    internal WindowsSystemEnvironmentMonitor(Func<NetworkEnvironmentSnapshot> capture)
     {
-        get
-        {
-            var fresh = CaptureSnapshotSafe();
-            lock (_gate)
-            {
-                _current = fresh;
-                return _current;
-            }
-        }
+        _capture = capture;
+        _current = capture();
     }
+
+    /// <summary>
+    /// Leitura do momento. Não mexe na referência usada para detectar troca de rede: se mexesse,
+    /// uma leitura feita entre a troca e o aviso do Windows esconderia a troca e o teste não seria cancelado.
+    /// </summary>
+    public NetworkEnvironmentSnapshot Current => _capture();
 
     public event EventHandler<NetworkEnvironmentSnapshot>? NetworkChanged;
     public event EventHandler? PowerSuspended;
@@ -67,7 +68,7 @@ public sealed class WindowsSystemEnvironmentMonitor : ISystemEnvironmentMonitor
         {
             if (_disposed || _started) return;
             _started = true;
-            _current = CaptureSnapshotSafe();
+            _current = _capture();
         }
 
         try
@@ -103,7 +104,7 @@ public sealed class WindowsSystemEnvironmentMonitor : ISystemEnvironmentMonitor
     private void OnWinRtNetworkStatusChanged(object? sender) => EvaluateNetworkChange();
 #endif
 
-    private void EvaluateNetworkChange(bool forceUnavailable = false)
+    internal void EvaluateNetworkChange(bool forceUnavailable = false)
     {
         NetworkEnvironmentSnapshot next;
         NetworkEnvironmentSnapshot previous;
@@ -115,7 +116,7 @@ public sealed class WindowsSystemEnvironmentMonitor : ISystemEnvironmentMonitor
         }
         else
         {
-            next = CaptureSnapshotSafe();
+            next = _capture();
         }
 
         lock (_gate)

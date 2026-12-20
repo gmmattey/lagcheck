@@ -55,7 +55,8 @@ public static class Verdicts
     };
 
     public static string Headline(string? verdict, string? engineHeadline = null) =>
-        !string.IsNullOrWhiteSpace(engineHeadline) ? engineHeadline.Trim() : Headline(ToneOf(verdict));
+        // O texto salvo no histórico vem no idioma do dia do teste; traduz para o idioma atual.
+        !string.IsNullOrWhiteSpace(engineHeadline) ? LocalizationService.Instance.Relocalize(engineHeadline.Trim()) : Headline(ToneOf(verdict));
 
     public static string StatusWord(VerdictTone tone) => tone switch
     {

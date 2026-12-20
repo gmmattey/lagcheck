@@ -158,7 +158,8 @@ Para que toda regra e persistência sejam testadas no Mac via Gradle, o `engine-
 - **`diagnostics.server.start`** (`requestId`, `sessionId`, `host`, `port?`): valida alvo via `DiagnosticsTargetValidator`; se inválido retorna `INVALID_TARGET`.
 - **`diagnostics.local.start`** (`requestId`, `sessionId`, `environment`: `{ transportType, gatewayAddress?, localIp? }`): em `WIFI` ou `ETHERNET` com `gatewayAddress` IPv4 válido sonda 5× DNS UDP/53 (`allowEthernet = true`); sem gateway ou em `CELLULAR`/`UNKNOWN` retorna `UNOBSERVABLE`.
 - **`diagnostics.internet.start`** (`requestId`, `sessionId`, `regionId` — região GameLift ou `"closest"`).
-- **`diagnostics.cancel`** (`requestId`, `sessionId`).
+- **`diagnostics.cancel`** (`requestId`, `sessionId`) → `diagnostics.cancelled` (`sessionId`, `reason`).
+- **Evento `diagnostics.started`**: `sessionId`, `protocol`, `tab`.
 - **Evento `diagnostics.progress`**: `sessionId`, `tab` (`"server" \| "local" \| "internet"`), `stage` (`"resolving_dns" \| "probing_udp_a2s" \| "probing_tcp_connect" \| "probing_gateway_dns" \| "selecting_region" \| "probing_gamelift"`), `completed`, `planned`, `latestPingMs?`, `resolvedIps[]` (`{ address, kind }`), `regionId?`, `regionLabel?`.
 - **Evento `diagnostics.result`**: `sessionId`, `tab`, `targetKey?`, `host?`, `port?`, `usedIp?` (`{ address, kind }`), `resolvedIps[]`, `regionId?`, `regionLabel?`, `observedTransport`, `tcpAbortedAfter5Failures` (bool), `reading` (`DiagnosticsReadingResult`: `ruleVersion`, `protocol`, `status` `"COMPLETED" \| "INSUFFICIENT_SAMPLES" \| "NO_RESPONSE" \| "UNOBSERVABLE"`, `plannedCount`, `validCount`, `failureCount`, `timeoutCount`, `transportErrorCount`, `invalidResponseCount`, `p50Ms?`, `p95Ms?`, `minMs?`, `maxMs?`, `jitterMs?`, `packetLossPercentage?`).
 - **Persistência DX-04:**
@@ -173,7 +174,8 @@ Para que toda regra e persistência sejam testadas no Mac via Gradle, o `engine-
 - **`history.stability`** (`requestId`, `windowDays` `7 \| 14 \| 30`, `gameIdFilter?`, `networkFilter?`, `maxPoints?`): lê direto as entradas persistidas no host (ou `request` explícito) via `LagCheckEngine.stabilitySummary` → `history.stability` (`summary` completo, com `rings` e `headline` já localizados).
 - **`history.compare`** (`requestId`, `sessionIdA`, `sessionIdB`) → `history.compare`: `comparable` (bool), `incompatibilityReason?`, `entryA`, `entryB`, `deltas` (`pingMs?`, `jitterMs?`, `packetLossPercentage?`, `loadDeltaMs?`), `summaryText`.
 - **`history.clear`** (`requestId`) → `history.snapshot` (`entries: []`).
-- **`duel.create`** (`requestId`, `sessionId`, `challengerNick?`) → `duel.create`: `webUrl`, `customSchemeUrl`, `discordText`, `expiresAtEpochMs`.
+- **`duel.create`** (`requestId`, `sessionId`, `challengerNick?`) → `duel.create`: `webUrl`, `customSchemeUrl`, `discordText`, `expiresAtEpochMs`, `qr` (matriz do QR de `webUrl`).
+- **`qr.encode`** (`requestId`, `content`) → `qr.encode`: `content`, `qr`; `content` vazio ou longo demais → `INVALID_REQUEST`.
 - **`duel.parse`** (`requestId`, `uri`) → `duel.parse`: `challenger` (`gameId`, `gameName`, `regionId`, `regionLabel`, `p50Ms`, `packetLossPercent`, `jitterMs`, `verdict`, `timestamp`, `challengerNick`), `expired` (bool), `remainingSeconds` (long).
 - **`duel.resolve`** (`requestId`, `challengerUri`, `opponentSessionId`) → `duel.resolve`: `winner` (`"CHALLENGER" \| "OPPONENT" \| "TIE"`), `deltaMs`, `headline`, `subheadline`, `challengerLead` (bool), `challenger`, `opponent`.
 
@@ -182,7 +184,7 @@ Para que toda regra e persistência sejam testadas no Mac via Gradle, o `engine-
 - **`location.get` / `location.refresh`**: mesma resposta do v1 (`enabled`, `city?`, `country?`, `latitude?`, `longitude?`), agora só em memória.
 - **`update.status` / `update.check`**: mesma resposta do v1 (`configured`, `lastCheckedEpochMs?`, `state`, `version?`).
 - **`analytics.renew_id`**: igual ao v1.
-- **`analytics.track`**: (`requestId`, `event`, `gameId?`, `resultClass?`, `channel?`) para eventos puramente de UI (`result_viewed`, `details_viewed`, `result_shared`, `retest_started`), validando que `gameId` pertence ao catálogo ou é `"generic-gaming"`.
+- **`analytics.track`**: (`requestId`, `event`, `gameId?`, `resultClass?`, `channel?`) para eventos puramente de UI (`result_viewed`, `details_viewed`, `result_shared`, `retest_started`), validando que `gameId` pertence ao catálogo ou é `"generic-gaming"`. Responde `analytics.tracked` (`event`, `gameId`).
 
 ## Etapas
 
@@ -255,8 +257,8 @@ Execução no Antigravity, por pedido do Luiz (20/12/2026). Ordem: Mateus revisa
 
 - [x] Testes Kotlin (`:core:domain:jvmTest`, `:core:catalog:test`, `:core:network:test`, `:core:session:test`, `:engine-host:test`, `:desktop:test`) e Android (`:app:testProductionDebugUnitTest`) após cada etapa Kotlin.
 - [x] `LagCheck.WinUI.Tests` e build `Release|x64` no Windows (etapas 4A–7).
-- [ ] Teste em PC real no cabo e no Wi-Fi, com troca de rede e suspensão no meio.
-- [ ] Capturas com versão, commit e máquina.
+- [ ] Teste em PC real no cabo e no Wi-Fi, com troca de rede e suspensão no meio. **Só o cabo foi testado.**
+- [ ] Capturas com versão, commit e máquina. Capturas feitas durante a sessão, fora do repositório; faltam telas (ver abaixo).
 
 ## Registro
 
@@ -291,7 +293,17 @@ Execução no Antigravity, por pedido do Luiz (20/12/2026). Ordem: Mateus revisa
 - **20/12/2026 · rechecagem:** Renan confirmou os sete bloqueios corrigidos; achou lote de capas acima do limite e corridas menores, que o Camillo corrigiu e o Renan aprovou por leitura. Davi manteve **reprovado** na rechecagem; os pontos dele foram corrigidos depois, menos o do Acesso Rápido (abaixo), e **não** foram reconferidos por ele, que só aprova o que vê rodando. O Mateus não reconferiu.
 - **20/12/2026 · Lucas:** o desenho diz "Acesso rápido · testa em 1 clique", mas o protótipo abria a tela do jogo. Mantido o teste direto, como o texto promete. Luiz pode inverter.
 
+- **20/12/2026 · primeira vez rodando (Claude Code, PC Windows 11 26300, cabo, 1920×1080, escala 100%, build local 0.4.0 de teste sobre `8d00dff` mais as correções deste registro; nada publicado):**
+  - Corrigidos, vistos no app: queda do app ao abrir o Duelo (página sem XAML); lembrete antes da partida nunca chegava (faltava a DLL Insights no pacote); "Hong Kong · automático"; janela encolhia abaixo de 960×640; filtros do Histórico sem marcação; comparar abria par incompatível; texto do squad era o convite de duelo; voltar do seletor de servidor caía em tela sem saída; resultado salvo não trocava de idioma; resumo "Todos" do Histórico com nome errado; dicas "Esc"/"Ctrl+F" soltas; jitter "0 ms".
+  - Corrigidos por revisão, só cobertos por teste ou leitura: corrida na troca de rede; corrida cancelar/concluir; bandeja; jars antigos na atualização; capa IGDB em "Neste PC" na mesma visita; comparador sem região; nome do filtro "Conexão geral"; frase final do squad ("Meu teste: …").
+  - **Passou:** instalação limpa; reinstalar por cima mantendo histórico e preferências; teste completo (geral e Valorant) e rápido no cabo; novo teste logo após o resultado; trocar de servidor e cancelar no meio; Raio-X Internet, Minha rede (cabo) e Servidor; histórico e comparar; copiar imagem; QR exibido; link `lagcheck://` com o app aberto e placar; bandeja; reiniciar o Explorer (o processo segue vivo; o ícone não foi visto); lembrete entregue às 11:30:14 com o app na bandeja (registro do Windows; o aviso na tela não foi visto); capas nos 8 jogos de "Neste PC"; português, inglês e espanhol (telas principais); Tab com foco visível; 960×640 com rolagem.
+  - **Não testado:** atualização a partir da 0.3.0 e da 0.1.0 (MSI); Wi-Fi; conexão limitada (50 MB); trocar de rede e suspender no meio; "Neste PC" com 9 jogos ou mais; salvar imagem em arquivo; conteúdo copiado de texto e link; QR lido por celular; clique no aviso do lembrete; Narrador; escala 125%–200%; primeira abertura sem internet; consumo de até 300 MB (não medido).
+- **20/12/2026 · revisões:** **Davi** aprovou compartilhar, filtros, comparar e voltar do seletor. **Renan** liberou o commit no PR em rascunho, só por leitura de código. **Mateus** deu **DIVERGES** por um ponto (capa IGDB só aparecia ao reabrir a página); corrigido depois, sem nova conferência dele.
+- **Divergências abertas em relação ao desenho (Davi), a resolver antes de sair do rascunho:** resultado instável sem a linha "Rede ocupada: +X ms" e com texto demais; detalhes sem os gráficos "Parado"/"Com a rede ocupada" e com textos do motor no idioma do dia do teste; Início sem arte de jogo (mapa sob o texto); Ajustes com mais linhas e jargão; Duelo sem "Compartilhar placar"; em 960×640, "Popular" quebra em segunda linha com nomes cortados.
+- **Em aberto (Renan):** instalar por cima com o app na bandeja não provado; "Testar de novo" reaproveita o consentimento de dados (decisão de produto); histórico para de gravar sem aviso acima de 2 MiB; último disparo do lembrete não é persistido; o mínimo da janela usa a escala do monitor de abertura.
+- **Para o Camillo:** um teste do Valorant deu "evitaria ranked" com a rede ocupada piorando só 3 ms; a causa provável (picos ou perda sob carga) não aparece na tela. Regra não alterada.
+
 ## Sign-off
 
-- **Lucas:** NOT VERIFIED — código compilado e testado; nenhuma tela, instalador, bandeja, notificação, leitor de tela ou medição vista em um PC com Windows.
+- **Lucas:** PARCIAL — instalador, telas principais, medições no cabo, bandeja e lembrete vistos num PC com Windows; Wi-Fi, troca de rede, suspensão, atualização de versão antiga, Narrador e escalas não testados. Não liberado para publicação.
 - **Luiz:** (release, publicação e produção)

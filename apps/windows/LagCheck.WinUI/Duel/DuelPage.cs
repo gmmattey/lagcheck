@@ -27,7 +27,7 @@ namespace LagCheck.WinUI.Duel;
 /// mostra o convite (só mede quando o jogador tocar) e compara sem declarar vencedor
 /// quando qualquer lado for inconclusivo ou expirado.
 /// </summary>
-public sealed class DuelPage : Page
+public sealed partial class DuelPage : Page
 {
     private readonly ScrollViewer _scroller = new()
     {
@@ -77,6 +77,7 @@ public sealed class DuelPage : Page
 
     public DuelPage()
     {
+        InitializeComponent();
         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         BuildLayout();
         LocalizeStatic();
@@ -88,6 +89,8 @@ public sealed class DuelPage : Page
             ShellChrome.Shell?.NavigateBackFromOverlay();
         };
         KeyboardAccelerators.Add(esc);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;

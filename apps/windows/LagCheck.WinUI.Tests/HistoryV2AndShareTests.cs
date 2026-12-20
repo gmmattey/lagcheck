@@ -218,7 +218,9 @@ public sealed class HistoryV2AndShareTests : IDisposable
             duel: duel);
 
         Assert.False(presentation.HasIgdbCredit);
-        Assert.Equal(duel.DiscordText, presentation.DiscordText);
+        Assert.StartsWith("Meu teste: ", presentation.DiscordText);
+        Assert.Contains("ms, ", presentation.DiscordText);
+        Assert.EndsWith(duel.WebUrl, presentation.DiscordText);
         Assert.Equal(duel.WebUrl, presentation.WebUrl);
     }
 

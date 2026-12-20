@@ -172,6 +172,25 @@ if (-not (Test-Path -LiteralPath $publishedPri)) {
 }
 Assert-Exists $publishedPri "PRI da interface WinUI publicada"
 
+# O SDK autocontido não copia esta DLL, e sem ela o registro de notificação falha (o lembrete
+# pré-partida nunca chega). Ela vem do MSIX do runtime, na mesma versão restaurada pelo projeto.
+$insightsName = "Microsoft.WindowsAppRuntime.Insights.Resource.dll"
+$assets = Join-Path (Split-Path -Parent $winuiProject) "obj\project.assets.json"
+Assert-Exists $assets "Lista de pacotes restaurados"
+$runtimeMatch = [regex]::Match((Get-Content -LiteralPath $assets -Raw), '"Microsoft\.WindowsAppSDK\.Runtime/(?<v>[^"]+)"')
+if (-not $runtimeMatch.Success) { throw "Versão do Microsoft.WindowsAppSDK.Runtime não encontrada." }
+$nugetRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
+$runtimeMsix = @(Get-ChildItem -Path (Join-Path $nugetRoot "microsoft.windowsappsdk.runtime\$($runtimeMatch.Groups['v'].Value)\tools\MSIX\win10-x64") -Filter "Microsoft.WindowsAppRuntime.?.msix" -File)
+if ($runtimeMsix.Count -ne 1) { throw "MSIX do runtime do Windows App SDK não encontrado." }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$msix = [System.IO.Compression.ZipFile]::OpenRead($runtimeMsix[0].FullName)
+try {
+    $entry = $msix.GetEntry($insightsName)
+    if ($null -eq $entry) { throw "$insightsName não está no MSIX do runtime." }
+    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $appOutput $insightsName), $true)
+}
+finally { $msix.Dispose() }
+
 Write-Host "[3/5] Copiando o motor Kotlin ao lado do executável"
 $engineOutput = Join-Path $appOutput "engine"
 Copy-Item -LiteralPath $hostInstall -Destination $engineOutput -Recurse -Force

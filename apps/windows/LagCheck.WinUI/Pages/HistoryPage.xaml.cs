@@ -241,8 +241,8 @@ public sealed partial class HistoryPage : Page
 
     private void RenderViewState()
     {
-        var comparableCount = HistoryFilterLogic.CollectComparableCandidates(_allEntries).Count;
-        CompareBtn.IsEnabled = !_loading && !_hasError && comparableCount >= 2;
+        var comparable = HistoryFilterLogic.HasComparablePair(_allEntries);
+        CompareBtn.IsEnabled = !_loading && !_hasError && comparable;
         ClearHistoryBtn.IsEnabled = !_loading && !_hasError && _allEntries.Count > 0;
 
         BuildScopeChips(_allEntries);
@@ -324,7 +324,7 @@ public sealed partial class HistoryPage : Page
         var verdictText = Verdicts.Headline(entry.Verdict, entry.Headline);
         var toneBrush = new SolidColorBrush(Verdicts.ColorOf(tone));
         var ping = entry.PingMs is { } p ? $"{p.ToString("0", culture)} ms" : "—";
-        var jitter = entry.JitterMs is { } j ? $"{j.ToString("0", culture)} ms" : "—";
+        var jitter = entry.JitterMs is { } j ? $"{j.ToString("0.#", culture)} ms" : "—";
         var loss = entry.PacketLossPercentage is { } l ? $"{l.ToString("0", culture)}%" : "—";
         var time = entry.CapturedAtEpochMs is { } ms && ms > 0
             ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("dd/MM HH:mm", culture)
@@ -374,7 +374,9 @@ public sealed partial class HistoryPage : Page
         {
             var captured = scope;
             ScopeChips.Children.Add(MakeChip(
-                captured.Title,
+                SessionHistoryStore.IsGeneralId(captured.Id) || string.Equals(captured.Title, "Conexão Geral", StringComparison.OrdinalIgnoreCase)
+                    ? Strings.Tr("Conexão geral")
+                    : captured.Title,
                 selected: string.Equals(_selectedGameId, captured.Id, StringComparison.OrdinalIgnoreCase),
                 onClick: async () =>
                 {
@@ -458,9 +460,11 @@ public sealed partial class HistoryPage : Page
 
         StabilityCard.Visibility = Visibility.Visible;
         var culture = LocalizationService.Instance.EffectiveCulture;
-        var scopeTitle = string.IsNullOrWhiteSpace(_selectedGameTitle)
-            ? Strings.Tr("CONEXÃO GERAL")
-            : _selectedGameTitle!.ToUpper(culture);
+        var scopeTitle = (string.IsNullOrWhiteSpace(_selectedGameId)
+            ? Strings.Tr("Todos os testes")
+            : SessionHistoryStore.IsGeneralId(_selectedGameId) || string.IsNullOrWhiteSpace(_selectedGameTitle)
+                ? Strings.Tr("Conexão geral")
+                : _selectedGameTitle!).ToUpper(culture);
         StabilityTitle.Text = $"{scopeTitle} · {Strings.Format("{0} DIAS", summary.WindowDays).ToUpper(culture)}";
 
         var toneColor = Verdicts.ColorOf(summary.StabilityTone);
@@ -512,7 +516,7 @@ public sealed partial class HistoryPage : Page
 
             StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
                 Strings.Tr("Jitter"),
-                rings.Jitter.Value is { } j ? j.ToString("0", culture) : "—",
+                rings.Jitter.Value is { } j ? j.ToString("0.#", culture) : "—",
                 rings.Jitter.Value.HasValue ? "ms" : null,
                 Verdicts.ColorOf(rings.Jitter.Tone),
                 rings.Jitter.Tone,

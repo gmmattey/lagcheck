@@ -60,7 +60,7 @@ public partial class App : Application
         catch { }
     }
 
-    private static void LogCrash(string source, Exception? error)
+    internal static void LogCrash(string source, Exception? error)
     {
         try
         {
@@ -104,7 +104,7 @@ public partial class App : Application
         _trayIcon.QuickTestRequested += (gameId, gameTitle) => dispatcher.TryEnqueue(() =>
         {
             RestoreMainWindow();
-            ShellNavigation.NavigateToDiagnostic(gameId, gameTitle);
+            ShellChrome.Shell?.QuickTestFromTray(gameId, gameTitle);
         });
         _trayIcon.ExitRequested += () => dispatcher.TryEnqueue(ExitApplication);
         _trayIcon.Initialize();

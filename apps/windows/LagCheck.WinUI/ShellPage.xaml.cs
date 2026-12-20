@@ -141,6 +141,8 @@ public sealed partial class ShellPage : Page
             e.Handled = true;
         };
         KeyboardAccelerators.Add(escape);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         var altLeft = new KeyboardAccelerator { Key = VirtualKey.Left, Modifiers = VirtualKeyModifiers.Menu };
         altLeft.Invoked += (_, e) =>
@@ -546,6 +548,17 @@ public sealed partial class ShellPage : Page
             GameId: gameId,
             GameTitle: gameTitle,
             AutoStart: true));
+
+    /// <summary>Atalho da bandeja: não derruba uma medição que já está rodando.</summary>
+    public void QuickTestFromTray(string? gameId, string? gameTitle)
+    {
+        if (_navigationLocked)
+        {
+            ShowToast(Strings.Tr("Aguarde ou cancele a medição atual antes de abrir outro fluxo."));
+            return;
+        }
+        NavigateToDiagnostic(gameId, gameTitle);
+    }
 
     private void NavigateToDiagnosticRequest(DiagnosticStartRequest request)
     {
@@ -964,6 +977,8 @@ public sealed partial class ShellPage : Page
     /// <summary>Fecha uma tela auxiliar voltando ao contexto que a abriu.</summary>
     public void NavigateBackFromOverlay()
     {
+        // Detalhes e compartilhar são passos dentro do teste: voltar retorna ao resultado, não à Início.
+        if (ContentFrame.Content is DiagnosticPage diagnostic && diagnostic.TryStepBack()) return;
         if (_navigationLocked || _currentRoute == NavigationRoute.Home) return;
         var destination = _currentRoute switch
         {
@@ -986,6 +1001,8 @@ public sealed partial class ShellPage : Page
 
     private void UpdateTopNavigation()
     {
+        // Desenho aprovado: o mapa de fundo é só da Início; as demais telas têm fundo liso para o texto ser lido.
+        WallpaperHost.Visibility = _currentRoute == NavigationRoute.Home ? Visibility.Visible : Visibility.Collapsed;
         var activeNav = _currentRoute switch
         {
             NavigationRoute.Library or NavigationRoute.GameDetails => NavigationRoute.Library,

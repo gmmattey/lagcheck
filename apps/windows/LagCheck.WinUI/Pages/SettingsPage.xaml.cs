@@ -114,6 +114,13 @@ public sealed partial class SettingsPage : Page
         RowCheckMode.Description = Strings.Tr("Usado no Início e no Acesso Rápido.");
         ModeItemComplete.Content = Strings.Tr("Completo (até 35 s)");
         ModeItemQuick.Content = Strings.Tr("Rápido (20 s)");
+        // A caixa fechada guarda o texto antigo até a seleção ser refeita.
+        var wasLoading = _loadingCombos;
+        var modeIndex = CheckModeComboBox.SelectedIndex;
+        _loadingCombos = true;
+        CheckModeComboBox.SelectedIndex = -1;
+        CheckModeComboBox.SelectedIndex = modeIndex;
+        _loadingCombos = wasLoading;
 
         RowManualRegion.Title = Strings.Tr("Servidor");
         RowManualRegion.Description = Strings.Tr("Automático escolhe pela sua rede.");

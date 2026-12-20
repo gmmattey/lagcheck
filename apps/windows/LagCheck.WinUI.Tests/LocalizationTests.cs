@@ -16,6 +16,26 @@ namespace LagCheck.WinUI.Tests;
 public sealed class LocalizationTests
 {
     [Fact]
+    public void Saved_engine_headline_follows_the_current_language()
+    {
+        var service = LocalizationService.Instance;
+        var prev = service.SelectedLanguage;
+        try
+        {
+            service.SelectedLanguage = AppLanguage.En;
+            Assert.Equal("UNSTABLE CONDITIONS", service.Translate("CONDIÇÕES INSTÁVEIS"));
+
+            service.SelectedLanguage = AppLanguage.Es;
+            Assert.Equal("CONDICIONES INESTABLES", service.Relocalize("UNSTABLE CONDITIONS"));
+            Assert.Equal("texto do motor", service.Relocalize("texto do motor"));
+        }
+        finally
+        {
+            service.SelectedLanguage = prev;
+        }
+    }
+
+    [Fact]
     public void All_registered_keys_have_valid_english_and_spanish_translations()
     {
         var service = LocalizationService.Instance;

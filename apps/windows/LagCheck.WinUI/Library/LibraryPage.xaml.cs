@@ -748,7 +748,10 @@ public sealed partial class LibraryPage : Page
         var pending = groups.Catalog
             .Concat(groups.General)
             .Concat(groups.Solo)
-            .Where(g => Artwork.FirstExisting(g.CoverArtworkPath) is null && !_requestedLibraryArtworkIds.Contains(g.Id))
+            .Where(g => (Artwork.FirstExisting(g.CoverArtworkPath) is null
+                    // Capa da loja já visível, mas o jogo do catálogo ainda sem a arte IGDB.
+                    || (g.DiagnosticGameId is not null && g.CoverCredit is null))
+                && !_requestedLibraryArtworkIds.Contains(g.Id))
             .Select(g => g.Id)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -774,7 +777,13 @@ public sealed partial class LibraryPage : Page
 
                 try
                 {
-                    await LibraryPageServices.Bridge.ResolveArtworkAsync(batch);
+                    var result = await LibraryPageServices.Bridge.ResolveArtworkAsync(batch);
+                    // A capa IGDB e o crédito só vêm neste snapshot; o evento leva apenas a arte da loja.
+                    if (IsLoaded && result.Snapshot is { } updated)
+                    {
+                        ApplyLibrarySnapshot(updated);
+                        RenderCurrentView();
+                    }
                 }
                 catch
                 {

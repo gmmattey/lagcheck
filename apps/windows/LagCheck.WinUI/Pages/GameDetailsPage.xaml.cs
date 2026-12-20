@@ -67,6 +67,8 @@ public sealed partial class GameDetailsPage : Page
             }
         };
         KeyboardAccelerators.Add(esc);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Loaded += GameDetailsPage_Loaded;
         Unloaded += GameDetailsPage_Unloaded;

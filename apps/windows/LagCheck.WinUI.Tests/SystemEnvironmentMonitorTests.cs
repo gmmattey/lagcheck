@@ -68,6 +68,22 @@ public sealed class SystemEnvironmentMonitorTests
     }
 
     [Fact]
+    public void Reading_current_before_the_windows_event_does_not_hide_the_network_change()
+    {
+        var network = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.23", "eth0");
+        using var monitor = new WindowsSystemEnvironmentMonitor(() => network);
+        monitor.Start();
+        NetworkEnvironmentSnapshot? reported = null;
+        monitor.NetworkChanged += (_, snapshot) => reported = snapshot;
+
+        network = new NetworkEnvironmentSnapshot("wifi", false, "10.0.0.1", "10.0.0.5", "wifi0");
+        Assert.Equal("wifi", monitor.Current.TransportType);
+        monitor.EvaluateNetworkChange();
+
+        Assert.Equal("wifi", reported?.TransportType);
+    }
+
+    [Fact]
     public void HasRouteChangedFrom_detects_interface_ip_gateway_or_transport_changes()
     {
         var baseline = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.23", "eth0");

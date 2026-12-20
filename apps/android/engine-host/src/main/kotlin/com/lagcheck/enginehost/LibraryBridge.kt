@@ -159,6 +159,11 @@ internal class LibraryBridge(
         val hero = artworkResolver.resolve(game, ArtworkType.HERO).pathOrNull()
         val logo = artworkResolver.resolve(game, ArtworkType.LOGO).pathOrNull()
         artwork[game.id] = ArtworkPaths(cover, hero, logo)
+        // Jogo do catálogo instalado mostra a arte IGDB com crédito; baixa aqui para o próximo snapshot.
+        game.diagnosticGameId()?.let { catalog.current()?.gamesById?.get(it) }?.let {
+            catalogArtwork.resolveCover(it.id, it.coverUrl)
+            catalogArtwork.resolveWide(it.id, it.wideUrl)
+        }
         // Classificação da loja pode refinar suporte de rede; falha nunca derruba a arte.
         runCatching { infoService.resolve(game) }.getOrNull()?.let {
             repository.refreshNetworkSupport()

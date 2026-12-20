@@ -350,15 +350,31 @@ public static class HistoryFilterLogic
         if (!string.IsNullOrWhiteSpace(preferredGameId))
         {
             var scoped = candidates.Where(e => MatchesScope(e, preferredGameId)).ToArray();
-            if (scoped.Length >= 2)
-            {
-                var pair = FindCompatiblePair(scoped) ?? (scoped[1].SessionId, scoped[0].SessionId);
-                return pair;
-            }
+            // Sem par compatível no jogo do filtro, segue para o par compatível de outro jogo.
+            if (FindCompatiblePair(scoped) is { } pair) return pair;
         }
 
         return FindCompatiblePair(candidates) ?? (candidates[1].SessionId, candidates[0].SessionId);
     }
+
+    /// <summary>Testes que dá para comparar com <paramref name="sessionId"/>: mesmo jogo, região e tipo de rede.</summary>
+    public static IReadOnlyList<EngineHistoryEntry> CompatibleWith(IReadOnlyList<EngineHistoryEntry> entries, string sessionId)
+    {
+        var candidates = CollectComparableCandidates(entries);
+        var chosen = candidates.FirstOrDefault(e => string.Equals(e.SessionId, sessionId, StringComparison.Ordinal));
+        if (chosen is null) return Array.Empty<EngineHistoryEntry>();
+        return candidates.Where(e => !string.Equals(e.SessionId, sessionId, StringComparison.Ordinal) && Comparable(chosen, e)).ToArray();
+    }
+
+    public static bool HasComparablePair(IReadOnlyList<EngineHistoryEntry> entries) =>
+        FindCompatiblePair(CollectComparableCandidates(entries)) is not null;
+
+    private static bool Comparable(EngineHistoryEntry left, EngineHistoryEntry right) =>
+        SameBucket(left.GameId, right.GameId)
+        && !string.IsNullOrWhiteSpace(left.RegionId)
+        && string.Equals(left.RegionId, right.RegionId, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(left.ObservedTransport, "unknown", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(left.ObservedTransport, right.ObservedTransport, StringComparison.OrdinalIgnoreCase);
 
     private static (string SessionIdA, string SessionIdB)? FindCompatiblePair(IReadOnlyList<EngineHistoryEntry> orderedNewestFirst)
     {
@@ -368,10 +384,7 @@ public static class HistoryFilterLogic
             for (var j = i + 1; j < orderedNewestFirst.Count; j++)
             {
                 var older = orderedNewestFirst[j];
-                if (SameBucket(newer.GameId, older.GameId)
-                    && string.Equals(newer.RegionId, older.RegionId, StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(newer.ObservedTransport, "unknown", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(newer.ObservedTransport, older.ObservedTransport, StringComparison.OrdinalIgnoreCase))
+                if (Comparable(newer, older))
                 {
                     // Entry A = anterior, Entry B = mais recente.
                     return (older.SessionId, newer.SessionId);
@@ -598,7 +611,13 @@ public static class ShareSquadLogic
             RegionLabel: resolvedRegion,
             WideArtworkPath: wideArtworkPath,
             HasIgdbCredit: hasIgdbCredit && !string.IsNullOrWhiteSpace(wideArtworkPath),
-            DiscordText: duel.DiscordText,
+            // O texto pro squad conta o resultado; o convite de duelo fica em "Desafiar o duo".
+            DiscordText: Strings.Format(
+                "Meu teste: {0}. {1} ms, {2}% de perda até {3}.",
+                Verdicts.Headline(verdict, headline).ToLower(culture),
+                pingMs.ToString("0", culture),
+                packetLossPct is { } shared ? shared.ToString("0.#", culture) : "—",
+                resolvedRegion) + " " + duel.WebUrl,
             WebUrl: duel.WebUrl,
             CustomSchemeUrl: duel.CustomSchemeUrl,
             ExpiresAtEpochMs: duel.ExpiresAtEpochMs,

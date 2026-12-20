@@ -1,0 +1,5 @@
+<!-- O conteúdo é montado em DuelPage.cs. Este arquivo existe porque Frame.Navigate derruba o app
+     (violação de acesso) quando a página não está nos metadados XAML. -->
+<Page x:Class="LagCheck.WinUI.Duel.DuelPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" />

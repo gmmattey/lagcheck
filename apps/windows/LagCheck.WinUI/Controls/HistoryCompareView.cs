@@ -30,6 +30,7 @@ public sealed class HistoryCompareView : Grid
 
     private readonly Grid _selectorGrid = new() { ColumnSpacing = 12, RowSpacing = 10 };
     private readonly TextBlock _labelA = new();
+    private IReadOnlyList<EngineHistoryEntry> _entries = Array.Empty<EngineHistoryEntry>();
     private readonly ComboBox _selectA = new();
     private readonly TextBlock _labelB = new();
     private readonly ComboBox _selectB = new();
@@ -137,6 +138,9 @@ public sealed class HistoryCompareView : Grid
         _selectA.SelectionChanged += async (_, _) =>
         {
             if (_suppressSelection) return;
+            _suppressSelection = true;
+            LimitSecondSelector(null);
+            _suppressSelection = false;
             await TriggerSelectedComparisonAsync();
         };
         _selectB.SelectionChanged += async (_, _) =>
@@ -226,6 +230,7 @@ public sealed class HistoryCompareView : Grid
         Func<string?, string?, string?> resolveGameName)
     {
         LocalizeStatic();
+        _entries = entries;
         var candidates = HistoryFilterLogic.CollectComparableCandidates(entries);
         var culture = LocalizationService.Instance.EffectiveCulture;
 
@@ -276,10 +281,32 @@ public sealed class HistoryCompareView : Grid
         }
 
         _selectA.SelectedIndex = idxA;
-        _selectB.SelectedIndex = idxB;
+        LimitSecondSelector(_candidates[idxB].SessionId);
         _suppressSelection = false;
 
         await TriggerSelectedComparisonAsync();
+    }
+
+    /// <summary>O segundo seletor só oferece testes compatíveis com o primeiro.</summary>
+    private void LimitSecondSelector(string? preferredSessionId)
+    {
+        if (_selectA.SelectedItem is not CandidateOption first) return;
+        var ids = HistoryFilterLogic.CompatibleWith(_entries, first.SessionId).Select(e => e.SessionId).ToHashSet(StringComparer.Ordinal);
+        var options = _candidates.Where(c => ids.Contains(c.SessionId)).ToArray();
+        _selectB.ItemsSource = options;
+        _selectB.SelectedIndex = options.Length == 0
+            ? -1
+            : Math.Max(0, Array.FindIndex(options, c => string.Equals(c.SessionId, preferredSessionId, StringComparison.Ordinal)));
+        if (options.Length == 0)
+        {
+            ++_compareTicket;
+            _loadingPanel.Visibility = Visibility.Collapsed;
+            _columnsGrid.Visibility = Visibility.Collapsed;
+            ShowError(
+                Strings.Tr("Poucas medições para comparar"),
+                Strings.Tr("Faça dois testes do mesmo jogo, no mesmo servidor e na mesma rede."),
+                showRetry: false);
+        }
     }
 
     private int FindCandidateIndex(string sessionId, int fallback)

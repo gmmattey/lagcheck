@@ -105,6 +105,8 @@ public sealed class ConfirmTestDialog : Grid
             HandleEscape();
         };
         KeyboardAccelerators.Add(esc);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Loaded += OnLoaded;
         Unloaded += (_, _) => _disposed = true;

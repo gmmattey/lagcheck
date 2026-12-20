@@ -20,6 +20,22 @@ public sealed class DiagnosticFlowTests : IDisposable
         LocalizationService.Instance.SelectedLanguage = AppLanguage.PtBr;
     }
 
+    [Fact]
+    public void Several_confirmed_regions_are_not_labelled_with_the_first_one()
+    {
+        var decision = new RegionDecision("valorant", false, "confirmed", ["ap-east-1", "sa-east-1"], false, false, []);
+
+        Assert.Equal("Mais próximo · automático", DiagnosticFlowLogic.ServerSummaryText(decision, null));
+    }
+
+    [Fact]
+    public void Server_picker_does_not_preselect_one_of_several_confirmed_regions()
+    {
+        var decision = new RegionDecision("valorant", false, "confirmed", ["ap-east-1", "sa-east-1"], false, false, []);
+
+        Assert.Null(DiagnosticFlowLogic.InitialSelectedRegion(decision, null));
+    }
+
     public void Dispose()
     {
         LocalizationService.Instance.SelectedLanguage = _prevLang;

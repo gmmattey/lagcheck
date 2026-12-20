@@ -76,6 +76,14 @@ public sealed class LocalizationService
         };
     }
 
+    /// <summary>Traduz para o idioma atual um texto salvo em qualquer um dos três idiomas.</summary>
+    public string Relocalize(string text)
+    {
+        if (_table.ContainsKey(text)) return Translate(text);
+        var key = _table.FirstOrDefault(p => p.Value.En == text || p.Value.Es == text).Key;
+        return key is null ? text : Translate(key);
+    }
+
     public string Format(string ptFormat, params object[] args)
     {
         var translatedFormat = Translate(ptFormat);
@@ -136,6 +144,9 @@ public sealed class LocalizationService
         Add("▲ EU EVITARIA RANKED AGORA", "▲ I'D AVOID RANKED RIGHT NOW", "▲ EVITARÍA RANKED AHORA");
         Add("▲ CONDIÇÕES INSTÁVEIS", "▲ UNSTABLE CONDITIONS", "▲ CONDICIONES INESTABLES");
         Add("— INCONCLUSIVO", "— INCONCLUSIVE", "— INCONCLUSO");
+        Add("PRONTO PARA RANKED", "READY FOR RANKED", "LISTO PARA RANKED");
+        Add("CONDIÇÕES INSTÁVEIS", "UNSTABLE CONDITIONS", "CONDICIONES INESTABLES");
+        Add("EU EVITARIA RANKED AGORA", "I'D AVOID RANKED RIGHT NOW", "EVITARÍA RANKED AHORA");
         Add("Pronto para jogar", "Ready to play", "Listo para jugar");
         Add("Conexão boa", "Good connection", "Buena conexión");
         Add("Condições instáveis", "Unstable conditions", "Condiciones inestables");
@@ -803,6 +814,7 @@ public sealed class LocalizationService
         Add("Automático", "Automatic", "Automático");
         Add("Escolher servidor", "Choose server", "Elegir servidor");
         Add("{0} · automático", "{0} · automatic", "{0} · automático");
+        Add("Mais próximo · automático", "Nearest · automatic", "Más cercano · automático");
         Add("{0} · fixo em Ajustes", "{0} · fixed in Settings", "{0} · fijo en Ajustes");
         Add("{0} · lembrado", "{0} · remembered", "{0} · recordado");
         Add("{0} · sugerido", "{0} · suggested", "{0} · sugerido");
@@ -1380,6 +1392,10 @@ public sealed class LocalizationService
         // Etapa 7: Duelo de Host, Protocolo, Bandeja e Lembrete
         // -------------------------------------------------------------
         Add("Duelo de host", "Host duel", "Duelo de host");
+        Add("Meu teste: {0}. {1} ms, {2}% de perda até {3}.", "My test: {0}. {1} ms, {2}% loss to {3}.", "Mi prueba: {0}. {1} ms, {2}% de pérdida hasta {3}.");
+        Add("Todos os testes", "All tests", "Todas las pruebas");
+        Add("Conexão Geral", "General connection", "Conexión general");
+        Add("Faça dois testes do mesmo jogo, no mesmo servidor e na mesma rede.", "Run two tests of the same game, on the same server and network.", "Haz dos pruebas del mismo juego, en el mismo servidor y red.");
         Add("Desafiar o duo", "Challenge duo", "Desafiar al dúo");
         Add("QUEM PUXA A RANKED?", "WHO HOSTS RANKED?", "¿QUIÉN CREA LA SALA?");
         Add("Duelo de host · expira em 30 min", "Host duel · expires in 30 min", "Duelo de host · expira en 30 min");

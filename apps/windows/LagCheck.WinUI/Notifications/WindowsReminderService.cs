@@ -43,9 +43,10 @@ public sealed class WindowsReminderService : IDisposable
             AppNotificationManager.Default.Register();
             _registered = true;
         }
-        catch
+        catch (Exception error)
         {
-            // Ambiente sem serviço de notificação do Windows: segue sem falhar.
+            // Ambiente sem serviço de notificação do Windows: segue sem falhar, mas deixa rastro.
+            App.LogCrash("Lembrete: registro", error);
         }
     }
 
@@ -94,9 +95,10 @@ public sealed class WindowsReminderService : IDisposable
             var xml = PreMatchReminderLogic.BuildToastXml(payload);
             AppNotificationManager.Default.Show(new AppNotification(xml));
         }
-        catch
+        catch (Exception error)
         {
             // Falha ao exibir notificação nunca derruba o app nem inicia medição.
+            App.LogCrash("Lembrete: envio", error);
         }
     }
 

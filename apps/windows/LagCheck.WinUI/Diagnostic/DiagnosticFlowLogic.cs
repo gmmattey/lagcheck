@@ -303,6 +303,13 @@ public static class DiagnosticFlowLogic
             return Strings.Tr("Escolher servidor");
         }
 
+        // Com mais de uma região confirmada o motor mede todas e escolhe a mais próxima:
+        // nomear a primeira da lista mostraria um servidor que não vai ser o usado.
+        if (decision.Source == "confirmed" && decision.RegionIds.Count > 1)
+        {
+            return Strings.Tr("Mais próximo · automático");
+        }
+
         var firstId = decision.RegionIds.FirstOrDefault();
         var label = FindRegionLabel(decision, firstId);
         if (string.IsNullOrWhiteSpace(label))
@@ -326,6 +333,11 @@ public static class DiagnosticFlowLogic
             && !string.Equals(explicitRegionChoice, "automatic", StringComparison.OrdinalIgnoreCase))
         {
             return explicitRegionChoice;
+        }
+        // Várias regiões confirmadas: qual será medida só se sabe no teste, então nada vem marcado.
+        if (decision is { Ask: false, Source: "confirmed", RegionIds.Count: > 1 })
+        {
+            return null;
         }
         if (decision is { Ask: false, RegionIds.Count: > 0 })
         {

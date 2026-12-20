@@ -66,6 +66,7 @@ public sealed class DiagnosticPage : Page
     private bool _unloaded;
     private bool _pickingFromTesting;
     private string? _activePresetRegionLabel;
+    private string? _measuringRegionId;
     private Control? _lastFocusedBeforeConsent;
     private Control? _lastFocusedBeforeSubView;
 
@@ -91,6 +92,8 @@ public sealed class DiagnosticPage : Page
         var esc = new KeyboardAccelerator { Key = VirtualKey.Escape };
         esc.Invoked += OnEscapeInvoked;
         KeyboardAccelerators.Add(esc);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -253,6 +256,22 @@ public sealed class DiagnosticPage : Page
         _regionPickerView.LocalizeUI();
         _testingView.LocalizeButtons();
     });
+
+    /// <summary>Volta um passo dentro do teste (Detalhes e Compartilhar voltam ao resultado).</summary>
+    public bool TryStepBack()
+    {
+        switch (_activeStep)
+        {
+            case DiagnosticFlowStep.TechnicalDetails:
+                ReturnFromDetails();
+                return true;
+            case DiagnosticFlowStep.Sharing:
+                ReturnFromShare();
+                return true;
+            default:
+                return false;
+        }
+    }
 
     private void OnEscapeInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -475,7 +494,7 @@ public sealed class DiagnosticPage : Page
 
         if (_pickingFromTesting)
         {
-            ShowInterrupted(Strings.Tr("Teste cancelado para escolher outro servidor."), DiagnosticInterruptionKind.RegionChanged);
+            ShowInterrupted(Strings.Tr("Nada foi salvo."), DiagnosticInterruptionKind.UserCancelled);
             return;
         }
 
@@ -504,7 +523,7 @@ public sealed class DiagnosticPage : Page
             _running = false;
             if (nextStep == DiagnosticFlowStep.SelectingRegion && _controller.Decision is { } decision)
             {
-                OpenRegionPicker(decision, _controller.SelectedRegionChoice, fromTesting: true);
+                OpenRegionPicker(decision, _measuringRegionId ?? _controller.SelectedRegionChoice, fromTesting: true);
             }
         }
         catch (DiagnosticEngineException ex)
@@ -568,6 +587,7 @@ public sealed class DiagnosticPage : Page
         _switchingRegion = false;
         _cancellingByUser = false;
         ShellChrome.Shell?.ClearBackdrop();
+        _measuringRegionId = null;
         _activePresetRegionLabel = DiagnosticFlowLogic.FindRegionLabel(_controller.Decision, regionChoice);
 
         _testingView.BeginSession(
@@ -636,6 +656,7 @@ public sealed class DiagnosticPage : Page
     private void OnEngineProgress(object? sender, DiagnosticProgress progress) => DispatcherQueue.TryEnqueue(() =>
     {
         if (!_running || _unloaded || _switchingRegion || _cancellingByUser || _activeStep != DiagnosticFlowStep.Testing) return;
+        if (!string.IsNullOrWhiteSpace(progress.RegionId)) _measuringRegionId = progress.RegionId;
         _testingView.ApplyProgress(
             _controller.Mode,
             progress,

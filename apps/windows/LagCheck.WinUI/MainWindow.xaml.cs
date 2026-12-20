@@ -26,6 +26,12 @@ public sealed partial class MainWindow : Window
             width,
             height);
         AppWindow.MoveAndResize(restoredBounds);
+        ApplyMinimumSize(scale, workArea);
+        AppWindow.Changed += (_, e) =>
+        {
+            // Sair da tela cheia cria outro presenter, sem o mínimo.
+            if (e.DidPresenterChange) ApplyMinimumSize(scale, workArea);
+        };
         WindowMode.SetRestoredBounds(restoredBounds);
         Title = "Lagcheck";
         try
@@ -82,5 +88,13 @@ public sealed partial class MainWindow : Window
                 }
             });
         }
+    }
+
+    /// <summary>Janela mínima do desenho (960×640), em pixels físicos.</summary>
+    private void ApplyMinimumSize(double scale, RectInt32 workArea)
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        presenter.PreferredMinimumWidth = Math.Min(workArea.Width, (int)Math.Round(960 * scale));
+        presenter.PreferredMinimumHeight = Math.Min(workArea.Height, (int)Math.Round(640 * scale));
     }
 }
