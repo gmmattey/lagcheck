@@ -264,7 +264,7 @@ public sealed class EngineProtocolContractTests
         {
             var sessionId = cmd.GetProperty("sessionId").GetString()!;
             Assert.Equal("quick", cmd.GetProperty("mode").GetString());
-            transport.EnqueueOutput($$"""{"type":"result","sessionId":"{{sessionId}}","mode":"quick","status":"completed","gameId":"generic-gaming","gameTitle":"Conexão Geral","effectivePlatform":"pc","isEstimate":false,"observedTransport":"wifi","regionId":"sa-east-1","regionLabel":"São Paulo","timedOut":false,"validRouteResponseCount":20,"routeReading":{"p50Ms":18.0,"maxMs":31.0,"jitterMs":2.0,"validCount":20,"plannedCount":20,"sufficient":true}}""");
+            transport.EnqueueOutput($$$"""{"type":"result","sessionId":"{{{sessionId}}}","mode":"quick","status":"completed","gameId":"generic-gaming","gameTitle":"Conexão Geral","effectivePlatform":"pc","isEstimate":false,"observedTransport":"wifi","regionId":"sa-east-1","regionLabel":"São Paulo","timedOut":false,"validRouteResponseCount":20,"routeReading":{"p50Ms":18.0,"maxMs":31.0,"jitterMs":2.0,"validCount":20,"plannedCount":20,"sufficient":true}}""");
         });
 
         var quick = await client.StartQuickAsync(null);

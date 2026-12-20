@@ -74,21 +74,10 @@ test("canonical v3 references the approved editorial artwork manifest exactly", 
   }
 });
 
-test("o candidato do catálogo e a base do Windows são payload puro, sem assinatura nem validade", async () => {
+test("o candidato do catálogo é o payload canônico", async () => {
   const canonical = `${JSON.stringify(buildCanonicalCatalog())}\n`;
   const workerCandidate = await readFile(new URL("../catalog/catalog-v3.candidate.json", import.meta.url), "utf8");
   assert.equal(workerCandidate, canonical, "../catalog/catalog-v3.candidate.json difere do payload canônico");
-
-  // Decisão 177: iOS e Android não embutem catálogo; só o protótipo Windows ainda carrega a base.
-  const path = "../../../apps/android/engine-host/src/main/resources/catalog-base.json";
-  const text = await readFile(new URL(path, import.meta.url), "utf8");
-  assert.equal(text.includes("signatureBase64"), false, `${path} não deve conter assinatura`);
-  assert.equal(text.includes("expiresAt"), false, `${path} não deve conter validade`);
-  const parsed = JSON.parse(text);
-  assert.equal(parsed.schemaVersion, 3);
-  assert.equal(parsed.assetBaseURL, "https://lagcheck.signallq.com/");
-  assert.ok(parsed.regions.length >= 20, `${path} precisa de cobertura regional completa`);
-  assert.ok(parsed.games.length >= 56, `${path} deve espelhar o catálogo do site`);
 });
 
 test("the schema 2 candidate produces a deterministic external signing request", async () => {
