@@ -1024,6 +1024,7 @@ public sealed class DiagnosticFlowController
             }
         }
 
+        var env = _engine.CurrentEnvironment;
         Step = DiagnosticFlowStep.Testing;
 
         try
