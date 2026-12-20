@@ -108,6 +108,12 @@ public sealed class LocalizationService
         Add("Biblioteca", "Library", "Biblioteca");
         Add("Conexão", "Connection", "Conexión");
         Add("Histórico", "History", "Historial");
+        Add("Abrir página de {0}", "Open {0} page", "Abrir la página de {0}");
+        Add("Nenhum teste ainda", "No tests yet", "Aún no hay pruebas");
+        Add("Tentar de novo", "Try again", "Intentar de nuevo");
+        Add("{0:0.#} h", "{0:0.#} h", "{0:0.#} h");
+        Add("{0:0} h", "{0:0} h", "{0:0} h");
+        Add("{0} min", "{0} min", "{0} min");
         Add("Ajustes", "Settings", "Ajustes");
         Add("Buscar jogo...", "Search games...", "Buscar juego...");
         Add("Buscar jogo (Ctrl+F)", "Search game (Ctrl+F)", "Buscar juego (Ctrl+F)");
