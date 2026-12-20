@@ -26,21 +26,23 @@ object RemoteArtworkRepository {
         if (!value) { active.forEach { it.disconnect() }; active.clear() }
     }
 
+    /** Lê apenas o arquivo já em cache local (sem rede e ignorando TTL de 24 h). */
+    fun cachedFileIfPresent(context: Context, url: String?, revision: String): File? {
+        val validated = validateUri(url) ?: return null
+        val file = cacheFile(context, validated.uri.toString(), revision)
+        return file.takeIf { it.exists() && it.length() in 1..MAX_BYTES }
+    }
+
     suspend fun load(context: Context, url: String?, revision: String): Bitmap? = suspendCancellableCoroutine { continuation ->
         var connection: HttpURLConnection? = null
         val future = workers.submit {
             var result: Bitmap? = null
             try {
-                val uri = url?.let { URI(it) }
-                if (uri == null || uri.scheme != "https" || uri.host == null || uri.userInfo != null ||
-                    uri.query != null || uri.fragment != null) return@submit
-                val igdb = uri.host == "images.igdb.com" && uri.port == -1 &&
-                    Regex("^/igdb/image/upload/t_cover_[a-z0-9_]+/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)
-                if (!igdb && !Regex("^/artwork/games/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)) return@submit
-                val directory = File(context.cacheDir, "remote-artwork").apply { mkdirs() }
-                // Hash names a local cache file; it is not checked against image content.
-                val key = MessageDigest.getInstance("SHA-256").digest("$url|$revision".toByteArray()).joinToString("") { "%02x".format(it) }
-                val file = File(directory, key)
+                val validated = validateUri(url) ?: return@submit
+                val uri = validated.uri
+                val igdb = validated.isIgdb
+                val directory = cacheDirectory(context)
+                val file = cacheFile(context, url!!, revision)
                 val cached = if (file.exists() && file.length() <= MAX_BYTES) decode(file.readBytes()) else null
                 result = cached
                 if (cached != null && System.currentTimeMillis() - file.lastModified() < 86_400_000) return@submit
@@ -99,5 +101,25 @@ object RemoteArtworkRepository {
         val files = directory.listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() } ?: return
         var size = files.sumOf { it.length() }
         for (file in files) { if (size <= MAX_CACHE) break; val length = file.length(); if (file.delete()) size -= length }
+    }
+
+    private data class ValidatedUri(val uri: URI, val isIgdb: Boolean)
+
+    private fun validateUri(url: String?): ValidatedUri? {
+        val uri = runCatching { url?.let { URI(it) } }.getOrNull() ?: return null
+        if (uri.scheme != "https" || uri.host == null || uri.userInfo != null ||
+            uri.query != null || uri.fragment != null) return null
+        val igdb = uri.host == "images.igdb.com" && uri.port == -1 &&
+            Regex("^/igdb/image/upload/t_cover_[a-z0-9_]+/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)
+        if (!igdb && !Regex("^/artwork/games/[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$").matches(uri.rawPath)) return null
+        return ValidatedUri(uri, igdb)
+    }
+
+    private fun cacheDirectory(context: Context): File = File(context.cacheDir, "remote-artwork").apply { mkdirs() }
+
+    private fun cacheFile(context: Context, url: String, revision: String): File {
+        val key = MessageDigest.getInstance("SHA-256").digest("$url|$revision".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return File(cacheDirectory(context), key)
     }
 }

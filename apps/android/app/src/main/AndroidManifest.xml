@@ -96,6 +96,7 @@
             </intent-filter>
         </activity>
         <receiver android:name=".data.PreMatchReminderReceiver" android:exported="false" />
+        <receiver android:name=".widget.WidgetExpiryReceiver" android:exported="false" />
         <receiver
             android:name=".widget.LagCheckWidgetProvider"
             android:exported="false"

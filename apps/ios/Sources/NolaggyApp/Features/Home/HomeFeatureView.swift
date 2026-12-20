@@ -438,13 +438,13 @@ extension QuickCheckFeatureView {
     }
 
     /// A Home dispara o Deep Check direto em 1 toque (Decisão 56).
-    func startLagCheckFromCTA() {
+    func startLagCheckFromCTA(fromWidget: Bool = false) {
         let game = targetGameForCTA ?? currentHomeGame
         if game.id != GameContext.genericGamingID {
             selectedGameID = game.id
-            startCatalogCheckDirectly(for: game)
+            startCatalogCheckDirectly(for: game, fromWidget: fromWidget)
         } else {
-            startGeneralGamingCheckDirectly()
+            startGeneralGamingCheckDirectly(fromWidget: fromWidget)
         }
     }
 

@@ -76,4 +76,15 @@ public enum DeepLinkParser {
         
         return nil
     }
+
+    /// Identifica aberturas originadas do widget (`source=widget`) sem alterar o contrato de `AppDeepLink`.
+    public static func isWidgetSource(url: URL) -> Bool {
+        guard parse(url: url) != nil,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return false
+        }
+        return components.queryItems?.contains(where: {
+            $0.name.lowercased() == "source" && $0.value?.lowercased() == "widget"
+        }) == true
+    }
 }

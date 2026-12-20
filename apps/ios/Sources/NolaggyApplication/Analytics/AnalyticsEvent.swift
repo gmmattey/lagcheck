@@ -20,6 +20,8 @@ public enum AnalyticsEvent: Equatable, Sendable {
     case preMatchReminderTriggered(gameID: String)
     case reviewPromptRequested
     case reviewPromptLaunched
+    case widgetOpened
+    case widgetCheckStarted(gameID: String, platform: String)
     case mobileDataConsentShown(gameID: String, platform: String)
     case mobileDataConsentAction(gameID: String, platform: String, action: String)
     case checkSetupInconclusive(gameID: String, platform: String, reason: String)
@@ -55,6 +57,8 @@ public enum AnalyticsEvent: Equatable, Sendable {
         case .preMatchReminderTriggered: "pre_match_reminder_triggered"
         case .reviewPromptRequested: "review_prompt_requested"
         case .reviewPromptLaunched: "review_prompt_launched"
+        case .widgetOpened: "widget_opened"
+        case .widgetCheckStarted: "widget_check_started"
         case .mobileDataConsentShown: "mobile_data_consent_shown"
         case .mobileDataConsentAction: "mobile_data_consent_action"
         case .checkSetupInconclusive: "check_setup_inconclusive"
@@ -104,8 +108,10 @@ public enum AnalyticsEvent: Equatable, Sendable {
             return ["action": action, "game_id": gameID]
         case let .preMatchReminderTriggered(gameID):
             return ["game_id": gameID]
-        case .reviewPromptRequested, .reviewPromptLaunched:
+        case .reviewPromptRequested, .reviewPromptLaunched, .widgetOpened:
             return [:]
+        case let .widgetCheckStarted(gameID, platform):
+            return ["game_id": gameID, "game_platform": platform]
         case let .mobileDataConsentShown(gameID, platform):
             return ["game_id": gameID, "game_platform": platform]
         case let .mobileDataConsentAction(gameID, platform, action):

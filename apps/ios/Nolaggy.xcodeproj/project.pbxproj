@@ -292,6 +292,7 @@
 		D18F71E13FF2580D020A99A3 /* SpikePatternEvaluatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953719393B07FB850A0EE224 /* SpikePatternEvaluatorTests.swift */; };
 		D28C3DD217EB1604C569D557 /* GameEditorialModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3D81BC495C6923FCD1A2BFB /* GameEditorialModels.swift */; };
 		D642548EDD8585674FAA048A /* NLMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EAB24444245D99FA2115234 /* NLMotion.swift */; };
+		D6A1B31C17874B09D815F206 /* SharedAppGroupStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF597EF14A468EE957778FAB /* SharedAppGroupStoreTests.swift */; };
 		D6BCDC127815911A9C70266C /* StabilitySummaryBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B39774AF481F8AC3AB7224E /* StabilitySummaryBridge.swift */; };
 		D7B179426DBEFE4EBFB51412 /* NolaggyApplication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49B00F528B6024D0DCC0CA19 /* NolaggyApplication.framework */; };
 		DA3B281792A5D83A53FBFCF9 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = A5B095CAB6FBA0D0B9C84C72 /* GoogleUserMessagingPlatform */; };
@@ -327,6 +328,7 @@
 		FB561E368113B7A0244D38F8 /* URLSessionLoadTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991580EB7CBA294988F2D81E /* URLSessionLoadTransportTests.swift */; };
 		FC05B35345DB9D4735EC618D /* CheckCompletoResultUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE2B092AFA14143DF46F0CA /* CheckCompletoResultUITests.swift */; };
 		FD75794174FB0DAFA91B58BC /* AnalyticsTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27D160D70D3453F6C55D422 /* AnalyticsTracker.swift */; };
+		FE07F87550DAAB66616EA77C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1276602AAA7C890824114E0B /* Assets.xcassets */; };
 		FE61EBD94370E23A4926FA12 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F0B5A05B0B5BAC4E41C7A109 /* PrivacyInfo.xcprivacy */; };
 		FFAE69B0936F77A86B83C11A /* NolaggyInfrastructure.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5DAD2B2289523EBA71442ED8 /* NolaggyInfrastructure.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -627,6 +629,7 @@
 		10F2C9C6B60793F3B3C8F7FD /* LagCheckClip.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LagCheckClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		115FA61E76B2519DC9E7DD8C /* RouteTrailSummaryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteTrailSummaryCard.swift; sourceTree = "<group>"; };
 		119D7EDFB4CD7F419F7580D8 /* AnalyticsCollectionPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsCollectionPreference.swift; sourceTree = "<group>"; };
+		1276602AAA7C890824114E0B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		12FC95A6691DD0F7B1DABD3E /* DeepCheckSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepCheckSessionCoordinator.swift; sourceTree = "<group>"; };
 		138A6AC1F43869E0471AA92C /* DeepCheckFeatureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepCheckFeatureView.swift; sourceTree = "<group>"; };
 		13AE1AE666CEDDDE12136E51 /* PrimaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButton.swift; sourceTree = "<group>"; };
@@ -874,6 +877,7 @@
 		DB6B881A64069967BCAD916C /* DiagnosticsProbersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsProbersTests.swift; sourceTree = "<group>"; };
 		DE6BA5916447AAA14BEA8F30 /* CheckCompletoResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckCompletoResultView.swift; sourceTree = "<group>"; };
 		DF1881F5A6FA892575F62F43 /* NativeAdFrequencyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdFrequencyTests.swift; sourceTree = "<group>"; };
+		DF597EF14A468EE957778FAB /* SharedAppGroupStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppGroupStoreTests.swift; sourceTree = "<group>"; };
 		E0B1FFCE728ACB7EBE34A63C /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		E18D78F8D75E8AD726116462 /* SessionCompatibilityStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCompatibilityStrip.swift; sourceTree = "<group>"; };
 		E2245901889D89B87F380E30 /* barlow-semicondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "barlow-semicondensed-OFL.txt"; sourceTree = "<group>"; };
@@ -1266,6 +1270,7 @@
 		8005672EE99EDBEF9C52FEF1 /* LagCheckWidget */ = {
 			isa = PBXGroup;
 			children = (
+				1276602AAA7C890824114E0B /* Assets.xcassets */,
 				C1C3E72DBE6A045B7B4920B4 /* Info.plist */,
 				730D34FE088EF7E77A7543B7 /* LagCheckWidget.entitlements */,
 				D73B484AD9A99BD58DF85F9D /* LagCheckWidget.swift */,
@@ -1462,6 +1467,7 @@
 				7060104C8385880BFD63A3CF /* PingBeaconPayloadCodecTests.swift */,
 				370FDD9C9EEB8EC25A40B21F /* PlayFabQoSPayloadCodecTests.swift */,
 				F50722D68C7C44A43C44716E /* RemoteArtworkLoaderTests.swift */,
+				DF597EF14A468EE957778FAB /* SharedAppGroupStoreTests.swift */,
 				AD6071445601F5DFB7EE168D /* SteamQueryA2SPayloadCodecTests.swift */,
 				4DE8E3E60F92BDE3E4698B26 /* StunPacketCodecTests.swift */,
 				C07F76E6CB6AABDDC047CBB9 /* StunProbeClientTests.swift */,
@@ -2089,6 +2095,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE07F87550DAAB66616EA77C /* Assets.xcassets in Resources */,
 				4E67E6E3CA9CAA76BFC1EE33 /* InfoPlist.strings in Resources */,
 				AC9EE4B23F4822F313927A8A /* Localizable.strings in Resources */,
 			);
@@ -2280,6 +2287,7 @@
 				9399AF0CE1845AA30A2592E9 /* PingBeaconPayloadCodecTests.swift in Sources */,
 				D049C169E9F3608DD624A912 /* PlayFabQoSPayloadCodecTests.swift in Sources */,
 				05A956C89CE5E65A013CCDAA /* RemoteArtworkLoaderTests.swift in Sources */,
+				D6A1B31C17874B09D815F206 /* SharedAppGroupStoreTests.swift in Sources */,
 				CA211A293AD8A90D90D109A1 /* SteamQueryA2SPayloadCodecTests.swift in Sources */,
 				A15771D9235053CAB4FB58A9 /* StunPacketCodecTests.swift in Sources */,
 				812095EB8721F284637E720F /* StunProbeClientTests.swift in Sources */,

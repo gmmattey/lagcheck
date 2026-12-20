@@ -162,9 +162,9 @@ Anatomia completa, variantes, estados e mapa por plataforma estão em [`shared/d
 | `NativeAdSlot` | Faixa horizontal compacta (~`88–96 px`) sem `MediaView` grande e sem linha de contorno em `Início`, `Jogos`, `Histórico` e `Resultado` concluído válido (Decisão 144). |
 | `StatusMessage` | Estados de progresso, erro, cancelamento e inconclusivo. |
 | `EmptyState` | Ausência de histórico, catálogo indisponível, busca sem resultado (com fallback para Check Geral). |
-| `GameReadinessWidget` | Superfície compacta de sistema: arte editorial autorizada do último Check válido, gradiente profundo, jogo/região, P50 monoespaçado e veredito por texto+forma. |
+| `GameReadinessWidget` | Superfície de sistema (iOS WidgetKit e Android Jetpack Glance `SizeMode.Responsive`): capa em cache com scrim direcional ou placa neutra (`#15181E` + `lagcheck-mark`), jogo/região/estimativa, P50/Jitter/Perda tabulares, veredito de até 2 linhas com `VerdictIndicatorBadge` e pílula `#1E232B` `↻ Testar` (ou faixa nos grandes). |
 
-O `GameReadinessWidget` usa exclusivamente a arte editorial fornecida pelo catálogo validado da plataforma em que está instalado. A imagem recebe gradiente `background.deep` suficiente para não reduzir contraste do veredito e da P50; não há texto sobre área clara sem sobreposição. Resultado vencido, inconclusivo ou sem arte válida remove métricas e veredito, mantendo apenas a ação localizada de novo Check e identidade neutra. O widget não introduz uma cor de CTA: Roxo Gamer é reservado ao ícone/arte neutra e as cores semânticas aparecem acompanhadas por headline e indicador de forma.
+O `GameReadinessWidget` (Decisões 88, 128, 162, 164, 188 e 189) cobre 6 formatos no iOS (`systemSmall`, `systemMedium`, `systemLarge` e Lock Screen `accessoryCircular`, `accessoryRectangular`, `accessoryInline`) e 6 grades responsivas no Android (`2×1`, `2×2`, `4×1`, `4×2`, `4×3`, `4×4`). Quando há capa em cache, aplica scrim vertical/hero (`0.42 → 0.72 → #0B0D10`); sem capa ou em `TESTE GERAL`, usa placa neutra `#15181E` com `lagcheck-mark` proporcional sem nunca descartar um resultado válido. Em **4 h** (ou após teste inconclusivo), zera métricas e capa antigas e exibe `TESTE EXPIRADO` ou `SEM TESTE RECENTE` com ação neutra `#1E232B` para testar novamente. Sem linhas de contorno, sem CTA roxo e sem anúncios.
 
 ### Navegação de retorno
 

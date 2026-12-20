@@ -77,4 +77,20 @@ final class DeepLinkParserTests: XCTestCase {
         let arbitraryHost = URL(string: "lagcheck://arbitraryhost")!
         XCTAssertNil(DeepLinkParser.parse(url: arbitraryHost))
     }
+
+    func testIdentifiesWidgetSourceWithoutBreakingExistingQuickCheckParsing() {
+        let widgetCheck = URL(string: "lagcheck://check?game=generic-gaming&platform=pc&external_link=ethernet&source=widget")!
+        XCTAssertEqual(
+            DeepLinkParser.parse(url: widgetCheck),
+            .quickCheck(gameID: "generic-gaming", platform: .pc, declaredExternalLink: .ethernet)
+        )
+        XCTAssertTrue(DeepLinkParser.isWidgetSource(url: widgetCheck))
+
+        let widgetQuickTest = URL(string: "lagcheck://quicktest?source=widget")!
+        XCTAssertEqual(DeepLinkParser.parse(url: widgetQuickTest), .quickCheck(gameID: nil, platform: nil, declaredExternalLink: nil))
+        XCTAssertTrue(DeepLinkParser.isWidgetSource(url: widgetQuickTest))
+
+        let nonWidget = URL(string: "lagcheck://check?game=valorant")!
+        XCTAssertFalse(DeepLinkParser.isWidgetSource(url: nonWidget))
+    }
 }

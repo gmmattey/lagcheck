@@ -454,3 +454,13 @@ Home, Histórico, Jogos e Resultado concluído válido inserem um módulo AdMob 
 - Renderizar somente após consentimento UMP que permita requisição e anúncio carregado. Pendência, negativa, erro ou falta de inventário deixam a tela sem módulo, rótulo ou lacuna.
 - Fica após conteúdo e ações essenciais; no Resultado, após veredito, métricas, explicação e todas as ações. Nunca aparece durante Check, resultado inconclusivo nem em Detalhes, Configurações/Ajustes, Widget ou App Clip.
 - VoiceOver e TalkBack anunciam o caráter publicitário antes dos assets. A ação do anúncio não assume o Roxo Gamer (`#7C3AED`) da ação primária do LagCheck.
+
+---
+
+## `GameReadinessWidget` (Decisões 88, 128, 162, 164, 188 e 189)
+
+Superfície passiva de sistema implementada em `LagCheckWidget` (WidgetKit, iOS 17+) e `LagCheckGlanceWidget` (Jetpack Glance `SizeMode.Responsive`, Android API 26+).
+
+- **Formatos:** iOS (`systemSmall`, `systemMedium`, `systemLarge` + Lock Screen `accessoryCircular`, `accessoryRectangular`, `accessoryInline`); Android (`2×1`, `2×2`, `4×1`, `4×2`, `4×3`, `4×4`).
+- **Superfícies e contraste:** `#0B0D10` base, `#15181E` células/placa neutra, `#1E232B` pílula `↻ Testar` (pequenos) e faixa de reteste (grandes), zero linhas de contorno (Decisão 128), zero CTA roxo e zero anúncios. Textos secundários essenciais em `#8A93A0` (nunca `#606873` sobre capa).
+- **Veredito e marca:** `VerdictIndicatorBadge` por forma+cor com até 2 linhas garantidas no veredito; placa neutra com `lagcheck-mark` proporcional quando sem capa ou em `TESTE GERAL`. Expiração automática às **4 h** (ou resultado inconclusivo) limpa métricas e capa antigas.

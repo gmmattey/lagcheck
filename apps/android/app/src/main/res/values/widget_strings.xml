@@ -1,9 +1,29 @@
 <resources>
-    <string name="widget_no_recent_check">SEM CHECK RECENTE</string>
-    <string name="widget_tap_to_measure">Toque para medir</string>
+    <string name="widget_no_recent_check">SEM TESTE RECENTE</string>
+    <string name="widget_test_expired">TESTE EXPIRADO</string>
+    <string name="widget_tap_to_measure">Toque para testar</string>
+    <string name="widget_empty_subtitle_long">Teste sua rota antes de abrir a partida.</string>
+    <string name="widget_expired_subtitle_short">Toque para testar de novo</string>
+    <string name="widget_expired_subtitle_long">Última leitura passou de 4 h.</string>
     <string name="widget_ping_format">%1$d ms</string>
+    <string name="widget_unit_ms">ms</string>
+    <string name="widget_label_ping_p50">PING P50</string>
+    <string name="widget_label_jitter">JITTER</string>
+    <string name="widget_label_loss">PERDA</string>
+    <string name="widget_cta_test_pill">Testar</string>
+    <string name="widget_cta_run_test">FAZER TESTE</string>
+    <string name="widget_cta_run_test_now">FAZER TESTE AGORA</string>
+    <string name="widget_cta_tap_to_retest">TOQUE PARA TESTAR NOVAMENTE</string>
     <string name="widget_ready">PRONTO PARA RANKED</string>
     <string name="widget_caution">CONDIÇÕES INSTÁVEIS</string>
     <string name="widget_not_ready">EU EVITARIA RANKED AGORA</string>
     <string name="widget_inconclusive">INCONCLUSIVO</string>
+    <string name="widget_summary_ready">Conexão estável até a região de referência.</string>
+    <string name="widget_summary_caution">Sua conexão oscilou durante a medição.</string>
+    <string name="widget_summary_not_ready">Perda de pacotes ou picos altos no teste.</string>
+    <string name="widget_a11y_empty">Lagcheck. Sem teste recente. Sem leitura atual. Toque duas vezes para fazer um novo teste.</string>
+    <string name="widget_a11y_expired">Lagcheck. Teste expirado há mais de 4 horas. Sem leitura atual. Toque duas vezes para fazer um novo teste.</string>
+    <string name="widget_a11y_estimated_for">, estimativa para %1$s</string>
+    <string name="widget_a11y_unavailable">indisponível</string>
+    <string name="widget_a11y_result_full">Lagcheck. %1$s%2$s, região %3$s. %4$s. Ping %5$d milissegundos, jitter %6$s, perda %7$s. Medido às %8$s. Toque duas vezes para abrir e medir novamente.</string>
 </resources>

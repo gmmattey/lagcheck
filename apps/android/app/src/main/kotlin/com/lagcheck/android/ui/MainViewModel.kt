@@ -24,7 +24,11 @@ import com.lagcheck.android.data.toTargetKey
 import com.lagcheck.android.ui.diagnostics.DiagnosticsStageLabel
 import com.lagcheck.android.ui.diagnostics.DiagnosticsTab
 import com.lagcheck.android.ui.diagnostics.DiagnosticsUiState
+import com.lagcheck.android.widget.WidgetCompletionPolicy
+import com.lagcheck.android.widget.WidgetLaunchResolution
+import com.lagcheck.android.widget.WidgetLaunchResolver
 import com.lagcheck.android.widget.WidgetSnapshotStore
+import com.lagcheck.android.widget.WidgetTerminalAction
 import com.lagcheck.android.data.toAppLanguage
 import com.lagcheck.catalog.CatalogPayload
 import com.lagcheck.catalog.GlobalProbeRegions
@@ -83,6 +87,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Por que um check foi cancelado. A tela diz a verdade sobre o motivo em vez de sempre dizer "a conexão mudou". */
 enum class CancelReason { NETWORK_CHANGED, BACKGROUND, POOR_QUALITY, UNAVAILABLE }
@@ -459,6 +465,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var measurementJob: Job? = null
+    private var widgetLaunchJob: Job? = null
     private val measurementGeneration = java.util.concurrent.atomic.AtomicInteger(0)
     private var dxJob: Job? = null
     private val dxGeneration = java.util.concurrent.atomic.AtomicInteger(0)
@@ -530,8 +537,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         add(preferencesRepository.selectedGameId.value)
         addAll(preferencesRepository.favorites.value.ids)
         preMatchReminder.gameId?.let(::add)
+        WidgetSnapshotStore(getApplication()).currentGameId()?.let(::add)
         historyRepository.history.value.take(50).forEach { add(it.gameId) }
-    }.filterTo(mutableSetOf()) { it.isNotBlank() }
+    }.filterTo(mutableSetOf()) { it.isNotBlank() && !PlatformLabels.isGenericGameId(it) }
 
     private suspend fun synchronizeCatalogIfNeeded(force: Boolean = false) {
         catalogSyncMutex.withLock {
@@ -692,6 +700,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         preferencesRepository.setLanguage(lang)
         if (preMatchReminder.enabled) preMatchReminder.gameId?.let { preMatchReminder.schedule(it, preMatchReminder.hour, preMatchReminder.minute) }
+        com.lagcheck.android.widget.LagCheckWidgetProvider.refreshAsync(getApplication())
     }
 
     fun reminderHour(): Int = preMatchReminder.hour
@@ -731,17 +740,93 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (game == null) pendingReminderGameID = gameId else { chooseGame(game); navigateTo(Screen.Home) }
     }
 
-    /** Revalida o contexto do widget contra o catálogo vigente antes de iniciar um Check. */
-    fun startCheckFromWidget(gameId: String, platform: String, declaredExternalLink: String?) {
-        viewModelScope.launch {
-            val available = games.value.ifEmpty { games.filter { it.isNotEmpty() }.first() }
-            val game = available.firstOrNull { it.id == gameId } ?: return@launch
-            if (platform !in game.platforms) return@launch
-            val link = declaredExternalLink?.let {
-                runCatching { com.lagcheck.domain.model.ExternalEquipmentLink.valueOf(it) }.getOrNull()
+    private suspend fun awaitCatalogForWidget(timeoutMs: Long = 5_000L) {
+        if (_catalogPayload.value != null || _catalogFailed.value) return
+        withTimeoutOrNull(timeoutMs) {
+            withContext(Dispatchers.IO) {
+                currentCatalog()
             }
-            productAnalytics.track(ProductAnalyticsEvent.WidgetCheckStarted(game.id, analyticsPlatform(platform)))
-            startCheck(game, platform, _selectedConnectionType.value, link)
+            combine(_catalogPayload, _catalogFailed) { payload, failed -> payload != null || failed }
+                .filter { it }
+                .first()
+        }
+    }
+
+    /** Revalida o contexto do widget contra o catálogo vigente antes de iniciar um Teste Completo. */
+    fun startCheckFromWidget(gameId: String, platform: String, declaredExternalLink: String?) {
+        widgetLaunchJob?.cancel()
+        widgetLaunchJob = viewModelScope.launch {
+            awaitCatalogForWidget()
+            when (val resolution = WidgetLaunchResolver.resolvePopulated(
+                gameId = gameId,
+                platform = platform,
+                declaredExternalLink = declaredExternalLink,
+                availableGames = games.value,
+                catalogLoaded = _catalogPayload.value != null
+            )) {
+                is WidgetLaunchResolution.Start -> {
+                    productAnalytics.track(
+                        ProductAnalyticsEvent.WidgetCheckStarted(
+                            resolution.game.id,
+                            analyticsPlatform(resolution.platform)
+                        )
+                    )
+                    startCheck(
+                        targetGame = resolution.game,
+                        platform = resolution.platform,
+                        connectionType = _selectedConnectionType.value,
+                        declaredExternalLink = resolution.declaredExternalLink,
+                        mode = resolution.mode
+                    )
+                }
+                WidgetLaunchResolution.CatalogUnavailable -> {
+                    interruptActiveMeasurementForWidget()
+                    trackCheckSetupInconclusive(
+                        CatalogGame(gameId, gameId, "", listOf(platform), drawableResName = ""),
+                        platform,
+                        "catalog_unavailable"
+                    )
+                    navigateTo(Screen.Home)
+                }
+                WidgetLaunchResolution.GameRemovedFromCatalog -> {
+                    interruptActiveMeasurementForWidget()
+                    withContext(Dispatchers.IO) { WidgetSnapshotStore(getApplication()).clear() }
+                    navigateTo(Screen.Home)
+                }
+                WidgetLaunchResolution.InvalidPlatform -> {
+                    interruptActiveMeasurementForWidget()
+                    navigateTo(Screen.Home)
+                }
+            }
+        }
+    }
+
+    /** Toque no widget vazio ou expirado inicia o teste padrão (respeitando defaultCheckMode). */
+    fun startDefaultCheckFromWidget() {
+        widgetLaunchJob?.cancel()
+        widgetLaunchJob = viewModelScope.launch {
+            awaitCatalogForWidget()
+            val resolution = WidgetLaunchResolver.resolveDefault(
+                availableGames = games.value,
+                selectedGameId = _selectedGame.value.id.takeIf { it.isNotBlank() },
+                selectedPlatform = _selectedPlatform.value.takeIf { it.isNotBlank() },
+                declaredExternalLink = _declaredExternalLink.value,
+                defaultCheckMode = defaultCheckMode.value,
+                preferredPlatformOf = ::preferredPlatformFor
+            )
+            productAnalytics.track(
+                ProductAnalyticsEvent.WidgetCheckStarted(
+                    resolution.game.id,
+                    analyticsPlatform(resolution.platform)
+                )
+            )
+            startCheck(
+                targetGame = resolution.game,
+                platform = resolution.platform,
+                connectionType = _selectedConnectionType.value,
+                declaredExternalLink = resolution.declaredExternalLink,
+                mode = resolution.mode
+            )
         }
     }
 
@@ -766,6 +851,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         RadioTelemetrySnapshot.TransportType.CELLULAR -> "Dados móveis"
         RadioTelemetrySnapshot.TransportType.ETHERNET -> "Ethernet"
         else -> "—"
+    }
+
+    private fun interruptActiveMeasurementForWidget() {
+        cancelDiagnosticsSession(trackCancelled = true)
+        if (activeAnalyticsMeasurement != null) trackCancellation("interrupted")
+        cancelActiveSession()
     }
 
     private fun cancelActiveSession() {
@@ -799,8 +890,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = _declaredExternalLink.value,
         mode: CheckMode = defaultCheckMode.value
     ) {
-        cancelDiagnosticsSession(trackCancelled = true)
-        cancelActiveSession()
+        interruptActiveMeasurementForWidget()
         // Jogo iniciado direto da Home (ex.: CS2 em POPULARES) não pode herdar plataforma incompatível do check anterior.
         val resolvedPlatform = when {
             com.lagcheck.session.PlatformLabels.isGenericGameId(targetGame.id) ->
@@ -1163,6 +1253,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 // Conexão que caiu no meio (watchdog) é cancelamento por integridade, não veredito.
                 if (result.abortReason != null) {
+                    if (WidgetCompletionPolicy.decide(CheckMode.COMPLETE, hasAbortReason = true, threwError = false, verdict = null, pingMs = null) == WidgetTerminalAction.CLEAR) {
+                        withContext(Dispatchers.IO) { WidgetSnapshotStore(getApplication()).clear() }
+                    }
                     trackInconclusive("insufficient_responses")
                     cancelledScreen(CancelReason.POOR_QUALITY)
                     return@launch
@@ -1219,13 +1312,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     observedNetwork = radioSnapshot?.transportType?.name,
                     validResponseCount = result.restSamples.count { it.isValidResponse }
                 )
-                // O widget só recebe um resultado conclusivo com p50 real e a arte local do catálogo Android.
-                if (evaluation.verdict != GameReadinessVerdict.INCONCLUSIVE) {
-                    historyRepository.history.value.firstOrNull()?.let { item ->
-                        WidgetSnapshotStore(getApplication()).save(targetGame, item, regionLabel)
+                // O widget só recebe um Teste Completo conclusivo com p50 real; miniatura leve é gravada em IO.
+                withContext(Dispatchers.IO) {
+                    val widgetStore = WidgetSnapshotStore(getApplication())
+                    val action = WidgetCompletionPolicy.decide(
+                        mode = CheckMode.COMPLETE,
+                        hasAbortReason = false,
+                        threwError = false,
+                        verdict = evaluation.verdict,
+                        pingMs = evaluation.pingMs
+                    )
+                    if (action == WidgetTerminalAction.SAVE) {
+                        historyRepository.history.value.firstOrNull()?.let { item ->
+                            widgetStore.save(targetGame, item, regionLabel)
+                        }
+                    } else if (action == WidgetTerminalAction.CLEAR) {
+                        widgetStore.clear()
                     }
-                } else {
-                    WidgetSnapshotStore(getApplication()).clear()
                 }
 
                 // Decisão 77: Sistema Unificado de Avaliação In-App (Google Play In-App Review)
@@ -1282,6 +1385,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
+                if (WidgetCompletionPolicy.decide(CheckMode.COMPLETE, hasAbortReason = false, threwError = true, verdict = null, pingMs = null) == WidgetTerminalAction.CLEAR) {
+                    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                        runCatching { WidgetSnapshotStore(getApplication()).clear() }
+                    }
+                }
                 trackInconclusive("measurement_error")
                 cancelledScreen(CancelReason.UNAVAILABLE)
             } finally {
@@ -1500,6 +1608,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
+                if (WidgetCompletionPolicy.decide(CheckMode.COMPLETE, hasAbortReason = false, threwError = true, verdict = null, pingMs = null) == WidgetTerminalAction.CLEAR) {
+                    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                        runCatching { WidgetSnapshotStore(getApplication()).clear() }
+                    }
+                }
                 trackInconclusive("measurement_error")
                 cancelledScreen(CancelReason.UNAVAILABLE)
             } finally {

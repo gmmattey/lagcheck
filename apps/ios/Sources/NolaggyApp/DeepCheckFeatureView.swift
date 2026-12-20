@@ -207,12 +207,23 @@ struct DeepCheckFeatureView: View {
             }
         }
         .onDisappear {
+            trackCancelledIfActive(reason: "interrupted")
             reviewPromptTask?.cancel()
             reviewPromptTask = nil
             cancelGatewayMeasurement()
             sessionTask?.cancel()
             stopQuickReading()
             cancelRegionalSelection()
+            let activeCoordinator = coordinator
+            let activeQuick = quickReadingCoordinator
+            Task { @MainActor in
+                if let session = await activeCoordinator.currentSession() {
+                    await activeCoordinator.cancel(id: session.id)
+                }
+                if let session = await activeQuick.currentSession() {
+                    await activeQuick.cancel(id: session.id)
+                }
+            }
         }
         .sheet(isPresented: $showingRegionSheet, onDismiss: {
             guard awaitingRegionChoice else { return }
@@ -1180,8 +1191,8 @@ struct DeepCheckFeatureView: View {
             let completedSamples = samples.isEmpty ? restSamples : samples
             onMeasurementCompleted?(completedSamples, entry)
 
-            // Decisão 75 (Fase 2 / Item 6): Gravação do snapshot real para Widgets iOS 17
-            // Apenas grava quando o veredito for conclusivo e houver medição de latência válida
+            // Decisão 75 / 189: Gravação do snapshot real para Widgets iOS 17+
+            // Grava qualquer resultado conclusivo (mesmo sem capa em cache) com contexto real de plataforma/vínculo.
             if let verdict = entry.readinessVerdict, verdict != .inconclusive,
                let p50 = result.restResult.metrics.p50Milliseconds, p50 > 0 {
                 let widgetSnapshot = WidgetTelemetrySnapshot(
@@ -1190,18 +1201,18 @@ struct DeepCheckFeatureView: View {
                     regionLabel: friendlyRegion,
                     verdict: verdict,
                     rttMedianMs: p50,
-                    jitterMs: result.restResult.metrics.jitterMilliseconds ?? 0.0,
+                    jitterMs: result.restResult.metrics.jitterMilliseconds,
                     packetLossPercentage: result.restResult.metrics.packetLossPercentage,
                     bufferbloatGrade: result.metrics.loadImpact?.bufferbloatGrade.rawValue,
-                    platform: .iphone,
-                    declaredExternalLink: nil,
+                    platform: activeContext.context.platform,
+                    declaredExternalLink: activeContext.context.declaredExternalLink,
                     capturedAt: Date()
                 )
-                if WidgetArtworkSnapshotWriter.saveArtwork(forGameID: activeContext.context.gameID) {
-                    SharedAppGroupStore.shared.saveLatestSnapshot(widgetSnapshot)
-                } else {
-                    SharedAppGroupStore.shared.clearSnapshot()
-                }
+                await WidgetArtworkSnapshotWriter.saveArtwork(
+                    forGameID: activeContext.context.gameID,
+                    candidates: igdbArtworkCandidates
+                )
+                SharedAppGroupStore.shared.saveLatestSnapshot(widgetSnapshot)
                 WidgetArtworkSnapshotWriter.refreshWidget()
             } else {
                 SharedAppGroupStore.shared.clearSnapshot()
@@ -1239,6 +1250,8 @@ struct DeepCheckFeatureView: View {
             }
 
         case .completed:
+            SharedAppGroupStore.shared.clearSnapshot()
+            WidgetArtworkSnapshotWriter.refreshWidget()
             presentation = .inconclusive
             if !hasTrackedTerminalEvent {
                 hasTrackedTerminalEvent = true
@@ -1252,6 +1265,8 @@ struct DeepCheckFeatureView: View {
             }
         case let .cancelled(_, reason):
             if reason == .poorSampleQuality {
+                SharedAppGroupStore.shared.clearSnapshot()
+                WidgetArtworkSnapshotWriter.refreshWidget()
                 presentation = .inconclusive
                 if !hasTrackedTerminalEvent {
                     hasTrackedTerminalEvent = true
