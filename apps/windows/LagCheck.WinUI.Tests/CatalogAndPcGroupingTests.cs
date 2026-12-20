@@ -126,7 +126,8 @@ public sealed class CatalogAndPcGroupingTests
         Assert.Equal("game-3", batch1[0]);
 
         var batch2 = CatalogLogic.TakeArtworkBatch(visible, _ => false, requested);
-        Assert.Equal(5, batch2.Count);
+        // game-1 e game-4 tinham capa no primeiro lote e nunca foram pedidos; entram agora, sem repetir os demais.
+        Assert.Equal(["game-1", "game-4", "game-16", "game-17", "game-18", "game-19", "game-20"], batch2);
     }
 
     [Fact]
