@@ -45,6 +45,10 @@
     <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticEngineClient.cs" Link="Diagnostic\DiagnosticEngineClient.cs" />
     <Compile Include="..\LagCheck.WinUI\History\SessionHistoryStore.cs" Link="History\SessionHistoryStore.cs" />
     <Compile Include="..\LagCheck.WinUI\Window\WindowPrefsStore.cs" Link="Window\WindowPrefsStore.cs" />
+    <Compile Include="..\LagCheck.WinUI\Duel\DuelLogic.cs" Link="Duel\DuelLogic.cs" />
+    <Compile Include="..\LagCheck.WinUI\Tray\TrayIconLogic.cs" Link="Tray\TrayIconLogic.cs" />
+    <Compile Include="..\LagCheck.WinUI\Notifications\PreMatchReminderLogic.cs" Link="Notifications\PreMatchReminderLogic.cs" />
+    <Compile Include="..\LagCheck.WinUI\Protocol\ProtocolActivationLogic.cs" Link="Protocol\ProtocolActivationLogic.cs" />
   </ItemGroup>
 
 </Project>

@@ -8,6 +8,8 @@ namespace LagCheck.WinUI.Settings;
 
 public sealed record SettingsRegionOption(string? Id, string Label);
 
+public sealed record SettingsReminderGameOption(string? Id, string Label);
+
 /// <summary>
 /// Regras puras da tela de Ajustes e sincronização com `settings.get` / `settings.set`.
 /// </summary>
@@ -81,6 +83,28 @@ public static class SettingsLogic
                 if (seen.Add(region.Id))
                 {
                     list.Add(new SettingsRegionOption(region.Id, $"{region.Name} · {region.Id}"));
+                }
+            }
+        }
+
+        return list;
+    }
+
+    public static IReadOnlyList<SettingsReminderGameOption> BuildReminderGameOptions(IReadOnlyList<EngineCatalogGame>? catalogGames)
+    {
+        var list = new List<SettingsReminderGameOption>
+        {
+            new(null, Strings.Tr("Conexão geral")),
+        };
+
+        if (catalogGames is { Count: > 0 })
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var game in catalogGames.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                if (!string.IsNullOrWhiteSpace(game.Id) && !string.IsNullOrWhiteSpace(game.Name) && seen.Add(game.Id))
+                {
+                    list.Add(new SettingsReminderGameOption(game.Id, game.Name));
                 }
             }
         }

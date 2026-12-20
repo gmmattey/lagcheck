@@ -46,6 +46,7 @@ public sealed class ShareSquadView : Grid
     private readonly StackPanel _contentStack = new() { Spacing = 12, Visibility = Visibility.Collapsed };
     private readonly Button _copyDiscordBtn = new();
     private readonly Button _copyLinkBtn = new();
+    private readonly Button _duelBtn = new();
     private readonly Border _copiedBanner = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Visibility = Visibility.Collapsed };
     private readonly TextBlock _copiedBannerText = new();
     private readonly TextBlock _discordCardTitle = new();
@@ -282,6 +283,15 @@ public sealed class ShareSquadView : Grid
         Fluid.Feedback(_copyLinkBtn);
         _contentStack.Children.Add(_copyLinkBtn);
 
+        if (ResStyle("SecondaryButtonStyle") is { } duelBtnStyle) _duelBtn.Style = duelBtnStyle;
+        _duelBtn.Height = 46;
+        _duelBtn.MinHeight = 46;
+        _duelBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _duelBtn.UseSystemFocusVisuals = true;
+        _duelBtn.Click += (_, _) => ShellNavigation.OpenDuel();
+        Fluid.Feedback(_duelBtn);
+        _contentStack.Children.Add(_duelBtn);
+
         _copiedBanner.Background = ResBrush("PanelBrush", Color.FromArgb(255, 0x1E, 0x23, 0x2B));
         var copiedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         copiedRow.Children.Add(Verdicts.Marker(VerdictTone.Ok, 10));
@@ -414,8 +424,10 @@ public sealed class ShareSquadView : Grid
 
         _copyDiscordBtn.Content = Strings.Tr("Copiar texto pro Discord");
         _copyLinkBtn.Content = Strings.Tr("Copiar link");
+        _duelBtn.Content = Strings.Tr("Desafiar o duo");
         AutomationProperties.SetName(_copyDiscordBtn, Strings.Tr("Copiar texto pro Discord"));
         AutomationProperties.SetName(_copyLinkBtn, Strings.Tr("Copiar link"));
+        AutomationProperties.SetName(_duelBtn, Strings.Tr("Desafiar o duo"));
 
         _discordCardTitle.Text = Strings.Tr("TEXTO QUE VAI PRA CALL").ToUpper(CultureInfo.CurrentCulture);
         _linkCardTitle.Text = Strings.Tr("LINK DO RESULTADO").ToUpper(CultureInfo.CurrentCulture);

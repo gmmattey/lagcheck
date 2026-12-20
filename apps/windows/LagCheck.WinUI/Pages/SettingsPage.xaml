@@ -88,6 +88,32 @@
                             IsEnabled="False"
                             MinHeight="38" CornerRadius="8"/>
                 </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderEnabled"
+                                 Title="Lembrete pré-partida"
+                                 Description="Aviso do Windows no horário escolhido. Não inicia medição sozinho.">
+                  <ToggleSwitch x:Name="ReminderSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="reminderEnabled"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderTime"
+                                 Title="Horário do lembrete"
+                                 Description="Horário local para receber o aviso.">
+                  <ComboBox x:Name="ReminderTimeComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="ReminderTimeComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="38" CornerRadius="8"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderGame"
+                                 Title="Jogo do lembrete"
+                                 Description="Qual jogo ou teste abrir ao tocar no aviso.">
+                  <ComboBox x:Name="ReminderGameComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="ReminderGameComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="38" CornerRadius="8"/>
+                </ctl:SettingsRow>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -113,6 +139,11 @@
                                 IsEnabled="False"
                                 Toggled="Preference_Toggled"
                                 Tag="artworkDownload"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowMinimizeToTray"
+                                 Title="Manter na bandeja ao fechar"
+                                 Description="Ao fechar a janela, o app continua na bandeja do sistema.">
+                  <ToggleSwitch x:Name="MinimizeToTraySwitch" Toggled="MinimizeToTraySwitch_Toggled"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowFullScreenMode"
                                  Title="Modo tela cheia"

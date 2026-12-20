@@ -585,6 +585,13 @@ public sealed class DiagnosticPage : Page
 
     private async Task ShowCompleteResultAsync(DiagnosticResult result)
     {
+        if (!string.IsNullOrWhiteSpace(_initialRequest.DuelChallengeUri))
+        {
+            _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, DiagnosticFlowLogic.IsInconclusive(result) ? "inconclusive" : result.Verdict);
+            ShellNavigation.OpenDuel(_initialRequest.DuelChallengeUri, result);
+            return;
+        }
+
         _installedGame = await FindInstalledGameAsync();
         if (_unloaded) return;
 

@@ -9,6 +9,9 @@ public sealed class WindowPrefs
 {
     [JsonPropertyName("startFullScreen")]
     public bool StartFullScreen { get; set; }
+
+    [JsonPropertyName("minimizeToTrayOnClose")]
+    public bool MinimizeToTrayOnClose { get; set; }
 }
 
 public sealed class WindowPrefsStore

@@ -155,6 +155,7 @@ public sealed partial class HistoryPage : Page
     private void LocalizeUI()
     {
         TitleText.Text = Strings.Tr("HISTÓRICO").ToUpper(CultureInfo.CurrentCulture);
+        DuelBtn.Content = Strings.Tr("Duelo de host");
         CompareBtn.Content = Strings.Tr("Comparar testes");
         ClearHistoryBtn.Content = Strings.Tr("Apagar");
         SearchBox.PlaceholderText = Strings.Tr("Buscar por jogo, região ou resultado");
@@ -172,6 +173,7 @@ public sealed partial class HistoryPage : Page
         NoResultsText.Text = Strings.Tr("Nenhuma medição corresponde à busca.");
         ClearFiltersBtn.Content = Strings.Tr("Limpar filtros");
 
+        AutomationProperties.SetName(DuelBtn, Strings.Tr("Duelo de host"));
         AutomationProperties.SetName(CompareBtn, Strings.Tr("Comparar testes"));
         AutomationProperties.SetName(ClearHistoryBtn, Strings.Tr("Apagar histórico"));
         AutomationProperties.SetName(SearchBox, Strings.Tr("Buscar no histórico"));
@@ -565,6 +567,8 @@ public sealed partial class HistoryPage : Page
     private async void RetryBtn_Click(object sender, RoutedEventArgs e) => await RefreshFromEngineAsync();
 
     private void StartCheck_Click(object sender, RoutedEventArgs e) => ShellNavigation.ConfirmDiagnostic(null, null);
+
+    private void DuelBtn_Click(object sender, RoutedEventArgs e) => ShellNavigation.OpenDuel();
 
     private async void CompareBtn_Click(object sender, RoutedEventArgs e)
     {

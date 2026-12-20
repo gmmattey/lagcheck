@@ -46,6 +46,13 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 Name: "{autoprograms}\LagCheck"; Filename: "{app}\LagCheck.WinUI.exe"
 Name: "{autodesktop}\LagCheck"; Filename: "{app}\LagCheck.WinUI.exe"; Tasks: desktopicon
 
+[Registry]
+; Registro por usuário (sem administrador; PrivilegesRequired=lowest) para links lagcheck://vs?...
+Root: HKCU; Subkey: "Software\Classes\lagcheck"; ValueType: string; ValueName: ""; ValueData: "URL:LagCheck Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\lagcheck"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\lagcheck\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\LagCheck.WinUI.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\lagcheck\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LagCheck.WinUI.exe"" ""%1"""
+
 [Run]
 Filename: "{app}\LagCheck.WinUI.exe"; Description: "{cm:LaunchProgram,LagCheck}"; Flags: nowait postinstall skipifsilent
 

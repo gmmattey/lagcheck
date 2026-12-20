@@ -33,6 +33,7 @@
           <TextBlock x:Name="TitleText" Text="HISTÓRICO" Style="{StaticResource PageHeaderStyle}" VerticalAlignment="Center"/>
 
           <StackPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button x:Name="DuelBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Duelo de host" MinHeight="44" Click="DuelBtn_Click"/>
             <Button x:Name="CompareBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Comparar testes" MinHeight="44" Click="CompareBtn_Click"/>
             <Button x:Name="ClearHistoryBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Apagar" MinHeight="44" Click="ClearHistoryBtn_Click"/>
           </StackPanel>

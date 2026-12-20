@@ -9,6 +9,7 @@ using LagCheck.WinUI.Diagnostic;
 using LagCheck.WinUI.History;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
+using LagCheck.WinUI.Notifications;
 using LagCheck.WinUI.Settings;
 using LagCheck.WinUI.Windowing;
 using Microsoft.UI.Xaml;
@@ -24,6 +25,9 @@ public sealed partial class SettingsPage : Page
     private WindowsPreferences? _preferences;
     private IReadOnlyList<SettingsRegionOption> _regionOptions = Array.Empty<SettingsRegionOption>();
     private IReadOnlyList<EngineCatalogRegion> _catalogRegions = Array.Empty<EngineCatalogRegion>();
+    private IReadOnlyList<EngineCatalogGame> _catalogGames = Array.Empty<EngineCatalogGame>();
+    private IReadOnlyList<ReminderTimeOption> _reminderTimeOptions = Array.Empty<ReminderTimeOption>();
+    private IReadOnlyList<SettingsReminderGameOption> _reminderGameOptions = Array.Empty<SettingsReminderGameOption>();
     private EngineUpdateStatus? _lastUpdateStatus;
     private bool _loading;
     private bool _loadingLanguage;
@@ -49,6 +53,7 @@ public sealed partial class SettingsPage : Page
         InitLanguageSelection();
         LocalizeUI();
         PopulateRegionComboBox(_preferences?.ManualRegionId);
+        PopulateReminderCombos(_preferences);
         if (_lastUpdateStatus is not null)
         {
             RowCheckUpdates.Description = SettingsLogic.FormatUpdateStatusDescription(_lastUpdateStatus);
@@ -112,12 +117,24 @@ public sealed partial class SettingsPage : Page
         RowManualRegion.Title = Strings.Tr("Servidor");
         RowManualRegion.Description = Strings.Tr("Automático escolhe pela sua rede.");
 
+        RowReminderEnabled.Title = Strings.Tr("Lembrete pré-partida");
+        RowReminderEnabled.Description = Strings.Tr("Aviso do Windows no horário escolhido. Não inicia medição sozinho.");
+
+        RowReminderTime.Title = Strings.Tr("Horário do lembrete");
+        RowReminderTime.Description = Strings.Tr("Horário local para receber o aviso.");
+
+        RowReminderGame.Title = Strings.Tr("Jogo do lembrete");
+        RowReminderGame.Description = Strings.Tr("Qual jogo ou teste abrir ao tocar no aviso.");
+
         RowScanGames.Title = Strings.Tr("Procurar jogos instalados");
         RowScanGames.Description = Strings.Tr("Steam, Epic e Xbox.");
         ScanGamesButton.Content = Strings.Tr("Procurar");
 
         RowArtwork.Title = Strings.Tr("Baixar imagens dos jogos");
         RowArtwork.Description = Strings.Tr("Baixa capas e banners das lojas. Desligado, só usa o que já existe no PC.");
+
+        RowMinimizeToTray.Title = Strings.Tr("Manter na bandeja ao fechar");
+        RowMinimizeToTray.Description = Strings.Tr("Ao fechar a janela, o app continua na bandeja do sistema.");
 
         RowFullScreenMode.Title = Strings.Tr("Modo tela cheia");
         RowFullScreenMode.Description = Strings.Tr("Alterna entre janela e tela cheia. Atalho: F11.");
@@ -175,7 +192,10 @@ public sealed partial class SettingsPage : Page
     {
         WindowMode.FullScreenChanged += OnFullScreenChanged;
         UpdateFullScreenToggle();
+        _loadingFullScreen = true;
         StartFullScreenSwitch.IsOn = WindowMode.StartFullScreen;
+        MinimizeToTraySwitch.IsOn = WindowMode.MinimizeToTrayOnClose;
+        _loadingFullScreen = false;
         UpdateResponsiveLayout(ActualWidth);
 
         Choreo.FadeSlideIn(HeaderTitle, dy: 14, delayMs: 0);
@@ -199,11 +219,13 @@ public sealed partial class SettingsPage : Page
         try
         {
             var settingsTask = _bridge.GetAsync();
-            var catalogTask = TryLoadCatalogRegionsAsync();
+            var catalogTask = TryLoadCatalogSnapshotAsync();
             await Task.WhenAll(settingsTask, catalogTask);
             if (ticket != _loadTicket) return;
 
-            _catalogRegions = await catalogTask;
+            var snapshot = await catalogTask;
+            _catalogRegions = snapshot?.Regions ?? Array.Empty<EngineCatalogRegion>();
+            _catalogGames = snapshot?.Games ?? Array.Empty<EngineCatalogGame>();
             Apply(await settingsTask);
         }
         catch (OperationCanceledException)
@@ -215,6 +237,7 @@ public sealed partial class SettingsPage : Page
             if (ticket != _loadTicket) return;
             SetEnabled(false);
             PopulateRegionComboBox(null);
+            PopulateReminderCombos(null);
             ErrorBannerDesc.Text = EngineErrorFormatter.Format(
                 ex,
                 "O serviço local de medição não respondeu. Tente de novo.");
@@ -224,16 +247,15 @@ public sealed partial class SettingsPage : Page
         await RefreshUpdateStatusAsync(checkNow: false);
     }
 
-    private static async Task<IReadOnlyList<EngineCatalogRegion>> TryLoadCatalogRegionsAsync()
+    private static async Task<EngineCatalogSnapshot?> TryLoadCatalogSnapshotAsync()
     {
         try
         {
-            var snapshot = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
-            return snapshot.Regions;
+            return await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
         }
         catch
         {
-            return Array.Empty<EngineCatalogRegion>();
+            return null;
         }
     }
 
@@ -258,6 +280,12 @@ public sealed partial class SettingsPage : Page
         WindowMode.StartFullScreen = StartFullScreenSwitch.IsOn;
     }
 
+    private void MinimizeToTraySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingFullScreen) return;
+        WindowMode.MinimizeToTrayOnClose = MinimizeToTraySwitch.IsOn;
+    }
+
     private async void Preference_Toggled(object sender, RoutedEventArgs e)
     {
         if (_loading || _preferences is null || sender is not ToggleSwitch toggle || toggle.Tag is not string key)
@@ -271,9 +299,34 @@ public sealed partial class SettingsPage : Page
             "approximateLocation" => current with { ApproximateLocationEnabled = toggle.IsOn },
             "analytics" => current with { AnalyticsEnabled = toggle.IsOn },
             "automaticUpdates" => current with { AutomaticUpdates = toggle.IsOn },
+            "reminderEnabled" => current with { ReminderEnabled = toggle.IsOn },
             _ => current,
         };
         await SavePreferencesAsync(next);
+    }
+
+    private async void ReminderTimeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _loadingCombos || _preferences is null) return;
+        var idx = ReminderTimeComboBox.SelectedIndex;
+        if (idx < 0 || idx >= _reminderTimeOptions.Count) return;
+
+        var chosen = _reminderTimeOptions[idx];
+        if (_preferences.ReminderHour == chosen.Hour && _preferences.ReminderMinute == chosen.Minute) return;
+
+        await SavePreferencesAsync(_preferences with { ReminderHour = chosen.Hour, ReminderMinute = chosen.Minute });
+    }
+
+    private async void ReminderGameComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _loadingCombos || _preferences is null) return;
+        var idx = ReminderGameComboBox.SelectedIndex;
+        if (idx < 0 || idx >= _reminderGameOptions.Count) return;
+
+        var chosenId = _reminderGameOptions[idx].Id;
+        if (string.Equals(_preferences.ReminderGameId, chosenId, StringComparison.OrdinalIgnoreCase)) return;
+
+        await SavePreferencesAsync(_preferences with { ReminderGameId = chosenId });
     }
 
     private async void CheckModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -330,16 +383,57 @@ public sealed partial class SettingsPage : Page
         ApproximateLocationSwitch.IsOn = preferences.ApproximateLocationEnabled;
         AnalyticsSwitch.IsOn = preferences.AnalyticsEnabled;
         AutomaticUpdatesSwitch.IsOn = preferences.AutomaticUpdates;
+        ReminderSwitch.IsOn = preferences.ReminderEnabled;
         Motion.Reduced = preferences.ReduceMotion;
 
         _loadingCombos = true;
         var mode = SettingsLogic.NormalizeCheckMode(preferences.DefaultCheckMode);
         CheckModeComboBox.SelectedIndex = string.Equals(mode, "quick", StringComparison.Ordinal) ? 1 : 0;
         PopulateRegionComboBox(preferences.ManualRegionId);
+        PopulateReminderCombos(preferences);
         _loadingCombos = false;
 
         _loading = false;
         SetEnabled(true);
+    }
+
+    private void PopulateReminderCombos(WindowsPreferences? preferences)
+    {
+        var previousSuppress = _loadingCombos;
+        _loadingCombos = true;
+
+        var hour = preferences?.ReminderHour ?? 20;
+        var minute = preferences?.ReminderMinute ?? 0;
+        _reminderTimeOptions = PreMatchReminderLogic.BuildTimeSlotOptions(hour, minute);
+        ReminderTimeComboBox.ItemsSource = _reminderTimeOptions.Select(t => t.Label).ToArray();
+        var timeIdx = 0;
+        for (var i = 0; i < _reminderTimeOptions.Count; i++)
+        {
+            if (_reminderTimeOptions[i].Hour == hour && _reminderTimeOptions[i].Minute == minute)
+            {
+                timeIdx = i;
+                break;
+            }
+        }
+        ReminderTimeComboBox.SelectedIndex = timeIdx;
+
+        _reminderGameOptions = SettingsLogic.BuildReminderGameOptions(_catalogGames);
+        ReminderGameComboBox.ItemsSource = _reminderGameOptions.Select(g => g.Label).ToArray();
+        var gameIdx = 0;
+        if (!string.IsNullOrWhiteSpace(preferences?.ReminderGameId))
+        {
+            for (var i = 0; i < _reminderGameOptions.Count; i++)
+            {
+                if (string.Equals(_reminderGameOptions[i].Id, preferences.ReminderGameId, StringComparison.OrdinalIgnoreCase))
+                {
+                    gameIdx = i;
+                    break;
+                }
+            }
+        }
+        ReminderGameComboBox.SelectedIndex = gameIdx;
+
+        _loadingCombos = previousSuppress;
     }
 
     private void PopulateRegionComboBox(string? manualRegionId)
@@ -376,6 +470,14 @@ public sealed partial class SettingsPage : Page
         RegionComboBox.IsEnabled = enabled;
         RowManualRegion.IsEnabled = enabled;
 
+        ReminderSwitch.IsEnabled = enabled;
+        RowReminderEnabled.IsEnabled = enabled;
+        var reminderDetailEnabled = enabled && (_preferences?.ReminderEnabled ?? false);
+        ReminderTimeComboBox.IsEnabled = reminderDetailEnabled;
+        RowReminderTime.IsEnabled = reminderDetailEnabled;
+        ReminderGameComboBox.IsEnabled = reminderDetailEnabled;
+        RowReminderGame.IsEnabled = reminderDetailEnabled;
+
         ReduceMotionSwitch.IsEnabled = enabled;
         RowReduceMotion.IsEnabled = enabled;
 
@@ -399,6 +501,8 @@ public sealed partial class SettingsPage : Page
         RowStartFullScreen.IsEnabled = true;
         StartFullScreenSwitch.IsEnabled = true;
         FullScreenModeSwitch.IsEnabled = true;
+        RowMinimizeToTray.IsEnabled = true;
+        MinimizeToTraySwitch.IsEnabled = true;
         RowLanguage.IsEnabled = true;
         LanguageComboBox.IsEnabled = true;
         RowScanGames.IsEnabled = true;

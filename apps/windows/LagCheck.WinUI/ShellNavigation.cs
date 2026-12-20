@@ -1,3 +1,5 @@
+using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.Duel;
 using LagCheck.WinUI.GameDetails;
 using LagCheck.WinUI.Library;
 
@@ -14,6 +16,8 @@ public static class ShellNavigation
     private static Action<LibraryGame, NavigationRoute>? _openGame;
     private static Action<GameDetailsTarget, NavigationRoute>? _openCatalogGame;
     private static Action<string?, string?>? _openHistory;
+    private static Action<DuelNavigationArgs>? _openDuel;
+    private static Action<string, string?, string?, string?>? _startDuelMeasurement;
 
     public static void Configure(
         Action<string?, string?> openDiagnostic,
@@ -21,7 +25,9 @@ public static class ShellNavigation
         Action<LibraryGame, NavigationRoute>? openGame = null,
         Action<string?, string?>? openHistory = null,
         Action<string?, string?>? confirmDiagnostic = null,
-        Action<GameDetailsTarget, NavigationRoute>? openCatalogGame = null)
+        Action<GameDetailsTarget, NavigationRoute>? openCatalogGame = null,
+        Action<DuelNavigationArgs>? openDuel = null,
+        Action<string, string?, string?, string?>? startDuelMeasurement = null)
     {
         _openDiagnostic = openDiagnostic ?? throw new ArgumentNullException(nameof(openDiagnostic));
         _navigate = navigate;
@@ -29,6 +35,32 @@ public static class ShellNavigation
         _openHistory = openHistory;
         _confirmDiagnostic = confirmDiagnostic;
         _openCatalogGame = openCatalogGame;
+        _openDuel = openDuel;
+        _startDuelMeasurement = startDuelMeasurement;
+    }
+
+    public static bool OpenDuel(string? initialUri = null, DiagnosticResult? completedOpponentResult = null)
+    {
+        if (_openDuel is not null)
+        {
+            _openDuel(new DuelNavigationArgs(initialUri, completedOpponentResult));
+            return true;
+        }
+        return Navigate(NavigationRoute.Duel);
+    }
+
+    public static bool StartDuelMeasurement(
+        string challengerUri,
+        string? gameId,
+        string? gameTitle,
+        string? regionChoice = null)
+    {
+        if (_startDuelMeasurement is not null)
+        {
+            _startDuelMeasurement(challengerUri, gameId, gameTitle, regionChoice);
+            return true;
+        }
+        return NavigateToDiagnostic(gameId, gameTitle);
     }
 
     public static bool OpenDiagnostic(string? gameId, string? gameTitle) => NavigateToDiagnostic(gameId, gameTitle);

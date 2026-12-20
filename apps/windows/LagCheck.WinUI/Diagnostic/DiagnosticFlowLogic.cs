@@ -56,7 +56,8 @@ public sealed record DiagnosticStartRequest(
     bool ConsentGiven = false,
     bool OpenRegionPickerFirst = false,
     RegionDecision? InitialDecision = null,
-    bool ReturnToConfirmOnPickerBack = false);
+    bool ReturnToConfirmOnPickerBack = false,
+    string? DuelChallengeUri = null);
 
 public sealed record DiagnosticProgressStep(
     string Key,

@@ -1372,6 +1372,143 @@ public sealed class LocalizationService
         Add("Mediana", "Median", "Mediana");
         Add("Mín", "Min", "Mín");
         Add("Máx", "Max", "Máx");
+
+        // -------------------------------------------------------------
+        // Etapa 7: Duelo de Host, Protocolo, Bandeja e Lembrete
+        // -------------------------------------------------------------
+        Add("Duelo de host", "Host duel", "Duelo de host");
+        Add("Desafiar o duo", "Challenge duo", "Desafiar al dúo");
+        Add("QUEM PUXA A RANKED?", "WHO HOSTS RANKED?", "¿QUIÉN CREA LA SALA?");
+        Add("Duelo de host · expira em 30 min", "Host duel · expires in 30 min", "Duelo de host · expira en 30 min");
+        Add("Duelo de host · expira em {0} min", "Host duel · expires in {0} min", "Duelo de host · expira en {0} min");
+        Add("Duelo de host · expirado (limite de 30 min)", "Host duel · expired (30 min limit)", "Duelo de host · expirado (límite de 30 min)");
+        Add("CONVITE DE DUELO", "DUEL INVITATION", "INVITACIÓN DE DUELO");
+        Add("Cole o link lagcheck://vs?... ou https://lagcheck.signallq.com/vs?...",
+            "Paste the lagcheck://vs?... or https://lagcheck.signallq.com/vs?... link",
+            "Pega el enlace lagcheck://vs?... o https://lagcheck.signallq.com/vs?...");
+        Add("Link do duelo de host", "Host duel link", "Enlace del duelo de host");
+        Add("Colar", "Paste", "Pegar");
+        Add("Colar link da área de transferência", "Paste link from clipboard", "Pegar enlace del portapapeles");
+        Add("Abrir convite", "Open invite", "Abrir invitación");
+        Add("Validar e abrir convite", "Validate and open invitation", "Validar y abrir invitación");
+        Add("Validando convite…", "Validating invitation…", "Validando invitación…");
+        Add("O convite é um link. Sem conta e sem servidor nosso guardando o placar.",
+            "The invitation is just a link. No account and no server storing the score.",
+            "La invitación es solo un enlace. Sin cuenta ni servidor guardando el marcador.");
+        Add("Área de transferência vazia", "Clipboard is empty", "El portapapeles está vacío");
+        Add("Copie um link de duelo do Lagcheck e cole aqui.",
+            "Copy a Lagcheck duel link and paste it here.",
+            "Copia un enlace de duelo de Lagcheck y pégalo aquí.");
+        Add("Não foi possível ler a área de transferência", "Could not read clipboard", "No se pudo leer el portapapeles");
+        Add("Cole o link manualmente no campo acima.", "Paste the link manually in the field above.", "Pega el enlace manualmente en el campo de arriba.");
+        Add("Cole um link de duelo para começar.", "Paste a duel link to get started.", "Pega un enlace de duelo para empezar.");
+        Add("Link de duelo inválido", "Invalid duel link", "Enlace de duelo inválido");
+        Add("Link de duelo inválido. Peça um novo link pelo Lagcheck.",
+            "Invalid duel link. Ask for a new link from Lagcheck.",
+            "Enlace de duelo inválido. Pide un enlace nuevo desde Lagcheck.");
+        Add("Este duelo expirou (limite de 30 minutos).",
+            "This duel has expired (30-minute limit).",
+            "Este duelo expiró (límite de 30 minutos).");
+        Add("Só jogos do catálogo ou o teste geral podem participar do duelo.",
+            "Only catalog games or the general test can join a duel.",
+            "Solo los juegos del catálogo o la prueba general pueden participar en el duelo.");
+        Add("Medição inconclusiva não permite declarar vencedor.",
+            "An inconclusive measurement cannot declare a winner.",
+            "Una medición inconclusa no permite declarar un ganador.");
+        Add("Não foi possível validar o convite de duelo agora.",
+            "Could not validate the duel invitation right now.",
+            "No se pudo validar la invitación de duelo ahora.");
+        Add("Não deu pra abrir o duelo", "Could not open duel", "No se pudo abrir el duelo");
+        Add("Não deu pra comparar o duelo", "Could not compare duel", "No se pudo comparar el duelo");
+        Add("CONVITE DE {0}", "INVITATION FROM {0}", "INVITACIÓN DE {0}");
+        Add("Seu duo", "Your duo", "Tu dúo");
+        Add("Você", "You", "Tú");
+        Add("VOCÊ", "YOU", "TÚ");
+        Add("SEU DUO", "YOUR DUO", "TU DÚO");
+        Add("Este duelo expirou (limite de 30 minutos). Peça um novo convite antes de testar.",
+            "This duel has expired (30-minute limit). Ask for a new invite before testing.",
+            "Este duelo expiró (límite de 30 minutos). Pide una nueva invitación antes de probar.");
+        Add("O resultado do desafiante é inconclusivo. Não é possível declarar vencedor neste convite.",
+            "The challenger's result is inconclusive. No winner can be declared on this invite.",
+            "El resultado del retador es inconcluso. No se puede declarar ganador en esta invitación.");
+        Add("O teste só começa quando você tocar abaixo.",
+            "The test only starts when you tap below.",
+            "La prueba solo comienza cuando toques abajo.");
+        Add("MEDIR MINHA ROTA", "MEASURE MY ROUTE", "MEDIR MI RUTA");
+        Add("Usar meu último teste", "Use my latest test", "Usar mi última prueba");
+        Add("HOST DA SALA", "LOBBY HOST", "HOST DE LA SALA");
+        Add("PING", "PING", "PING");
+        Add("{0}% de perda · {1} ms jitter", "{0}% loss · {1} ms jitter", "{0}% pérdida · {1} ms jitter");
+        Add("Faltaram respostas suficientes para comparar.",
+            "Not enough replies to compare.",
+            "Faltaron respuestas suficientes para comparar.");
+        Add("COPIAR VEREDITO PRO DISCORD", "COPY VERDICT FOR DISCORD", "COPIAR VEREDICTO PARA DISCORD");
+        Add("Colar outro link", "Paste another link", "Pegar otro enlace");
+        Add("CONVITE EXPIRADO", "INVITATION EXPIRED", "INVITACIÓN EXPIRADA");
+        Add("Este duelo passou do limite de 30 minutos. Gere um novo link para comparar.",
+            "This duel passed the 30-minute limit. Create a new link to compare.",
+            "Este duelo superó el límite de 30 minutos. Genera un enlace nuevo para comparar.");
+        Add("SEM VENCEDOR · INCONCLUSIVO", "NO WINNER · INCONCLUSIVE", "SIN GANADOR · INCONCLUSO");
+        Add("As duas medições foram inconclusivas. Não há vencedor.",
+            "Both measurements were inconclusive. There is no winner.",
+            "Ambas mediciones fueron inconclusas. No hay ganador.");
+        Add("Sua medição foi inconclusiva. Teste de novo para comparar.",
+            "Your measurement was inconclusive. Test again to compare.",
+            "Tu medición fue inconclusa. Prueba de nuevo para comparar.");
+        Add("A medição do desafiante foi inconclusiva. Não há vencedor.",
+            "The challenger's measurement was inconclusive. There is no winner.",
+            "La medición del retador fue inconclusa. No hay ganador.");
+        Add("VOCÊ PUXA A RANKED", "YOU HOST RANKED", "TÚ CREAS LA SALA");
+        Add("{0} PUXA A RANKED", "{0} HOSTS RANKED", "{0} CREA LA SALA");
+        Add("Você tem rota mais estável sob carga.",
+            "You have a more stable route under load.",
+            "Tienes una ruta más estable bajo carga.");
+        Add("{0} tem rota mais estável sob carga.",
+            "{0} has a more stable route under load.",
+            "{0} tiene una ruta más estable bajo carga.");
+        Add("Você sofreu menos perda de pacotes ({0}% vs {1}%).",
+            "You had less packet loss ({0}% vs {1}%).",
+            "Tuviste menos pérdida de paquetes ({0}% vs {1}%).");
+        Add("{0} sofreu menos perda de pacotes ({1}% vs {2}%).",
+            "{0} had less packet loss ({1}% vs {2}%).",
+            "{0} tuvo menos pérdida de paquetes ({1}% vs {2}%).");
+        Add("Rota {0} ms mais rápida e estável sob carga.",
+            "Route is {0} ms faster and stable under load.",
+            "Ruta {0} ms más rápida y estable bajo carga.");
+        Add("EMPATE NO LOBBY", "LOBBY TIE", "EMPATE EN EL LOBBY");
+        Add("Ambas as conexões têm a mesma qualidade e latência.",
+            "Both connections have the same quality and latency.",
+            "Ambas conexiones tienen la misma calidad y latencia.");
+        Add("[DUELO DE HOST · {0}] {1} ({2} ms) vs {3} ({4} ms) — {5}",
+            "[HOST DUEL · {0}] {1} ({2} ms) vs {3} ({4} ms) — {5}",
+            "[DUELO DE HOST · {0}] {1} ({2} ms) vs {3} ({4} ms) — {5}");
+        Add("Aguarde ou cancele a medição atual antes de abrir outro fluxo.",
+            "Wait for or cancel the current measurement before opening another flow.",
+            "Espera o cancela la medición actual antes de abrir otro flujo.");
+
+        // Bandeja e Lembrete
+        Add("Sem teste recente", "No recent test", "Sin prueba reciente");
+        Add("Teste expirado", "Test expired", "Prueba expirada");
+        Add("Abrir Lagcheck", "Open Lagcheck", "Abrir Lagcheck");
+        Add("Testar {0}", "Test {0}", "Probar {0}");
+        Add("Sair", "Exit", "Salir");
+        Add("HORA DO TESTE", "TIME TO TEST", "HORA DE PROBAR");
+        Add("{0} · lembrete das {1}", "{0} · {1} reminder", "{0} · recordatorio de las {1}");
+        Add("Abrir para testar", "Open to test", "Abrir para probar");
+        Add("Lembrete pré-partida", "Pre-match reminder", "Recordatorio previo a la partida");
+        Add("Aviso do Windows no horário escolhido. Não inicia medição sozinho.",
+            "Windows notification at the chosen time. Never starts a test automatically.",
+            "Aviso de Windows a la hora elegida. Nunca inicia una medición solo.");
+        Add("Horário do lembrete", "Reminder time", "Hora del recordatorio");
+        Add("Horário local para receber o aviso.", "Local time to receive the reminder.", "Hora local para recibir el aviso.");
+        Add("Jogo do lembrete", "Reminder game", "Juego del recordatorio");
+        Add("Qual jogo ou teste abrir ao tocar no aviso.",
+            "Which game or test to open when tapping the reminder.",
+            "Qué juego o prueba abrir al tocar el aviso.");
+        Add("Manter na bandeja ao fechar", "Keep in tray on close", "Mantener en la bandeja al cerrar");
+        Add("Ao fechar a janela, o app continua na bandeja do sistema.",
+            "Closing the window keeps the app running in the system tray.",
+            "Al cerrar la ventana, la app sigue en la bandeja del sistema.");
     }
 
     private static string GetConfigFilePath()

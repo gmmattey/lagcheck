@@ -203,6 +203,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
     public event EventHandler<DiagnosticsResult>? DiagnosticsResultReceived;
     public event EventHandler<LibrarySnapshot>? LibrarySnapshotUpdated;
     public event EventHandler<EngineCatalogArtworkItem>? CatalogArtworkReceived;
+    public event EventHandler<EngineSettings>? SettingsUpdated;
     /// <summary>Verdadeiro somente enquanto o motor possui a sessão ativa (Check ou Raio-X).</summary>
     public event EventHandler<bool>? SessionActivityChanged;
 
@@ -882,7 +883,9 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             ["reminderGameId"] = settings.ReminderGameId,
         };
         var response = await RequestAsync("settings.set", new Dictionary<string, object?> { ["settings"] = values }, cancellationToken).ConfigureAwait(false);
-        return ReadSettings(response);
+        var updated = ReadSettings(response);
+        SettingsUpdated?.Invoke(this, updated);
+        return updated;
     }
 
     public async Task<EngineSettings> PatchSettingsAsync(EngineSettingsPatch patch, CancellationToken cancellationToken = default)
@@ -906,7 +909,9 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         else if (patch.ReminderGameId is not null) values["reminderGameId"] = patch.ReminderGameId;
 
         var response = await RequestAsync("settings.set", new Dictionary<string, object?> { ["settings"] = values }, cancellationToken).ConfigureAwait(false);
-        return ReadSettings(response);
+        var updated = ReadSettings(response);
+        SettingsUpdated?.Invoke(this, updated);
+        return updated;
     }
 
     public async Task<EngineUpdateStatus> GetUpdateStatusAsync(CancellationToken cancellationToken = default) =>

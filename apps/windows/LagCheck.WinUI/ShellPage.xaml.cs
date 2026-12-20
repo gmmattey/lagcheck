@@ -12,13 +12,16 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.System;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.Duel;
 using LagCheck.WinUI.GameDetails;
 using LagCheck.WinUI.History;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
 using LagCheck.WinUI.Pages;
+using LagCheck.WinUI.Protocol;
 using LagCheck.WinUI.Settings;
 using LagCheck.WinUI.Windowing;
 
@@ -76,7 +79,9 @@ public sealed partial class ShellPage : Page
             OpenGameDetails,
             OpenHistory,
             ConfirmDiagnostic,
-            OpenCatalogGameDetails);
+            OpenCatalogGameDetails,
+            OpenDuel,
+            StartDuelMeasurement);
         LocalizeUI();
         ContentFrame.Navigated += ContentFrame_Navigated;
         ContentFrame.NavigationFailed += (_, e) =>
@@ -341,6 +346,7 @@ public sealed partial class ShellPage : Page
             NavigationRoute.XRay => typeof(XRayPage),
             NavigationRoute.History => typeof(HistoryPage),
             NavigationRoute.Settings => typeof(SettingsPage),
+            NavigationRoute.Duel => typeof(DuelPage),
             _ => typeof(HomePage),
         };
 
@@ -376,6 +382,72 @@ public sealed partial class ShellPage : Page
         ClearBackdrop();
         NavigateFrame(typeof(HistoryPage), new HistoryNavigationFilter(gameId, gameTitle));
         UpdateTopNavigation();
+    }
+
+    public void OpenDuel(DuelNavigationArgs args)
+    {
+        CloseModalOverlay();
+        if (_currentRoute != NavigationRoute.Duel)
+            _returnRoute = _currentRoute;
+        _currentRoute = NavigationRoute.Duel;
+        _currentGameTitle = null;
+        ClearBackdrop();
+        NavigateFrame(typeof(DuelPage), args);
+        UpdateTopNavigation();
+    }
+
+    public void StartDuelMeasurement(string challengerUri, string? gameId, string? gameTitle, string? regionChoice)
+    {
+        NavigateToDiagnosticRequest(new DiagnosticStartRequest(
+            GameId: gameId,
+            GameTitle: gameTitle,
+            AutoStart: true,
+            RegionChoice: regionChoice,
+            DuelChallengeUri: challengerUri));
+    }
+
+    public async void HandleActivationIntent(ActivationIntent intent)
+    {
+        if (intent.Kind == ActivationIntentKind.None) return;
+
+        if (_navigationLocked)
+        {
+            ShowToast(Strings.Tr("Aguarde ou cancele a medição atual antes de abrir outro fluxo."));
+            return;
+        }
+
+        switch (intent.Kind)
+        {
+            case ActivationIntentKind.DuelUri:
+                OpenDuel(new DuelNavigationArgs(intent.DuelUri));
+                break;
+
+            case ActivationIntentKind.InvalidUri:
+                OpenDuel(new DuelNavigationArgs());
+                ShowToast(DuelLinkValidator.FormatParseError(intent.Error));
+                break;
+
+            case ActivationIntentKind.OpenReminder:
+            {
+                string? gameTitle = null;
+                if (!string.IsNullOrWhiteSpace(intent.GameId))
+                {
+                    try
+                    {
+                        var catalog = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+                        gameTitle = catalog.Games
+                            .FirstOrDefault(g => string.Equals(g.Id, intent.GameId, StringComparison.OrdinalIgnoreCase))
+                            ?.Name ?? intent.GameId;
+                    }
+                    catch
+                    {
+                        gameTitle = intent.GameId;
+                    }
+                }
+                ConfirmDiagnostic(intent.GameId, gameTitle);
+                break;
+            }
+        }
     }
 
     /// <summary>Abre o diálogo "Confirmar teste" sobre a tela atual (Jogos, Populares, Neste PC).</summary>
@@ -503,6 +575,7 @@ public sealed partial class ShellPage : Page
             : e.SourcePageType == typeof(XRayPage) ? NavigationRoute.XRay
             : e.SourcePageType == typeof(HistoryPage) ? NavigationRoute.History
             : e.SourcePageType == typeof(SettingsPage) ? NavigationRoute.Settings
+            : e.SourcePageType == typeof(DuelPage) ? NavigationRoute.Duel
             : null;
         if (route is { } active)
         {
