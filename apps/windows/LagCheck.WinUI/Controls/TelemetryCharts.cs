@@ -225,7 +225,7 @@ public static class TelemetryCharts
         return root;
     }
 
-    public static FrameworkElement StabilityChart(IReadOnlyList<StabilityPoint> points, Color lineColor)
+    public static FrameworkElement StabilityChart(IReadOnlyList<EngineStabilityPoint> points, Color lineColor)
     {
         if (points == null || points.Count == 0)
         {

@@ -47,6 +47,7 @@ public sealed class ConfirmTestDialog : Grid
     private readonly TextBlock _errorText = new() { Visibility = Visibility.Collapsed };
     private readonly Button _cancelBtn = new();
     private readonly Button _testBtn = new();
+    private readonly Button _detailsLinkBtn = new() { Visibility = Visibility.Collapsed };
 
     private readonly TextBlock _consentTitle = new();
     private readonly TextBlock _consentDesc = new();
@@ -70,6 +71,7 @@ public sealed class ConfirmTestDialog : Grid
 
     public event Action<ConfirmTestResult>? TestConfirmed;
     public event Action<DiagnosticCheckMode, RegionDecision?, string?>? ChangeServerRequested;
+    public event Action? GameDetailsRequested;
     public event Action? Cancelled;
 
     public ConfirmTestDialog(
@@ -305,6 +307,19 @@ public sealed class ConfirmTestDialog : Grid
         buttonsGrid.Children.Add(_testBtn);
 
         _confirmBody.Children.Add(buttonsGrid);
+
+        if (_gameId is not null)
+        {
+            if (ResStyle("TextLinkButtonStyle") is { } detLinkStyle) _detailsLinkBtn.Style = detLinkStyle;
+            _detailsLinkBtn.MinHeight = 40;
+            _detailsLinkBtn.Height = 40;
+            _detailsLinkBtn.HorizontalAlignment = HorizontalAlignment.Center;
+            _detailsLinkBtn.UseSystemFocusVisuals = true;
+            _detailsLinkBtn.Visibility = Visibility.Visible;
+            _detailsLinkBtn.Click += (_, _) => GameDetailsRequested?.Invoke();
+            Fluid.Feedback(_detailsLinkBtn);
+            _confirmBody.Children.Add(_detailsLinkBtn);
+        }
     }
 
     private void BuildConsentBody()
@@ -412,11 +427,13 @@ public sealed class ConfirmTestDialog : Grid
         _changeServerBtn.Content = Strings.Tr("Mudar");
         _cancelBtn.Content = Strings.Tr("Cancelar");
         _testBtn.Content = Strings.Tr("TESTAR");
+        _detailsLinkBtn.Content = Strings.Tr("Ver página do jogo");
         _estimateNote.Text = Strings.Tr("Estimativa regional medida pelo PC");
 
         AutomationProperties.SetName(_changeServerBtn, Strings.Tr("Mudar servidor"));
         AutomationProperties.SetName(_cancelBtn, Strings.Tr("Cancelar"));
         AutomationProperties.SetName(_testBtn, Strings.Format("Testar {0}", _gameTitle));
+        AutomationProperties.SetName(_detailsLinkBtn, Strings.Format("Ver página de {0}", _gameTitle));
 
         _consentTitle.Text = Strings.Tr("Uso de dados");
         _consentDesc.Text = Strings.Tr("O teste completo usa até 50 MB para testar a conexão sob carga. Deseja continuar?");

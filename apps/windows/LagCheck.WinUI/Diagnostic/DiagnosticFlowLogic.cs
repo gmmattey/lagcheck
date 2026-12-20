@@ -26,6 +26,7 @@ public enum DiagnosticFlowStep
     ResultQuick,
     ResultInconclusive,
     TechnicalDetails,
+    Sharing,
     Interrupted,
 }
 
@@ -110,7 +111,8 @@ public sealed record DiagnosticCompleteResultPresentation(
     bool CanPlayGame,
     bool PrimaryActionIsPlay,
     string ShareText,
-    IReadOnlyList<double> LatencySeries);
+    IReadOnlyList<double> LatencySeries,
+    bool CanShare = false);
 
 public sealed record DiagnosticQuickResultPresentation(
     bool Sufficient,
@@ -571,7 +573,8 @@ public static class DiagnosticFlowLogic
                 CanPlayGame: false,
                 PrimaryActionIsPlay: false,
                 ShareText: string.Empty,
-                LatencySeries: Array.Empty<double>());
+                LatencySeries: Array.Empty<double>(),
+                CanShare: false);
         }
 
         var ping = result.PingMs!.Value;
@@ -619,7 +622,8 @@ public static class DiagnosticFlowLogic
             CanPlayGame: canPlay,
             PrimaryActionIsPlay: primaryPlay,
             ShareText: shareText,
-            LatencySeries: result.LatencySeries ?? Array.Empty<double>());
+            LatencySeries: result.LatencySeries ?? Array.Empty<double>(),
+            CanShare: true);
     }
 
     public static DiagnosticQuickResultPresentation BuildQuickResult(QuickCheckResult result)
@@ -819,6 +823,60 @@ public static class DiagnosticFlowLogic
             Findings: findings,
             Recommendations: result.Recommendations ?? Array.Empty<string>(),
             CopyText: string.Join(Environment.NewLine, copyLines));
+    }
+
+    public static DiagnosticDetailsPresentation BuildDetails(EngineHistoryEntry entry)
+    {
+        var synthetic = new DiagnosticResult(
+            SessionId: entry.SessionId,
+            Status: string.Equals(entry.Verdict, "inconclusive", StringComparison.OrdinalIgnoreCase) ? "inconclusive" : "completed",
+            Verdict: entry.Verdict,
+            Score: entry.Score,
+            PingMs: entry.PingMs,
+            JitterMs: entry.JitterMs,
+            PacketLossPercentage: entry.PacketLossPercentage,
+            WorstSpikeMs: entry.WorstSpikeMs,
+            LoadMeasured: entry.LoadMeasured,
+            RegionId: entry.RegionId,
+            ProfileId: entry.ProfileId,
+            AbortReason: null,
+            LatencySeries: Array.Empty<double>(),
+            LoadDeltaMs: entry.LoadDeltaMs,
+            LoadTier: null,
+            GameId: entry.GameId,
+            GameTitle: entry.GameTitle,
+            Mode: "complete",
+            Headline: entry.Headline,
+            Subtitle: entry.Subtitle,
+            PrimaryWeight: entry.PrimaryWeight,
+            SuitableUses: Array.Empty<string>(),
+            EffectivePlatform: entry.EffectivePlatform,
+            IsEstimate: entry.IsEstimate,
+            ObservedTransport: entry.ObservedTransport,
+            RegionLabel: entry.RegionLabel,
+            RegionSource: entry.RegionSource,
+            RegionIsGameScope: false,
+            PlannedCount: entry.PlannedCount ?? 0,
+            ValidResponseCount: entry.ValidResponseCount ?? 0,
+            TimeoutCount: 0,
+            InvalidResponseCount: 0,
+            P95Ms: entry.P95Ms,
+            P99Ms: entry.P99Ms,
+            OutOfOrderCount: 0,
+            OutOfOrderRatePercentage: 0,
+            SpikePattern: null,
+            LoadTransfer: entry.LoadTransfer,
+            BufferbloatGrade: entry.BufferbloatGrade,
+            LoadStartIndex: null,
+            Findings: entry.Findings,
+            Recommendations: entry.Recommendations,
+            PrimaryCause: null,
+            InconclusiveReason: null,
+            WhatItProves: Array.Empty<string>(),
+            WhatItDoesNotProve: Array.Empty<string>(),
+            RuleVersions: entry.RuleVersions,
+            CapturedAtEpochMs: entry.CapturedAtEpochMs);
+        return BuildDetails(synthetic);
     }
 
     public static string FormatInconclusiveReason(string? code, string? motorSubtitle)

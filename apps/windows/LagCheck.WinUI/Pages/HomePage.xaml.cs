@@ -12,6 +12,7 @@ using Windows.UI;
 using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.History;
 using LagCheck.WinUI.Home;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
@@ -34,6 +35,7 @@ public sealed partial class HomePage : Page
     private EngineCatalogSnapshot? _catalogSnapshot;
     private bool _catalogLoading = true;
     private bool _catalogFailed;
+    private Exception? _catalogError;
     private bool _wired;
     private int _loadGeneration;
     private string? _lastBackdropPath;
@@ -168,6 +170,7 @@ public sealed partial class HomePage : Page
     {
         _catalogLoading = true;
         _catalogFailed = false;
+        _catalogError = null;
         try
         {
             var bridge = CatalogPageServices.Bridge;
@@ -181,14 +184,16 @@ public sealed partial class HomePage : Page
             _catalogGames.AddRange(snapshot.Games);
             _catalogFailed = string.Equals(snapshot.Status, "missing", StringComparison.OrdinalIgnoreCase) && snapshot.Games.Count == 0;
         }
-        catch (DiagnosticEngineException)
+        catch (DiagnosticEngineException ex)
         {
             if (!IsCurrentLoad(generation)) return;
+            _catalogError = ex;
             _catalogFailed = true;
         }
-        catch
+        catch (Exception ex)
         {
             if (!IsCurrentLoad(generation)) return;
+            _catalogError = ex;
             _catalogFailed = true;
         }
         finally
@@ -292,8 +297,10 @@ public sealed partial class HomePage : Page
         HeroTitleText.LineHeight = compact ? 42 : 59;
         HeroActionsRow.Orientation = ActualWidth > 0 && ActualWidth < 680 ? Orientation.Vertical : Orientation.Horizontal;
 
-        if (ActualWidth > 0 && ActualWidth < 960)
+        if (ActualWidth > 0 && ActualWidth < 1080)
         {
+            LastTestCardBtn.MinWidth = 280;
+            LastTestCardBtn.MaxWidth = ActualWidth < 1000 ? 440 : 560;
             Grid.SetColumn(FooterRightPanel, 0);
             Grid.SetRow(FooterRightPanel, 1);
             FooterRightPanel.HorizontalAlignment = HorizontalAlignment.Left;
@@ -305,6 +312,8 @@ public sealed partial class HomePage : Page
         }
         else
         {
+            LastTestCardBtn.MinWidth = 340;
+            LastTestCardBtn.MaxWidth = 560;
             FooterGrid.RowDefinitions.Clear();
             Grid.SetColumn(FooterRightPanel, 1);
             Grid.SetRow(FooterRightPanel, 0);
@@ -445,6 +454,14 @@ public sealed partial class HomePage : Page
         PopularErrorPanel.Visibility = state == CatalogLoadState.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         PopularStaleBadge.Visibility = state == CatalogLoadState.Stale ? Visibility.Visible : Visibility.Collapsed;
         PopularRefreshBtn.Visibility = state == CatalogLoadState.Stale ? Visibility.Visible : Visibility.Collapsed;
+
+        if (state == CatalogLoadState.Unavailable)
+        {
+            PopularErrorTitle.Text = Strings.Tr("Não deu pra carregar os jogos");
+            PopularErrorDesc.Text = _catalogError is not null && !EngineErrorFormatter.IsCatalogConnectivityError(_catalogError)
+                ? EngineErrorFormatter.Format(_catalogError, "O serviço local de medição não respondeu. Tente de novo.")
+                : Strings.Tr("Conecte à internet uma vez. Depois a lista fica salva neste PC.");
+        }
 
         if (state is CatalogLoadState.Loading or CatalogLoadState.Unavailable)
         {

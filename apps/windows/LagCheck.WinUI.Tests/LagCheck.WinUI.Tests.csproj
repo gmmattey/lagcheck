@@ -23,7 +23,10 @@
     <Compile Include="..\LagCheck.WinUI\Diagnostic\RegionCatalog.cs" Link="Diagnostic\RegionCatalog.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticFlowLogic.cs" Link="Diagnostic\DiagnosticFlowLogic.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\SystemEnvironmentMonitor.cs" Link="Diagnostic\SystemEnvironmentMonitor.cs" />
-    <Compile Include="..\LagCheck.WinUI\History\SessionHistoryPersistence.cs" Link="History\SessionHistoryPersistence.cs" />
+    <Compile Include="..\LagCheck.WinUI\History\HistoryContracts.cs" Link="History\HistoryContracts.cs" />
+    <Compile Include="..\LagCheck.WinUI\GameDetails\GameDetailsLogic.cs" Link="GameDetails\GameDetailsLogic.cs" />
+    <Compile Include="..\LagCheck.WinUI\Settings\SettingsContracts.cs" Link="Settings\SettingsContracts.cs" />
+    <Compile Include="..\LagCheck.WinUI\Settings\SettingsLogic.cs" Link="Settings\SettingsLogic.cs" />
     <Compile Include="..\LagCheck.WinUI\PlatformStatus\PlatformStatusClient.cs" Link="PlatformStatus\PlatformStatusClient.cs" />
     <Compile Include="..\LagCheck.WinUI\ShellNavigation.cs" Link="ShellNavigation.cs" />
     <Compile Include="..\LagCheck.WinUI\NavigationRoute.cs" Link="NavigationRoute.cs" />
@@ -40,7 +43,7 @@
     <Compile Include="..\LagCheck.WinUI\Controls\Verdicts.cs" Link="Controls\Verdicts.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticEngineClient.cs" Link="Diagnostic\DiagnosticEngineClient.cs" />
     <Compile Include="..\LagCheck.WinUI\History\SessionHistoryStore.cs" Link="History\SessionHistoryStore.cs" />
-    <Compile Include="..\LagCheck.WinUI\History\NetworkStabilitySummary.cs" Link="History\NetworkStabilitySummary.cs" />
     <Compile Include="..\LagCheck.WinUI\Window\WindowPrefsStore.cs" Link="Window\WindowPrefsStore.cs" />
   </ItemGroup>
+
 </Project>

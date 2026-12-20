@@ -58,6 +58,7 @@ public sealed class DiagnosticResultView : Grid
     public event Action? DetailsRequested;
     public event Action? PlayRequested;
     public event Action? CopyRequested;
+    public event Action? ShareRequested;
     public event Action? OpenXRayRequested;
     public event Action? GoHomeRequested;
 
@@ -449,7 +450,14 @@ public sealed class DiagnosticResultView : Grid
             pair.Children.Add(againBtn);
             pair.Children.Add(detailsBtn);
             _actionsStack.Children.Add(pair);
-            _actionsStack.Children.Add(SecondaryButton(Strings.Tr("Copiar resultado"), () => CopyRequested?.Invoke()));
+            if (model.CanShare)
+            {
+                _actionsStack.Children.Add(SecondaryButton(Strings.Tr("Mandar pro squad"), () => ShareRequested?.Invoke(), iconPath: "M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"));
+            }
+            else
+            {
+                _actionsStack.Children.Add(SecondaryButton(Strings.Tr("Copiar resultado"), () => CopyRequested?.Invoke()));
+            }
             return;
         }
 
@@ -459,11 +467,13 @@ public sealed class DiagnosticResultView : Grid
         secPair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         secPair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var detBtn = SecondaryButton(Strings.Tr("Ver detalhes"), () => DetailsRequested?.Invoke());
-        var copyBtn = SecondaryButton(Strings.Tr("Copiar resultado"), () => CopyRequested?.Invoke());
+        var shareOrCopyBtn = model.CanShare
+            ? SecondaryButton(Strings.Tr("Mandar pro squad"), () => ShareRequested?.Invoke(), iconPath: "M12 15V3M8 7l4-4 4 4M5 12v8h14v-8")
+            : SecondaryButton(Strings.Tr("Copiar resultado"), () => CopyRequested?.Invoke());
         Grid.SetColumn(detBtn, 0);
-        Grid.SetColumn(copyBtn, 1);
+        Grid.SetColumn(shareOrCopyBtn, 1);
         secPair.Children.Add(detBtn);
-        secPair.Children.Add(copyBtn);
+        secPair.Children.Add(shareOrCopyBtn);
         _actionsStack.Children.Add(secPair);
 
         if (model.CanPlayGame)
@@ -662,11 +672,34 @@ public sealed class DiagnosticResultView : Grid
         return btn;
     }
 
-    private Button SecondaryButton(string label, Action onClick)
+    private Button SecondaryButton(string label, Action onClick, string? iconPath = null)
     {
+        object content = label;
+        if (!string.IsNullOrWhiteSpace(iconPath))
+        {
+            var stack = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            stack.Children.Add(new SvgIcon { Data = iconPath!, Size = 16, Foreground = ResBrush("TextPrimaryBrush", Colors.White) });
+            stack.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontFamily = ResFont("BodySemiBoldFont"),
+                FontWeight = FontWeights.Normal,
+                FontSize = 13,
+                Foreground = ResBrush("TextPrimaryBrush", Colors.White),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            content = stack;
+        }
+
         var btn = new Button
         {
-            Content = label,
+            Content = content,
             Height = 46,
             MinHeight = 46,
             Padding = new Thickness(16, 0, 16, 0),

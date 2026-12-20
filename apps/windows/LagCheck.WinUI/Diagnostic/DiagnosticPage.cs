@@ -15,6 +15,7 @@ using Windows.System;
 using Windows.UI;
 using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
+using LagCheck.WinUI.History;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
 
@@ -43,6 +44,7 @@ public sealed class DiagnosticPage : Page
     private readonly TestingProgressView _testingView = new() { Visibility = Visibility.Collapsed };
     private readonly DiagnosticResultView _resultView = new() { Visibility = Visibility.Collapsed };
     private readonly TechnicalDetailsView _detailsView = new() { Visibility = Visibility.Collapsed };
+    private readonly ShareSquadView _shareView = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _interruptedPanel = new() { Visibility = Visibility.Collapsed };
     private readonly Grid _consentHost = new() { Visibility = Visibility.Collapsed };
 
@@ -109,11 +111,22 @@ public sealed class DiagnosticPage : Page
         _resultView.DetailsRequested += OpenDetails;
         _resultView.PlayRequested += () => _ = LaunchInstalledGameAsync();
         _resultView.CopyRequested += CopyCompleteResult;
+        _resultView.ShareRequested += () => _ = OpenShareViewAsync();
         _resultView.OpenXRayRequested += () => ShellNavigation.Navigate(NavigationRoute.XRay);
         _resultView.GoHomeRequested += () => ShellNavigation.Navigate(NavigationRoute.Home);
 
         _detailsView.BackRequested += ReturnFromDetails;
-        _detailsView.CopyRequested += CopyTextToClipboard;
+        _detailsView.CopyRequested += text => CopyTextToClipboard(text);
+
+        _shareView.BackRequested += ReturnFromShare;
+        _shareView.CopyRequested += (text, channel) =>
+        {
+            CopyTextToClipboard(text, showToast: false);
+            if (_controller.LastCompleteResult is { } r)
+            {
+                _ = _client.TrackAnalyticsAsync("result_shared", r.GameId, r.Verdict, channel);
+            }
+        };
 
         BuildInterruptedPanel();
 
@@ -121,6 +134,7 @@ public sealed class DiagnosticPage : Page
         _stageHost.Children.Add(_testingView);
         _stageHost.Children.Add(_resultView);
         _stageHost.Children.Add(_detailsView);
+        _stageHost.Children.Add(_shareView);
         _stageHost.Children.Add(_interruptedPanel);
 
         _stagePad.Padding = new Thickness(32, 16, 32, 32);
@@ -252,6 +266,10 @@ public sealed class DiagnosticPage : Page
             case DiagnosticFlowStep.TechnicalDetails:
                 args.Handled = true;
                 ReturnFromDetails();
+                break;
+            case DiagnosticFlowStep.Sharing:
+                args.Handled = true;
+                ReturnFromShare();
                 break;
             case DiagnosticFlowStep.SelectingRegion:
                 args.Handled = true;
@@ -615,6 +633,45 @@ public sealed class DiagnosticPage : Page
             : DiagnosticFlowStep.ResultComplete);
     }
 
+    private async Task OpenShareViewAsync()
+    {
+        if (_controller.LastCompleteResult is not { } result || DiagnosticFlowLogic.IsInconclusive(result)) return;
+
+        string? widePath = Artwork.FirstExisting(_installedGame?.HeroArtworkPath);
+        bool hasIgdbCredit = false;
+        if (!DiagnosticFlowLogic.IsGenericGameId(result.GameId))
+        {
+            try
+            {
+                var cat = await CatalogPageServices.Bridge.SearchAsync(result.GameTitle ?? string.Empty, offset: 0, limit: 10);
+                var match = cat.Games.FirstOrDefault(g => string.Equals(g.Id, result.GameId, StringComparison.OrdinalIgnoreCase));
+                if (Artwork.FirstExisting(match?.WidePath, match?.CoverPath) is { } igdbPath)
+                {
+                    widePath = igdbPath;
+                    hasIgdbCredit = true;
+                }
+            }
+            catch
+            {
+                // Mantém arte instalada ou fundo neutro sem impedir o compartilhamento.
+            }
+        }
+        if (_unloaded) return;
+
+        SetActiveView(DiagnosticFlowStep.Sharing);
+        await _shareView.ShowAsync(result, widePath, hasIgdbCredit);
+    }
+
+    private void ReturnFromShare()
+    {
+        if (_controller.LastCompleteResult is null)
+        {
+            ShellChrome.Shell?.NavigateBackFromOverlay();
+            return;
+        }
+        SetActiveView(DiagnosticFlowStep.ResultComplete);
+    }
+
     private async Task RestartCurrentTestAsync()
     {
         if (_controller.LastCompleteResult is not null || _controller.LastQuickResult is not null)
@@ -674,6 +731,7 @@ public sealed class DiagnosticPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
         _detailsView.Visibility = step == DiagnosticFlowStep.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
+        _shareView.Visibility = step == DiagnosticFlowStep.Sharing ? Visibility.Visible : Visibility.Collapsed;
         _interruptedPanel.Visibility = step == DiagnosticFlowStep.Interrupted ? Visibility.Visible : Visibility.Collapsed;
 
         UIElement? visible = step switch
@@ -682,6 +740,7 @@ public sealed class DiagnosticPage : Page
             DiagnosticFlowStep.Testing => _testingView,
             DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultQuick or DiagnosticFlowStep.ResultInconclusive => _resultView,
             DiagnosticFlowStep.TechnicalDetails => _detailsView,
+            DiagnosticFlowStep.Sharing => _shareView,
             DiagnosticFlowStep.Interrupted => _interruptedPanel,
             _ => null,
         };
@@ -741,7 +800,7 @@ public sealed class DiagnosticPage : Page
         _ = _client.TrackAnalyticsAsync("result_shared", result.GameId, result.Verdict, "clipboard");
     }
 
-    private void CopyTextToClipboard(string text)
+    private void CopyTextToClipboard(string text, bool showToast = true)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         try
@@ -749,7 +808,10 @@ public sealed class DiagnosticPage : Page
             var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
             package.SetText(text);
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-            ShellChrome.Shell?.ShowToast(Strings.Tr("Resultado copiado."));
+            if (showToast)
+            {
+                ShellChrome.Shell?.ShowToast(Strings.Tr("Resultado copiado."));
+            }
         }
         catch
         {

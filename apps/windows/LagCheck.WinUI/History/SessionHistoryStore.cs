@@ -7,7 +7,10 @@ using Microsoft.UI.Dispatching;
 
 namespace LagCheck.WinUI.History;
 
-/// <summary>Only terminal results emitted by the shared engine are retained for this app session.</summary>
+/// <summary>
+/// Espelho em memória do histórico v2 gerenciado pelo motor Kotlin (`history.snapshot` / `history.clear`).
+/// Nunca lê, grava ou apaga arquivos em disco para preservar a migração v1→v2 do motor.
+/// </summary>
 public sealed class SessionHistoryStore
 {
     public const string GeneralGameId = "general";
@@ -50,20 +53,11 @@ public sealed class SessionHistoryStore
         return false;
     }
 
-    private readonly SessionHistoryPersistence _persistence;
-    private readonly SemaphoreSlim _persistGate = new(1, 1);
     private bool _initialized;
-    private long _historyRevision;
-    private long _savedRevision;
 #if WINDOWS
     private DispatcherQueue? _dispatcher;
 #endif
     public ObservableCollection<SessionHistoryEntry> Entries { get; } = [];
-
-    internal SessionHistoryStore(SessionHistoryPersistence? persistence = null)
-    {
-        _persistence = persistence ?? new SessionHistoryPersistence();
-    }
 
     public void Initialize(DiagnosticEngineClient engine)
     {
@@ -72,21 +66,26 @@ public sealed class SessionHistoryStore
 #if WINDOWS
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 #endif
-        LoadPersistedEntries();
         engine.ResultReceived += OnResultReceived;
     }
 
     public async Task RefreshAsync(DiagnosticEngineClient engine, CancellationToken cancellationToken = default)
     {
         var entries = await engine.GetHistorySnapshotAsync(cancellationToken).ConfigureAwait(false);
-        RunOnUi(() => MergeEngineSnapshot(entries));
+        RunOnUi(() => ReplaceWithEngineSnapshot(entries));
     }
 
     public async Task TryRefreshAsync(DiagnosticEngineClient engine, CancellationToken cancellationToken = default)
     {
         try { await RefreshAsync(engine, cancellationToken); }
-        catch (DiagnosticEngineException) { /* the History page keeps its honest empty state */ }
+        catch (DiagnosticEngineException) { /* a UI exibe estado de erro ou vazio sem inventar dados */ }
         catch (OperationCanceledException) { }
+    }
+
+    public async Task ClearAsync(DiagnosticEngineClient engine, CancellationToken cancellationToken = default)
+    {
+        var entries = await engine.ClearHistoryAsync(cancellationToken).ConfigureAwait(false);
+        RunOnUi(() => ReplaceWithEngineSnapshot(entries));
     }
 
     private void RunOnUi(Action action)
@@ -120,104 +119,45 @@ public sealed class SessionHistoryStore
                 LoadDeltaMs: result.LoadDeltaMs,
                 WorstSpikeMs: result.WorstSpikeMs,
                 NetworkType: result.ObservedTransport));
-            var revision = ++_historyRevision;
-            _ = PersistObservedEntriesAsync(revision);
         });
     }
 
-    private void LoadPersistedEntries()
+    public void ReplaceWithEngineSnapshot(IReadOnlyList<EngineHistoryEntry> snapshot)
     {
-        foreach (var entry in _persistence.Load())
-        {
-            if (Entries.Any(existing => existing.SessionId == entry.SessionId)) continue;
-            var gameId = IsGeneralId(entry.GameId) ? null : entry.GameId;
-            Entries.Add(new SessionHistoryEntry(
-                entry.SessionId,
-                entry.Verdict,
-                entry.PingMs,
-                entry.JitterMs,
-                entry.PacketLossPercentage,
-                entry.RegionId,
-                entry.CapturedAt,
-                gameId,
-                entry.GameTitle,
-                HasCapturedAt: true,
-                LoadDeltaMs: entry.LoadDeltaMs,
-                WorstSpikeMs: entry.WorstSpikeMs));
-        }
-        ReorderObservedEntries();
-    }
-
-    private void MergeEngineSnapshot(IReadOnlyList<EngineHistoryEntry> snapshot)
-    {
-        foreach (var entry in snapshot.Reverse())
-        {
-            if (Entries.Any(existing => existing.SessionId == entry.SessionId)) continue;
-            var gameId = IsGeneralId(entry.GameId) ? null : entry.GameId;
-            var hasCapturedAt = entry.CapturedAtEpochMs is { } ms && ms > 0;
-            var capturedAt = hasCapturedAt
-                ? DateTimeOffset.FromUnixTimeMilliseconds(entry.CapturedAtEpochMs!.Value)
-                : DateTimeOffset.MinValue;
-            Entries.Add(new SessionHistoryEntry(
-                entry.SessionId,
-                entry.Verdict ?? Strings.Tr("— INCONCLUSIVO"),
-                entry.PingMs,
-                entry.JitterMs,
-                entry.PacketLossPercentage,
-                entry.RegionId,
-                capturedAt,
-                gameId,
-                entry.GameTitle,
-                HasCapturedAt: hasCapturedAt,
-                LoadDeltaMs: entry.LoadDeltaMs,
-                WorstSpikeMs: entry.WorstSpikeMs,
-                NetworkType: entry.ObservedTransport));
-        }
-        ReorderObservedEntries();
-    }
-
-    private void ReorderObservedEntries()
-    {
-        var ordered = Entries
+        var mapped = snapshot
+            .Select(FromEngineEntry)
             .OrderByDescending(entry => entry.HasCapturedAt)
             .ThenByDescending(entry => entry.CapturedAt)
             .ToArray();
-        if (Entries.SequenceEqual(ordered)) return;
+
         Entries.Clear();
-        foreach (var entry in ordered) Entries.Add(entry);
+        foreach (var entry in mapped)
+        {
+            Entries.Add(entry);
+        }
     }
 
-    private async Task PersistObservedEntriesAsync(long revision)
+    public static SessionHistoryEntry FromEngineEntry(EngineHistoryEntry entry)
     {
-        try
-        {
-            var entries = Entries
-                .Where(entry => entry.HasCapturedAt)
-                .Select(entry => new PersistedSessionHistoryEntry(
-                    entry.SessionId,
-                    entry.Verdict,
-                    entry.PingMs,
-                    entry.JitterMs,
-                    entry.PacketLossPercentage,
-                    entry.RegionId,
-                    entry.CapturedAt,
-                    IsGeneralId(entry.GameId) ? GeneralGameId : entry.GameId!,
-                    entry.GameTitle,
-                    entry.LoadDeltaMs,
-                    entry.WorstSpikeMs))
-                .ToArray();
-            await _persistGate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                if (revision <= _savedRevision) return;
-                await _persistence.SaveAsync(entries).ConfigureAwait(false);
-                _savedRevision = revision;
-            }
-            finally { _persistGate.Release(); }
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        catch (OperationCanceledException) { }
+        var gameId = IsGeneralId(entry.GameId) ? null : entry.GameId;
+        var hasCapturedAt = entry.CapturedAtEpochMs is { } ms && ms > 0;
+        var capturedAt = hasCapturedAt
+            ? DateTimeOffset.FromUnixTimeMilliseconds(entry.CapturedAtEpochMs!.Value)
+            : DateTimeOffset.MinValue;
+        return new SessionHistoryEntry(
+            entry.SessionId,
+            entry.Verdict ?? Strings.Tr("— INCONCLUSIVO"),
+            entry.PingMs,
+            entry.JitterMs,
+            entry.PacketLossPercentage,
+            entry.RegionId,
+            capturedAt,
+            gameId,
+            entry.GameTitle,
+            HasCapturedAt: hasCapturedAt,
+            LoadDeltaMs: entry.LoadDeltaMs,
+            WorstSpikeMs: entry.WorstSpikeMs,
+            NetworkType: entry.ObservedTransport);
     }
 }
 

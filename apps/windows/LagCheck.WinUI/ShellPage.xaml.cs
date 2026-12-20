@@ -14,9 +14,12 @@ using Microsoft.UI.Xaml.Navigation;
 using Windows.System;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.GameDetails;
+using LagCheck.WinUI.History;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
 using LagCheck.WinUI.Pages;
+using LagCheck.WinUI.Settings;
 using LagCheck.WinUI.Windowing;
 
 namespace LagCheck.WinUI;
@@ -44,8 +47,9 @@ public sealed partial class ShellPage : Page
     private NavigationRoute _currentRoute = NavigationRoute.Home;
     private NavigationRoute _returnRoute = NavigationRoute.Home;
     private NavigationRoute _detailsBackRoute = NavigationRoute.Home;
-    private LibraryGame? _detailsGame;
+    private object? _detailsArg;
     private string? _currentGameTitle;
+    private bool _onboardingDismissed;
     private bool _hasBackdrop;
     private int _backdropCount;
     private int _backdropIndex;
@@ -66,7 +70,13 @@ public sealed partial class ShellPage : Page
             UriSource = new Uri("ms-appx:///Assets/wallpaper-network.jpg")
         };
         ShellChrome.Register(this);
-        ShellNavigation.Configure(NavigateToDiagnostic, Navigate, OpenGameDetails, OpenHistory, ConfirmDiagnostic);
+        ShellNavigation.Configure(
+            NavigateToDiagnostic,
+            Navigate,
+            OpenGameDetails,
+            OpenHistory,
+            ConfirmDiagnostic,
+            OpenCatalogGameDetails);
         LocalizeUI();
         ContentFrame.Navigated += ContentFrame_Navigated;
         ContentFrame.NavigationFailed += (_, e) =>
@@ -74,18 +84,24 @@ public sealed partial class ShellPage : Page
             e.Handled = true;
             ShowToast(Strings.Tr("Não foi possível abrir esta tela agora."));
         };
-        RootGrid.SizeChanged += (_, _) => LayoutBackdrop();
+        RootGrid.SizeChanged += (_, _) =>
+        {
+            LayoutBackdrop();
+            UpdateTopBarLayout(RootGrid.ActualWidth);
+        };
         Navigate(NavigationRoute.Home);
 
         WinUiEngineComposition.Client.EnvironmentMonitor.Start();
         UpdateNetworkPill(WinUiEngineComposition.Client.EnvironmentMonitor.Current);
         WinUiEngineComposition.Client.EnvironmentMonitor.NetworkChanged += OnNetworkEnvironmentChanged;
         WinUiEngineComposition.Client.SessionActivityChanged += OnSessionActivityChanged;
+        WinUiEngineComposition.Client.EngineFaulted += OnEngineFaulted;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         Unloaded += (_, _) =>
         {
             WinUiEngineComposition.Client.EnvironmentMonitor.NetworkChanged -= OnNetworkEnvironmentChanged;
             WinUiEngineComposition.Client.SessionActivityChanged -= OnSessionActivityChanged;
+            WinUiEngineComposition.Client.EngineFaulted -= OnEngineFaulted;
             LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
         };
 
@@ -102,7 +118,14 @@ public sealed partial class ShellPage : Page
         {
             if (ModalOverlayHost.Visibility == Visibility.Visible)
             {
-                CloseModalOverlay();
+                if (ModalOverlayHost.Children.FirstOrDefault() is OnboardingView)
+                {
+                    DismissOnboarding();
+                }
+                else
+                {
+                    CloseModalOverlay();
+                }
                 e.Handled = true;
                 return;
             }
@@ -142,7 +165,7 @@ public sealed partial class ShellPage : Page
                 e.Handled = true;
             }
         };
-        _ = LoadMotionPreferenceAsync();
+        _ = InitializeStartupPreferencesAsync();
     }
 
     private void AddAccelerator(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
@@ -160,12 +183,30 @@ public sealed partial class ShellPage : Page
     /// <summary>Elemento que a janela registra como região arrastável da barra de título.</summary>
     public UIElement TitleBarDragRegion => DragRegion;
 
-    private static async System.Threading.Tasks.Task LoadMotionPreferenceAsync()
+    private async System.Threading.Tasks.Task InitializeStartupPreferencesAsync()
     {
         try
         {
             var prefs = await Settings.SettingsPageServices.Bridge.GetAsync();
             Motion.Reduced = prefs.ReduceMotion;
+
+            var wireLang = SettingsLogic.EffectiveLanguageToWire(LocalizationService.Instance.SelectedLanguage);
+            if (!string.Equals(prefs.Language, wireLang, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    await WinUiEngineComposition.Client.PatchSettingsAsync(new EngineSettingsPatch { Language = wireLang });
+                }
+                catch
+                {
+                    // Sincronização de idioma é melhor esforço.
+                }
+            }
+
+            if (!prefs.OnboardingCompleted && !_onboardingDismissed)
+            {
+                DispatcherQueue.TryEnqueue(ShowOnboardingOverlay);
+            }
         }
         catch
         {
@@ -173,11 +214,65 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
+    private void ShowOnboardingOverlay()
     {
-        LocalizeUI();
-        UpdateNetworkPill(WinUiEngineComposition.Client.EnvironmentMonitor.Current);
-    });
+        if (_onboardingDismissed || _navigationLocked) return;
+        CloseModalOverlay();
+
+        var onboarding = new OnboardingView();
+        onboarding.Completed += DismissOnboarding;
+        ModalOverlayHost.Children.Add(onboarding);
+        ModalOverlayHost.Visibility = Visibility.Visible;
+    }
+
+    private void DismissOnboarding()
+    {
+        _onboardingDismissed = true;
+        CloseModalOverlay();
+        _ = CompleteOnboardingAsync();
+    }
+
+    private static async System.Threading.Tasks.Task CompleteOnboardingAsync()
+    {
+        try
+        {
+            await WinUiEngineComposition.Client.PatchSettingsAsync(new EngineSettingsPatch
+            {
+                OnboardingCompleted = true,
+            });
+        }
+        catch
+        {
+            // Não bloqueia o uso se o host estiver indisponível.
+        }
+    }
+
+    private void OnLanguageChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            LocalizeUI();
+            UpdateNetworkPill(WinUiEngineComposition.Client.EnvironmentMonitor.Current);
+        });
+        _ = SyncLanguageToEngineAsync();
+    }
+
+    private static async System.Threading.Tasks.Task SyncLanguageToEngineAsync()
+    {
+        try
+        {
+            var wireLang = SettingsLogic.EffectiveLanguageToWire(LocalizationService.Instance.SelectedLanguage);
+            await WinUiEngineComposition.Client.PatchSettingsAsync(new EngineSettingsPatch { Language = wireLang });
+        }
+        catch
+        {
+            // Melhor esforço.
+        }
+    }
+
+    private void OnEngineFaulted(object? sender, DiagnosticEngineException error) =>
+        DispatcherQueue.TryEnqueue(() =>
+            ShowToast(EngineErrorFormatter.Format(error, "O serviço local de medição não respondeu. Tente de novo.")));
 
     private void OnNetworkEnvironmentChanged(object? sender, NetworkEnvironmentSnapshot snapshot) =>
         DispatcherQueue.TryEnqueue(() => UpdateNetworkPill(snapshot));
@@ -257,10 +352,20 @@ public sealed partial class ShellPage : Page
     public void OpenGameDetails(LibraryGame game, NavigationRoute backRoute)
     {
         _detailsBackRoute = backRoute == NavigationRoute.Library ? NavigationRoute.Library : NavigationRoute.Home;
-        _detailsGame = game;
+        _detailsArg = game;
         _currentRoute = NavigationRoute.GameDetails;
         ClearBackdrop();
         NavigateFrame(typeof(GameDetailsPage), game);
+        UpdateTopNavigation();
+    }
+
+    public void OpenCatalogGameDetails(GameDetailsTarget target, NavigationRoute backRoute)
+    {
+        _detailsBackRoute = backRoute == NavigationRoute.Library ? NavigationRoute.Library : NavigationRoute.Home;
+        _detailsArg = target;
+        _currentRoute = NavigationRoute.GameDetails;
+        ClearBackdrop();
+        NavigateFrame(typeof(GameDetailsPage), target);
         UpdateTopNavigation();
     }
 
@@ -281,6 +386,16 @@ public sealed partial class ShellPage : Page
 
         var dialog = new ConfirmTestDialog(gameId, gameTitle, WinUiEngineComposition.Client);
         dialog.Cancelled += CloseModalOverlay;
+        dialog.GameDetailsRequested += () =>
+        {
+            CloseModalOverlay();
+            if (!string.IsNullOrWhiteSpace(gameId))
+            {
+                OpenCatalogGameDetails(
+                    new GameDetailsTarget(CatalogGameId: gameId!, LibraryGameId: null, Title: gameTitle ?? gameId!),
+                    _currentRoute == NavigationRoute.Library ? NavigationRoute.Library : NavigationRoute.Home);
+            }
+        };
         dialog.ChangeServerRequested += (mode, decision, overrideRegionId) =>
         {
             CloseModalOverlay();
@@ -834,12 +949,33 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    private void UpdateTopBarLayout(double width)
+    {
+        if (width <= 0) return;
+        var compact = width < 1080;
+        TopBrandButton.Margin = compact ? new Thickness(16, 0, 0, 0) : new Thickness(32, 0, 0, 0);
+        NetworkStatusPill.Margin = compact ? new Thickness(0, 0, 144, 0) : new Thickness(0, 0, 152, 0);
+        var pad = compact ? new Thickness(12, 0, 12, 0) : new Thickness(18, 0, 18, 0);
+        foreach (var btn in _navButtons)
+        {
+            btn.Padding = pad;
+        }
+    }
+
     private void ReturnToRoute(NavigationRoute destination)
     {
-        if (destination == NavigationRoute.GameDetails && _detailsGame is not null)
+        if (destination == NavigationRoute.GameDetails)
         {
-            OpenGameDetails(_detailsGame, _detailsBackRoute);
-            return;
+            if (_detailsArg is GameDetailsTarget target)
+            {
+                OpenCatalogGameDetails(target, _detailsBackRoute);
+                return;
+            }
+            if (_detailsArg is LibraryGame game)
+            {
+                OpenGameDetails(game, _detailsBackRoute);
+                return;
+            }
         }
         Navigate(destination is NavigationRoute.GameDetails ? NavigationRoute.Home : destination);
     }

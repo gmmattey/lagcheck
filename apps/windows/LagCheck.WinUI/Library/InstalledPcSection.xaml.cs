@@ -27,6 +27,7 @@ public sealed partial class InstalledPcSection : UserControl
     public event Action<LibraryGame>? LaunchRequested;
     public event Action<LibraryGame>? TestCatalogRequested;
     public event Action? TestGeneralRequested;
+    public event Action<LibraryGame>? DetailsRequested;
     public event Action? PickFromCatalogRequested;
     public event Action? RescanRequested;
 
@@ -323,6 +324,26 @@ public sealed partial class InstalledPcSection : UserControl
             AutomationProperties.SetName(testBtn, testName);
             testBtn.Click += (_, _) => TestCatalogRequested?.Invoke(game);
             actions.Children.Add(testBtn);
+
+            var detailsBtn = new Button
+            {
+                Content = Strings.Tr("Detalhes"),
+                MinWidth = 40,
+                MinHeight = 40,
+                Height = 40,
+                Padding = new Thickness(12, 0, 12, 0),
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(0),
+                Background = new SolidColorBrush(Colors.Transparent),
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                FontFamily = (FontFamily)Application.Current.Resources["BodyMediumFont"],
+                FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+                FontSize = 13,
+                UseSystemFocusVisuals = true,
+            };
+            AutomationProperties.SetName(detailsBtn, Strings.Format("Abrir página de {0}", game.Title));
+            detailsBtn.Click += (_, _) => DetailsRequested?.Invoke(game);
+            actions.Children.Add(detailsBtn);
         }
         else if (supportCase == "general")
         {

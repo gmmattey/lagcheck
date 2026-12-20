@@ -24,6 +24,7 @@ public sealed class TechnicalDetailsView : Grid
     private readonly TextBlock _subtitleText = new();
     private readonly Border _estimateBadge = new();
     private readonly TextBlock _estimateBadgeText = new();
+    private readonly Button _shareBtn = new();
     private readonly Button _copyBtn = new();
 
     private readonly Grid _bodyGrid = new() { ColumnSpacing = 24, RowSpacing = 18 };
@@ -34,6 +35,7 @@ public sealed class TechnicalDetailsView : Grid
 
     public event Action? BackRequested;
     public event Action<string>? CopyRequested;
+    public event Action? ShareRequested;
 
     public TechnicalDetailsView()
     {
@@ -105,6 +107,23 @@ public sealed class TechnicalDetailsView : Grid
         Grid.SetColumn(titleStack, 1);
         header.Children.Add(titleStack);
 
+        var actionsRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        if (ResStyle("SecondaryButtonStyle") is { } shareSecStyle) _shareBtn.Style = shareSecStyle;
+        _shareBtn.Height = 44;
+        _shareBtn.MinHeight = 44;
+        _shareBtn.Padding = new Thickness(18, 0, 18, 0);
+        _shareBtn.UseSystemFocusVisuals = true;
+        _shareBtn.Visibility = Visibility.Collapsed;
+        _shareBtn.Click += (_, _) => ShareRequested?.Invoke();
+        Fluid.Feedback(_shareBtn);
+        actionsRow.Children.Add(_shareBtn);
+
         if (ResStyle("SecondaryButtonStyle") is { } secStyle) _copyBtn.Style = secStyle;
         _copyBtn.Height = 44;
         _copyBtn.MinHeight = 44;
@@ -112,8 +131,10 @@ public sealed class TechnicalDetailsView : Grid
         _copyBtn.UseSystemFocusVisuals = true;
         _copyBtn.Click += (_, _) => CopyRequested?.Invoke(_copyText);
         Fluid.Feedback(_copyBtn);
-        Grid.SetColumn(_copyBtn, 2);
-        header.Children.Add(_copyBtn);
+        actionsRow.Children.Add(_copyBtn);
+
+        Grid.SetColumn(actionsRow, 2);
+        header.Children.Add(actionsRow);
 
         Grid.SetRow(header, 0);
         Children.Add(header);
@@ -132,17 +153,20 @@ public sealed class TechnicalDetailsView : Grid
         Children.Add(_bodyGrid);
     }
 
-    public void Show(DiagnosticDetailsPresentation model)
+    public void Show(DiagnosticDetailsPresentation model, bool canShare = false)
     {
         _copyText = model.CopyText;
         _titleText.Text = model.Title.ToUpper(CultureInfo.CurrentCulture);
         _subtitleText.Text = model.ContextSubtitle;
         _estimateBadgeText.Text = Strings.Tr("ESTIMATIVA").ToUpper(CultureInfo.CurrentCulture);
         _estimateBadge.Visibility = model.IsEstimate ? Visibility.Visible : Visibility.Collapsed;
+        _shareBtn.Content = Strings.Tr("Mandar pro squad");
+        _shareBtn.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
         _copyBtn.Content = Strings.Tr("Copiar");
 
         AutomationProperties.SetName(_backBtn, Strings.Tr("Voltar ao resultado"));
         ToolTipService.SetToolTip(_backBtn, Strings.Tr("Voltar ao resultado"));
+        AutomationProperties.SetName(_shareBtn, Strings.Tr("Mandar pro squad"));
         AutomationProperties.SetName(_copyBtn, Strings.Tr("Copiar detalhes técnicos"));
 
         _leftCol.Children.Clear();

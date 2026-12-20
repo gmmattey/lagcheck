@@ -977,6 +977,214 @@ public sealed class LocalizationService
         Add("NÃO FOI POSSÍVEL CONCLUIR", "COULD NOT COMPLETE", "NO SE PUDO COMPLETAR");
         Add("Não deu pra iniciar o teste", "Could not start the test", "No se pudo iniciar la prueba");
         Add("Verifique sua conexão e tente de novo.", "Check your connection and try again.", "Comprueba tu conexión e inténtalo de nuevo.");
+
+        // -------------------------------------------------------------
+        // Etapa 5: Tela do Jogo, Histórico v2, Comparar, Compartilhar, Ajustes, Boas-vindas e Estados
+        // -------------------------------------------------------------
+        Add("Cabo", "Wired", "Cable");
+        Add("Wi-Fi", "Wi-Fi", "Wi-Fi");
+        Add("Rede móvel", "Mobile data", "Red móvil");
+        Add("Outro", "Other", "Otro");
+        Add("Sem medições", "No measurements yet", "Sin mediciones aún");
+        Add("Rede estável", "Stable network", "Red estable");
+        Add("Instável em todos os checks", "Unstable in all tests", "Inestable en todas las pruebas");
+        Add("Condições instáveis", "Unstable conditions", "Condiciones inestables");
+        Add("Rede instável", "Unstable network", "Red inestable");
+        Add("Poucas medições ainda", "Few measurements yet", "Pocas mediciones aún");
+        Add("Medições de contextos diferentes", "Measurements from different contexts", "Mediciones de contextos diferentes");
+        Add("A comparação mostra o que foi medido. Não aponta culpado.",
+            "The comparison shows what was measured. It doesn't point blame.",
+            "La comparación muestra lo que se midió. No señala culpables.");
+        Add("{0}: igual", "{0}: unchanged", "{0}: igual");
+        Add("{0}: {1} {2} menor", "{0}: {1} {2} lower", "{0}: {1} {2} menos");
+        Add("{0}: {1} {2} maior", "{0}: {1} {2} higher", "{0}: {1} {2} más");
+        Add("O serviço local de medição não respondeu. Tente de novo.",
+            "The local measurement service did not respond. Try again.",
+            "El servicio local de medición no respondió. Inténtalo de nuevo.");
+        Add("Só jogos do catálogo ou o teste geral podem ser compartilhados.",
+            "Only catalog games or the general test can be shared.",
+            "Solo se pueden compartir juegos del catálogo o la prueba general.");
+        Add("Medições inconclusivas não podem ser compartilhadas.",
+            "Inconclusive measurements cannot be shared.",
+            "Las mediciones inconclusas no se pueden compartir.");
+        Add("Essa medição não está mais no histórico.",
+            "This measurement is no longer in history.",
+            "Esta medición ya no está en el historial.");
+        Add("Medição cancelada.", "Measurement cancelled.", "Medición cancelada.");
+
+        Add("COMPARAR TESTES", "COMPARE TESTS", "COMPARAR PRUEBAS");
+        Add("Comparar testes", "Compare tests", "Comparar pruebas");
+        Add("PRIMEIRO TESTE", "FIRST TEST", "PRIMERA PRUEBA");
+        Add("SEGUNDO TESTE", "SECOND TEST", "SEGUNDA PRUEBA");
+        Add("Comparando medições…", "Comparing measurements…", "Comparando mediciones…");
+        Add("Voltar ao histórico", "Back to history", "Volver al historial");
+        Add("Primeiro teste para comparar", "First test to compare", "Primera prueba para comparar");
+        Add("Segundo teste para comparar", "Second test to compare", "Segunda prueba para comparar");
+        Add("Poucas medições para comparar", "Too few measurements to compare", "Pocas mediciones para comparar");
+        Add("Você precisa de pelo menos 2 testes válidos no histórico.",
+            "You need at least 2 valid tests in history.",
+            "Necesitas al menos 2 pruebas válidas en el historial.");
+        Add("Escolha dois testes diferentes", "Choose two different tests", "Elige dos pruebas diferentes");
+        Add("Selecione uma medição diferente em cada campo para comparar.",
+            "Select a different measurement in each field to compare.",
+            "Selecciona una medición diferente en cada campo para comparar.");
+        Add("Não foi possível comparar agora", "Could not compare right now", "No se pudo comparar ahora");
+        Add("O QUE MUDOU", "WHAT CHANGED", "QUÉ CAMBIÓ");
+
+        Add("HISTÓRICO", "HISTORY", "HISTORIAL");
+        Add("Apagar", "Clear", "Borrar");
+        Add("Buscar por jogo, região ou resultado", "Search by game, region, or verdict", "Buscar por juego, región o resultado");
+        Add("Carregando histórico…", "Loading history…", "Cargando historial…");
+        Add("Não deu pra carregar o histórico", "Could not load history", "No se pudo cargar el historial");
+        Add("Seus testes aparecerão aqui", "Your tests will appear here", "Tus pruebas aparecerán aquí");
+        Add("O primeiro teste completo já aparece na lista.",
+            "Your first complete test will show up in the list.",
+            "Tu primera prueba completa ya aparecerá en la lista.");
+        Add("FAZER PRIMEIRO TESTE", "RUN FIRST TEST", "HACER PRIMERA PRUEBA");
+        Add("Limpar filtros", "Clear filters", "Limpiar filtros");
+        Add("Apagar histórico", "Clear history", "Borrar historial");
+        Add("Buscar no histórico", "Search history", "Buscar en el historial");
+        Add("{0} dias", "{0} days", "{0} días");
+        Add("{0} DIAS", "{0} DAYS", "{0} DÍAS");
+        Add("Todas as redes", "All networks", "Todas las redes");
+        Add("CONEXÃO GERAL", "GENERAL CONNECTION", "CONEXIÓN GENERAL");
+        Add("{0} de {1} prontos", "{0} of {1} ready", "{0} de {1} listos");
+        Add("Filtre por uma rede para ver o gráfico completo da rota.",
+            "Filter by one network to see the full route chart.",
+            "Filtra por una red para ver el gráfico completo de la ruta.");
+        Add("Poucas medições ainda para desenhar a curva.",
+            "Not enough measurements yet to draw the trend line.",
+            "Aún hay pocas mediciones para trazar la curva.");
+        Add("Ocupada", "Under load", "Bajo carga");
+        Add("Apagar histórico?", "Clear history?", "¿Borrar historial?");
+        Add("Todas as medições salvas neste PC serão removidas.",
+            "All saved measurements on this PC will be removed.",
+            "Se eliminarán todas las mediciones guardadas en esta PC.");
+        Add("Histórico apagado.", "History cleared.", "Historial borrado.");
+        Add("Não foi possível apagar o histórico agora.", "Could not clear history right now.", "No se pudo borrar el historial ahora.");
+        Add("Não foi possível copiar para a área de transferência.", "Could not copy to clipboard.", "No se pudo copiar al portapapeles.");
+        Add("Detalhes copiados.", "Details copied.", "Detalles copiados.");
+
+        Add("MANDAR PRO SQUAD", "SEND TO SQUAD", "ENVIAR AL SQUAD");
+        Add("Mandar pro squad", "Send to squad", "Enviar al squad");
+        Add("Preparando texto e link…", "Preparing text and link…", "Preparando texto y enlace…");
+        Add("Não deu pra preparar o envio", "Could not prepare share link", "No se pudo preparar el envío");
+        Add("Copiar texto pro Discord", "Copy text for Discord", "Copiar texto para Discord");
+        Add("Copiar link", "Copy link", "Copiar enlace");
+        Add("TEXTO QUE VAI PRA CALL", "TEXT FOR VOICE CHAT", "TEXTO PARA LA LLAMADA");
+        Add("LINK DO RESULTADO", "RESULT LINK", "ENLACE DEL RESULTADO");
+        Add("Válido por 30 min · sem conta e sem placar salvo em servidor.",
+            "Valid for 30 min · no account and no scoreboard stored on server.",
+            "Válido por 30 min · sin cuenta ni marcador guardado en servidor.");
+        Add("Medido com pacotes UDP reais. Teste a sua conexão no Lagcheck.",
+            "Measured with real UDP packets. Test your connection on Lagcheck.",
+            "Medido con paquetes UDP reales. Prueba tu conexión en Lagcheck.");
+        Add("TESTE · {0}", "TEST · {0}", "PRUEBA · {0}");
+        Add("Não foi possível gerar o link agora.", "Could not generate the link right now.", "No se pudo generar el enlace ahora.");
+        Add("Link copiado para a área de transferência.", "Link copied to clipboard.", "Enlace copiado al portapapeles.");
+        Add("Texto copiado para a área de transferência.", "Text copied to clipboard.", "Texto copiado al portapapeles.");
+        Add("Link copiado.", "Link copied.", "Enlace copiado.");
+        Add("Texto pro Discord copiado.", "Discord text copied.", "Texto para Discord copiado.");
+
+        Add("Automático", "Automatic", "Automático");
+        Add("Versão {0} · WinUI 3 (x64)", "Version {0} · WinUI 3 (x64)", "Versión {0} · WinUI 3 (x64)");
+        Add("Última verificação: {0}. ", "Last checked: {0}. ", "Última comprobación: {0}. ");
+        Add("Ainda não verificado. ", "Not checked yet. ", "Aún no comprobado. ");
+        Add("Atualização {0} encontrada.", "Update {0} found.", "Actualización {0} encontrada.");
+        Add("disponível", "available", "disponible");
+        Add("Baixando atualização…", "Downloading update…", "Descargando actualización…");
+        Add("Atualização pronta no host local.", "Update ready on local host.", "Actualización lista en el host local.");
+        Add("Não foi possível verificar agora.", "Could not check right now.", "No se pudo comprobar ahora.");
+        Add("Nenhuma atualização disponível.", "No update available.", "No hay actualizaciones disponibles.");
+        Add("Ajustes indisponíveis agora", "Settings unavailable right now", "Ajustes no disponibles ahora");
+        Add("TESTE", "TEST", "PRUEBA");
+        Add("ESTE PC E JANELA", "THIS PC AND WINDOW", "ESTA PC Y VENTANA");
+        Add("APARÊNCIA E IDIOMA", "APPEARANCE AND LANGUAGE", "APARIENCIA E IDIOMA");
+        Add("PRIVACIDADE", "PRIVACY", "PRIVACIDAD");
+        Add("ATUALIZAÇÕES E SOBRE", "UPDATES AND ABOUT", "ACTUALIZACIONES Y ACERCA DE");
+        Add("Modo padrão", "Default mode", "Modo predeterminado");
+        Add("Usado no Início e no Acesso Rápido.", "Used on Home and Quick Access.", "Se usa en Inicio y Acceso Rápido.");
+        Add("Completo (35 s)", "Complete (35 s)", "Completa (35 s)");
+        Add("Rápido (20 s)", "Quick (20 s)", "Rápida (20 s)");
+        Add("Servidor", "Server", "Servidor");
+        Add("Automático escolhe pela sua rede.", "Automatic picks based on your network.", "Automático elige según tu red.");
+        Add("Procurar jogos instalados", "Scan installed games", "Buscar juegos instalados");
+        Add("Steam, Epic e Xbox.", "Steam, Epic, and Xbox.", "Steam, Epic y Xbox.");
+        Add("Procurar", "Scan", "Buscar");
+        Add("Inicia o Lagcheck já em tela cheia.", "Starts Lagcheck directly in full screen.", "Inicia Lagcheck directamente en pantalla completa.");
+        Add("Tira transições e animações.", "Turns off transitions and animations.", "Desactiva transiciones y animaciones.");
+        Add("Sistema", "System", "Sistema");
+        Add("Estatísticas anônimas", "Anonymous analytics", "Estadísticas anónimas");
+        Add("Ligada por padrão. Sem IP, nome do PC ou rede.", "On by default. No IP, PC name, or network.", "Activadas por defecto. Sin IP, nombre de PC ni red.");
+        Add("Só para o mapa e para sugerir a região.", "Only for the map and server suggestion.", "Solo para el mapa y sugerir la región.");
+        Add("Remove os testes deste PC.", "Removes saved tests from this PC.", "Elimina las pruebas de esta PC.");
+        Add("Atualizações", "Updates", "Actualizaciones");
+        Add("Política de privacidade", "Privacy policy", "Política de privacidad");
+        Add("Suporte", "Support", "Soporte");
+        Add("Abre no navegador.", "Opens in your browser.", "Se abre en el navegador.");
+        Add("Abrir", "Open", "Abrir");
+        Add("Sobre o Lagcheck", "About Lagcheck", "Acerca de Lagcheck");
+        Add("Medições UDP até infraestrutura de referência. Sem conta obrigatória e sem anúncios.",
+            "UDP measurements to reference infrastructure. No account required and no ads.",
+            "Mediciones UDP hacia infraestructura de referencia. Sin cuenta obligatoria ni anuncios.");
+        Add("Procurando jogos em Steam, Epic e Xbox…", "Scanning Steam, Epic, and Xbox…", "Buscando juegos en Steam, Epic y Xbox…");
+        Add("{0} jogos encontrados neste PC.", "{0} games found on this PC.", "{0} juegos encontrados en esta PC.");
+        Add("Não foi possível abrir o navegador agora.", "Could not open the browser right now.", "No se pudo abrir el navegador ahora.");
+
+        Add("DÁ PRA JOGAR AGORA?", "IS IT GOOD TO PLAY NOW?", "¿SE PUEDE JUGAR AHORA?");
+        Add("Testa o caminho até o servidor", "Tests the route to the server", "Prueba la ruta hasta el servidor");
+        Add("Do seu PC até a região de referência. Não é o ping oficial do jogo.",
+            "From your PC to the reference region. Not the game's official server ping.",
+            "Desde tu PC hasta la región de referencia. No es el ping oficial del juego.");
+        Add("Rápido ou completo", "Quick or complete", "Rápida o completa");
+        Add("O rápido mostra o ping. O completo ocupa a rede e dá o veredito.",
+            "Quick shows ping. Complete stresses the network and gives a verdict.",
+            "La rápida muestra el ping. La completa carga la red y da un veredicto.");
+        Add("Seus 3 jogos em 1 clique", "Your 3 games in 1 click", "Tus 3 juegos en 1 clic");
+        Add("Fixe até 3 jogos para o Acesso Rápido. Jogos instalados aparecem na aba Jogos.",
+            "Pin up to 3 games to Quick Access. Installed games show under Games.",
+            "Fija hasta 3 juegos en Acceso Rápido. Los instalados aparecen en Juegos.");
+        Add("Mapa global de regiões de teste", "Global map of test regions", "Mapa global de regiones de prueba");
+        Add("Rápido", "Quick", "Rápida");
+        Add("Completo", "Complete", "Completa");
+        Add("Pular", "Skip", "Saltar");
+        Add("Entendi", "Got it", "Entendido");
+        Add("TELEMETRIA ANÔNIMA", "ANONYMOUS TELEMETRY", "TELEMETRÍA ANÓNIMA");
+        Add("Para melhorar o Lagcheck, estatísticas anônimas de uso vêm ligadas (sem IP, nome do PC ou rede). Você pode desligar quando quiser em Ajustes → Privacidade.",
+            "To improve Lagcheck, anonymous usage analytics are on by default (no IP, PC name, or network). You can turn this off anytime in Settings → Privacy.",
+            "Para mejorar Lagcheck, las estadísticas anónimas de uso vienen activadas (sin IP, nombre de PC ni red). Puedes desactivarlas en Ajustes → Privacidad.");
+
+        Add("TESTAR AGORA", "TEST NOW", "PROBAR AHORA");
+        Add("SEUS TESTES NESTE JOGO", "YOUR TESTS FOR THIS GAME", "TUS PRUEBAS EN ESTE JUEGO");
+        Add("EVOLUÇÃO DO PING", "PING HISTORY", "EVOLUCIÓN DEL PING");
+        Add("Carregando testes…", "Loading tests…", "Cargando pruebas…");
+        Add("Não foi possível carregar os testes", "Could not load tests", "No se pudieron cargar las pruebas");
+        Add("Sem testes neste jogo ainda.", "No tests for this game yet.", "Sin pruebas para este juego todavía.");
+        Add("Sem testes neste jogo ainda", "No tests for this game yet", "Sin pruebas para este juego todavía");
+        Add("Ver no Histórico", "View in History", "Ver en Historial");
+        Add("Voltar à tela anterior", "Back to previous screen", "Volver a la pantalla anterior");
+        Add("Jogo solo · sem servidor para medir", "Solo game · no server to measure", "Juego individual · sin servidor para medir");
+        Add("Testar {0} agora", "Test {0} now", "Probar {0} ahora");
+        Add("No Acesso Rápido", "In Quick Access", "En Acceso Rápido");
+        Add("Acesso Rápido", "Quick Access", "Acceso Rápido");
+        Add("Remover {0} do Acesso Rápido", "Remove {0} from Quick Access", "Quitar {0} de Acceso Rápido");
+        Add("Adicionar {0} ao Acesso Rápido", "Add {0} to Quick Access", "Añadir {0} a Acceso Rápido");
+        Add("Não foi possível consultar o histórico agora.", "Could not fetch history right now.", "No se pudo consultar el historial ahora.");
+        Add("Sem base suficiente", "Not enough data", "Sin base suficiente");
+        Add("Faça pelo menos 3 testes na mesma rede para ver a evolução.",
+            "Run at least 3 tests on the same network to see the trend.",
+            "Haz al menos 3 pruebas en la misma red para ver la evolución.");
+        Add("1 inconclusivo", "1 inconclusive", "1 inconcluso");
+        Add("{0} inconclusivos", "{0} inconclusive", "{0} inconclusos");
+        Add("PING MÉD", "AVG PING", "PING PROM");
+        Add("SOB CARGA", "UNDER LOAD", "BAJO CARGA");
+        Add("Resultado copiado.", "Result copied.", "Resultado copiado.");
+        Add("Não foi possível copiar agora.", "Could not copy right now.", "No se pudo copiar ahora.");
+        Add("Não foi possível pedir a abertura do jogo.", "Could not launch the game.", "No se pudo abrir el juego.");
+        Add("ERRO NO MOTOR LOCAL", "LOCAL ENGINE ERROR", "ERROR EN EL MOTOR LOCAL");
+        Add("Ver página do jogo", "View game page", "Ver página del juego");
+        Add("Ver página de {0}", "View {0} page", "Ver página de {0}");
+        Add("Detalhes", "Details", "Detalles");
     }
 
     private static string GetConfigFilePath()

@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Media;
 using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.History;
 using LagCheck.WinUI.Localization;
 
 namespace LagCheck.WinUI.Library;
@@ -44,6 +45,7 @@ public sealed partial class LibraryPage : Page
     private string _searchText = string.Empty;
     private bool _catalogLoading = true;
     private bool _catalogFailed;
+    private Exception? _catalogError;
     private bool _libraryScanning;
     private bool _libraryScanned;
     private bool _wired;
@@ -80,6 +82,7 @@ public sealed partial class LibraryPage : Page
         InstalledPcView.LaunchRequested += game => _ = LaunchInstalledGameAsync(game);
         InstalledPcView.TestCatalogRequested += game => ShellNavigation.ConfirmDiagnostic(game.DiagnosticGameId, game.Title);
         InstalledPcView.TestGeneralRequested += () => ShellNavigation.ConfirmDiagnostic(null, null);
+        InstalledPcView.DetailsRequested += game => ShellNavigation.OpenGameDetails(game, NavigationRoute.Library);
         InstalledPcView.PickFromCatalogRequested += () => SetFilter(CatalogPlatformFilter.All);
         InstalledPcView.RescanRequested += () => _ = RescanInstalledAsync();
 
@@ -274,7 +277,20 @@ public sealed partial class LibraryPage : Page
     private void UpdateLayoutForWidth(double width)
     {
         if (width <= 0) return;
-        SearchContainer.Width = Math.Clamp(width * 0.34, 240, 420);
+        var compact = width < 1040;
+        SearchContainer.Width = compact ? Math.Clamp(width * 0.38, 220, 380) : Math.Clamp(width * 0.34, 240, 420);
+        if (compact)
+        {
+            Grid.SetColumn(FilterChips, 0);
+            Grid.SetRow(FilterChips, 1);
+            Grid.SetColumnSpan(FilterChips, 3);
+        }
+        else
+        {
+            Grid.SetColumn(FilterChips, 1);
+            Grid.SetRow(FilterChips, 0);
+            Grid.SetColumnSpan(FilterChips, 1);
+        }
     }
 
     private bool IsCurrentLoad(int generation) => IsLoaded && generation == _loadGeneration;
@@ -283,6 +299,7 @@ public sealed partial class LibraryPage : Page
     {
         _catalogLoading = true;
         _catalogFailed = false;
+        _catalogError = null;
         UpdateCatalogStatusPanels();
 
         try
@@ -298,14 +315,16 @@ public sealed partial class LibraryPage : Page
             _allCatalogGames.AddRange(snapshot.Games);
             _catalogFailed = string.Equals(snapshot.Status, "missing", StringComparison.OrdinalIgnoreCase) && snapshot.Games.Count == 0;
         }
-        catch (DiagnosticEngineException)
+        catch (DiagnosticEngineException ex)
         {
             if (!IsCurrentLoad(generation)) return;
+            _catalogError = ex;
             _catalogFailed = true;
         }
-        catch
+        catch (Exception ex)
         {
             if (!IsCurrentLoad(generation)) return;
+            _catalogError = ex;
             _catalogFailed = true;
         }
         finally
@@ -457,6 +476,18 @@ public sealed partial class LibraryPage : Page
         LoadingPanel.Visibility = state == CatalogLoadState.Loading ? Visibility.Visible : Visibility.Collapsed;
         CatalogErrorPanel.Visibility = state == CatalogLoadState.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         StaleBanner.Visibility = state == CatalogLoadState.Stale ? Visibility.Visible : Visibility.Collapsed;
+
+        if (state == CatalogLoadState.Unavailable)
+        {
+            var isConn = _catalogError is null || EngineErrorFormatter.IsCatalogConnectivityError(_catalogError);
+            CatalogErrorTag.Text = isConn
+                ? Strings.Tr("PRIMEIRA ABERTURA SEM INTERNET")
+                : Strings.Tr("ERRO NO MOTOR LOCAL");
+            CatalogErrorTitle.Text = Strings.Tr("Não deu pra carregar os jogos");
+            CatalogErrorDesc.Text = isConn
+                ? Strings.Tr("Conecte à internet uma vez. Depois a lista fica salva neste PC.")
+                : EngineErrorFormatter.Format(_catalogError, "O serviço local de medição não respondeu. Tente de novo.");
+        }
     }
 
     private void RenderHighlights()

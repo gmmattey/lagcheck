@@ -1,3 +1,4 @@
+using LagCheck.WinUI.GameDetails;
 using LagCheck.WinUI.Library;
 
 namespace LagCheck.WinUI;
@@ -11,6 +12,7 @@ public static class ShellNavigation
     private static Action<string?, string?>? _confirmDiagnostic;
     private static Action<NavigationRoute>? _navigate;
     private static Action<LibraryGame, NavigationRoute>? _openGame;
+    private static Action<GameDetailsTarget, NavigationRoute>? _openCatalogGame;
     private static Action<string?, string?>? _openHistory;
 
     public static void Configure(
@@ -18,13 +20,15 @@ public static class ShellNavigation
         Action<NavigationRoute>? navigate = null,
         Action<LibraryGame, NavigationRoute>? openGame = null,
         Action<string?, string?>? openHistory = null,
-        Action<string?, string?>? confirmDiagnostic = null)
+        Action<string?, string?>? confirmDiagnostic = null,
+        Action<GameDetailsTarget, NavigationRoute>? openCatalogGame = null)
     {
         _openDiagnostic = openDiagnostic ?? throw new ArgumentNullException(nameof(openDiagnostic));
         _navigate = navigate;
         _openGame = openGame;
         _openHistory = openHistory;
         _confirmDiagnostic = confirmDiagnostic;
+        _openCatalogGame = openCatalogGame;
     }
 
     public static bool OpenDiagnostic(string? gameId, string? gameTitle) => NavigateToDiagnostic(gameId, gameTitle);
@@ -70,5 +74,19 @@ public static class ShellNavigation
         if (_openGame is null) return false;
         _openGame(game, backRoute);
         return true;
+    }
+
+    public static bool OpenGameDetails(GameDetailsTarget target, NavigationRoute backRoute)
+    {
+        if (_openCatalogGame is not null)
+        {
+            _openCatalogGame(target, backRoute);
+            return true;
+        }
+        if (target.LibraryGame is not null)
+        {
+            return OpenGameDetails(target.LibraryGame, backRoute);
+        }
+        return false;
     }
 }
