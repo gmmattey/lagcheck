@@ -16,6 +16,12 @@ internal enum class SessionTerminalState {
     FAILED
 }
 
+internal enum class CancelAttempt {
+    CANCELLED,
+    ALREADY_COMPLETING,
+    NOT_FOUND
+}
+
 /**
  * Garante no máximo uma única sessão de medição ativa por vez no processo
  * (Check Completo/Rápido e Raio-X são mutuamente exclusivos) e torna o término
@@ -48,18 +54,19 @@ internal class ActiveSessionCoordinator {
         kind: SessionKind,
         reason: String,
         onCancelledAccepted: () -> Unit,
-    ): Boolean {
+    ): CancelAttempt {
         val current = active.get()
         if (current == null || current.sessionId != sessionId || current.kind != kind) {
-            return false
+            return CancelAttempt.NOT_FOUND
         }
-        val claimed = current.claimCancel(reason) {
+        val attempt = current.claimCancel(reason) {
             active.compareAndSet(current, null)
             onCancelledAccepted()
         }
-        if (!claimed) return false
-        current.job.cancel()
-        return true
+        if (attempt == CancelAttempt.CANCELLED) {
+            current.job.cancel()
+        }
+        return attempt
     }
 
     fun clear(entry: ActiveEntry) {
@@ -93,12 +100,17 @@ internal class ActiveSessionCoordinator {
             true
         }
 
-        fun claimCancel(reason: String, onClaimed: () -> Unit): Boolean = synchronized(lock) {
-            if (state != SessionTerminalState.RUNNING) return false
-            state = SessionTerminalState.CANCELLED
-            cancelReason.set(reason)
-            onClaimed()
-            true
+        fun claimCancel(reason: String, onClaimed: () -> Unit): CancelAttempt = synchronized(lock) {
+            when (state) {
+                SessionTerminalState.RUNNING -> {
+                    state = SessionTerminalState.CANCELLED
+                    cancelReason.set(reason)
+                    onClaimed()
+                    CancelAttempt.CANCELLED
+                }
+                SessionTerminalState.COMPLETING -> CancelAttempt.ALREADY_COMPLETING
+                SessionTerminalState.CANCELLED, SessionTerminalState.FAILED -> CancelAttempt.NOT_FOUND
+            }
         }
 
         fun forceCancelIfRunning(): Boolean = synchronized(lock) {
@@ -107,15 +119,14 @@ internal class ActiveSessionCoordinator {
             true
         }
 
-        fun tryBeginCompletion(onClaimed: () -> Unit): Boolean = synchronized(lock) {
+        fun tryBeginCompletion(): Boolean = synchronized(lock) {
             if (state != SessionTerminalState.RUNNING) return false
             state = SessionTerminalState.COMPLETING
-            onClaimed()
             true
         }
 
         fun tryFail(onClaimed: () -> Unit): Boolean = synchronized(lock) {
-            if (state != SessionTerminalState.RUNNING) return false
+            if (state != SessionTerminalState.RUNNING && state != SessionTerminalState.COMPLETING) return false
             state = SessionTerminalState.FAILED
             onClaimed()
             true

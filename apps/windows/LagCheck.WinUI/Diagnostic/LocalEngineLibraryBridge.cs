@@ -61,8 +61,6 @@ internal static class EngineLibraryParser
         Strings(game, "tags"),
         String(game, "description"),
         Strings(game, "alsoIds"),
-        ReadInfo(game),
-        ReadScreenshots(game),
         Math.Max(0, Long(game, "playTimeMinutes") ?? 0),
         Long(game, "sizeOnDiskBytes"),
         UpdateState(String(game, "updateState")),
@@ -79,42 +77,6 @@ internal static class EngineLibraryParser
         "updateRequired" => GameUpdateState.UpdateRequired,
         _ => GameUpdateState.Ready,
     };
-
-    private static GameScreenshot[] ReadScreenshots(JsonElement game) =>
-        game.TryGetProperty("screenshots", out var arr) && arr.ValueKind == JsonValueKind.Array
-            ? arr.EnumerateArray()
-                .Where(item => item.ValueKind == JsonValueKind.Object)
-                .Select(item => (Path: LocalPath(item, "path"), Item: item))
-                .Where(entry => entry.Path is not null)
-                .Select(entry => new GameScreenshot(
-                    entry.Path!,
-                    LocalPath(entry.Item, "thumbnailPath"),
-                    Long(entry.Item, "createdEpochMs"),
-                    (int?)Long(entry.Item, "width"),
-                    (int?)Long(entry.Item, "height")))
-                .ToArray()
-            : Array.Empty<GameScreenshot>();
-
-    private static GameInfo? ReadInfo(JsonElement game)
-    {
-        if (!game.TryGetProperty("info", out var info) || info.ValueKind != JsonValueKind.Object) return null;
-        var parsed = new GameInfo(
-            String(info, "description"),
-            String(info, "developer"),
-            String(info, "publisher"),
-            String(info, "releaseDate"),
-            Strings(info, "genres"),
-            Strings(info, "modes"),
-            ControllerSupport: String(info, "controllerSupport"),
-            MetacriticScore: (int?)Long(info, "metacriticScore"),
-            RecommendationsTotal: (int?)Long(info, "recommendationsTotal"),
-            HasCloudSaves: Bool(info, "hasCloudSaves"),
-            AntiCheat: String(info, "antiCheat"),
-            HasPtBr: NullableBool(info, "hasPtBr"),
-            PcMinimumRequirements: String(info, "pcMinimumRequirements"),
-            StoreScreenshots: Strings(info, "storeScreenshots"));
-        return parsed.IsEmpty ? null : parsed;
-    }
 
     private static GamePlatform Platform(string? value) => value?.ToLowerInvariant() switch
     {
@@ -141,8 +103,6 @@ internal static class EngineLibraryParser
     }
     private static bool Bool(JsonElement value, string name) => value.TryGetProperty(name, out var item)
         && (item.ValueKind is JsonValueKind.True or JsonValueKind.False) && item.GetBoolean();
-    private static bool? NullableBool(JsonElement value, string name) => value.TryGetProperty(name, out var item)
-        && (item.ValueKind is JsonValueKind.True or JsonValueKind.False) ? item.GetBoolean() : null;
     private static long? Long(JsonElement value, string name) => value.TryGetProperty(name, out var item) && item.TryGetInt64(out var number) ? number : null;
     private static IReadOnlyList<string> Strings(JsonElement value, string name) => value.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.Array
         ? item.EnumerateArray().Where(entry => entry.ValueKind == JsonValueKind.String).Select(entry => entry.GetString()!).ToArray()

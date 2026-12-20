@@ -1,40 +1,40 @@
-# LagCheck Windows — Adaptação Desktop (WinUI 3)
+# Lagcheck Windows — Adaptação Desktop (WinUI 3)
 
 Este documento define **o que muda no Windows** em relação ao núcleo compartilhado em [shared/design-system/DESIGN.md](../../shared/design-system/DESIGN.md). Tudo o que é identidade de marca, paleta Dark Competitive, tríade tipográfica, mapa de medição, voz do produto e anti-padrões vale igual aqui e não é repetido neste arquivo.
 
 - **Fonte viva dos tokens e fontes no WinUI 3:** [`Styles/Theme.xaml`](LagCheck.WinUI/Styles/Theme.xaml) e [`Controls/Typography.cs`](LagCheck.WinUI/Controls/Typography.cs) (em conflito, prevalece `docs/DECISOES.md`, depois `shared/design-system/`).
-- **Motor compartilhado:** medições reais em UDP via `DiagnosticEngineClient` e `ILibraryBridge` (Decisão 119). Nunca simular leitura ou biblioteca.
+- **Motor compartilhado:** medições reais em UDP via `DiagnosticEngineClient`, `ILibraryBridge`, `ICatalogBridge` e protocolo `lagcheck-engine-v2` (Decisão 119 e Handoff Windows Redesenho). Nunca simular leitura, catálogo ou ranking.
 
 ---
 
-## 1. O que é característico do Windows (sem descaracterizar o LagCheck)
+## 1. O que é característico do Windows (sem descaracterizar o Lagcheck)
 
-No PC, o LagCheck atua como **launcher gamer com cockpit de telemetria integrado**. As adaptações abaixo existem para respeitar janela larga, mouse e teclado, mantendo o veredito na frente dos detalhes e a Regra do Discord:
+No PC, o Lagcheck segue a mesma jornada direta do mobile adaptada para janela larga, mouse e teclado, mantendo o veredito em destaque e a Regra do Discord:
 
-- **Sem catálogo próprio:** exibe somente os títulos instalados no PC (Steam, Epic Games, Xbox / PC Game Pass e executáveis locais), além do contexto **Este PC** para Check Geral.
-- **Artes puxadas da CDN das lojas:** capas, banners e logos dos jogos instalados são obtidos em tempo de execução direto da CDN das lojas (Steam, Epic, Xbox) para cache local do usuário — seguindo a mesma linha de iOS e Android, que recebem as artes das lojas via API do LagCheck — nunca entrando no repositório ou no instalador. O escurecimento fica restrito à base e ao canto inferior esquerdo onde há texto, sem lavar a imagem.
-- **Botão de jogar sempre acessível:** nenhuma medição bloqueia o início de um jogo instalado.
-- **Evitar cardlização:** conteúdo, listas, métricas e detalhes vivem direto sobre o fundo ou separados por espaço e hierarquia tipográfica, sem encaixotar cada bloco em um card.
-- **Profundidade no lugar de contorno:** cards, widgets e pílulas não usam linhas de contorno para se separar; a separação vem de contraste de superfície e profundidade/elevação (`Theme.xaml`).
-- **Somente o CTA principal leva a cor da marca:** o Roxo Gamer (`#7C3AED`) fica reservado ao CTA principal da tela (`JOGAR AGORA` / `Testar agora`). Ações secundárias, filtros e controles auxiliares usam superfícies neutras.
-- **Cantos sem exagero no arredondamento:** usar raios contidos e consistentes com o sistema (`8` a `16 px`), evitando cantos exagerados ou formas excessivamente arredondadas em cards e botões.
-- **Movimento único:** transições (`Fluid` / `Motion`) respeitam a preferência de movimento reduzido do app e do Windows.
+- **Catálogo remoto unificado (Decisões 177 e 193):** nenhum jogo vem embutido no app. O catálogo remoto sai da API (`catalog.snapshot` / `catalog.search`) com cache local no motor e renovação em segundo plano. Jogos em `Populares` exibem os **6** principais títulos em destaque.
+- **Artes no Windows (Decisões 118 e 190):** jogos do catálogo usam capas/artes enviadas pelo catálogo remoto (IGDB) cacheadas sob demanda para os cards visíveis; títulos instalados na aba **Neste PC** podem complementar a capa/banner a partir da CDN das lojas (Steam, Epic, Xbox) em tempo de execução, somente no PC do usuário.
+- **Botão de jogar sempre acessível:** nenhuma medição bloqueia o início de um jogo instalado (`Abrir jogo`).
+- **Regra única no motor:** cálculo de nota, veredito, comparação do Duelo de Host (`duel.resolve`), classificação de suporte e consentimento de uso de dados (`METERED_CONSENT_REQUIRED` para rede móvel ou conexão limitada no teste completo) pertencem exclusivamente ao host Kotlin / domínio KMP.
+- **Evitar cardlização e contornos:** superfícies usam contraste e sombra (`Theme.xaml`), sem bordas de contorno em cards, busca, pílulas ou banners.
+- **Somente o CTA principal leva o Roxo Gamer (`#7C3AED`):** ações secundárias e auxiliares usam superfícies neutras; Coral Solar (`#FF5A36`) fica restrito a atenção, erro e ações destrutivas.
+- **Movimento único:** transições (`Fluid` / `Motion` / `Choreo`) respeitam a preferência de movimento reduzido do app e do Windows.
 
 ---
 
 ## 2. Navegação e Arquitetura de Telas
 
-A navegação é **sem barra lateral**: o conteúdo ocupa toda a janela. No topo esquerdo fica a marca (que volta para a Início) ou o botão de voltar; no topo direito da Início ficam os atalhos para **Biblioteca**, **Histórico**, **Galeria**, **Buscar** (`Ctrl+F`) e **Ajustes**. `Esc`, `Alt+Seta` e o botão voltar do mouse retornam.
+A navegação principal fica numa pílula central no topo com **4 destinos**: **Início**, **Jogos**, **Raio-X** e **Ajustes**. A palavra-marca oficial (`shared/design-system/assets/brand/wordmark-primary.svg`) à esquerda retorna ao Início, e o indicador à direita mostra a conexão observada. Atalhos de teclado: `Ctrl+F` (busca em Jogos), `Ctrl+H` (Histórico), `Ctrl+1..4`, `Esc`, `Alt+Seta` e `F11` (tela cheia).
 
 | Tela | Papel no fluxo do Windows |
 | --- | --- |
-| **Início** (`HomePage`) | Visão geral **Este PC** como entrada padrão (ou último jogo selecionado). Jogos instalados e ações imediatas no topo, status pontual de plataformas (`/api/status`: Steam, Epic Games, Xbox) antes do contexto por jogo e grade personalizável de widgets com dados locais reais (capturas, atividade conhecida e histórico de checks). |
-| **Biblioteca** (`LibraryPage`) | Coleção local completa com busca (`Ctrl+F`), ordenação, filtros por launcher/estado, tag de veredito e início rápido (`▶`). |
-| **Detalhes do Jogo** (`GameDetailsPage`) | Capa imersiva no topo com ações imediatas; abaixo em duas colunas: descrição, capturas e atualizações da loja à esquerda; ficha técnica, resumo de estabilidade da rede (curva + 4 anéis via `stability-summary-v2`) e histórico do jogo à direita. |
-| **Galeria** (`GalleryPage`) | Exibe somente capturas locais reais encontradas no PC. |
-| **Conexão** (`DiagnosticPage`) | Cockpit de telemetria em três estados: Repouso (mapa de datacenters), Medição (numeral ao vivo e fases reais) e Resultado (veredito, métricas, evidência de rota, Voz/Streaming/NAT, servidores, copiar resultado e `JOGAR AGORA` quando contextual). |
-| **Histórico** (`HistoryPage`) | Filtro por escopo (Visão geral ou por jogo) e janela (`7/14/30` dias) + rede, bloco único sem contornos de estabilidade da rede com curva de ping (`>= 3` checks válidos no mesmo contexto) e 4 medidores em anel (`Ping méd`, `Jitter`, `Perda`, `Sob carga`), busca e lista de sessões. |
-| **Ajustes** (`SettingsPage`) | Layout em duas colunas (categorias à esquerda, opções à direita): Tela e janela (`F11`), Aparência e idioma (`Sistema`, `PT-BR`, `EN`, `ES`), Jogos e imagens, Privacidade e rede, Atualizações e Sobre. |
+| **Início** (`HomePage`) | Entrada padrão com o último jogo testado (ou estado vazio honesto quando não há testes), **Acesso Rápido** (até 3 jogos em 1 clique), **Populares** (6 jogos do catálogo), cartão do **Último teste** e status pontual das plataformas (`/api/status`). |
+| **Jogos** (`LibraryPage`) | Catálogo remoto virtualizado com busca, filtros (`Todos`, `Neste PC`, `PC e console`, `Mobile`), ordenação (`A–Z`, `Z–A`, `Último teste`), Acesso Rápido, recentes e aba **Neste PC** agrupada em `catalog`, `general` e `solo`. |
+| **Detalhes do Jogo** (`GameDetailsPage`) | Cabeçalho com arte, crédito IGDB quando aplicável, `TESTAR AGORA`, `Abrir jogo` (se instalado), Acesso Rápido, últimos testes e evolução do ping (`history.stability`). |
+| **Teste e Resultado** (`ConfirmTestDialog` / `DiagnosticPage`) | Confirmação de modo (**Completo até 35 s** / **Rápido 20 s**), seletor de servidor quando necessário (`region.decide`), progresso ao vivo por fases reais, resultado completo com veredito semântico, detalhes técnicos, envio ao squad e entrada para o **Duelo de Host**. |
+| **Duelo de Host** (`DuelPage`) | Criação/leitura de convite (`duel.create` / `duel.parse`) via link `lagcheck://vs?...` ou web + QR Code, medição do desafiante/oponente e placar calculado exclusivamente por `duel.resolve`. |
+| **Histórico** (`HistoryPage`) | Filtros por escopo e janela (`7`/`14`/`30` dias) + rede, resumo de estabilidade (`history.stability`), comparação lado a lado (`history.compare`) e compartilhamento com link + QR. |
+| **Raio-X** (`XRayPage`) | Diagnóstico técnico em 3 abas (**Internet**, **Servidor** com UDP Steam A2S / fallback TCP e alvos salvos, e **Minha rede** via cabo/Wi-Fi até o gateway). |
+| **Ajustes** (`SettingsPage`) | Modo padrão, servidor fixo/automático, lembrete pré-partida, bandeja/tela cheia, idioma (`Sistema`, `PT-BR`, `EN`, `ES`), download de capas, localização aproximada, telemetria anônima, limpeza de histórico, atualizações e QR para celular. |
 
 ---
 

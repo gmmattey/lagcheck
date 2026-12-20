@@ -224,7 +224,7 @@ public sealed class LocalizationTests
     }
 
     [Fact]
-    public void GamePills_translates_store_genres_to_selected_language()
+    public void GamePills_translates_tags_to_selected_language()
     {
         var service = LocalizationService.Instance;
         var prev = service.SelectedLanguage;
@@ -243,27 +243,20 @@ public sealed class LocalizationTests
             NetworkKind: GameNetworkKind.Offline,
             DiagnosticGameId: null,
             NetworkLabel: "Offline",
-            Tags: System.Array.Empty<string>(),
+            Tags: new[] { "Simulation", "Strategy", "Casual" },
             Description: null,
-            AlsoIds: System.Array.Empty<string>(),
-            Info: new GameInfo(
-                Description: null,
-                Developer: "Iceflake Studios",
-                Publisher: "Paradox Interactive",
-                ReleaseDate: "2023-10-24",
-                Genres: new[] { "Simulation", "Strategy" },
-                Modes: new[] { "singleplayer" }));
+            AlsoIds: System.Array.Empty<string>());
 
         try
         {
             service.SelectedLanguage = AppLanguage.PtBr;
-            Assert.Equal(new[] { "Simulação", "Estratégia", "Um jogador" }, GamePills.Labels(game));
+            Assert.Equal(new[] { "Simulação", "Estratégia", "Casual" }, GamePills.Labels(game));
 
             service.SelectedLanguage = AppLanguage.En;
-            Assert.Equal(new[] { "Simulation", "Strategy", "Single-player" }, GamePills.Labels(game));
+            Assert.Equal(new[] { "Simulation", "Strategy", "Casual" }, GamePills.Labels(game));
 
             service.SelectedLanguage = AppLanguage.Es;
-            Assert.Equal(new[] { "Simulación", "Estrategia", "Un jugador" }, GamePills.Labels(game));
+            Assert.Equal(new[] { "Simulación", "Estrategia", "Casual" }, GamePills.Labels(game));
         }
         finally
         {

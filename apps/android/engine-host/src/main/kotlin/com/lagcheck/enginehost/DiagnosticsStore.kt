@@ -104,6 +104,7 @@ internal data class DiagnosticsHistoryEntryV2(
 internal class DiagnosticsStore(
     private val dataDir: Path,
     private val clockMillis: () -> Long,
+    private val onBeforePersistHistory: () -> Unit = {},
 ) {
     private val targetsFile: Path = dataDir.resolve(TARGETS_FILE_NAME)
     private val historyFile: Path = dataDir.resolve(HISTORY_FILE_NAME)
@@ -297,6 +298,7 @@ internal class DiagnosticsStore(
 
     private fun persistHistoryLocked() {
         if (!historyWritable) return
+        onBeforePersistHistory()
         val payload = buildJsonObject {
             put("version", CURRENT_VERSION)
             put("entries", buildJsonArray { history.forEach { add(it.toJson()) } })

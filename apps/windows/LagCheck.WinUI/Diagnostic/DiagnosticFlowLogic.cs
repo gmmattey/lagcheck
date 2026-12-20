@@ -231,13 +231,6 @@ public static class DiagnosticFlowLogic
     public static bool ShouldRecordHistory(DiagnosticCheckMode mode) =>
         mode == DiagnosticCheckMode.Complete;
 
-    public static bool RequiresMeteredConsent(DiagnosticCheckMode mode, NetworkEnvironmentSnapshot? env)
-    {
-        if (mode != DiagnosticCheckMode.Complete) return false;
-        if (env is null) return true;
-        return env.IsMetered || string.Equals(env.TransportType, "unknown", StringComparison.OrdinalIgnoreCase);
-    }
-
     public static bool IsInconclusive(DiagnosticResult result) =>
         result is null
         || string.Equals(result.Status, "inconclusive", StringComparison.OrdinalIgnoreCase)
@@ -970,13 +963,6 @@ public sealed class DiagnosticFlowController
         LastInterruption = DiagnosticInterruptionKind.None;
         LastErrorMessage = null;
         _pendingCancelReason = null;
-
-        var env = _engine.CurrentEnvironment;
-        if (DiagnosticFlowLogic.RequiresMeteredConsent(mode, env) && !consentGiven)
-        {
-            Step = DiagnosticFlowStep.ConsentRequired;
-            return Step;
-        }
 
         using var preStartCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _preStartCts = preStartCts;

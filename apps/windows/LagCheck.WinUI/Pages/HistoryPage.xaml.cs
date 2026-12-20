@@ -68,7 +68,6 @@ public sealed partial class HistoryPage : Page
     private string _errorDescription = string.Empty;
     private bool _isPageLoaded;
     private int _loadTicket;
-    private bool _analyticsTracked;
 
     public HistoryPage()
     {
@@ -111,11 +110,6 @@ public sealed partial class HistoryPage : Page
         Choreo.FadeSlideIn(SearchBox, dy: 14, delayMs: 40);
         await LoadCatalogMetadataAsync();
         await RefreshFromEngineAsync();
-        if (!_analyticsTracked)
-        {
-            _analyticsTracked = true;
-            _ = TryTrackAnalyticsAsync("history_viewed");
-        }
     }
 
     private void HistoryPage_Unloaded(object sender, RoutedEventArgs e)
@@ -806,18 +800,6 @@ public sealed partial class HistoryPage : Page
         try
         {
             await WinUiEngineComposition.Client.TrackAnalyticsAsync("result_shared", gameId, verdict, channel);
-        }
-        catch
-        {
-            // Telemetria nunca bloqueia a interface.
-        }
-    }
-
-    private static async Task TryTrackAnalyticsAsync(string eventName)
-    {
-        try
-        {
-            await WinUiEngineComposition.Client.TrackAnalyticsAsync(eventName);
         }
         catch
         {

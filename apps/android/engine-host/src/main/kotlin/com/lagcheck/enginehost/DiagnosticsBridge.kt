@@ -158,7 +158,7 @@ internal class DiagnosticsBridge(
 
                 if (resolvedIps.isEmpty()) {
                     val reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_STEAM_A2S, emptyList())
-                    if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                    if (!entry.tryBeginCompletion()) {
                         throw CancellationException("cancelled")
                     }
                     emitResult(
@@ -171,6 +171,7 @@ internal class DiagnosticsBridge(
                         tcpAbortedAfter5Failures = false,
                         reading = reading,
                     )
+                    sessionCoordinator.clear(entry)
                     return@launch
                 }
 
@@ -212,7 +213,7 @@ internal class DiagnosticsBridge(
                 val capturedAt = store.nowMillis()
                 currentCoroutineContext().ensureActive()
 
-                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                if (!entry.tryBeginCompletion()) {
                     throw CancellationException("cancelled")
                 }
 
@@ -236,6 +237,7 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = probeResult.tcpAbortedAfter5Failures,
                     reading = probeResult.reading,
                 )
+                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {
@@ -307,7 +309,7 @@ internal class DiagnosticsBridge(
                         DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, emptyList())
                 }
 
-                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                if (!entry.tryBeginCompletion()) {
                     throw CancellationException("cancelled")
                 }
 
@@ -319,6 +321,7 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = false,
                     reading = reading,
                 )
+                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {
@@ -434,7 +437,7 @@ internal class DiagnosticsBridge(
                 currentCoroutineContext().ensureActive()
 
                 val measuredLabel = catalog.regionLabelForId(result.regionId, language, catalogState)
-                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                if (!entry.tryBeginCompletion()) {
                     throw CancellationException("cancelled")
                 }
 
@@ -448,6 +451,7 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = false,
                     reading = result.reading,
                 )
+                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {
@@ -477,13 +481,17 @@ internal class DiagnosticsBridge(
         }
 
         val validSessionId = requireNotNull(sessionId)
-        val accepted = sessionCoordinator.tryBeginCancel(validSessionId, SessionKind.DIAGNOSTICS, reason) {
-            emit(HostJson.message("diagnostics.cancelled", requestId, validSessionId) {
-                put("reason", reason)
-            })
-        }
-        if (!accepted) {
-            emitError(requestId, validSessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
+        when (
+            sessionCoordinator.tryBeginCancel(validSessionId, SessionKind.DIAGNOSTICS, reason) {
+                emit(HostJson.message("diagnostics.cancelled", requestId, validSessionId) {
+                    put("reason", reason)
+                })
+            }
+        ) {
+            CancelAttempt.CANCELLED -> Unit
+            CancelAttempt.ALREADY_COMPLETING -> Unit
+            CancelAttempt.NOT_FOUND ->
+                emitError(requestId, validSessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
         }
     }
 

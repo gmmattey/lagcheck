@@ -99,6 +99,7 @@ public sealed partial class GameDetailsPage : Page
         _wired = true;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived += OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived += OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated += OnLibrarySnapshotUpdated;
         client.ResultReceived += OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
@@ -110,6 +111,7 @@ public sealed partial class GameDetailsPage : Page
         _wired = false;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived -= OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived -= OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated -= OnLibrarySnapshotUpdated;
         client.ResultReceived -= OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
@@ -143,6 +145,15 @@ public sealed partial class GameDetailsPage : Page
             };
             RebuildAndRender();
         }
+    });
+
+    private void OnLibraryArtworkReceived(object? sender, EngineLibraryArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded || _installedGame is null || !LibraryArtworkMerger.Matches(_installedGame, item.Id)) return;
+        var updated = LibraryArtworkMerger.Apply(_installedGame, item);
+        if (updated == _installedGame) return;
+        _installedGame = updated;
+        RebuildAndRender();
     });
 
     private void OnLibrarySnapshotUpdated(object? sender, LibrarySnapshot snapshot) => DispatcherQueue.TryEnqueue(() =>
@@ -358,7 +369,7 @@ public sealed partial class GameDetailsPage : Page
         }
 
         if (_installedGame is { IsInstalled: true } libGame
-            && Artwork.FirstExisting(libGame.HeroArtworkPath) is null
+            && (Artwork.FirstExisting(libGame.HeroArtworkPath) is null || Artwork.FirstExisting(libGame.CoverArtworkPath) is null)
             && _requestedLibraryArtworkIds.Add(libGame.Id))
         {
             try

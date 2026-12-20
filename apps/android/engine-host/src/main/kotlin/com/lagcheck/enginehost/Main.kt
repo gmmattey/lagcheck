@@ -99,6 +99,8 @@ internal class EngineHost(
         preReadCoordinator = preReadCoordinator,
     ),
     diagnosticsGateway: DiagnosticsGateway? = null,
+    onBeforePersistHistory: () -> Unit = {},
+    onBeforePersistDiagnosticsHistory: () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val outputLock = Any()
@@ -168,6 +170,7 @@ internal class EngineHost(
         historyDir = historyDir,
         clockMillis = clockMillis,
         defaultLanguage = settings::readinessLanguage,
+        onBeforePersist = onBeforePersistHistory,
     )
     private val historyBridge = HistoryBridge(
         store = historyStore,
@@ -204,6 +207,7 @@ internal class EngineHost(
     private val diagnosticsStore = DiagnosticsStore(
         dataDir = dataDir,
         clockMillis = clockMillis,
+        onBeforePersistHistory = onBeforePersistDiagnosticsHistory,
     )
     private val diagnostics = DiagnosticsBridge(
         gateway = diagnosticsGateway ?: RealDiagnosticsGateway(diagnosticsProber, diagnosticsInternetCoordinator),

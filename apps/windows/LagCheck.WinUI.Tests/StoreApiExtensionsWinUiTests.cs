@@ -96,29 +96,6 @@ public sealed class StoreApiExtensionsWinUiTests
         Assert.Equal(250_000L, game.DownloadBytesCompleted);
         Assert.Equal(1_000_000L, game.DownloadBytesTotal);
         Assert.NotNull(game.LogoArtworkPath);
-
-        Assert.NotNull(game.Info);
-        Assert.Equal("partial", game.Info!.ControllerSupport);
-        Assert.Equal(83, game.Info.MetacriticScore);
-        Assert.Equal(4_200_000, game.Info.RecommendationsTotal);
-        Assert.True(game.Info.HasCloudSaves);
-        Assert.Equal("VAC", game.Info.AntiCheat);
-        Assert.True(game.Info.HasPtBr);
-        Assert.Equal("SO: Windows 10 · RAM: 8 GB", game.Info.PcMinimumRequirements);
-        Assert.Equal(2, game.Info.StoreScreenshots!.Count);
-        Assert.False(game.Info.IsStrictlyOffline);
-    }
-
-    [Fact]
-    public void GameInfoIsStrictlyOfflineOnlyWhenNoMultiplayerOrCoopModeExists()
-    {
-        var solo = new GameInfo(null, null, null, null, Array.Empty<string>(), new[] { "singleplayer" });
-        var hybrid = new GameInfo(null, null, null, null, Array.Empty<string>(), new[] { "singleplayer", "online_coop" });
-        var localMp = new GameInfo(null, null, null, null, Array.Empty<string>(), new[] { "singleplayer", "multiplayer" });
-
-        Assert.True(solo.IsStrictlyOffline);
-        Assert.False(hybrid.IsStrictlyOffline);
-        Assert.False(localMp.IsStrictlyOffline);
     }
 
     [Fact]
@@ -156,43 +133,5 @@ public sealed class StoreApiExtensionsWinUiTests
 
         Assert.Equal(string.Format(CultureInfo.CurrentCulture, "{0:0} MB", 512), GameWith(0, 512L * 1024L * 1024L).FormattedSizeOnDisk);
         Assert.Equal(string.Format(CultureInfo.CurrentCulture, "{0:0.#} GB", 10), GameWith(0, 10L * 1024L * 1024L * 1024L).FormattedSizeOnDisk);
-    }
-
-    [Fact]
-    public void LocalizedResolverParsesExtendedSteamAppDetailsFields()
-    {
-        var json = """
-        {
-          "730": {
-            "success": true,
-            "data": {
-              "short_description": "Competitive FPS",
-              "developers": ["Valve"],
-              "publishers": ["Valve"],
-              "release_date": {"date": "27 set. 2023"},
-              "genres": [{"description": "Ação"}],
-              "categories": [{"id": 2}, {"id": 23}, {"id": 8}],
-              "controller_support": "full",
-              "metacritic": {"score": 85},
-              "recommendations": {"total": 250000},
-              "supported_languages": "English, Português (Brasil)",
-              "pc_requirements": {"minimum": "<strong>OS:</strong> Windows 10<br><strong>Memory:</strong> 8 GB RAM"},
-              "screenshots": [{"path_full": "https://cdn.example/1.jpg"}]
-            }
-          }
-        }
-        """;
-
-        var info = LocalizedGameInfoResolver.ParseSteamAppDetails(json, "730");
-        Assert.NotNull(info);
-        Assert.Equal("full", info!.ControllerSupport);
-        Assert.Equal(85, info.MetacriticScore);
-        Assert.Equal(250000, info.RecommendationsTotal);
-        Assert.True(info.HasCloudSaves);
-        Assert.Equal("VAC", info.AntiCheat);
-        Assert.True(info.HasPtBr);
-        Assert.True(info.IsStrictlyOffline);
-        Assert.Contains("Windows 10", info.PcMinimumRequirements);
-        Assert.Equal(new[] { "https://cdn.example/1.jpg" }, info.StoreScreenshots);
     }
 }

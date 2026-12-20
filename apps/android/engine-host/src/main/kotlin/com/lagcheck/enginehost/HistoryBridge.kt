@@ -136,6 +136,7 @@ internal class HistoryV2Store(
     private val historyDir: Path,
     private val clockMillis: () -> Long,
     private val defaultLanguage: () -> ReadinessLanguage = { ReadinessLanguage.PT_BR },
+    private val onBeforePersist: () -> Unit = {},
 ) {
     private val v2File: Path = historyDir.resolve("history-v2.json")
     private val v1File: Path = historyDir.resolve("history-v1.json")
@@ -270,6 +271,7 @@ internal class HistoryV2Store(
 
     private fun persistLocked() {
         if (!writable) return
+        onBeforePersist()
         runCatching {
             Files.createDirectories(historyDir)
             val document = buildJsonObject {
@@ -757,7 +759,11 @@ internal class HistoryBridge(
     private fun translateStabilityHeadline(headlineKey: String, language: ReadinessLanguage): String {
         val pt = when (headlineKey) {
             "stability.headline.stable" -> "Rede estável"
-            "stability.headline.never_ready" -> "Instável em todos os checks"
+            "stability.headline.never_ready" -> return when (language) {
+                ReadinessLanguage.PT_BR -> "Instável em todos os testes"
+                ReadinessLanguage.EN -> "Unstable in all tests"
+                ReadinessLanguage.ES -> "Inestable en todas las pruebas"
+            }
             "stability.headline.moderate" -> "Condições instáveis"
             "stability.headline.unstable" -> "Rede instável"
             "stability.headline.insufficient" -> "Poucas medições ainda"

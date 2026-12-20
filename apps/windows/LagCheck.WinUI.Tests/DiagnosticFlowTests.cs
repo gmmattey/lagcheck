@@ -26,36 +26,41 @@ public sealed class DiagnosticFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Metered_or_unknown_connection_requires_50mb_consent_and_does_not_measure_without_it()
+    public async Task StartTestAsync_delegates_metered_consent_to_engine_without_client_heuristic()
     {
-        var meteredEnv = new NetworkEnvironmentSnapshot("wifi", IsMetered: true, "192.168.1.1", "192.168.1.20");
         var unknownEnv = NetworkEnvironmentSnapshot.Unknown;
+        var unknownEngine = new FakeFlowEngine(unknownEnv);
+        var unknownCtrl = new DiagnosticFlowController(unknownEngine);
+        unknownCtrl.InitializeContext("fortnite", "Fortnite", DiagnosticCheckMode.Complete, DefaultDecision("fortnite"));
 
-        var engineMetered = new FakeFlowEngine(meteredEnv);
-        var ctrlMetered = new DiagnosticFlowController(engineMetered);
-        ctrlMetered.InitializeContext("fortnite", "Fortnite", DiagnosticCheckMode.Complete, DefaultDecision("fortnite"));
+        // Sem heurística local em C#: unknown segue ao motor sem bloquear no cliente.
+        var unknownStep = await unknownCtrl.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        Assert.Equal(DiagnosticFlowStep.ResultComplete, unknownStep);
+        Assert.Equal(1, unknownEngine.CompleteStartCalls);
+        Assert.False(unknownEngine.LastConsentGiven);
 
-        var step = await ctrlMetered.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        // Quando o motor exige consentimento (cellular ou isMetered), o controlador entra em ConsentRequired sem medir antes.
+        var consentEngine = new FakeFlowEngine(new NetworkEnvironmentSnapshot("cellular", IsMetered: false, null, null))
+        {
+            CompleteHandler = (_, _, _, _, consent) => consent
+                ? new DiagnosticResult("c-cons", "completed", "ready", 95, 18.0, 1.0, 0.0, 21.0, true, "sa-east-1", "BattleRoyale", null, [18.0])
+                : throw new DiagnosticEngineException("METERED_CONSENT_REQUIRED", "Consentimento obrigatório"),
+        };
+        var ctrl = new DiagnosticFlowController(consentEngine);
+        ctrl.InitializeContext("fortnite", "Fortnite", DiagnosticCheckMode.Complete, DefaultDecision("fortnite"));
 
+        var step = await ctrl.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
         Assert.Equal(DiagnosticFlowStep.ConsentRequired, step);
-        Assert.Equal(0, engineMetered.CompleteStartCalls);
+        Assert.Equal(1, consentEngine.CompleteStartCalls);
+        Assert.Null(ctrl.LastCompleteResult);
 
-        ctrlMetered.DeclineConsent();
-        Assert.Equal(DiagnosticFlowStep.Confirming, ctrlMetered.Step);
-        Assert.Equal(0, engineMetered.CompleteStartCalls);
+        ctrl.DeclineConsent();
+        Assert.Equal(DiagnosticFlowStep.Confirming, ctrl.Step);
 
-        var grantedStep = await ctrlMetered.GrantConsentAndStartAsync();
+        var grantedStep = await ctrl.GrantConsentAndStartAsync();
         Assert.Equal(DiagnosticFlowStep.ResultComplete, grantedStep);
-        Assert.Equal(1, engineMetered.CompleteStartCalls);
-        Assert.True(engineMetered.LastConsentGiven);
-
-        var engineUnknown = new FakeFlowEngine(unknownEnv);
-        var ctrlUnknown = new DiagnosticFlowController(engineUnknown);
-        ctrlUnknown.InitializeContext("fortnite", "Fortnite", DiagnosticCheckMode.Complete, DefaultDecision("fortnite"));
-
-        var unknownStep = await ctrlUnknown.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
-        Assert.Equal(DiagnosticFlowStep.ConsentRequired, unknownStep);
-        Assert.Equal(0, engineUnknown.CompleteStartCalls);
+        Assert.Equal(2, consentEngine.CompleteStartCalls);
+        Assert.True(consentEngine.LastConsentGiven);
     }
 
     [Fact]

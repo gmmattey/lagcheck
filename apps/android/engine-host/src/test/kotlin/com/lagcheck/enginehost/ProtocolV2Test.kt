@@ -790,6 +790,66 @@ class ProtocolV2Test {
     }
 
     @Test
+    fun `metered consent rule follows published Android without local divergence`() = withTempDir { dir ->
+        val transport = RemoteCatalogTransport { _, _ ->
+            okCatalog(catalogPageJson(listOf(gameJson("cs2", "Counter-Strike 2"))))
+        }
+        val samples60 = List(ProbeAcceptancePolicy.PLANNED_PROBE_COUNT) {
+            ProbeSample(it, 18.0, ProbeOutcome.RECEIVED, it)
+        }
+        val orchestrator = CheckOrchestrator(
+            probes = ProbeCollector { _, plan, onProgress ->
+                samples60.forEach { s ->
+                    onProgress(ProbeProgress.Sent(s.sequence, plan.count))
+                    onProgress(ProbeProgress.Received(s))
+                }
+                ProbeCollection(samples60, null)
+            },
+            load = LoadTransfer { _, onFirstByte, onFraction ->
+                onFirstByte()
+                onFraction(1.0f)
+                LoadOutcome.Completed(10_000_000L)
+            },
+        )
+        val quickOrchestrator = QuickCheckOrchestrator(
+            probes = ProbeCollector { _, _, _ ->
+                ProbeCollection(List(20) { ProbeSample(it, 18.0, ProbeOutcome.RECEIVED, it) }, null)
+            },
+            local = null,
+        )
+
+        AsyncV2Host(
+            dir,
+            catalogTransport = transport,
+            orchestrator = orchestrator,
+            quickOrchestrator = quickOrchestrator,
+            preReadCoordinator = preReadWinner("sa-east-1"),
+        ).use { host ->
+            host.helloV2()
+
+            // Rede móvel (cellular) exige consentimento mesmo quando isMetered vem false
+            host.send("""{"type":"start","requestId":"r-cell","sessionId":"s-cell","gameId":"cs2","mode":"complete","environment":{"transportType":"cellular","isMetered":false,"consentGiven":false}}""")
+            assertEquals("METERED_CONSENT_REQUIRED", host.awaitMessage { it.str("requestId") == "r-cell" }.str("code"))
+
+            // Wi-Fi marcado como limitado exige consentimento
+            host.send("""{"type":"start","requestId":"r-wifi-metered","sessionId":"s-wifi-metered","gameId":"cs2","mode":"complete","environment":{"transportType":"wifi","isMetered":true,"consentGiven":false}}""")
+            assertEquals("METERED_CONSENT_REQUIRED", host.awaitMessage { it.str("requestId") == "r-wifi-metered" }.str("code"))
+
+            // Ethernet marcada como limitada exige consentimento (Decisão 192 no Windows)
+            host.send("""{"type":"start","requestId":"r-eth-metered","sessionId":"s-eth-metered","gameId":"cs2","mode":"complete","environment":{"transportType":"ethernet","isMetered":true,"consentGiven":false}}""")
+            assertEquals("METERED_CONSENT_REQUIRED", host.awaitMessage { it.str("requestId") == "r-eth-metered" }.str("code"))
+
+            // Unknown sem isMetered não bloqueia com erro de consentimento (usa teto conservador no motor)
+            host.send("""{"type":"start","requestId":"r-unk-noconsent","sessionId":"s-unk-noconsent","gameId":"cs2","mode":"complete","environment":{"transportType":"unknown","isMetered":false,"consentGiven":false}}""")
+            assertEquals("completed", host.awaitMessage { it.str("type") == "result" && it.str("sessionId") == "s-unk-noconsent" }.str("status"))
+
+            // Teste rápido não consome carga e não exige consentimento mesmo em cellular
+            host.send("""{"type":"start","requestId":"r-quick-cell","sessionId":"s-quick-cell","gameId":"cs2","mode":"quick","environment":{"transportType":"cellular","isMetered":true,"consentGiven":false}}""")
+            assertEquals("completed", host.awaitMessage { it.str("type") == "result" && it.str("sessionId") == "s-quick-cell" }.str("status"))
+        }
+    }
+
+    @Test
     fun `inconclusive complete result returns result event without score or fabricated metrics`() = withTempDir { dir ->
         val transport = RemoteCatalogTransport { _, _ ->
             okCatalog(catalogPageJson(listOf(gameJson("cs2", "Counter-Strike 2"))))
@@ -2062,7 +2122,7 @@ class ProtocolV2Test {
         // Retenção direta de 90 dias e 100 entradas por destino
         var storeClock = 1_760_000_000_000L
         val retentionDir = dir.resolve("dx-retention")
-        val store = DiagnosticsStore(retentionDir) { storeClock }
+        val store = DiagnosticsStore(retentionDir, clockMillis = { storeClock })
         val targetA = DiagnosticsTarget("192.0.2.1", 27015, DiagnosticsHostKind.IPV4)
         val targetB = DiagnosticsTarget("192.0.2.2", 27015, DiagnosticsHostKind.IPV4)
         val sampleReading = DiagnosticsReading.evaluate(

@@ -187,6 +187,12 @@ public sealed record EngineCatalogArtworkItem(
     string? CoverPath,
     string? WidePath);
 
+public sealed record EngineLibraryArtworkItem(
+    string Id,
+    string? CoverArtworkPath,
+    string? HeroArtworkPath,
+    string? LogoArtworkPath);
+
 public sealed record EngineArtworkResolutionResult(
     int Count,
     int Available);
@@ -552,6 +558,9 @@ internal sealed class EngineWireMessage
     public string? Id { get; init; }
     public string? CoverPath { get; init; }
     public string? WidePath { get; init; }
+    public string? CoverArtworkPath { get; init; }
+    public string? HeroArtworkPath { get; init; }
+    public string? LogoArtworkPath { get; init; }
 
     public int? MaxSlots { get; init; }
     public JsonElement? Items { get; init; }

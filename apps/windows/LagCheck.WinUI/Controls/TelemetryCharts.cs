@@ -20,11 +20,6 @@ namespace LagCheck.WinUI.Controls;
 /// </summary>
 public static class TelemetryCharts
 {
-    public static VerdictTone MetricVerdictTone(double value, double okLimit, double warnLimit) =>
-        value <= okLimit ? VerdictTone.Ok :
-        value <= warnLimit ? VerdictTone.Warn :
-        VerdictTone.Bad;
-
     public static FrameworkElement VerticalDivider(double verticalMargin = 4) => new Border
     {
         Width = 1,
@@ -33,25 +28,6 @@ public static class TelemetryCharts
         Background = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)),
         IsHitTestVisible = false,
     };
-
-    public static double MetricRatio(double value, double okLimit, double warnLimit, double maxScale)
-    {
-        if (!double.IsFinite(value) || value < 0) return 0;
-        if (value <= okLimit)
-        {
-            var t = okLimit <= 0 ? 0 : Math.Clamp(value / okLimit, 0, 1);
-            return 1.0 - (0.15 * t);
-        }
-        if (value <= warnLimit)
-        {
-            var span = Math.Max(warnLimit - okLimit, 0.0001);
-            var t = Math.Clamp((value - okLimit) / span, 0, 1);
-            return 0.75 - (0.20 * t);
-        }
-        var badSpan = Math.Max(maxScale - warnLimit, 0.0001);
-        var badT = Math.Clamp((value - warnLimit) / badSpan, 0, 1);
-        return Math.Max(0.22, 0.45 - (0.23 * badT));
-    }
 
     public static FrameworkElement RingMetricGauge(
         string label,

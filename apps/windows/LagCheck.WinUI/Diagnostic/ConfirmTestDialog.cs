@@ -336,7 +336,7 @@ public sealed class ConfirmTestDialog : Grid
     {
         var tag = new TextBlock
         {
-            Text = Strings.Tr("CONEXÃO LIMITADA OU DESCONHECIDA").ToUpperInvariant(),
+            Text = Strings.Tr("CONEXÃO LIMITADA OU MÓVEL").ToUpperInvariant(),
             Style = ResStyle("TechLabelStyle"),
             Foreground = ResBrush("CautionBrush", Color.FromArgb(255, 0xF5, 0x9E, 0x0B)),
         };
@@ -620,13 +620,6 @@ public sealed class ConfirmTestDialog : Grid
         if (_decision is { Ask: true } && string.IsNullOrWhiteSpace(_overrideRegionId))
         {
             ChangeServerRequested?.Invoke(_selectedMode, _decision, _overrideRegionId);
-            return;
-        }
-
-        var env = _client.EnvironmentMonitor.Current;
-        if (DiagnosticFlowLogic.RequiresMeteredConsent(_selectedMode, env))
-        {
-            ShowConsentStep();
             return;
         }
 

@@ -334,6 +334,51 @@ public sealed class EngineProtocolContractTests
     }
 
     [Fact]
+    public async Task ResolveLibraryArtworkAsync_and_RefreshLibraryArtworkAsync_emit_LibraryArtworkReceived_and_strip_remote_urls()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(NetworkEnvironmentSnapshot.Unknown);
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+        var received = new List<EngineLibraryArtworkItem>();
+        client.LibraryArtworkReceived += (_, item) => received.Add(item);
+
+        var snapPayload = """{"isScanning":false,"hasScanned":true,"games":[{"id":"steam_730","title":"Counter-Strike 2","platform":"steam","isInstalled":true,"isFavorite":false,"isLaunchable":true,"networkKind":"lagcheckSupported","diagnosticGameId":"cs2","networkLabel":"São Paulo","tags":[],"alsoIds":[]}]}""";
+
+        transport.OnCommand("library.artwork.resolve", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$"""{"type":"library.artwork.resolving","requestId":"{{reqId}}","count":1}""");
+            transport.EnqueueOutput($$"""{"type":"library.artwork","requestId":"{{reqId}}","id":"steam_730","coverArtworkPath":"C:\\cache\\cs2_cover.jpg","heroArtworkPath":"https://cdn.example.invalid/hero.jpg","logoArtworkPath":"C:\\cache\\cs2_logo.png"}""");
+            transport.EnqueueOutput($$"""{"type":"library.artwork.resolved","requestId":"{{reqId}}","count":1,"available":1}""");
+        });
+        transport.OnCommand("library.artwork.refresh", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$"""{"type":"library.artwork","requestId":"{{reqId}}","id":"steam_730","coverArtworkPath":"C:\\cache\\cs2_cover_v2.jpg","heroArtworkPath":"C:\\cache\\cs2_hero.jpg"}""");
+        });
+        transport.OnCommand("library.snapshot", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$$"""{"type":"library.snapshot","requestId":"{{{reqId}}}","snapshot":{{{snapPayload}}}}""");
+        });
+
+        await client.ResolveLibraryArtworkAsync(["steam_730"]);
+        await client.RefreshLibraryArtworkAsync("steam_730");
+
+        Assert.Equal(2, received.Count);
+        Assert.Equal("steam_730", received[0].Id);
+        Assert.Equal(@"C:\cache\cs2_cover.jpg", received[0].CoverArtworkPath);
+        Assert.Null(received[0].HeroArtworkPath);
+        Assert.Equal(@"C:\cache\cs2_logo.png", received[0].LogoArtworkPath);
+
+        Assert.Equal(@"C:\cache\cs2_cover_v2.jpg", received[1].CoverArtworkPath);
+        Assert.Equal(@"C:\cache\cs2_hero.jpg", received[1].HeroArtworkPath);
+        Assert.Null(received[1].LogoArtworkPath);
+    }
+
+    [Fact]
     public async Task CreateDuelAsync_and_EncodeQrAsync_validate_qr_matrix()
     {
         var transport = new FakeEngineTransport();

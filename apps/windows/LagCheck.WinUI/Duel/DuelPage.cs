@@ -599,35 +599,13 @@ public sealed class DuelPage : Page
     }
 
     private async Task RenderVersusFromResultAsync(
-        DuelParseResult parsed,
+        DuelParseResult _,
         DiagnosticResult opponentResult,
         int ticket)
     {
-        var challenger = parsed.Challenger;
-        var opponentIsInconclusive = DiagnosticFlowLogic.IsInconclusive(opponentResult);
-        var challengerIsInconclusive = !DuelComparisonLogic.IsParticipantValid(challenger);
-
-        if (parsed.Expired || opponentIsInconclusive || challengerIsInconclusive)
-        {
-            var localNick = await TryReadGamerNickAsync();
-            if (ticket != _ticket) return;
-
-            var opponentParticipant = new DuelParticipant(
-                GameId: NormalizeGameId(opponentResult.GameId),
-                GameName: string.IsNullOrWhiteSpace(opponentResult.GameTitle) ? challenger.GameName : opponentResult.GameTitle!,
-                RegionId: opponentResult.RegionId ?? challenger.RegionId,
-                RegionLabel: opponentResult.RegionLabel ?? challenger.RegionLabel,
-                P50Ms: opponentResult.PingMs ?? -1,
-                PacketLossPercent: opponentResult.PacketLossPercentage ?? -1,
-                JitterMs: opponentResult.JitterMs ?? -1,
-                Verdict: opponentIsInconclusive ? "inconclusive" : (opponentResult.Verdict ?? "inconclusive"),
-                Timestamp: (opponentResult.CapturedAtEpochMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000L,
-                ChallengerNick: localNick);
-
-            var summary = DuelComparisonLogic.Compare(challenger, opponentParticipant, parsed.Expired);
-            RenderVersusCards(challenger, opponentParticipant, summary);
-            return;
-        }
+        _loadingPanel.Visibility = Visibility.Visible;
+        _errorCard.Visibility = Visibility.Collapsed;
+        _inviteCard.Visibility = Visibility.Collapsed;
 
         try
         {
@@ -640,6 +618,10 @@ public sealed class DuelPage : Page
         {
             if (ticket != _ticket) return;
             ShowError(Strings.Tr("Não deu pra comparar o duelo"), DuelErrorFormatter.Format(ex));
+        }
+        finally
+        {
+            if (ticket == _ticket) _loadingPanel.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -915,22 +897,6 @@ public sealed class DuelPage : Page
             }
         }
     }
-
-    private static async Task<string> TryReadGamerNickAsync()
-    {
-        try
-        {
-            var prefs = await Settings.SettingsPageServices.Bridge.GetAsync();
-            return prefs.GamerNick;
-        }
-        catch
-        {
-            return string.Empty;
-        }
-    }
-
-    private static string NormalizeGameId(string? gameId) =>
-        DiagnosticFlowLogic.IsGenericGameId(gameId) ? "generic-gaming" : gameId!.Trim();
 
     private void AnnounceOutcome(string message)
     {

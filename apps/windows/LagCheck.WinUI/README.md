@@ -1,24 +1,21 @@
-# LagCheck.WinUI
+# Lagcheck Windows (WinUI 3)
 
-Shell WinUI 3 do protótipo interno do LagCheck para Windows. Esta camada só desenha estados e despacha intenções; não calcula score, veredito, compatibilidade de jogo, nem acessa rede de diagnóstico.
+Shell WinUI 3 do protótipo Lagcheck para Windows. Esta camada só apresenta estados e despacha comandos ao motor local Kotlin; não calcula score, veredito, compatibilidade de jogo, consentimento de dados nem resolução de duelo por conta própria.
 
 ## Limites da integração
 
-- `LagCheck.WinUI.Library.ILibraryBridge` é a fronteira da Biblioteca. A composição deve configurar `LibraryPageServices.Configure(bridge)` com um adaptador do **mesmo** host local usado pelo diagnóstico. Sem ponte, a tela informa explicitamente que a biblioteca não está conectada.
-- `LagCheck.WinUI.Diagnostic.DiagnosticEngineClient` é a fronteira NDJSON local do motor Kotlin. O protocolo tem versão `lagcheck-engine-v1`; o host deve rejeitar versões incompatíveis e manter uma única sessão ativa.
-- O Shell encontra `LibraryPage` e `DiagnosticPage` em tempo de execução para permitir que essas frentes evoluam sem duplicar motor. Não existe diagnóstico automático no shell: selecionar um jogo não inicia medição.
-- Catálogo e Histórico não exibem conteúdo enquanto suas fontes reais não estiverem conectadas. Isso é intencional: nenhum endpoint, jogo, métrica, score ou telemetria é simulado.
+- `LagCheck.WinUI.Library.ILibraryBridge` e `LagCheck.WinUI.Catalog.ICatalogBridge` adaptam o host local para a tela **Jogos** (`LibraryPage`) e **Início** (`HomePage`). Sem catálogo ou biblioteca disponíveis, as telas exibem estado explícito sem simular jogos.
+- `LagCheck.WinUI.Diagnostic.DiagnosticEngineClient` é a fronteira NDJSON local com `engine-host` (`lagcheck-engine-v2` com fallback compatível). O host impõe sessão única entre teste Completo/Rápido e Raio-X.
+- Regras de negócio (score, veredito, `METERED_CONSENT_REQUIRED`, `duel.resolve`, `history.stability`, `history.compare`) moram no domínio KMP e no `engine-host`. Não existe medição automática ao abrir o app ou selecionar um jogo.
 
 ## Recursos que precisam entrar no pacote
 
-As fontes oficiais (Barlow, Barlow Semi Condensed e Chakra Petch) e a wordmark/ícone aprovados precisam ser fornecidos pelo empacotamento Windows. O código usa as famílias por nome e não recria a marca em vetor ou tipografia.
+As fontes oficiais (`Barlow`, `Barlow Semi Condensed` e `Chakra Petch`) e os SVGs oficiais da marca (`shared/design-system/assets/brand/wordmark-primary.svg` e `lagcheck-mark.svg`) entram no pacote pelo `.csproj`. O código não recria logo nem tipografia.
 
-## Verificação local
+## Verificação e ambiente
 
-O projeto fixa `Microsoft.WindowsAppSDK` em `1.7.250606001` e segmenta `net10.0-windows10.0.19041.0`. A restauração/build deve ocorrer somente no ambiente Windows autorizado, junto com o host Kotlin e seus testes.
+O projeto usa `Microsoft.WindowsAppSDK` `2.0.1` e segmenta `net10.0-windows10.0.19041.0` (`Platforms: x64`). Os testes de contrato (`LagCheck.WinUI.Tests`, em `net10.0`) rodam sem iniciar o WinUI nem abrir rede; o build completo do app WinUI 3 e o empacotamento (`scripts/package-winui.ps1`, `scripts/build-installer.ps1`) rodam em ambiente Windows.
 
-## Paridade com o protótipo v2
+## Interface e armadilhas de build WinUI
 
-A interface segue `LagCheck Windows v2.dc.html` (tokens em `Styles/Theme.xaml`, ícones SVG em `Controls/Glyphs.cs`, mapa em `Controls/RouteMapView.cs`). Pontos que **não** são desenhados porque o motor não os entrega, em respeito à regra "sem mock": upload e streaming, NAT, ranking de servidores e recomendações da tela de resultado; a faixa de métricas ao vivo mostra Resposta, Jitter e Sob carga, e o resultado soma Perda. O mapa só marca a origem quando a localização aproximada está autorizada nos Ajustes.
-
-Armadilhas do build: `FlowLayout` em XAML derruba o `MarkupCompilePass1` sem mensagem (use `Controls/WrapPanel`), e um `Geometry` não pode ser compartilhado entre dois `Path`.
+Tokens visuais ficam em `Styles/Theme.xaml`, ícones em `Controls/Glyphs.cs` e mapa em `Controls/RouteMapView.cs`. Armadilhas conhecidas no XAML/WinUI: `FlowLayout` em XAML derruba o `MarkupCompilePass1` sem mensagem (use `Controls/WrapPanel`), um `Geometry` não pode ser compartilhado entre dois `Path`, e chamadas como `Grid.SetColumn(grid.Children[i], ...)` exigem conversão explícita para `FrameworkElement`.

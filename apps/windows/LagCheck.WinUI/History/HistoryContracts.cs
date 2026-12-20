@@ -126,9 +126,7 @@ public static class EngineStabilityParser
             : points.LastOrDefault();
 
         var headlineKey = ReadString(root, "headlineKey") ?? "stability.headline.empty";
-        var headline = string.Equals(headlineKey, "stability.headline.never_ready", StringComparison.OrdinalIgnoreCase)
-            ? FallbackHeadline(headlineKey)
-            : ReadString(root, "headline");
+        var headline = ReadString(root, "headline");
         if (string.IsNullOrWhiteSpace(headline))
         {
             headline = FallbackHeadline(headlineKey);

@@ -330,7 +330,6 @@ public sealed class HistoryCompareView : Grid
 
             var model = HistoryCompareLogic.Build(result);
             RenderComparison(model);
-            await TryTrackCompareAsync();
         }
         catch (OperationCanceledException)
         {
@@ -350,18 +349,6 @@ public sealed class HistoryCompareView : Grid
             {
                 _loadingPanel.Visibility = Visibility.Collapsed;
             }
-        }
-    }
-
-    private static async Task TryTrackCompareAsync()
-    {
-        try
-        {
-            await WinUiEngineComposition.Client.TrackAnalyticsAsync("history_compared");
-        }
-        catch
-        {
-            // Telemetria nunca bloqueia navegação.
         }
     }
 

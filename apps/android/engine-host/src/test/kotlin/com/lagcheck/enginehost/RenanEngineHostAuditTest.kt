@@ -124,6 +124,8 @@ class RenanEngineHostAuditTest {
         }),
         clockMillis: () -> Long = { 1_760_000_000_000L },
         diagnosticsGateway: DiagnosticsGateway? = null,
+        onBeforePersistHistory: () -> Unit = {},
+        onBeforePersistDiagnosticsHistory: () -> Unit = {},
     ) : AutoCloseable {
         private val inbox = LinkedBlockingQueue<String>()
         private val outbox = LinkedBlockingQueue<String>()
@@ -158,6 +160,8 @@ class RenanEngineHostAuditTest {
                 diagnosticsProber = DiagnosticsProber(),
                 diagnosticsInternetCoordinator = DiagnosticsInternetCoordinator(preReadCoordinator = preReadCoordinator),
                 diagnosticsGateway = diagnosticsGateway,
+                onBeforePersistHistory = onBeforePersistHistory,
+                onBeforePersistDiagnosticsHistory = onBeforePersistDiagnosticsHistory,
             )
             thread = Thread({ host.run() }, "renan-host-audit").apply {
                 isDaemon = true
@@ -450,6 +454,153 @@ class RenanEngineHostAuditTest {
 
         val reopened = HistoryV2Store(dir, clockMillis = { 1_760_000_002_000L }).snapshot()
         assertEquals(setOf("inst-a", "inst-b"), reopened.map { it.sessionId }.toSet())
+    }
+
+    @Test
+    fun `cancel arriving during history persist must keep session busy, complete result and not emit SESSION_NOT_FOUND`() = withTempDir { dir ->
+        val transport = RemoteCatalogTransport { _, _ ->
+            okCatalog(catalogPageJson(listOf(gameJson("cs2", "Counter-Strike 2"))))
+        }
+        val samples60 = List(ProbeAcceptancePolicy.PLANNED_PROBE_COUNT) {
+            ProbeSample(it, 18.0, ProbeOutcome.RECEIVED, it)
+        }
+        val orchestrator = CheckOrchestrator(
+            probes = ProbeCollector { _, plan, onProgress ->
+                samples60.forEach { s ->
+                    onProgress(ProbeProgress.Sent(s.sequence, plan.count))
+                    onProgress(ProbeProgress.Received(s))
+                }
+                ProbeCollection(samples60, null)
+            },
+            load = LoadTransfer { _, onFirstByte, onFraction ->
+                onFirstByte()
+                onFraction(1.0f)
+                LoadOutcome.Completed(10_000_000L)
+            },
+        )
+        val persistCount = AtomicBoolean(false)
+        val atPersist = CountDownLatch(1)
+        val releasePersist = CountDownLatch(1)
+
+        Harness(
+            dataDir = dir,
+            catalogTransport = transport,
+            orchestrator = orchestrator,
+            onBeforePersistHistory = {
+                if (persistCount.compareAndSet(false, true)) {
+                    atPersist.countDown()
+                    releasePersist.await(5, TimeUnit.SECONDS)
+                }
+            },
+        ).use { host ->
+            host.helloV2()
+            host.send("""{"type":"start","requestId":"r-persist","sessionId":"s-persist","gameId":"cs2","mode":"complete","environment":{"transportType":"ethernet","isMetered":false,"consentGiven":true}}""")
+            assertTrue(atPersist.await(5, TimeUnit.SECONDS))
+
+            // Enquanto a gravação está em curso, a sessão continua ocupada
+            host.send("""{"type":"start","requestId":"r-busy","sessionId":"s-busy","gameId":"cs2","mode":"complete","environment":{"transportType":"ethernet","isMetered":false,"consentGiven":true}}""")
+            val busyError = host.awaitMessage { it.str("requestId") == "r-busy" }
+            assertEquals("SESSION_ACTIVE", busyError.str("code"))
+
+            // Cancelamento durante a gravação não pode emitir SESSION_NOT_FOUND
+            host.send("""{"type":"cancel","requestId":"c-persist","sessionId":"s-persist","reason":"user_cancelled"}""")
+            host.send("""{"type":"settings.get","requestId":"s-sync"}""")
+            host.awaitMessage { it.str("requestId") == "s-sync" }
+
+            releasePersist.countDown()
+            val result = host.awaitMessage { it.str("type") == "result" && it.str("sessionId") == "s-persist" }
+            assertEquals("completed", result.str("status"))
+            assertTrue(host.received.none { it.str("requestId") == "c-persist" })
+            assertTrue(host.received.none { it.str("sessionId") == "s-persist" && it.str("code") == "CANCELLED" })
+
+            // Após gravar e emitir o resultado, a coordenadora libera para a próxima sessão
+            host.send("""{"type":"start","requestId":"r-after","sessionId":"s-after","gameId":"cs2","mode":"complete","environment":{"transportType":"ethernet","isMetered":false,"consentGiven":true}}""")
+            val nextResult = host.awaitMessage { it.str("type") == "result" && it.str("sessionId") == "s-after" }
+            assertEquals("completed", nextResult.str("status"))
+
+            host.send("""{"type":"history.snapshot","requestId":"h-persist"}""")
+            val entries = host.awaitMessage { it.str("requestId") == "h-persist" }["entries"]!!.jsonArray
+            assertTrue(entries.any { it.jsonObject.str("sessionId") == "s-persist" })
+        }
+    }
+
+    @Test
+    fun `diagnostics cancel arriving during server history persist must keep session busy, complete result and not emit SESSION_NOT_FOUND`() = withTempDir { dir ->
+        val atPersist = CountDownLatch(1)
+        val releasePersist = CountDownLatch(1)
+        val firstPersist = AtomicBoolean(false)
+
+        val gateway = object : DiagnosticsGateway {
+            override suspend fun resolveTargetAddresses(target: DiagnosticsTarget): List<ResolvedIp> =
+                listOf(ResolvedIp("192.0.2.10", DiagnosticsHostKind.IPV4))
+
+            override suspend fun probeCustomServer(
+                target: DiagnosticsTarget,
+                resolvedIps: List<ResolvedIp>,
+                onStage: (Stage) -> Unit,
+                onProgress: (completed: Int, planned: Int, latestPingMs: Double?) -> Unit,
+            ): CustomServerProbeResult {
+                val samples = List(5) { ProbeSample(it, 14.0, ProbeOutcome.RECEIVED, it) }
+                return CustomServerProbeResult(
+                    reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_STEAM_A2S, samples),
+                    resolvedIps = resolvedIps,
+                    usedIp = resolvedIps.first(),
+                    stage = Stage.UDP_STEAM_A2S,
+                    tcpAbortedAfter5Failures = false,
+                )
+            }
+
+            override suspend fun probeLocalNetwork(
+                transportType: RadioTelemetrySnapshot.TransportType,
+                gatewayAddress: String?,
+                allowEthernet: Boolean,
+            ): LocalNetworkProbeResult = LocalNetworkProbeResult.UnsupportedTransport(transportType)
+
+            override suspend fun probeInternet(
+                selectedRegionOrClosest: String?,
+                availableRegionIds: List<String>,
+                onRegionResolved: (String) -> Unit,
+                onProgress: (completed: Int, planned: Int, latestPingMs: Double?) -> Unit,
+            ): InternetDiagnosticsResult = error("unused")
+        }
+
+        Harness(
+            dataDir = dir,
+            diagnosticsGateway = gateway,
+            onBeforePersistDiagnosticsHistory = {
+                if (firstPersist.compareAndSet(false, true)) {
+                    atPersist.countDown()
+                    releasePersist.await(5, TimeUnit.SECONDS)
+                }
+            },
+        ).use { host ->
+            host.helloV2()
+            host.send("""{"type":"diagnostics.server.start","requestId":"dx-p","sessionId":"s-dx-p","host":"192.0.2.10","port":27015}""")
+            assertTrue(atPersist.await(5, TimeUnit.SECONDS))
+
+            host.send("""{"type":"diagnostics.local.start","requestId":"dx-busy","sessionId":"s-dx-busy","environment":{"transportType":"unknown"}}""")
+            val busyError = host.awaitMessage { it.str("requestId") == "dx-busy" }
+            assertEquals("SESSION_ACTIVE", busyError.str("code"))
+
+            host.send("""{"type":"diagnostics.cancel","requestId":"dc-p","sessionId":"s-dx-p","reason":"user_cancelled"}""")
+            // Sincroniza com um comando que não usa a trava do histórico, segurada pelo gancho de gravação.
+            host.send("""{"type":"qr.encode","requestId":"dt-sync","content":"sync"}""")
+            host.awaitMessage { it.str("requestId") == "dt-sync" }
+
+            releasePersist.countDown()
+            val result = host.awaitMessage { it.str("type") == "diagnostics.result" && it.str("sessionId") == "s-dx-p" }
+            assertEquals("server", result.str("tab"))
+            assertTrue(host.received.none { it.str("requestId") == "dc-p" })
+            assertTrue(host.received.none { it.str("sessionId") == "s-dx-p" && it.str("code") == "CANCELLED" })
+
+            host.send("""{"type":"diagnostics.local.start","requestId":"dx-after","sessionId":"s-dx-after","environment":{"transportType":"unknown"}}""")
+            val nextResult = host.awaitMessage { it.str("type") == "diagnostics.result" && it.str("sessionId") == "s-dx-after" }
+            assertEquals("local", nextResult.str("tab"))
+
+            host.send("""{"type":"diagnostics.history.list","requestId":"dh-p"}""")
+            val entries = host.awaitMessage { it.str("requestId") == "dh-p" }["entries"]!!.jsonArray
+            assertEquals(1, entries.size)
+        }
     }
 
 }

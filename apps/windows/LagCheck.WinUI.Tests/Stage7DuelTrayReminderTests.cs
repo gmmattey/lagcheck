@@ -121,63 +121,65 @@ public sealed class Stage7DuelTrayReminderTests : IDisposable
     }
 
     [Fact]
-    public void DuelComparisonLogic_never_declares_winner_when_either_side_is_inconclusive_or_expired()
+    public void DuelComparisonLogic_FromEngineResolve_maps_engine_decision_and_blocks_inconclusive_sides()
     {
-        var valid = Participant("ready", 18.0, 0.0, 2.0, "Duo");
+        var validChallenger = Participant("ready", 18.0, 0.0, 2.0, "Duo");
+        var validOpponent = Participant("ready", 24.0, 0.0, 2.0, "Você");
         var inconclusive = Participant("inconclusive", -1, -1, -1, "");
 
-        var oppInconclusive = DuelComparisonLogic.Compare(valid, inconclusive, expired: false);
+        var oppInconclusive = DuelComparisonLogic.FromEngineResolve(new DuelResolveResult(
+            Winner: "CHALLENGER",
+            DeltaMs: 10.0,
+            Headline: "DUO PUXA A RANKED",
+            Subheadline: "Rota melhor",
+            ChallengerLead: true,
+            Challenger: validChallenger,
+            Opponent: inconclusive));
         Assert.Equal(DuelOutcomeKind.Inconclusive, oppInconclusive.Outcome);
         Assert.False(oppInconclusive.CanDeclareWinner);
         Assert.False(oppInconclusive.ChallengerLead);
         Assert.False(oppInconclusive.OpponentLead);
-        Assert.Equal(string.Empty, DuelComparisonLogic.BuildDiscordVerdictText(valid, inconclusive, oppInconclusive));
+        Assert.Equal(string.Empty, DuelComparisonLogic.BuildDiscordVerdictText(validChallenger, inconclusive, oppInconclusive));
 
-        var challInconclusive = DuelComparisonLogic.Compare(inconclusive, valid, expired: false);
-        Assert.Equal(DuelOutcomeKind.Inconclusive, challInconclusive.Outcome);
-        Assert.False(challInconclusive.CanDeclareWinner);
-        Assert.False(challInconclusive.ChallengerLead);
-        Assert.False(challInconclusive.OpponentLead);
+        var challWins = DuelComparisonLogic.FromEngineResolve(new DuelResolveResult(
+            Winner: "CHALLENGER",
+            DeltaMs: 6.0,
+            Headline: "DUO PUXA A RANKED",
+            Subheadline: "Rota 6 ms mais rápida.",
+            ChallengerLead: true,
+            Challenger: validChallenger,
+            Opponent: validOpponent));
+        Assert.Equal(DuelOutcomeKind.ChallengerWins, challWins.Outcome);
+        Assert.True(challWins.CanDeclareWinner);
+        Assert.True(challWins.ChallengerLead);
+        Assert.False(challWins.OpponentLead);
+        Assert.Equal(6.0, challWins.DeltaMs);
 
-        var expired = DuelComparisonLogic.Compare(valid, valid, expired: true);
-        Assert.Equal(DuelOutcomeKind.Expired, expired.Outcome);
-        Assert.False(expired.CanDeclareWinner);
-        Assert.False(expired.ChallengerLead);
-        Assert.False(expired.OpponentLead);
-    }
+        var oppWins = DuelComparisonLogic.FromEngineResolve(new DuelResolveResult(
+            Winner: "OPPONENT",
+            DeltaMs: 6.0,
+            Headline: "VOCÊ PUXA A RANKED",
+            Subheadline: "Rota 6 ms mais rápida.",
+            ChallengerLead: false,
+            Challenger: validOpponent,
+            Opponent: validChallenger));
+        Assert.Equal(DuelOutcomeKind.OpponentWins, oppWins.Outcome);
+        Assert.True(oppWins.CanDeclareWinner);
+        Assert.False(oppWins.ChallengerLead);
+        Assert.True(oppWins.OpponentLead);
 
-    [Fact]
-    public void DuelComparisonLogic_ranks_by_verdict_loss_ping_and_tie_in_all_languages()
-    {
-        var readyFast = Participant("ready", 17.0, 0.0, 2.0, "Duo");
-        var readySlow = Participant("ready", 31.0, 0.0, 3.0, "");
-        var caution = Participant("caution", 12.0, 0.0, 5.0, "");
-
-        // Veredito vence ping menor
-        var byVerdict = DuelComparisonLogic.Compare(caution, readySlow, expired: false);
-        Assert.Equal(DuelOutcomeKind.OpponentWins, byVerdict.Outcome);
-        Assert.True(byVerdict.OpponentLead);
-        Assert.False(byVerdict.ChallengerLead);
-
-        // Mesmo veredito e perda -> menor ping vence
-        var byPing = DuelComparisonLogic.Compare(readyFast, readySlow, expired: false);
-        Assert.Equal(DuelOutcomeKind.ChallengerWins, byPing.Outcome);
-        Assert.True(byPing.ChallengerLead);
-
-        // Empate técnico (< 1 ms)
-        var almostEqual = Participant("ready", 17.4, 0.0, 2.0, "");
-        var tie = DuelComparisonLogic.Compare(readyFast, almostEqual, expired: false);
+        var tie = DuelComparisonLogic.FromEngineResolve(new DuelResolveResult(
+            Winner: "TIE",
+            DeltaMs: 0.4,
+            Headline: "EMPATE NO LOBBY",
+            Subheadline: "Mesma qualidade.",
+            ChallengerLead: false,
+            Challenger: validChallenger,
+            Opponent: validOpponent));
         Assert.Equal(DuelOutcomeKind.Tie, tie.Outcome);
         Assert.False(tie.CanDeclareWinner);
         Assert.False(tie.ChallengerLead);
         Assert.False(tie.OpponentLead);
-
-        // Idiomas EN e ES
-        LocalizationService.Instance.SelectedLanguage = AppLanguage.En;
-        Assert.Equal("LOBBY TIE", DuelComparisonLogic.Compare(readyFast, almostEqual, expired: false).Headline);
-
-        LocalizationService.Instance.SelectedLanguage = AppLanguage.Es;
-        Assert.Equal("EMPATE EN EL LOBBY", DuelComparisonLogic.Compare(readyFast, almostEqual, expired: false).Headline);
     }
 
     // ------------------------------------------------------------------ Protocolo por usuário e ativação

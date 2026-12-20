@@ -173,6 +173,51 @@ public static class InstalledPcGrouper
         string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
 }
 
+/// <summary>Aplica eventos <c>library.artwork</c> do motor mantendo imutabilidade dos itens da biblioteca.</summary>
+public static class LibraryArtworkMerger
+{
+    public static bool Matches(LibraryGame game, string? artworkId)
+    {
+        if (string.IsNullOrWhiteSpace(artworkId)) return false;
+        if (string.Equals(game.Id, artworkId, StringComparison.OrdinalIgnoreCase)) return true;
+        return game.AlsoIds.Any(id => string.Equals(id, artworkId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static LibraryGame Apply(LibraryGame game, EngineLibraryArtworkItem item) =>
+        game with
+        {
+            CoverArtworkPath = item.CoverArtworkPath ?? game.CoverArtworkPath,
+            HeroArtworkPath = item.HeroArtworkPath ?? game.HeroArtworkPath,
+            LogoArtworkPath = item.LogoArtworkPath ?? game.LogoArtworkPath,
+        };
+
+    public static (IReadOnlyList<LibraryGame> Games, bool Changed) Apply(
+        IReadOnlyList<LibraryGame> games,
+        EngineLibraryArtworkItem item)
+    {
+        if (games.Count == 0 || string.IsNullOrWhiteSpace(item.Id))
+        {
+            return (games, false);
+        }
+
+        List<LibraryGame>? copy = null;
+        for (var i = 0; i < games.Count; i++)
+        {
+            var current = games[i];
+            if (!Matches(current, item.Id)) continue;
+
+            var next = Apply(current, item);
+            if (next != current)
+            {
+                copy ??= new List<LibraryGame>(games);
+                copy[i] = next;
+            }
+        }
+
+        return copy is not null ? (copy, true) : (games, false);
+    }
+}
+
 public interface IQuickAccessGateway
 {
     Task<QuickAccessList> GetAsync(CancellationToken cancellationToken = default);

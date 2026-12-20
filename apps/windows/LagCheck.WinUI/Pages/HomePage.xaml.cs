@@ -56,6 +56,7 @@ public sealed partial class HomePage : Page
         _wired = true;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived += OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived += OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated += OnLibrarySnapshotUpdated;
         client.ResultReceived += OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
@@ -67,6 +68,7 @@ public sealed partial class HomePage : Page
         _wired = false;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived -= OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived -= OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated -= OnLibrarySnapshotUpdated;
         client.ResultReceived -= OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
@@ -96,6 +98,15 @@ public sealed partial class HomePage : Page
             }
         }
         if (updated) RenderAll();
+    });
+
+    private void OnLibraryArtworkReceived(object? sender, EngineLibraryArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded) return;
+        var (updated, changed) = LibraryArtworkMerger.Apply(_libraryGames, item);
+        if (!changed) return;
+        _libraryGames = updated;
+        RenderAll();
     });
 
     private void OnLibrarySnapshotUpdated(object? sender, LibrarySnapshot snapshot) => DispatcherQueue.TryEnqueue(() =>
@@ -481,7 +492,7 @@ public sealed partial class HomePage : Page
         var compact = IsCompactLayout;
         var cardW = compact ? 92d : 108d;
         var cardH = compact ? 123d : 144d;
-        var maxPopular = ActualWidth > 0 && ActualWidth < 1040 ? 4 : CatalogLogic.MaxPopularCount;
+        var maxPopular = CatalogLogic.MaxPopularCount;
 
         var installedIds = HomeStateResolver.BuildInstalledCatalogIds(_libraryGames);
         var popular = CatalogLogic.PickPopularGames(_catalogGames, maxPopular);

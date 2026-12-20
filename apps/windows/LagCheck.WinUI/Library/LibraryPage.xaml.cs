@@ -33,6 +33,7 @@ public sealed partial class LibraryPage : Page
     private readonly Dictionary<string, CardSlot> _realizedByGameId = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _requestedArtworkIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _pendingArtworkIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _requestedLibraryArtworkIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(CatalogPlatformFilter Filter, string Label, Button Chip)> _filterChips = new();
 
     private IReadOnlyList<LibraryGame> _libraryGames = Array.Empty<LibraryGame>();
@@ -48,6 +49,7 @@ public sealed partial class LibraryPage : Page
     private Exception? _catalogError;
     private bool _libraryScanning;
     private bool _libraryScanned;
+    private bool _libraryArtworkResolving;
     private bool _wired;
     private bool _suppressSortEvent;
     private int _loadGeneration;
@@ -114,6 +116,7 @@ public sealed partial class LibraryPage : Page
         _wired = true;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived += OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived += OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated += OnLibrarySnapshotUpdated;
         client.ResultReceived += OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
@@ -125,6 +128,7 @@ public sealed partial class LibraryPage : Page
         _wired = false;
         var client = WinUiEngineComposition.Client;
         client.CatalogArtworkReceived -= OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived -= OnLibraryArtworkReceived;
         client.LibrarySnapshotUpdated -= OnLibrarySnapshotUpdated;
         client.ResultReceived -= OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
@@ -186,6 +190,22 @@ public sealed partial class LibraryPage : Page
             }
         }
     }
+
+    private void OnLibraryArtworkReceived(object? sender, EngineLibraryArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded || string.IsNullOrWhiteSpace(item.Id)) return;
+        var (updated, changed) = LibraryArtworkMerger.Apply(_libraryGames, item);
+        if (!changed) return;
+        _libraryGames = updated;
+        if (_selectedFilter == CatalogPlatformFilter.InstalledPc)
+        {
+            RenderCurrentView();
+        }
+        else
+        {
+            RenderHighlights();
+        }
+    });
 
     private void OnLibrarySnapshotUpdated(object? sender, LibrarySnapshot snapshot) => DispatcherQueue.TryEnqueue(() =>
     {
@@ -481,6 +501,7 @@ public sealed partial class LibraryPage : Page
         {
             var groups = InstalledPcGrouper.Group(_libraryGames, _searchText);
             InstalledPcView.Update(groups, _libraryScanned, _libraryScanning, !string.IsNullOrWhiteSpace(_searchText));
+            QueueInstalledPcArtwork(groups);
         }
         else
         {
@@ -717,6 +738,54 @@ public sealed partial class LibraryPage : Page
             }
 
             visiblePending = visiblePending.Where(id => !_requestedArtworkIds.Contains(id)).ToArray();
+        }
+    }
+
+    private void QueueInstalledPcArtwork(InstalledPcGroups groups)
+    {
+        if (_libraryArtworkResolving) return;
+
+        var pending = groups.Catalog
+            .Concat(groups.General)
+            .Concat(groups.Solo)
+            .Where(g => Artwork.FirstExisting(g.CoverArtworkPath) is null && !_requestedLibraryArtworkIds.Contains(g.Id))
+            .Select(g => g.Id)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (pending.Length == 0) return;
+        _ = FlushInstalledPcArtworkAsync(pending);
+    }
+
+    private async Task FlushInstalledPcArtworkAsync(IReadOnlyList<string> pendingIds)
+    {
+        if (_libraryArtworkResolving) return;
+        _libraryArtworkResolving = true;
+        try
+        {
+            for (var offset = 0; offset < pendingIds.Count && IsLoaded; offset += CatalogLogic.MaxArtworkBatchSize)
+            {
+                var batch = pendingIds
+                    .Skip(offset)
+                    .Take(CatalogLogic.MaxArtworkBatchSize)
+                    .Where(id => _requestedLibraryArtworkIds.Add(id))
+                    .ToArray();
+
+                if (batch.Length == 0) continue;
+
+                try
+                {
+                    await LibraryPageServices.Bridge.ResolveArtworkAsync(batch);
+                }
+                catch
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _libraryArtworkResolving = false;
         }
     }
 

@@ -443,47 +443,20 @@ public static class DuelTimingLogic
 
 public static class DuelComparisonLogic
 {
-    private static int VerdictRank(string? verdict) => Verdicts.ToneOf(verdict) switch
-    {
-        VerdictTone.Ok => 3,
-        VerdictTone.Warn => 2,
-        VerdictTone.Bad => 1,
-        _ => 0,
-    };
-
     public static bool IsParticipantValid(DuelParticipant? participant)
     {
         if (participant is null) return false;
-        if (VerdictRank(participant.Verdict) <= 0) return false;
+        if (Verdicts.ToneOf(participant.Verdict) == VerdictTone.Unknown) return false;
         if (!double.IsFinite(participant.P50Ms) || participant.P50Ms < 0) return false;
         if (!double.IsFinite(participant.PacketLossPercent) || participant.PacketLossPercent < 0) return false;
         if (!double.IsFinite(participant.JitterMs) || participant.JitterMs < 0) return false;
         return true;
     }
 
-    /// <summary>
-    /// Compara desafiante e convidado sem declarar vencedor quando algum lado é inconclusivo ou o convite expirou.
-    /// Espelha a ordem do motor KMP (`HostDuelResolver`): veredito -> perda (> 0,5%) -> ping (>= 1 ms) -> empate.
-    /// </summary>
-    public static DuelComparisonSummary Compare(
-        DuelParticipant challenger,
-        DuelParticipant opponent,
-        bool expired)
+    public static DuelComparisonSummary FromEngineResolve(DuelResolveResult resolve)
     {
-        if (expired)
-        {
-            return new DuelComparisonSummary(
-                Outcome: DuelOutcomeKind.Expired,
-                ChallengerLead: false,
-                OpponentLead: false,
-                CanDeclareWinner: false,
-                DeltaMs: 0,
-                Headline: Strings.Tr("CONVITE EXPIRADO"),
-                Subheadline: Strings.Tr("Este duelo passou do limite de 30 minutos. Gere um novo link para comparar."));
-        }
-
-        var cValid = IsParticipantValid(challenger);
-        var oValid = IsParticipantValid(opponent);
+        var cValid = IsParticipantValid(resolve.Challenger);
+        var oValid = IsParticipantValid(resolve.Opponent);
         if (!cValid || !oValid)
         {
             var reason = !cValid && !oValid
@@ -500,90 +473,6 @@ public static class DuelComparisonLogic
                 DeltaMs: 0,
                 Headline: Strings.Tr("SEM VENCEDOR · INCONCLUSIVO"),
                 Subheadline: reason);
-        }
-
-        var cName = string.IsNullOrWhiteSpace(challenger.ChallengerNick)
-            ? Strings.Tr("Seu duo")
-            : challenger.ChallengerNick.Trim();
-        var oName = string.IsNullOrWhiteSpace(opponent.ChallengerNick)
-            ? Strings.Tr("Você")
-            : opponent.ChallengerNick.Trim();
-        var oIsSecondPerson = string.IsNullOrWhiteSpace(opponent.ChallengerNick);
-
-        var cRank = VerdictRank(challenger.Verdict);
-        var oRank = VerdictRank(opponent.Verdict);
-        var deltaMs = Math.Abs(challenger.P50Ms - opponent.P50Ms);
-        var deltaRounded = (int)Math.Round(deltaMs);
-
-        if (cRank != oRank)
-        {
-            var challengerWins = cRank > oRank;
-            return new DuelComparisonSummary(
-                Outcome: challengerWins ? DuelOutcomeKind.ChallengerWins : DuelOutcomeKind.OpponentWins,
-                ChallengerLead: challengerWins,
-                OpponentLead: !challengerWins,
-                CanDeclareWinner: true,
-                DeltaMs: deltaMs,
-                Headline: challengerWins
-                    ? Strings.Format("{0} PUXA A RANKED", cName.ToUpperInvariant())
-                    : (oIsSecondPerson ? Strings.Tr("VOCÊ PUXA A RANKED") : Strings.Format("{0} PUXA A RANKED", oName.ToUpperInvariant())),
-                Subheadline: challengerWins
-                    ? Strings.Format("{0} tem rota mais estável sob carga.", cName)
-                    : (oIsSecondPerson ? Strings.Tr("Você tem rota mais estável sob carga.") : Strings.Format("{0} tem rota mais estável sob carga.", oName)));
-        }
-
-        var lossDiff = challenger.PacketLossPercent - opponent.PacketLossPercent;
-        if (Math.Abs(lossDiff) > 0.5)
-        {
-            var challengerWins = lossDiff < 0;
-            var winLoss = (int)Math.Round(challengerWins ? challenger.PacketLossPercent : opponent.PacketLossPercent);
-            var loseLoss = (int)Math.Round(challengerWins ? opponent.PacketLossPercent : challenger.PacketLossPercent);
-            return new DuelComparisonSummary(
-                Outcome: challengerWins ? DuelOutcomeKind.ChallengerWins : DuelOutcomeKind.OpponentWins,
-                ChallengerLead: challengerWins,
-                OpponentLead: !challengerWins,
-                CanDeclareWinner: true,
-                DeltaMs: deltaMs,
-                Headline: challengerWins
-                    ? Strings.Format("{0} PUXA A RANKED", cName.ToUpperInvariant())
-                    : (oIsSecondPerson ? Strings.Tr("VOCÊ PUXA A RANKED") : Strings.Format("{0} PUXA A RANKED", oName.ToUpperInvariant())),
-                Subheadline: challengerWins
-                    ? Strings.Format("{0} sofreu menos perda de pacotes ({1}% vs {2}%).", cName, winLoss, loseLoss)
-                    : (oIsSecondPerson
-                        ? Strings.Format("Você sofreu menos perda de pacotes ({0}% vs {1}%).", winLoss, loseLoss)
-                        : Strings.Format("{0} sofreu menos perda de pacotes ({1}% vs {2}%).", oName, winLoss, loseLoss)));
-        }
-
-        if (deltaMs >= 1.0)
-        {
-            var challengerWins = challenger.P50Ms < opponent.P50Ms;
-            return new DuelComparisonSummary(
-                Outcome: challengerWins ? DuelOutcomeKind.ChallengerWins : DuelOutcomeKind.OpponentWins,
-                ChallengerLead: challengerWins,
-                OpponentLead: !challengerWins,
-                CanDeclareWinner: true,
-                DeltaMs: deltaMs,
-                Headline: challengerWins
-                    ? Strings.Format("{0} PUXA A RANKED", cName.ToUpperInvariant())
-                    : (oIsSecondPerson ? Strings.Tr("VOCÊ PUXA A RANKED") : Strings.Format("{0} PUXA A RANKED", oName.ToUpperInvariant())),
-                Subheadline: Strings.Format("Rota {0} ms mais rápida e estável sob carga.", deltaRounded));
-        }
-
-        return new DuelComparisonSummary(
-            Outcome: DuelOutcomeKind.Tie,
-            ChallengerLead: false,
-            OpponentLead: false,
-            CanDeclareWinner: false,
-            DeltaMs: deltaMs,
-            Headline: Strings.Tr("EMPATE NO LOBBY"),
-            Subheadline: Strings.Tr("Ambas as conexões têm a mesma qualidade e latência."));
-    }
-
-    public static DuelComparisonSummary FromEngineResolve(DuelResolveResult resolve)
-    {
-        if (!IsParticipantValid(resolve.Challenger) || !IsParticipantValid(resolve.Opponent))
-        {
-            return Compare(resolve.Challenger, resolve.Opponent, expired: false);
         }
 
         var outcome = (resolve.Winner ?? string.Empty).Trim().ToUpperInvariant() switch

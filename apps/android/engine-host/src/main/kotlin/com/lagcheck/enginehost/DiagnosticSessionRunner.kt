@@ -142,13 +142,17 @@ internal class DiagnosticSessionRunner(
             emitError(requestId, null, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
             return
         }
-        val accepted = sessionCoordinator.tryBeginCancel(sessionId, SessionKind.CHECK, reason) {
-            emit(HostJson.message("cancelled", requestId, sessionId) {
-                if (version == ProtocolVersion.V2) put("reason", reason)
-            })
-        }
-        if (!accepted) {
-            emitError(requestId, sessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
+        when (
+            sessionCoordinator.tryBeginCancel(sessionId, SessionKind.CHECK, reason) {
+                emit(HostJson.message("cancelled", requestId, sessionId) {
+                    if (version == ProtocolVersion.V2) put("reason", reason)
+                })
+            }
+        ) {
+            CancelAttempt.CANCELLED -> Unit
+            CancelAttempt.ALREADY_COMPLETING -> Unit
+            CancelAttempt.NOT_FOUND ->
+                emitError(requestId, sessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
         }
     }
 
@@ -198,7 +202,7 @@ internal class DiagnosticSessionRunner(
                 val isInconclusive = terminalKind(abortReason) == TerminalKind.INCONCLUSIVE || result.verdict == "inconclusive"
                 val historyEntry = if (!isInconclusive) result.history(validSessionId, currentTelemetry.gameId) else null
 
-                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                if (!entry.tryBeginCompletion()) {
                     throw CancellationException("cancelled")
                 }
 
@@ -218,6 +222,7 @@ internal class DiagnosticSessionRunner(
                     }
                     emit(HostJson.message("result", sessionId = validSessionId) { result.putInto(this) })
                 }
+                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleSessionCancelled(entry, telemetry, started, cancelReason)
             } catch (error: EngineFailure) {
@@ -266,7 +271,8 @@ internal class DiagnosticSessionRunner(
             emitError(requestId, validSessionId, ErrorCodes.INVALID_REQUEST, "environment inválido")
             return
         }
-        if (parsedEnv.checkEnvironment.isMetered && mode == CheckMode.COMPLETE && !parsedEnv.consentGiven) {
+        val requiresMeteredConsent = parsedEnv.checkEnvironment.isMetered || parsedEnv.transportType == "cellular"
+        if (requiresMeteredConsent && mode == CheckMode.COMPLETE && !parsedEnv.consentGiven) {
             emitError(requestId, validSessionId, ErrorCodes.METERED_CONSENT_REQUIRED, "Consentimento de dados limitado é obrigatório")
             return
         }
@@ -584,7 +590,7 @@ internal class DiagnosticSessionRunner(
             capturedAtEpochMs = capturedAt,
         )
 
-        if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+        if (!entry.tryBeginCompletion()) {
             throw CancellationException("cancelled")
         }
 
@@ -612,6 +618,7 @@ internal class DiagnosticSessionRunner(
 
         historyV2.record(historyEntry)
         emit(resultJson)
+        sessionCoordinator.clear(entry)
     }
 
     private suspend fun runQuickV2(
@@ -719,7 +726,7 @@ internal class DiagnosticSessionRunner(
             }
         }
 
-        if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+        if (!entry.tryBeginCompletion()) {
             throw CancellationException("cancelled")
         }
 
@@ -747,6 +754,7 @@ internal class DiagnosticSessionRunner(
         }
 
         emit(resultJson)
+        sessionCoordinator.clear(entry)
     }
 
     private fun buildCompleteResultArtifacts(

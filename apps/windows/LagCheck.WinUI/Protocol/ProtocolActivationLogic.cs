@@ -143,7 +143,7 @@ public static class ProtocolRegistrationBuilder
         var baseKey = $@"Software\Classes\{Scheme}";
         return new[]
         {
-            new ProtocolRegistryEntry(baseKey, string.Empty, "URL:LagCheck Protocol"),
+            new ProtocolRegistryEntry(baseKey, string.Empty, "URL:Lagcheck Protocol"),
             new ProtocolRegistryEntry(baseKey, "URL Protocol", string.Empty),
             new ProtocolRegistryEntry($@"{baseKey}\DefaultIcon", string.Empty, $"\"{trimmed}\",0"),
             new ProtocolRegistryEntry($@"{baseKey}\shell\open\command", string.Empty, $"\"{trimmed}\" \"%1\""),

@@ -191,6 +191,31 @@ public sealed class CatalogAndPcGroupingTests
         Assert.Equal(1350, search.Games.Count);
     }
 
+    [Fact]
+    public void LibraryArtworkMerger_updates_matching_library_game_by_id_or_alsoId_and_preserves_others()
+    {
+        var cs2 = MakeLibraryGame("steam_730", "Counter-Strike 2", GameNetworkKind.Supported, "cs2", "catalog", true, true)
+            with { AlsoIds = ["epic_cs2"], CoverArtworkPath = @"C:\old\cover.jpg" };
+        var val = MakeLibraryGame("riot_val", "VALORANT", GameNetworkKind.Supported, "valorant", "catalog", true, true);
+        var list = new[] { cs2, val };
+
+        var (updated, changed) = LibraryArtworkMerger.Apply(
+            list,
+            new EngineLibraryArtworkItem("epic_cs2", @"C:\new\cover.jpg", @"C:\new\hero.jpg", null));
+
+        Assert.True(changed);
+        Assert.Equal(@"C:\new\cover.jpg", updated[0].CoverArtworkPath);
+        Assert.Equal(@"C:\new\hero.jpg", updated[0].HeroArtworkPath);
+        Assert.Same(val, updated[1]);
+
+        var (unchangedList, changedMissing) = LibraryArtworkMerger.Apply(
+            updated,
+            new EngineLibraryArtworkItem("steam_999", @"C:\other\cover.jpg", null, null));
+
+        Assert.False(changedMissing);
+        Assert.Same(updated, unchangedList);
+    }
+
     private sealed class PagedFakeCatalogBridge(IReadOnlyList<EngineCatalogGame> allGames) : ICatalogBridge
     {
         public Task<IReadOnlyList<CatalogGame>> GetSnapshotAsync(CancellationToken cancellationToken = default) =>

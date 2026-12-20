@@ -1,4 +1,4 @@
-; Instalador do LagCheck para Windows (WinUI 3). Gerado por scripts/build-installer.ps1.
+; Instalador do Lagcheck para Windows (WinUI 3). Gerado por scripts/build-installer.ps1.
 ; Sem assinatura de código: o SmartScreen pode avisar de fornecedor desconhecido.
 #ifndef AppVersion
   #error Informe /DAppVersion=X.Y.Z
@@ -13,11 +13,11 @@
 
 [Setup]
 AppId={{6F1B7C52-3E0A-4D55-9C1F-5A2B8E4D7A31}
-AppName=LagCheck
+AppName=Lagcheck
 AppVersion={#AppVersion}
-AppPublisher=LagCheck
+AppPublisher=Lagcheck
 DefaultDirName={autopf}\LagCheck
-DefaultGroupName=LagCheck
+DefaultGroupName=Lagcheck
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -43,23 +43,23 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\LagCheck"; Filename: "{app}\LagCheck.WinUI.exe"
-Name: "{autodesktop}\LagCheck"; Filename: "{app}\LagCheck.WinUI.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Lagcheck"; Filename: "{app}\LagCheck.WinUI.exe"
+Name: "{autodesktop}\Lagcheck"; Filename: "{app}\LagCheck.WinUI.exe"; Tasks: desktopicon
 
 [Registry]
 ; Registro por usuário (sem administrador; PrivilegesRequired=lowest) para links lagcheck://vs?...
-Root: HKCU; Subkey: "Software\Classes\lagcheck"; ValueType: string; ValueName: ""; ValueData: "URL:LagCheck Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\lagcheck"; ValueType: string; ValueName: ""; ValueData: "URL:Lagcheck Protocol"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\lagcheck"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\lagcheck\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\LagCheck.WinUI.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\lagcheck\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LagCheck.WinUI.exe"" ""%1"""
 
 [Run]
-Filename: "{app}\LagCheck.WinUI.exe"; Description: "{cm:LaunchProgram,LagCheck}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LagCheck.WinUI.exe"; Description: "{cm:LaunchProgram,Lagcheck}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
-brazilianportuguese.OldFound=Encontramos uma versão anterior do LagCheck neste computador.%n%nPara não ficar com duas cópias do app, vamos removê-la agora. Suas configurações e seu histórico são mantidos.%n%nO Windows pode pedir permissão de administrador para isso. Remover a versão anterior?
-english.OldFound=We found a previous version of LagCheck on this computer.%n%nTo avoid keeping two copies of the app, we will remove it now. Your settings and history are kept.%n%nWindows may ask for administrator permission to do this. Remove the previous version?
-spanish.OldFound=Encontramos una versión anterior de LagCheck en este equipo.%n%nPara no tener dos copias de la app, la vamos a quitar ahora. Tus ajustes y tu historial se conservan.%n%nWindows puede pedir permiso de administrador para esto. ¿Quitar la versión anterior?
+brazilianportuguese.OldFound=Encontramos uma versão anterior do Lagcheck neste computador.%n%nPara não ficar com duas cópias do app, vamos removê-la agora. Suas configurações e seu histórico são mantidos.%n%nO Windows pode pedir permissão de administrador para isso. Remover a versão anterior?
+english.OldFound=We found a previous version of Lagcheck on this computer.%n%nTo avoid keeping two copies of the app, we will remove it now. Your settings and history are kept.%n%nWindows may ask for administrator permission to do this. Remove the previous version?
+spanish.OldFound=Encontramos una versión anterior de Lagcheck en este equipo.%n%nPara no tener dos copias de la app, la vamos a quitar ahora. Tus ajustes y tu historial se conservan.%n%nWindows puede pedir permiso de administrador para esto. ¿Quitar la versión anterior?
 
 [Code]
 // A versão 0.1.x (Compose Desktop) foi instalada como pacote MSI e fica em %LOCALAPPDATA%\LagCheck.

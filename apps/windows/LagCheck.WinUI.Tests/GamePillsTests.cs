@@ -19,7 +19,6 @@ public sealed class GamePillsTests : IDisposable
 
     private static LibraryGame MakeGame(
         GamePlatform platform = GamePlatform.Steam,
-        GameInfo? info = null,
         IReadOnlyList<string>? tags = null)
     {
         return new LibraryGame(
@@ -39,44 +38,26 @@ public sealed class GamePillsTests : IDisposable
             NetworkLabel: "Conexão suportada",
             Tags: tags ?? Array.Empty<string>(),
             Description: null,
-            AlsoIds: Array.Empty<string>(),
-            Info: info);
+            AlsoIds: Array.Empty<string>());
     }
 
     [Fact]
-    public void Labels_PreservesOrder_GenresThenModes()
+    public void Labels_PreservesOrder_FromTags()
     {
-        var info = new GameInfo(
-            Description: null,
-            Developer: null,
-            Publisher: null,
-            ReleaseDate: null,
-            Genres: new[] { "Tiro", "Estratégia", "Corrida" },
-            Modes: new[] { "online_multiplayer", "coop" });
-
-        var game = MakeGame(info: info);
+        var game = MakeGame(tags: new[] { "Tiro", "Estratégia", "Corrida", "Casual" });
         var labels = GamePills.Labels(game);
 
-        // Deve trazer no máximo 2 gêneros e depois os modos traduzidos
         Assert.Equal(4, labels.Count);
         Assert.Equal("Tiro", labels[0]);
         Assert.Equal("Estratégia", labels[1]);
-        Assert.Equal("Multijogador online", labels[2]);
-        Assert.Equal("Co-op", labels[3]);
+        Assert.Equal("Corrida", labels[2]);
+        Assert.Equal("Casual", labels[3]);
     }
 
     [Fact]
     public void Labels_RespectsMaxLimit_Default4AndCustom()
     {
-        var info = new GameInfo(
-            Description: null,
-            Developer: null,
-            Publisher: null,
-            ReleaseDate: null,
-            Genres: new[] { "Ação", "Aventura", "RPG" },
-            Modes: new[] { "online_multiplayer", "coop", "mmo" });
-
-        var game = MakeGame(info: info);
+        var game = MakeGame(tags: new[] { "Ação", "Aventura", "RPG", "Indie", "Casual" });
 
         var defaultLabels = GamePills.Labels(game);
         Assert.Equal(4, defaultLabels.Count);
@@ -90,48 +71,33 @@ public sealed class GamePillsTests : IDisposable
     [Fact]
     public void Labels_Deduplicates_IgnoringCaseAndAccents()
     {
-        var info = new GameInfo(
-            Description: null,
-            Developer: null,
-            Publisher: null,
-            ReleaseDate: null,
-            Genres: new[] { "Ação", "acao", "AÇÃO", "Aventura" },
-            Modes: new[] { "singleplayer" });
-
-        var game = MakeGame(info: info);
+        var game = MakeGame(tags: new[] { "Ação", "acao", "AÇÃO", "Aventura", "Indie" });
         var labels = GamePills.Labels(game);
 
         Assert.Equal(3, labels.Count);
         Assert.Equal("Ação", labels[0]);
         Assert.Equal("Aventura", labels[1]);
-        Assert.Equal("Um jogador", labels[2]);
+        Assert.Equal("Indie", labels[2]);
     }
 
     [Fact]
     public void Labels_FiltersOut_PlatformNames()
     {
-        var info = new GameInfo(
-            Description: null,
-            Developer: null,
-            Publisher: null,
-            ReleaseDate: null,
-            Genres: new[] { "Steam", "PC", "Windows", "Epic Games", "Xbox", "Tático" },
-            Modes: new[] { "singleplayer" });
-
-        var game = MakeGame(platform: GamePlatform.Steam, info: info);
+        var game = MakeGame(
+            platform: GamePlatform.Steam,
+            tags: new[] { "Steam", "PC", "Windows", "Epic Games", "Xbox", "Tático", "Simulação" });
         var labels = GamePills.Labels(game);
 
         Assert.Equal(2, labels.Count);
         Assert.Equal("Tático", labels[0]);
-        Assert.Equal("Um jogador", labels[1]);
+        Assert.Equal("Simulação", labels[1]);
     }
 
     [Fact]
-    public void Labels_FallsBackToTags_WhenInfoIsNull()
+    public void Labels_LimitsTagsToFour_ExcludingPlatformTags()
     {
         var game = MakeGame(
             platform: GamePlatform.EpicGames,
-            info: null,
             tags: new[] { "PC", "Epic Games", "Sobrevivência", "Zumbis", "Terror", "Mundo Aberto", "Indie" });
 
         var labels = GamePills.Labels(game);
@@ -145,32 +111,9 @@ public sealed class GamePillsTests : IDisposable
     }
 
     [Fact]
-    public void Labels_FallsBackToTags_WhenInfoIsEmpty()
-    {
-        var emptyInfo = new GameInfo(
-            Description: null,
-            Developer: null,
-            Publisher: null,
-            ReleaseDate: null,
-            Genres: Array.Empty<string>(),
-            Modes: Array.Empty<string>());
-
-        var game = MakeGame(
-            info: emptyInfo,
-            tags: new[] { "Steam", "Simulação", "Espaço" });
-
-        var labels = GamePills.Labels(game);
-
-        Assert.Equal(2, labels.Count);
-        Assert.Equal("Simulação", labels[0]);
-        Assert.Equal("Espaço", labels[1]);
-    }
-
-    [Fact]
     public void Labels_ReturnsEmpty_WhenNoLabelsAvailable()
     {
         var game = MakeGame(
-            info: null,
             tags: new[] { "PC", "Steam", "Windows" });
 
         var labels = GamePills.Labels(game);

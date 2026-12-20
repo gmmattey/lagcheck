@@ -13,18 +13,14 @@ import com.lagcheck.desktop.library.artwork.XboxPackageArtSource
 import com.lagcheck.desktop.library.info.GameInfoService
 import com.lagcheck.desktop.library.info.InfoFetcher
 import com.lagcheck.desktop.library.launcher.GameLaunchResult
-import com.lagcheck.desktop.library.model.GameInfo
 import com.lagcheck.desktop.library.model.GameNetworkSupport
-import com.lagcheck.desktop.library.model.GamePlatform
 import com.lagcheck.desktop.library.model.PcGame
 import com.lagcheck.desktop.library.network.NetworkSupportResolver
 import com.lagcheck.desktop.library.repository.LibraryRepository
 import com.lagcheck.desktop.library.repository.LibraryStore
 import com.lagcheck.desktop.library.scanner.EpicScanner
-import com.lagcheck.desktop.library.scanner.GameScreenshot
 import com.lagcheck.desktop.library.scanner.LibraryScanner
 import com.lagcheck.desktop.library.scanner.SteamScanner
-import com.lagcheck.desktop.library.scanner.SteamScreenshots
 import com.lagcheck.desktop.library.scanner.StoreCatalog
 import com.lagcheck.desktop.library.scanner.XboxScanner
 import com.lagcheck.domain.presentation.ReadinessLanguage
@@ -112,8 +108,6 @@ internal class LibraryBridge(
         autoScan = false,
     )
     private val artwork = ConcurrentHashMap<String, ArtworkPaths>()
-    private val info = ConcurrentHashMap<String, GameInfo>()
-    private val steamScreenshots = SteamScreenshots(steamRoot = { steamRoot })
 
     fun rescan(): Job = repository.rescan()
     fun reclassify() = repository.refreshNetworkSupport()
@@ -165,9 +159,8 @@ internal class LibraryBridge(
         val hero = artworkResolver.resolve(game, ArtworkType.HERO).pathOrNull()
         val logo = artworkResolver.resolve(game, ArtworkType.LOGO).pathOrNull()
         artwork[game.id] = ArtworkPaths(cover, hero, logo)
-        // Informações de catálogo vão junto: mesma tela, mesma regra de rede, e a falha nunca derruba a arte.
+        // Classificação da loja pode refinar suporte de rede; falha nunca derruba a arte.
         runCatching { infoService.resolve(game) }.getOrNull()?.let {
-            info[game.id] = it
             repository.refreshNetworkSupport()
         }
         return ArtworkAction.Done(cover, hero, logo)
@@ -182,14 +175,10 @@ internal class LibraryBridge(
             repository.selectedGame?.id?.let { put("heroGameId", it); put("selectedGameId", it) }
             put("games", buildJsonArray {
                 repository.games.forEach { game ->
-                    val cachedInfo = info[game.id] ?: infoService.cachedInfo(game)
-                    val shots = screenshotsOf(game)
                     if (version == ProtocolVersion.V1) {
                         add(
                             game.toJsonV1(
                                 artwork = artwork[game.id],
-                                info = cachedInfo,
-                                screenshots = shots,
                                 catalogState = catalogState,
                                 catalog = catalog,
                                 language = language,
@@ -202,8 +191,6 @@ internal class LibraryBridge(
                         add(
                             game.toJsonV2(
                                 artwork = artwork[game.id],
-                                info = cachedInfo,
-                                screenshots = shots,
                                 catalogState = catalogState,
                                 catalog = catalog,
                                 catalogArtwork = catalogArtwork,
@@ -219,19 +206,11 @@ internal class LibraryBridge(
         }
     }
 
-    private fun screenshotsOf(game: PcGame): List<GameScreenshot> {
-        if (game.platform != GamePlatform.STEAM) return emptyList()
-        val appId = game.id.removePrefix("steam_").takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return emptyList()
-        return runCatching { steamScreenshots.forApp(appId) }.getOrDefault(emptyList())
-    }
-
     private fun find(id: String): PcGame? = repository.games.firstOrNull { it.id == id || id in it.alsoIds }
 }
 
 private fun PcGame.toJsonV1(
     artwork: ArtworkPaths?,
-    info: GameInfo? = null,
-    screenshots: List<GameScreenshot> = emptyList(),
     catalogState: CatalogBridge.CatalogState?,
     catalog: CatalogBridge,
     language: String,
@@ -239,7 +218,7 @@ private fun PcGame.toJsonV1(
     manualRegionId: String?,
     rememberedRegion: (String) -> String?,
 ): JsonObject = buildJsonObject {
-    putCommonFields(this@toJsonV1, artwork, info, screenshots)
+    putCommonFields(this@toJsonV1)
     (artwork?.cover ?: localArtworkRes)?.let { put("coverArtworkPath", it) }
     (artwork?.hero ?: localArtworkRes)?.let { put("heroArtworkPath", it) }
     artwork?.logo?.let { put("logoArtworkPath", it) }
@@ -261,8 +240,6 @@ private fun PcGame.toJsonV1(
 
 private fun PcGame.toJsonV2(
     artwork: ArtworkPaths?,
-    info: GameInfo? = null,
-    screenshots: List<GameScreenshot> = emptyList(),
     catalogState: CatalogBridge.CatalogState?,
     catalog: CatalogBridge,
     catalogArtwork: CatalogArtworkCache,
@@ -271,7 +248,7 @@ private fun PcGame.toJsonV2(
     manualRegionId: String?,
     rememberedRegion: (String) -> String?,
 ): JsonObject = buildJsonObject {
-    putCommonFields(this@toJsonV2, artwork, info, screenshots)
+    putCommonFields(this@toJsonV2)
     val catalogId = diagnosticGameId()
     val catalogGame = catalogId?.let { catalogState?.gamesById?.get(it) }
     val igdbCover = catalogGame?.let { catalogArtwork.cachedCoverPath(it.id, it.coverUrl) }
@@ -307,9 +284,6 @@ private fun PcGame.toJsonV2(
 
 private fun kotlinx.serialization.json.JsonObjectBuilder.putCommonFields(
     game: PcGame,
-    artwork: ArtworkPaths?,
-    info: GameInfo?,
-    screenshots: List<GameScreenshot>,
 ) {
     put("id", game.id)
     put("title", game.title)
@@ -327,41 +301,8 @@ private fun kotlinx.serialization.json.JsonObjectBuilder.putCommonFields(
     game.installedAtEpochMs?.let { put("installedAtEpochMs", it) }
     game.diagnosticGameId()?.let { put("diagnosticGameId", it) }
     put("tags", buildJsonArray { game.tags.forEach { add(JsonPrimitive(it)) } })
-    (info?.description ?: game.description)?.let { put("description", it) }
-    info?.takeUnless { it.isEmpty }?.let { details ->
-        put("info", buildJsonObject {
-            details.description?.let { put("description", it) }
-            details.developer?.let { put("developer", it) }
-            details.publisher?.let { put("publisher", it) }
-            details.releaseDate?.let { put("releaseDate", it) }
-            put("genres", buildJsonArray { details.genres.forEach { add(JsonPrimitive(it)) } })
-            put("modes", buildJsonArray { details.modes.forEach { add(JsonPrimitive(it)) } })
-            details.controllerSupport?.let { put("controllerSupport", it) }
-            details.metacriticScore?.let { put("metacriticScore", it) }
-            details.recommendationsTotal?.let { put("recommendationsTotal", it) }
-            if (details.hasCloudSaves) put("hasCloudSaves", true)
-            details.antiCheat?.let { put("antiCheat", it) }
-            details.hasPtBr?.let { put("hasPtBr", it) }
-            details.pcMinimumRequirements?.let { put("pcMinimumRequirements", it) }
-            if (details.storeScreenshots.isNotEmpty()) {
-                put("storeScreenshots", buildJsonArray { details.storeScreenshots.forEach { add(JsonPrimitive(it)) } })
-            }
-        })
-    }
+    game.description?.let { put("description", it) }
     put("alsoIds", buildJsonArray { game.alsoIds.forEach { add(JsonPrimitive(it)) } })
-    if (screenshots.isNotEmpty()) {
-        put("screenshots", buildJsonArray {
-            screenshots.forEach { shot ->
-                add(buildJsonObject {
-                    put("path", shot.path)
-                    shot.thumbnailPath?.let { put("thumbnailPath", it) }
-                    shot.createdEpochMs?.let { put("createdEpochMs", it) }
-                    shot.width?.let { put("width", it) }
-                    shot.height?.let { put("height", it) }
-                })
-            }
-        })
-    }
 }
 
 /** O identificador da loja nunca entra no motor: só o catálogo homologado pode contextualizar o Check. */

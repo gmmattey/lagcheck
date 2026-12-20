@@ -535,13 +535,6 @@ public sealed class DiagnosticPage : Page
         if (_running) return;
 
         var env = _client.EnvironmentMonitor.Current;
-        if (DiagnosticFlowLogic.RequiresMeteredConsent(mode, env) && !consentGiven)
-        {
-            _controller.InitializeContext(_controller.GameId, _controller.GameTitle, mode, _controller.Decision, regionChoice, false);
-            ShowInlineConfirmDialog(consentOnly: true);
-            return;
-        }
-
         var runGeneration = ++_runGeneration;
         _running = true;
         _switchingRegion = false;

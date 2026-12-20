@@ -106,9 +106,8 @@ public static class GamePills
     }
 
     /// <summary>
-    /// Extrai os rótulos prioritários da loja (até 2 gêneros e até 2 modos), com limite de até 4 rótulos,
+    /// Extrai os rótulos prioritários de <see cref="LibraryGame.Tags"/>, com limite de até 4 rótulos,
     /// sem repetição e excluindo identificadores de plataforma.
-    /// Sem informações de catálogo da loja, recorre a <see cref="LibraryGame.Tags"/> com o mesmo filtro.
     /// </summary>
     public static IReadOnlyList<string> Labels(LibraryGame game, int max = 4)
     {
@@ -128,36 +127,10 @@ public static class GamePills
             return result.Count >= max;
         }
 
-        if (game.Info is { } info && (info.Genres.Count > 0 || info.Modes.Count > 0))
+        foreach (var tag in game.Tags)
         {
-            var genreCount = 0;
-            foreach (var genre in info.Genres)
-            {
-                if (genreCount >= 2) break;
-                if (string.IsNullOrWhiteSpace(genre)) continue;
-                var before = result.Count;
-                if (TryAdd(TranslateGenreOrTag(genre))) return result;
-                if (result.Count > before) genreCount++; // só o que entrou conta; duplicatas não gastam a cota
-            }
-
-            var modeCount = 0;
-            foreach (var mode in info.Modes)
-            {
-                if (modeCount >= 2) break;
-                var label = GameInfo.ModeLabel(mode);
-                if (label is null) continue;
-                var before = result.Count;
-                if (TryAdd(label)) return result;
-                if (result.Count > before) modeCount++;
-            }
-        }
-        else
-        {
-            foreach (var tag in game.Tags)
-            {
-                if (string.IsNullOrWhiteSpace(tag)) continue;
-                if (TryAdd(TranslateGenreOrTag(tag))) return result;
-            }
+            if (string.IsNullOrWhiteSpace(tag)) continue;
+            if (TryAdd(TranslateGenreOrTag(tag))) return result;
         }
 
         return result;

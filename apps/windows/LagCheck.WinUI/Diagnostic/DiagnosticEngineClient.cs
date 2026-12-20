@@ -203,6 +203,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
     public event EventHandler<DiagnosticsResult>? DiagnosticsResultReceived;
     public event EventHandler<LibrarySnapshot>? LibrarySnapshotUpdated;
     public event EventHandler<EngineCatalogArtworkItem>? CatalogArtworkReceived;
+    public event EventHandler<EngineLibraryArtworkItem>? LibraryArtworkReceived;
     public event EventHandler<EngineSettings>? SettingsUpdated;
     /// <summary>Verdadeiro somente enquanto o motor possui a sessão ativa (Check ou Raio-X).</summary>
     public event EventHandler<bool>? SessionActivityChanged;
@@ -1247,6 +1248,12 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
 
     private static string? NullIfWhiteSpace(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
+    private static string? LocalArtworkPath(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && !uri.IsFile ? null : value;
+    }
+
     private static double? Number(JsonElement value, string name) =>
         value.TryGetProperty(name, out var item) && item.TryGetDouble(out var number) ? number : null;
 
@@ -1323,11 +1330,16 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             }
             else if (request.TerminalType is null || string.Equals(request.TerminalType, message.Type, StringComparison.Ordinal))
             {
+                NotifyLibraryArtworkIfPresent(message);
                 request.Completion.TrySetResult(message);
             }
             else if (string.Equals(message.Type, "catalog.artwork", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(message.Id))
             {
                 CatalogArtworkReceived?.Invoke(this, new EngineCatalogArtworkItem(message.Id, message.CoverPath, message.WidePath));
+            }
+            else
+            {
+                NotifyLibraryArtworkIfPresent(message);
             }
             return;
         }
@@ -1352,6 +1364,10 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
 
             case "catalog.artwork" when !string.IsNullOrWhiteSpace(message.Id):
                 CatalogArtworkReceived?.Invoke(this, new EngineCatalogArtworkItem(message.Id, message.CoverPath, message.WidePath));
+                break;
+
+            case "library.artwork" when !string.IsNullOrWhiteSpace(message.Id):
+                NotifyLibraryArtworkIfPresent(message);
                 break;
 
             case "cancelled" or "diagnostics.cancelled" when message.SessionId is not null && !string.IsNullOrWhiteSpace(message.Reason):
@@ -1505,6 +1521,20 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 }
                 break;
         }
+    }
+
+    private void NotifyLibraryArtworkIfPresent(EngineWireMessage message)
+    {
+        if (!string.Equals(message.Type, "library.artwork", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(message.Id))
+        {
+            return;
+        }
+
+        LibraryArtworkReceived?.Invoke(this, new EngineLibraryArtworkItem(
+            message.Id,
+            LocalArtworkPath(message.CoverArtworkPath),
+            LocalArtworkPath(message.HeroArtworkPath),
+            LocalArtworkPath(message.LogoArtworkPath)));
     }
 
     private void CompleteSession(DiagnosticResult result)

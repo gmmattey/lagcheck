@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace LagCheck.WinUI.Localization;
 
 /// <summary>
-/// Central multi-language service for LagCheck Windows (PT-BR, EN, ES).
+/// Central multi-language service for Lagcheck Windows (PT-BR, EN, ES).
 /// Mirrors the robust architecture of Android's UiStrings and iOS AppLocalization:
 /// - The canonical PT-BR text is the key.
 /// - If a translation is missing or language is PT-BR, it falls back cleanly to PT-BR (never blank, never tech keys).
@@ -152,7 +152,7 @@ public sealed class LocalizationService
         Add("Conexão instável", "Unstable connection", "Conexión inestable");
         Add("Conexão ruim", "Poor connection", "Conexión deficiente");
         Add("Conexão indeterminada", "Indeterminate connection", "Conexión indeterminada");
-        Add("Medição inconclusiva", "Inconclusive check", "Medición inconclusa");
+        Add("Medição inconclusiva", "Inconclusive test", "Medición inconclusa");
         Add("Eu evitaria ranked agora", "I'd avoid ranked right now", "Evitaría ranked ahora");
         Add("Pronto para ranked", "Ready for ranked", "Listo para ranked");
 
@@ -226,9 +226,9 @@ public sealed class LocalizationService
         Add("Iniciando {0}...", "Launching {0}...", "Iniciando {0}...");
         Add("COCKPIT DE TELEMETRIA", "TELEMETRY COCKPIT", "CABINA DE TELEMETRÍA");
         Add("NENHUM JOGO LOCAL ENCONTRADO", "NO LOCAL GAMES FOUND", "NO SE ENCONTRARON JUEGOS LOCALES");
-        Add("O LagCheck monitora seus jogos instalados (Steam, Epic, Xbox) ou sua rota geral.",
-            "LagCheck checks your installed games (Steam, Epic, Xbox) or your general connection route.",
-            "LagCheck monitorea tus juegos instalados (Steam, Epic, Xbox) o tu ruta general.");
+        Add("O Lagcheck monitora seus jogos instalados (Steam, Epic, Xbox) ou sua rota geral.",
+            "Lagcheck checks your installed games (Steam, Epic, Xbox) or your general connection route.",
+            "Lagcheck monitorea tus juegos instalados (Steam, Epic, Xbox) o tu ruta general.");
         Add("Procurar jogos instalados", "Scan installed games", "Buscar juegos instalados");
         Add("Testar conexão geral", "Test general connection", "Probar conexión general");
 
@@ -460,10 +460,10 @@ public sealed class LocalizationService
         Add("Não foi possível consultar atualizações agora.", "Could not check for updates right now.", "No se pudo consultar actualizaciones ahora.");
 
         // Sobre
-        Add("Sobre o LagCheck", "About LagCheck", "Acerca de LagCheck");
-        Add("LagCheck para Windows — Launcher gamer com pre-flight check de rede integrado. Sem conta obrigatória e sem anúncios.",
-            "LagCheck for Windows — Gamer launcher with built-in pre-flight network check. No account required, no ads.",
-            "LagCheck para Windows — Launcher gamer con pre-flight check de red integrado. Sin cuenta obligatoria y sin anuncios.");
+        Add("Sobre o Lagcheck", "About Lagcheck", "Acerca de Lagcheck");
+        Add("Lagcheck para Windows — Launcher gamer com pre-flight check de rede integrado. Sem conta obrigatória e sem anúncios.",
+            "Lagcheck for Windows — Gamer launcher with built-in pre-flight network test. No account required, no ads.",
+            "Lagcheck para Windows — Launcher gamer con prueba de red pre-flight integrada. Sin cuenta obligatoria y sin anuncios.");
         Add("Versão v0.1.0 · WinUI 3 (x64) · Repositório Oficial",
             "Version v0.1.0 · WinUI 3 (x64) · Official Repository",
             "Versión v0.1.0 · WinUI 3 (x64) · Repositorio Oficial");
@@ -475,9 +475,9 @@ public sealed class LocalizationService
             "Toggles between windowed and full screen. Shortcut: F11.",
             "Alterna entre ventana y pantalla completa. Atajo: F11.");
         Add("Abrir em tela cheia", "Open in full screen", "Abrir en pantalla completa");
-        Add("Inicia o LagCheck já em tela cheia.",
-            "Starts LagCheck in full screen.",
-            "Inicia LagCheck en pantalla completa.");
+        Add("Inicia o Lagcheck já em tela cheia.",
+            "Starts Lagcheck in full screen.",
+            "Inicia Lagcheck en pantalla completa.");
         Add("Aparência e idioma", "Appearance and language", "Apariencia e idioma");
         Add("Jogos e imagens", "Games and artwork", "Juegos e imágenes");
         Add("Privacidade e rede", "Privacy and network", "Privacidad y red");
@@ -504,7 +504,7 @@ public sealed class LocalizationService
         Add("REDE E DIAGNÓSTICO", "NETWORK & DIAGNOSTIC", "RED Y DIAGNÓSTICO");
         Add("HISTÓRICO DE MEDIÇÕES", "MEASUREMENT HISTORY", "HISTORIAL DE MEDICIONES");
         Add("Nenhuma medição registrada para este jogo nesta sessão.", "No measurements logged for this game in this session.", "Ninguna medición registrada para este juego en esta sesión.");
-        Add("Medir agora", "Check now", "Medir ahora");
+        Add("Medir agora", "Test now", "Medir ahora");
 
         Add("INTEGRAÇÃO LOCAL", "LOCAL INTEGRATION", "INTEGRACIÓN LOCAL");
         Add("Biblioteca em integração", "Library in integration", "Biblioteca en integración");
@@ -536,25 +536,25 @@ public sealed class LocalizationService
         Add("ATIVIDADE CONHECIDA", "KNOWN ACTIVITY", "ACTIVIDAD CONOCIDA");
         Add("Nenhuma atividade conhecida para este jogo.", "No known activity for this game.", "No hay actividad conocida de este juego.");
         Add("Última atividade: {0}", "Last activity: {0}", "Última actividad: {0}");
-        Add("HISTÓRICO DE CHECKS", "CHECK HISTORY", "HISTORIAL DE MEDICIONES");
-        Add("Sem Checks válidos deste jogo.", "No valid checks for this game.", "No hay mediciones válidas de este juego.");
+        Add("HISTÓRICO DE TESTES", "TEST HISTORY", "HISTORIAL DE MEDICIONES");
+        Add("Sem testes válidos deste jogo.", "No valid tests for this game.", "No hay mediciones válidas de este juego.");
         Add("Última leitura: {0}", "Latest reading: {0}", "Última medición: {0}");
         Add("Dados insuficientes para mostrar tendência.", "Not enough data to show a trend.", "No hay datos suficientes para mostrar una tendencia.");
         Add("STATUS DAS PLATAFORMAS", "PLATFORM STATUS", "ESTADO DE LAS PLATAFORMAS");
         Add("Não verificado", "Not checked", "Sin verificar");
         Add("Galeria local", "Local gallery", "Galería local");
         Add("Abrir Biblioteca", "Open library", "Abrir biblioteca");
-        Add("Abrir Check geral", "Open general check", "Abrir medición general");
+        Add("Abrir teste geral", "Open general test", "Abrir medición general");
         Add("Abrir Histórico", "Open history", "Abrir historial");
         Add("Abrir Ajustes", "Open settings", "Abrir ajustes");
         Add("Operacional", "Operational", "Operativo");
         Add("Degradado", "Degraded", "Degradado");
         Add("Indisponível", "Unavailable", "No disponible");
-        Add("Consulta do site; não cobre todos os serviços da plataforma.", "Site check; does not cover every platform service.", "Consulta del sitio; no cubre todos los servicios de la plataforma.");
-        Add("Histórico de Checks deste jogo.", "Check history for this game.", "Historial de mediciones de este juego.");
+        Add("Consulta do site; não cobre todos os serviços da plataforma.", "Site query; does not cover every platform service.", "Consulta del sitio; no cubre todos los servicios de la plataforma.");
+        Add("Histórico de testes deste jogo.", "Test history for this game.", "Historial de mediciones de este juego.");
         Add("Somente última atividade conhecida.", "Only the last known activity.", "Solo la última actividad conocida.");
         Add("Sem atividade disponível.", "No activity available.", "No hay actividad disponible.");
-        Add("Pings de Checks distintos; não é monitoramento ao vivo.", "Ping from separate checks; not live monitoring.", "Ping de mediciones separadas; no es monitoreo en vivo.");
+        Add("Pings de testes distintos; não é monitoramento ao vivo.", "Ping from separate tests; not live monitoring.", "Ping de mediciones separadas; no es monitoreo en vivo.");
         Add("Abrir detalhes do jogo", "Open game details", "Abrir detalles del juego");
         Add("Consultando…", "Checking…", "Consultando…");
         Add("Status desatualizado", "Status out of date", "Estado desactualizado");
@@ -564,10 +564,10 @@ public sealed class LocalizationService
         Add("SEU PC", "YOUR PC", "TU PC");
         Add("Leituras da sua conexão e da atividade conhecida na biblioteca local.", "Your connection readings and known activity in your local library.", "Las mediciones de tu conexión y la actividad conocida de tu biblioteca local.");
         Add("Ver histórico", "View history", "Ver historial");
-        Add("Sem medições válidas ainda.", "No valid checks yet.", "Aún no hay mediciones válidas.");
+        Add("Sem medições válidas ainda.", "No valid tests yet.", "Aún no hay mediciones válidas.");
         Add("Leitura disponível: {0}", "Available reading: {0}", "Medición disponible: {0}");
-        Add("{0} medições sem data confiável.", "{0} checks without a reliable date.", "{0} mediciones sin fecha confiable.");
-        Add("Pings de medições distintas; não é monitoramento ao vivo.", "Ping from separate checks; not live monitoring.", "Ping de mediciones separadas; no es monitoreo en vivo.");
+        Add("{0} medições sem data confiável.", "{0} tests without a reliable date.", "{0} mediciones sin fecha confiable.");
+        Add("Pings de medições distintas; não é monitoramento ao vivo.", "Ping from separate tests; not live monitoring.", "Ping de mediciones separadas; no es monitoreo en vivo.");
         Add("CAPTURAS LOCAIS", "LOCAL SCREENSHOTS", "CAPTURAS LOCALES");
         Add("GALERIA", "GALLERY", "GALERÍA");
         Add("Capturas reais salvas no seu PC.", "Real screenshots saved on your PC.", "Capturas reales guardadas en tu PC.");
@@ -640,12 +640,11 @@ public sealed class LocalizationService
         Add("ESTABILIDADE DA REDE", "NETWORK STABILITY", "ESTABILIDAD DE LA RED");
         Add("ESTABILIDADE NO JOGO", "IN-GAME STABILITY", "ESTABILIDAD EN EL JUEGO");
         Add("Rede estável", "Stable network", "Red estable");
-        Add("Instável em todos os checks", "Unstable on every check", "Inestable en todos los checks");
         Add("Condições instáveis", "Unstable conditions", "Condiciones inestables");
         Add("Rede instável", "Unstable network", "Red inestable");
         Add("{0}% estável", "{0}% stable", "{0}% estable");
-        Add("{0}% estável em {1} medições", "{0}% stable across {1} checks", "{0}% estable en {1} mediciones");
-        Add("{0}% estável em {1} medição", "{0}% stable across {1} check", "{0}% estable en {1} medición");
+        Add("{0}% estável em {1} medições", "{0}% stable across {1} tests", "{0}% estable en {1} mediciones");
+        Add("{0}% estável em {1} medição", "{0}% stable across {1} test", "{0}% estable en {1} medición");
         Add("Estabilidade: {0} ({1}%), último ping {2:0.#} ms.", "Stability: {0} ({1}%), latest ping {2:0.#} ms.", "Estabilidad: {0} ({1}%), último ping {2:0.#} ms.");
         Add("Visão geral", "Overview", "Vista general");
         Add("Ver detalhes", "See details", "Ver detalles");
@@ -660,7 +659,7 @@ public sealed class LocalizationService
         Add("Rede móvel", "Cellular", "Red móvil");
         Add("Ethernet", "Ethernet", "Ethernet");
         Add("Poucas medições ainda", "Few measurements yet", "Pocas mediciones aún");
-        Add("Faça pelo menos 3 checks na mesma rede para ver a evolução.", "Run at least 3 checks on the same network to see trends.", "Haz al menos 3 checks en la misma red para ver la evolución.");
+        Add("Faça pelo menos 3 testes na mesma rede para ver a evolução.", "Run at least 3 tests on the same network to see trends.", "Haz al menos 3 pruebas en la misma red para ver la evolución.");
         Add("1 inconclusivo", "1 inconclusive", "1 no concluyente");
         Add("{0} inconclusivos", "{0} inconclusive", "{0} no concluyentes");
         Add("Ordenar: Mais jogados", "Sort: Most played", "Ordenar: Más jugados");
@@ -815,7 +814,7 @@ public sealed class LocalizationService
         Add("Mudar servidor", "Change server", "Cambiar servidor");
         Add("Carregando…", "Loading…", "Cargando…");
         Add("Não foi possível consultar os servidores agora.", "Could not check servers right now.", "No se pudieron consultar los servidores ahora.");
-        Add("CONEXÃO LIMITADA OU DESCONHECIDA", "METERED OR UNKNOWN CONNECTION", "CONEXIÓN LIMITADA O DESCONOCIDA");
+        Add("CONEXÃO LIMITADA OU MÓVEL", "METERED OR MOBILE CONNECTION", "CONEXIÓN LIMITADA O MÓVIL");
         Add("Uso de dados", "Data usage", "Uso de datos");
         Add("O teste completo usa até 50 MB para testar a conexão sob carga. Deseja continuar?",
             "The complete test uses up to 50 MB to test the connection under load. Do you want to continue?",
@@ -993,7 +992,6 @@ public sealed class LocalizationService
         Add("Outro", "Other", "Otro");
         Add("Sem medições", "No measurements yet", "Sin mediciones aún");
         Add("Rede estável", "Stable network", "Red estable");
-        Add("Instável em todos os checks", "Unstable in all tests", "Inestable en todas las pruebas");
         Add("Condições instáveis", "Unstable conditions", "Condiciones inestables");
         Add("Rede instável", "Unstable network", "Red inestable");
         Add("Poucas medições ainda", "Few measurements yet", "Pocas mediciones aún");
@@ -1110,7 +1108,6 @@ public sealed class LocalizationService
         Add("ATUALIZAÇÕES E SOBRE", "UPDATES AND ABOUT", "ACTUALIZACIONES Y ACERCA DE");
         Add("Modo padrão", "Default mode", "Modo predeterminado");
         Add("Usado no Início e no Acesso Rápido.", "Used on Home and Quick Access.", "Se usa en Inicio y Acceso Rápido.");
-        Add("Completo (35 s)", "Complete (35 s)", "Completa (35 s)");
         Add("Rápido (20 s)", "Quick (20 s)", "Rápida (20 s)");
         Add("Servidor", "Server", "Servidor");
         Add("Automático escolhe pela sua rede.", "Automatic picks based on your network.", "Automático elige según tu red.");
@@ -1548,10 +1545,10 @@ public sealed class LocalizationService
         // -------------------------------------------------------------
         Add("jitter", "jitter", "jitter");
         Add("Gráfico de estabilidade com 1 medição de {0:0.#} ms.",
-            "Stability chart with 1 check of {0:0.#} ms.",
+            "Stability chart with 1 test of {0:0.#} ms.",
             "Gráfico de estabilidad con 1 medición de {0:0.#} ms.");
         Add("Gráfico de estabilidade com {0} medições, de {1:0.#} a {2:0.#} ms.",
-            "Stability chart with {0} checks, from {1:0.#} to {2:0.#} ms.",
+            "Stability chart with {0} tests, from {1:0.#} to {2:0.#} ms.",
             "Gráfico de estabilidad con {0} mediciones, de {1:0.#} a {2:0.#} ms.");
         Add("Mapa de rota a partir de {0}",
             "Route map starting from {0}",
@@ -1629,7 +1626,7 @@ public sealed class LocalizationService
             "Shows Windows connection type, this PC's IP, and the router address.",
             "Muestra el tipo de conexión en Windows, la IP de esta PC y la dirección del router.");
         Add("Em cabo ou Wi-Fi, faz 5 testes curtos até o roteador.",
-            "On wired or Wi-Fi, runs 5 quick checks to your router.",
+            "On wired or Wi-Fi, runs 5 quick tests to your router.",
             "Por cable o Wi-Fi, hace 5 pruebas cortas hasta el router.");
         Add("Não mede sinal de Wi-Fi, velocidade da internet nem rota até o jogo.",
             "Doesn't measure Wi-Fi signal, internet speed, or route to the game.",
