@@ -898,6 +898,9 @@ public sealed class DuelPage : Page
         }
     }
 
+    private static string NormalizeGameId(string? gameId) =>
+        DiagnosticFlowLogic.IsGenericGameId(gameId) ? "generic-gaming" : gameId!.Trim();
+
     private void AnnounceOutcome(string message)
     {
         try
