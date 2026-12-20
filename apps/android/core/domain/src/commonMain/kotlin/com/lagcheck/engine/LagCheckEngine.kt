@@ -2,6 +2,11 @@
 
 package com.lagcheck.engine
 
+import com.lagcheck.domain.rules.RegionalPreReadSample
+import com.lagcheck.domain.rules.RegionalSelectionCandidate
+import com.lagcheck.domain.rules.RegionalSelectionDecision
+import com.lagcheck.domain.rules.RegionalSelectionRule
+import com.lagcheck.domain.rules.RegionalSelectionSnapshot
 import com.lagcheck.domain.catalog.CatalogPageV2
 import com.lagcheck.domain.catalog.RemoteCatalogV2
 import com.lagcheck.domain.catalog.RegionArea
@@ -223,6 +228,25 @@ object LagCheckEngine {
         )
     }.getOrElse { error -> json.encodeToString(EngineError(error.message ?: "invalid_request")) }
 
+    /**
+     * `regional-selection-1` para quem não usa o motor nativo (o site): qual das regiões candidatas é a mais
+     * próxima, a partir da pré-leitura. String vazia = nenhuma respondeu o bastante ou pedido inválido.
+     */
+    fun selectRegion(requestJson: String): String = runCatching {
+        val r = json.decodeFromString<SelectRegionRequestDto>(requestJson)
+        val candidates = r.candidates.map { SiteRegionCandidate(it) }
+        val samples = r.samples.mapValues { (_, list) ->
+            list.map { RegionalPreReadSample(it.outcome.toDomain(), it.rttMs) }
+        }
+        val decision = RegionalSelectionRule.select(RegionalSelectionSnapshot("web", "web", candidates), samples)
+        (decision as? RegionalSelectionDecision.Selected)?.result?.selected?.regionId.orEmpty()
+    }.getOrDefault("")
+
+    /** `sample-quality-v3`: `true` quando a conexão já pode ser considerada morta e a fase deve parar. */
+    fun shouldAbortSampling(samplesJson: String): Boolean = runCatching {
+        SampleQualityEvaluator.assess(json.decodeFromString<List<Sample>>(samplesJson).map { it.toDomain() }).shouldAbort
+    }.getOrDefault(false)
+
     fun policy(): String = json.encodeToString(EnginePolicy(
         plannedProbeCount = com.lagcheck.domain.model.ProbeAcceptancePolicy.PLANNED_PROBE_COUNT,
         sendIntervalMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.SEND_INTERVAL_MILLIS,
@@ -278,6 +302,17 @@ private data class EngineRequest(
     val lat: Double? = null,
     val lon: Double? = null
 )
+
+@Serializable private data class SelectRegionRequestDto(
+    val candidates: List<String>,
+    val samples: Map<String, List<Sample>>
+)
+
+private class SiteRegionCandidate(override val regionId: String) : RegionalSelectionCandidate<String> {
+    override val priority = 0
+    override val catalogVersion = "web"
+    override val context = "web"
+}
 
 @Serializable private enum class Source { APP_UDP, WEB_HTTPS; fun toDomain() = MeasurementSource.valueOf(name) }
 @Serializable private enum class Profile { BATTLE_ROYALE_COMPETITIVE, MOBILE_REALTIME, CASUAL_REALTIME; fun toDomain() = QualityProfileId.valueOf(name) }
