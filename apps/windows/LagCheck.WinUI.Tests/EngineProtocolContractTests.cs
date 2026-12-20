@@ -395,7 +395,7 @@ public sealed class EngineProtocolContractTests
         transport.OnCommand("library.snapshot", (cmd, _) =>
         {
             var reqId = cmd.GetProperty("requestId").GetString();
-            transport.EnqueueOutput($$"""{"type":"library.snapshot","requestId":"{{reqId}}","snapshot":{"isScanning":false,"hasScanned":true,"games":[]}}""");
+            transport.EnqueueOutput($$$"""{"type":"library.snapshot","requestId":"{{{reqId}}}","snapshot":{"isScanning":false,"hasScanned":true,"games":[]}}""");
         });
         transport.OnCommand("catalog.artwork.resolve", (cmd, _) =>
         {
