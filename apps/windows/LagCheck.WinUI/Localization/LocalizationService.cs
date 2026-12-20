@@ -701,6 +701,88 @@ public sealed class LocalizationService
         Add("IP LOCAL", "LOCAL IP", "IP LOCAL");
         Add("ROTEADOR", "ROUTER", "ROUTER");
         Add("As abas de Internet, Servidor e Minha rede entram na etapa do Raio-X.", "Internet, Server, and My network tabs arrive in the X-ray stage.", "Las pestañas Internet, Servidor y Mi red llegan en la etapa de Rayos X.");
+
+        // -------------------------------------------------------------
+        // Início, Jogos e Neste PC (Etapa 4B)
+        // -------------------------------------------------------------
+        Add("DÁ PRA JOGAR AGORA?", "CAN YOU PLAY RIGHT NOW?", "¿SE PUEDE JUGAR AHORA?");
+        Add("PRIMEIRO TESTE", "FIRST TEST", "PRIMERA PRUEBA");
+        Add("Último teste · {0}", "Last test · {0}", "Última prueba · {0}");
+        Add("Último teste · PC", "Last test · PC", "Última prueba · PC");
+        Add("Estimativa", "Estimate", "Estimación");
+        Add("Último jogo · {0} · {1}", "Last game · {0} · {1}", "Último juego · {0} · {1}");
+        Add("Último jogo · {0}", "Last game · {0}", "Último juego · {0}");
+        Add("instável", "unstable", "inestable");
+        Add("Instável", "Unstable", "Inestable");
+        Add("fora do ar", "outage", "fuera de servicio");
+        Add("Fora do ar", "Outage", "Fuera de servicio");
+        Add("sem dados", "no data", "sin datos");
+        Add("Sem dados", "No data", "Sin datos");
+        Add("agora", "just now", "ahora");
+        Add("há {0} min", "{0} min ago", "hace {0} min");
+        Add("há {0} h", "{0} h ago", "hace {0} h");
+        Add("hoje, {0}", "today, {0}", "hoy, {0}");
+        Add("ontem, {0}", "yesterday, {0}", "ayer, {0}");
+        Add("Abrir jogo", "Open game", "Abrir juego");
+        Add("Trocar jogo", "Change game", "Cambiar juego");
+        Add("ACESSO RÁPIDO · TESTA EM 1 CLIQUE", "QUICK ACCESS · 1-CLICK TEST", "ACCESO RÁPIDO · PRUEBA EN 1 CLIC");
+        Add("POPULARES", "POPULAR", "POPULARES");
+        Add("Catálogo salvo no PC", "Catalog saved on PC", "Catálogo guardado en esta PC");
+        Add("Carregando jogos…", "Loading games…", "Cargando juegos…");
+        Add("Não deu pra carregar os jogos", "Could not load games", "No se pudieron cargar los juegos");
+        Add("Conecte à internet uma vez. Depois a lista fica salva neste PC.", "Connect to the internet once. After that, the list stays saved on this PC.", "Conéctate a internet una vez. Después, la lista queda guardada en esta PC.");
+        Add("TENTAR DE NOVO", "TRY AGAIN", "INTENTAR DE NUEVO");
+        Add("Faça um teste geral ou escolha um jogo para ver como está sua rota.", "Run a general test or pick a game to check your route.", "Haz una prueba general o elige un juego para ver cómo está tu ruta.");
+        Add("TESTAR AGORA", "TEST NOW", "PROBAR AHORA");
+        Add("Escolher jogo", "Choose game", "Elegir juego");
+        Add("Testar {0} agora", "Test {0} now", "Probar {0} ahora");
+        Add("Acesso rápido", "Quick access", "Acceso rápido");
+        Add("Adicionar", "Add", "Agregar");
+        Add("Adicionar jogo ao Acesso Rápido", "Add game to Quick Access", "Agregar juego a Acceso Rápido");
+        Add("O primeiro teste completo aparece aqui.", "Your first complete test appears here.", "Tu primera prueba completa aparecerá aquí.");
+        Add("Último teste: nenhum teste ainda", "Last test: no tests yet", "Última prueba: sin pruebas aún");
+        Add("Último teste", "Last test", "Última prueba");
+        Add("Status das plataformas indisponível", "Platform status unavailable", "Estado de plataformas no disponible");
+        Add("NO PC", "ON PC", "EN PC");
+        Add("Remover {0} do Acesso Rápido", "Remove {0} from Quick Access", "Quitar {0} de Acceso Rápido");
+        Add("Adicionar {0} ao Acesso Rápido", "Add {0} to Quick Access", "Agregar {0} a Acceso Rápido");
+        Add("Limite de 3 jogos", "3-game limit", "Límite de 3 juegos");
+        Add("Escolha qual sai para entrar {0}:", "Choose which one leaves to add {0}:", "Elige cuál sale para agregar {0}:");
+        Add("Substituir", "Replace", "Reemplazar");
+        Add("Substituir {0}", "Replace {0}", "Reemplazar {0}");
+        Add("NENHUM JOGO NO PC", "NO GAMES ON PC", "SIN JUEGOS EN ESTA PC");
+        Add("Não achamos jogos instalados", "No installed games found", "No encontramos juegos instalados");
+        Add("Escolha pelo catálogo ou procure de novo em Steam, Epic e Xbox.", "Pick from the catalog or scan Steam, Epic, and Xbox again.", "Elige desde el catálogo o vuelve a buscar en Steam, Epic y Xbox.");
+        Add("ESCOLHER JOGO", "CHOOSE GAME", "ELEGIR JUEGO");
+        Add("Procurar de novo", "Scan again", "Buscar de nuevo");
+        Add("Nenhum jogo neste PC corresponde à busca.", "No games on this PC match your search.", "Ningún juego en esta PC coincide con la búsqueda.");
+        Add("Mede sua conexão, não o servidor do jogo", "Measures your connection, not the game server", "Mide tu conexión, no el servidor del juego");
+        Add("Sem servidor para medir", "No server to measure", "Sin servidor para medir");
+        Add("COM TESTE DO JOGO · {0}", "WITH GAME TEST · {0}", "CON PRUEBA DEL JUEGO · {0}");
+        Add("SÓ CONEXÃO GERAL · {0}", "GENERAL CONNECTION ONLY · {0}", "SOLO CONEXIÓN GENERAL · {0}");
+        Add("JOGO SOLO · {0}", "SOLO GAME · {0}", "JUEGO INDIVIDUAL · {0}");
+        Add("Estimativa regional medida pelo PC", "Regional estimate measured from PC", "Estimación regional medida desde la PC");
+        Add("Jogar", "Play", "Jugar");
+        Add("Testar", "Test", "Probar");
+        Add("Testar {0} (estimativa)", "Test {0} (estimate)", "Probar {0} (estimación)");
+        Add("Testar {0}", "Test {0}", "Probar {0}");
+        Add("Testar conexão para {0}", "Test connection for {0}", "Probar conexión para {0}");
+        Add("Todos", "All", "Todos");
+        Add("Neste PC", "On this PC", "En esta PC");
+        Add("PC e console", "PC & console", "PC y consola");
+        Add("Mobile", "Mobile", "Móvil");
+        Add("JOGOS", "GAMES", "JUEGOS");
+        Add("Buscar jogo", "Search game", "Buscar juego");
+        Add("Nome A–Z", "Name A–Z", "Nombre A–Z");
+        Add("Nome Z–A", "Name Z–A", "Nombre Z–A");
+        Add("Catálogo salvo no PC · sem atualização agora", "Catalog saved on PC · offline right now", "Catálogo guardado en esta PC · sin actualización ahora");
+        Add("PRIMEIRA ABERTURA SEM INTERNET", "FIRST LAUNCH WITHOUT INTERNET", "PRIMERA APERTURA SIN INTERNET");
+        Add("ACESSO RÁPIDO {0}/{1}", "QUICK ACCESS {0}/{1}", "ACCESO RÁPIDO {0}/{1}");
+        Add("Vazio", "Empty", "Vacío");
+        Add("Z–A", "Z–A", "Z–A");
+        Add("A–Z", "A–Z", "A–Z");
+        Add("TODOS OS JOGOS · {0} · {1}", "ALL GAMES · {0} · {1}", "TODOS LOS JUEGOS · {0} · {1}");
+        Add("Jogo inválido.", "Invalid game.", "Juego inválido.");
     }
 
     private static string GetConfigFilePath()

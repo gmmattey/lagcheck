@@ -304,6 +304,35 @@ public sealed class EngineProtocolContractTests
         Assert.Single(decision.Groups);
     }
 
+    [Fact]
+    public async Task ResolveCatalogArtworkAsync_emits_CatalogArtworkReceived_for_matching_requestId()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(NetworkEnvironmentSnapshot.Unknown);
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+        var received = new List<EngineCatalogArtworkItem>();
+        client.CatalogArtworkReceived += (_, item) => received.Add(item);
+
+        transport.OnCommand("catalog.artwork.resolve", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$"""{"type":"catalog.artwork.resolving","requestId":"{{reqId}}","count":2}""");
+            transport.EnqueueOutput($$"""{"type":"catalog.artwork","requestId":"{{reqId}}","id":"fortnite","coverPath":"C:\\cache\\fortnite.jpg","widePath":"C:\\cache\\fortnite_wide.jpg"}""");
+            transport.EnqueueOutput($$"""{"type":"catalog.artwork.resolved","requestId":"{{reqId}}","count":2,"available":1}""");
+        });
+
+        var result = await client.ResolveCatalogArtworkAsync(["fortnite", "valorant"]);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(1, result.Available);
+        var artwork = Assert.Single(received);
+        Assert.Equal("fortnite", artwork.Id);
+        Assert.Equal(@"C:\cache\fortnite.jpg", artwork.CoverPath);
+        Assert.Equal(@"C:\cache\fortnite_wide.jpg", artwork.WidePath);
+    }
+
     private static void EnqueueHelloV2(FakeEngineTransport transport)
     {
         transport.OnCommand("hello", (cmd, _) =>

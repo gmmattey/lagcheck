@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LagCheck.WinUI.Catalog;
+using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.Library;
+using Xunit;
+
+namespace LagCheck.WinUI.Tests;
+
+public sealed class CatalogAndPcGroupingTests
+{
+    [Fact]
+    public void InstalledPcGrouper_separates_catalog_general_and_solo_cases()
+    {
+        var games = new[]
+        {
+            MakeLibraryGame("steam_1", "Cities: Skylines", GameNetworkKind.Offline, null, supportCase: "solo", isInstalled: true, isLaunchable: true),
+            MakeLibraryGame("epic_1", "Fortnite", GameNetworkKind.Supported, "fortnite", supportCase: "catalog", isInstalled: true, isLaunchable: true),
+            MakeLibraryGame("steam_2", "Arena Costeira", GameNetworkKind.General, null, supportCase: "general", isInstalled: true, isLaunchable: false),
+            MakeLibraryGame("steam_3", "Mobile Hit", GameNetworkKind.Supported, "mobile-hit", supportCase: "catalog", isInstalled: true, isLaunchable: true, isEstimate: true),
+            MakeLibraryGame("steam_4", "Not Installed", GameNetworkKind.Supported, "other", supportCase: "catalog", isInstalled: false, isLaunchable: false),
+        };
+
+        var groups = InstalledPcGrouper.Group(games);
+
+        Assert.Equal(new[] { "Fortnite", "Mobile Hit" }, groups.Catalog.Select(g => g.Title).ToArray());
+        Assert.True(groups.Catalog[1].IsEstimate);
+        Assert.False(groups.Catalog[0].IsEstimate);
+
+        var generalGame = Assert.Single(groups.General);
+        Assert.Equal("Arena Costeira", generalGame.Title);
+        Assert.False(generalGame.IsLaunchable);
+
+        var soloGame = Assert.Single(groups.Solo);
+        Assert.Equal("Cities: Skylines", soloGame.Title);
+        Assert.False(soloGame.CanTestConnection);
+    }
+
+    [Fact]
+    public void InstalledPcGrouper_falls_back_to_network_kind_and_filters_by_search()
+    {
+        var games = new[]
+        {
+            MakeLibraryGame("steam_10", "Counter-Strike 2", GameNetworkKind.Supported, "cs2", supportCase: null, isInstalled: true, isLaunchable: true),
+            MakeLibraryGame("steam_11", "Counter Force", GameNetworkKind.General, null, supportCase: null, isInstalled: true, isLaunchable: true),
+            MakeLibraryGame("steam_12", "Hollow Knight", GameNetworkKind.Offline, null, supportCase: null, isInstalled: true, isLaunchable: true),
+        };
+
+        var filtered = InstalledPcGrouper.Group(games, "counter");
+
+        Assert.Single(filtered.Catalog);
+        Assert.Equal("cs2", filtered.Catalog[0].DiagnosticGameId);
+        Assert.Single(filtered.General);
+        Assert.Empty(filtered.Solo);
+    }
+
+    [Fact]
+    public void PickPopularGames_preserves_exact_server_order_up_to_six()
+    {
+        var serverOrder = new[]
+        {
+            MakeCatalogGame("z-game", "Zelda Online", ["pc"]),
+            MakeCatalogGame("a-game", "Apex Legends", ["pc"]),
+            MakeCatalogGame("m-game", "Minecraft", ["pc", "xbox"]),
+            MakeCatalogGame("f-game", "Fortnite", ["pc"]),
+            MakeCatalogGame("r-game", "Rocket League", ["pc"]),
+            MakeCatalogGame("d-game", "Dota 2", ["pc"]),
+            MakeCatalogGame("c-game", "Counter-Strike 2", ["pc"]),
+        };
+
+        var popular = CatalogLogic.PickPopularGames(serverOrder);
+
+        Assert.Equal(6, popular.Count);
+        Assert.Equal(
+            new[] { "z-game", "a-game", "m-game", "f-game", "r-game", "d-game" },
+            popular.Select(g => g.Id).ToArray());
+    }
+
+    [Fact]
+    public void CatalogLogic_filters_platforms_and_sorts_accurately()
+    {
+        var games = new[]
+        {
+            MakeCatalogGame("brawl", "Brawl Stars", ["iphone", "android"]),
+            MakeCatalogGame("apex", "Apex Legends", ["pc", "playstation"]),
+            MakeCatalogGame("valorant", "Valorant", ["pc"]),
+        };
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "valorant" };
+        var lastTested = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["brawl"] = 1_000,
+            ["valorant"] = 5_000,
+        };
+
+        var mobile = CatalogLogic.FilterAndSortLocal(games, "", CatalogPlatformFilter.Mobile, CatalogSortOrder.NameAsc);
+        Assert.Equal(["brawl"], mobile.Select(g => g.Id).ToArray());
+
+        var pcConsoles = CatalogLogic.FilterAndSortLocal(games, "", CatalogPlatformFilter.PcAndConsole, CatalogSortOrder.NameDesc);
+        Assert.Equal(["valorant", "apex"], pcConsoles.Select(g => g.Id).ToArray());
+
+        var byLastTested = CatalogLogic.FilterAndSortLocal(games, "", CatalogPlatformFilter.All, CatalogSortOrder.LastTested, installed, lastTested);
+        Assert.Equal(["valorant", "brawl", "apex"], byLastTested.Select(g => g.Id).ToArray());
+
+        var (platKey, onlyInst) = CatalogLogic.MapFilterToEngineArgs(CatalogPlatformFilter.PcAndConsole);
+        Assert.Equal("pc_consoles", platKey);
+        Assert.False(onlyInst);
+        Assert.Equal("last_tested", CatalogLogic.MapSortToEngineArg(CatalogSortOrder.LastTested));
+    }
+
+    [Fact]
+    public void TakeArtworkBatch_limits_to_twelve_and_skips_cached_or_requested()
+    {
+        var visible = Enumerable.Range(1, 20).Select(i => $"game-{i}").ToArray();
+        var requested = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "game-2" };
+
+        var batch1 = CatalogLogic.TakeArtworkBatch(
+            visible,
+            id => id == "game-1" || id == "game-4",
+            requested);
+
+        Assert.Equal(12, batch1.Count);
+        Assert.DoesNotContain("game-1", batch1);
+        Assert.DoesNotContain("game-2", batch1);
+        Assert.DoesNotContain("game-4", batch1);
+        Assert.Equal("game-3", batch1[0]);
+
+        var batch2 = CatalogLogic.TakeArtworkBatch(visible, _ => false, requested);
+        Assert.Equal(5, batch2.Count);
+    }
+
+    [Fact]
+    public void ResolveLoadState_distinguishes_loading_stale_ready_and_unavailable()
+    {
+        Assert.Equal(CatalogLoadState.Loading, CatalogLogic.ResolveLoadState(null, isLoading: true, loadFailed: false));
+        Assert.Equal(CatalogLoadState.Unavailable, CatalogLogic.ResolveLoadState(null, isLoading: false, loadFailed: true));
+
+        var missing = new EngineCatalogSnapshot("missing", null, null, null, 0, 0, Array.Empty<EngineCatalogGame>(), Array.Empty<EngineCatalogRegion>(), "Offline");
+        Assert.Equal(CatalogLoadState.Unavailable, CatalogLogic.ResolveLoadState(missing, isLoading: false, loadFailed: false));
+
+        var stale = new EngineCatalogSnapshot("stale", 1, 100, 90000, 1, 0, [MakeCatalogGame("cs2", "CS2", ["pc"])], Array.Empty<EngineCatalogRegion>());
+        Assert.Equal(CatalogLoadState.Stale, CatalogLogic.ResolveLoadState(stale, isLoading: false, loadFailed: false));
+
+        var ready = stale with { Status = "ready" };
+        Assert.Equal(CatalogLoadState.Ready, CatalogLogic.ResolveLoadState(ready, isLoading: false, loadFailed: false));
+    }
+
+    [Fact]
+    public void ExtractRecentGames_ignores_general_tests_and_deduplicates()
+    {
+        var history = new[]
+        {
+            MakeHistory("s1", "generic-gaming", "Conexão Geral", "ready", 18, 5000),
+            MakeHistory("s2", "valorant", "Valorant", "caution", 31, 4000),
+            MakeHistory("s3", "fortnite", "Fortnite", "ready", 17, 3000),
+            MakeHistory("s4", "valorant", "Valorant", "ready", 19, 2000),
+        };
+        var catalog = new[] { MakeCatalogGame("fortnite", "Fortnite", ["pc"]), MakeCatalogGame("valorant", "Valorant", ["pc"]) };
+        var library = new[] { MakeLibraryGame("epic_fn", "Fortnite", GameNetworkKind.Supported, "fortnite", "catalog", true, true) };
+
+        var recents = InstalledPcGrouper.ExtractRecentGames(history, catalog, library);
+
+        Assert.Equal(["valorant", "fortnite"], recents.Select(r => r.GameId).ToArray());
+        Assert.False(recents[0].IsInstalled);
+        Assert.True(recents[1].IsInstalled);
+        Assert.Equal(4000, recents[0].LastTestedEpochMs);
+    }
+
+    private static EngineCatalogGame MakeCatalogGame(string id, string name, string[] platforms) =>
+        new(id, name, null, "sa-east-1", "São Paulo", PlatformKeys: platforms, IsPcNative: platforms.Contains("pc", StringComparer.OrdinalIgnoreCase));
+
+    private static LibraryGame MakeLibraryGame(
+        string id,
+        string title,
+        GameNetworkKind kind,
+        string? diagnosticId,
+        string? supportCase,
+        bool isInstalled,
+        bool isLaunchable,
+        bool isEstimate = false) =>
+        new(
+            Id: id,
+            Title: title,
+            Platform: GamePlatform.Steam,
+            IsInstalled: isInstalled,
+            IsFavorite: false,
+            IsLaunchable: isLaunchable,
+            LastPlayedEpochMs: null,
+            LastLaunchedEpochMs: null,
+            InstalledAtEpochMs: null,
+            CoverArtworkPath: null,
+            HeroArtworkPath: null,
+            NetworkKind: kind,
+            DiagnosticGameId: diagnosticId,
+            NetworkLabel: "Test",
+            Tags: Array.Empty<string>(),
+            Description: null,
+            AlsoIds: Array.Empty<string>(),
+            SupportCase: supportCase,
+            IsEstimate: isEstimate);
+
+    private static EngineHistoryEntry MakeHistory(string sid, string? gameId, string? title, string verdict, double? ping, long epochMs) =>
+        new(sid, verdict, ping, 2.0, 0.0, "sa-east-1", "Competitive", gameId, epochMs, title, RegionLabel: "São Paulo");
+}

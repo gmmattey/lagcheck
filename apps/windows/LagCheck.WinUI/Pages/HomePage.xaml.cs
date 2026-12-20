@@ -1,78 +1,61 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Linq;
 using System.Threading;
-using Microsoft.UI;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
+using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.Home;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
+using LagCheck.WinUI.PlatformStatus;
 
 namespace LagCheck.WinUI.Pages;
 
-/// <summary>Início: hero do jogo em foco e faixa de recentes. Será redesenhado na etapa 4B.</summary>
+/// <summary>
+/// Início: herói do último jogo testado (ou estado vazio honesto), Acesso Rápido (3 vagas),
+/// Populares (6 primeiros do servidor), cartão do último teste e status das plataformas.
+/// </summary>
 public sealed partial class HomePage : Page
 {
-    public LibraryViewModel ViewModel { get; }
-
-    private readonly NotifyCollectionChangedEventHandler _historyChangedHandler;
-    private string? _selectedId;
-    private List<string> _slides = new();
-    private bool _refreshQueued;
+    private readonly List<EngineCatalogGame> _catalogGames = new();
+    private readonly HashSet<string> _requestedArtworkIds = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<EngineHistoryEntry> _history = Array.Empty<EngineHistoryEntry>();
+    private IReadOnlyList<LibraryGame> _libraryGames = Array.Empty<LibraryGame>();
+    private QuickAccessList _quickAccess = new(3, Array.Empty<QuickAccessItem>());
+    private PlatformStatusSnapshot? _platformSnapshot;
+    private EngineCatalogSnapshot? _catalogSnapshot;
+    private bool _catalogLoading = true;
+    private bool _catalogFailed;
     private bool _wired;
     private int _loadGeneration;
-    private readonly List<RecentTile> _tiles = new();
-    private Storyboard? _selectionTransition;
-    private bool _canLaunch;
-    private bool _launchHovered;
-    private bool _pcSelected;
-    private bool _dataReady;
-    private string _recentsKey = string.Empty;
-    private RecentTile? _pcTile;
-    private CancellationTokenSource? _heroInfoCts;
-
-    /// <summary>Slot fixo no layout: selecionado/repouso é só escala de composição, então nada reflui ao trocar de jogo.</summary>
-    private sealed class RecentTile
-    {
-        public LibraryGame? Game;
-        public Button Tile = null!;
-        public Border Ring = null!;
-        public bool Hovered;
-    }
+    private string? _lastBackdropPath;
+    private HomeHeroModel _currentHero = HomeStateResolver.ResolveHero(null, null, null);
 
     public HomePage()
     {
         InitializeComponent();
-        ViewModel = new LibraryViewModel(LibraryPageServices.Bridge, LibraryPageServices.DiagnosticNavigator);
-        DataContext = ViewModel;
-        GlowEffect.Attach(LaunchGlow, Color.FromArgb(0xA8, 0x7C, 0x3A, 0xED), 24);
-        GlowEffect.AttachShadow(PlatformPillShadow, Color.FromArgb(0x90, 0, 0, 0), blur: 12f, offsetY: 4f);
-        GlowEffect.AttachShadow(PcPlatformPillShadow, Color.FromArgb(0x90, 0, 0, 0), blur: 12f, offsetY: 4f);
-        GlowEffect.AttachShadow(CheckConnShadow, Color.FromArgb(0xA0, 0, 0, 0), blur: 14f, offsetY: 5f);
-        GlowEffect.AttachShadow(DetailsBtnShadow, Color.FromArgb(0xA0, 0, 0, 0), blur: 14f, offsetY: 5f);
-        GlowEffect.AttachShadow(FavBtnShadow, Color.FromArgb(0xA0, 0, 0, 0), blur: 14f, offsetY: 5f);
-        LaunchBtn.PointerEntered += (_, _) => { _launchHovered = true; UpdateLaunchChrome(); };
-        LaunchBtn.PointerExited += (_, _) => { _launchHovered = false; UpdateLaunchChrome(); };
         LocalizeUI();
-        foreach (var button in new[] { LaunchBtn, CheckConnBtn, FavBtn, DetailsBtn, PcCheckBtn, GeneralCheckBtn, ScanGamesBtn })
-            Fluid.Feedback(button);
-
-        _historyChangedHandler = (_, _) => QueueRefresh();
+        Fluid.Feedback(HeroPrimaryBtn);
+        Fluid.Feedback(HeroLaunchBtn);
+        Fluid.Feedback(HeroSwitchBtn);
     }
 
     private void Wire()
     {
         if (_wired) return;
         _wired = true;
-        LagCheck.WinUI.History.SessionHistoryServices.Store.Entries.CollectionChanged += _historyChangedHandler;
-        ViewModel.VisibleGames.CollectionChanged += OnGamesChanged;
-        ViewModel.PropertyChanged += OnViewModelChanged;
+        var client = WinUiEngineComposition.Client;
+        client.CatalogArtworkReceived += OnCatalogArtworkReceived;
+        client.LibrarySnapshotUpdated += OnLibrarySnapshotUpdated;
+        client.ResultReceived += OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
     }
 
@@ -80,520 +63,543 @@ public sealed partial class HomePage : Page
     {
         if (!_wired) return;
         _wired = false;
-        _heroInfoCts?.Cancel();
-        _heroInfoCts?.Dispose();
-        _heroInfoCts = null;
-        LagCheck.WinUI.History.SessionHistoryServices.Store.Entries.CollectionChanged -= _historyChangedHandler;
-        ViewModel.VisibleGames.CollectionChanged -= OnGamesChanged;
-        ViewModel.PropertyChanged -= OnViewModelChanged;
+        var client = WinUiEngineComposition.Client;
+        client.CatalogArtworkReceived -= OnCatalogArtworkReceived;
+        client.LibrarySnapshotUpdated -= OnLibrarySnapshotUpdated;
+        client.ResultReceived -= OnDiagnosticResultReceived;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
     }
 
-    private void OnGamesChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
-    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        if (e.PropertyName is nameof(LibraryViewModel.HeroGame) or nameof(LibraryViewModel.HasGames)) QueueRefresh();
-    }
+        if (!IsLoaded) return;
+        LocalizeUI();
+        RenderAll();
+    });
 
-    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() => { if (IsLoaded) { LocalizeUI(); Refresh(); } });
+    private void OnCatalogArtworkReceived(object? sender, EngineCatalogArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded) return;
+        var updated = false;
+        for (var i = 0; i < _catalogGames.Count; i++)
+        {
+            if (string.Equals(_catalogGames[i].Id, item.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _catalogGames[i] = _catalogGames[i] with
+                {
+                    ArtworkResource = item.CoverPath ?? _catalogGames[i].ArtworkResource,
+                    WidePath = item.WidePath ?? _catalogGames[i].WidePath,
+                };
+                updated = true;
+            }
+        }
+        if (updated) RenderAll();
+    });
+
+    private void OnLibrarySnapshotUpdated(object? sender, LibrarySnapshot snapshot) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded) return;
+        _libraryGames = snapshot.Games;
+        RenderAll();
+    });
+
+    private void OnDiagnosticResultReceived(object? sender, DiagnosticResult result) => DispatcherQueue.TryEnqueue(async () =>
+    {
+        if (!IsLoaded) return;
+        await LoadHistoryAndQuickAccessAsync(_loadGeneration);
+        if (IsLoaded) RenderAll();
+    });
 
     private void LocalizeUI()
     {
-        LaunchBtnText.Text = Strings.Tr("JOGAR AGORA");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DetailsBtn, Strings.Tr("Detalhes do jogo"));
-        ToolTipService.SetToolTip(DetailsBtn, Strings.Tr("Detalhes do jogo"));
-        PcPlatformText.Text = Strings.Tr("ESTE PC");
-        PcHeroTitle.Text = Strings.Tr("SEU PC");
-        PcHeroDescription.Text = Strings.Tr("Leituras da sua conexão e da atividade conhecida na biblioteca local.");
-        PcCheckBtn.Content = Strings.Tr("Testar conexão geral");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(LaunchBtn, Strings.Tr("Iniciar jogo instalado"));
-        CheckConnBtn.Content = Strings.Tr("Testar conexão");
-        ToolTipService.SetToolTip(LaunchBtn, Strings.Tr("Iniciar jogo instalado"));
-        ToolTipService.SetToolTip(CheckConnBtn, Strings.Tr("Avaliar rota e estabilidade pré-partida"));
+        HeroLaunchText.Text = Strings.Tr("Abrir jogo");
+        HeroSwitchBtn.Content = Strings.Tr("Trocar jogo");
+        QuickAccessHeader.Text = Strings.Tr("ACESSO RÁPIDO · TESTA EM 1 CLIQUE");
+        PopularHeader.Text = Strings.Tr("POPULARES");
+        PopularStaleText.Text = Strings.Tr("Catálogo salvo no PC");
+        PopularRefreshBtn.Content = Strings.Tr("Atualizar");
+        PopularLoadingText.Text = Strings.Tr("Carregando jogos…");
+        PopularErrorTitle.Text = Strings.Tr("Não deu pra carregar os jogos");
+        PopularErrorDesc.Text = Strings.Tr("Conecte à internet uma vez. Depois a lista fica salva neste PC.");
+        PopularRetryBtn.Content = Strings.Tr("TENTAR DE NOVO");
+        LastTestLabel.Text = Strings.Tr("ÚLTIMO TESTE");
 
-        CockpitEyebrow.Text = Strings.Tr("PRONTO PARA JOGAR?");
-        EmptyHeroTitle.Text = Strings.Tr("NENHUM JOGO LOCAL ENCONTRADO");
-        EmptyHeroDesc.Text = Strings.Tr("O LagCheck monitora seus jogos instalados (Steam, Epic, Xbox) ou sua rota geral.");
-        ScanGamesBtn.Content = Strings.Tr("Procurar jogos instalados");
-        GeneralCheckBtn.Content = Strings.Tr("Testar conexão geral");
+        AutomationProperties.SetName(HeroLaunchBtn, Strings.Tr("Abrir jogo"));
+        AutomationProperties.SetName(HeroSwitchBtn, Strings.Tr("Trocar jogo"));
+        AutomationProperties.SetName(PopularRetryBtn, Strings.Tr("TENTAR DE NOVO"));
     }
 
     private async void HomePage_Loaded(object sender, RoutedEventArgs e)
     {
         var generation = ++_loadGeneration;
-        LocalizeUI();
         Wire();
-        Refresh();
-        await ViewModel.LoadAsync();
+        LocalizeUI();
+        ApplyResponsiveSizing();
+        RenderAll();
+
+        await Task.WhenAll(
+            LoadCatalogAsync(generation, forceRefresh: false),
+            LoadHistoryAndQuickAccessAsync(generation),
+            LoadLibraryAsync(generation),
+            LoadPlatformStatusAsync(generation));
+
         if (!IsCurrentLoad(generation)) return;
-        _dataReady = true;
-        await LagCheck.WinUI.History.SessionHistoryServices.Store.TryRefreshAsync(Diagnostic.WinUiEngineComposition.Client);
-        if (!IsCurrentLoad(generation)) return;
-        Refresh();
-        var visible = Recents().ToList();
-        if (CurrentHero() is { } current && visible.All(game => game.Id != current.Id)) visible.Add(current);
-        await Artwork.ResolveMissingAsync(ViewModel, visible);
-        if (!IsCurrentLoad(generation)) return;
-        Refresh();
+        RenderAll();
+        _ = ResolveVisibleArtworkAsync(generation);
     }
 
     private void HomePage_Unloaded(object sender, RoutedEventArgs e)
     {
         ++_loadGeneration;
-        _selectionTransition?.Stop();
-        GameHeroPanel.Opacity = PcHeroPanel.Opacity = 1;
-        _backdropApplied = false;
+        _lastBackdropPath = null;
+        ShellChrome.Shell?.ClearBackdrop();
         Unwire();
+    }
+
+    private void HomePage_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyResponsiveSizing();
+        RenderAll();
     }
 
     private bool IsCurrentLoad(int generation) => IsLoaded && generation == _loadGeneration;
 
-    private void HomePage_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyViewportSizing();
-
-    private void QueueRefresh()
+    private async Task LoadCatalogAsync(int generation, bool forceRefresh)
     {
-        if (_refreshQueued) return;
-        _refreshQueued = true;
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            _refreshQueued = false;
-            if (IsLoaded) Refresh();
-        });
-    }
-
-    private static long? RecencyOf(LibraryGame game) => game.RecentActivityEpochMs ?? game.InstalledAtEpochMs;
-
-    private IReadOnlyList<LibraryGame> Recents() => ViewModel.VisibleGames
-        .Where(game => game.IsInstalled)
-        .OrderByDescending(game => RecencyOf(game) ?? long.MinValue)
-        .ThenBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
-        .ToList();
-
-    private LibraryGame? CurrentHero()
-    {
-        var games = ViewModel.VisibleGames;
-        return (_selectedId is null ? null : games.FirstOrDefault(game => game.Id == _selectedId))
-            ?? ViewModel.HeroGame
-            ?? Recents().FirstOrDefault();
-    }
-
-    private double ViewportHeight => Math.Max((ShellChrome.Shell?.ActualHeight ?? 0) is > 0 ? ShellChrome.Shell!.ActualHeight : ActualHeight + 64, 320);
-
-    private void ApplyHeroSizing()
-    {
-        var vh = ViewportHeight / 100.0;
-        GameLogoImage.MaxHeight = Math.Clamp(9.5 * vh, 54, 104);
-        GameTitleText.FontSize = Math.Clamp(8 * vh, 36, 76);
-        GameTitleText.LineHeight = GameTitleText.FontSize * 0.98;
-        GameHeroPanel.Spacing = Math.Clamp(2 * vh, 8, 18);
-        GameHeroPanel.Margin = new Thickness(0, 0, 0, Math.Clamp(3 * vh, 12, 30));
-        EmptyHeroPanel.Margin = GameHeroPanel.Margin;
-        PcHeroPanel.Margin = GameHeroPanel.Margin;
-        ApplyResponsiveLayout();
-    }
-
-    private void UpdateLaunchChrome()
-    {
-        if (!_canLaunch)
-        {
-            LaunchGlow.Opacity = 0;
-            LaunchCtaRing.BorderBrush = new SolidColorBrush(Colors.Transparent);
-            return;
-        }
-
-        LaunchGlow.Opacity = _launchHovered ? 1 : 0.78;
-        LaunchCtaRing.BorderBrush = _launchHovered
-            ? new SolidColorBrush(Color.FromArgb(0x8C, 0xA7, 0x8B, 0xFA))
-            : (Brush)Application.Current.Resources["HomeHeroCtaRingBrush"];
-    }
-
-    private void ApplyViewportSizing()
-    {
-        Stage.MinHeight = Math.Max(0, ActualHeight);
-        ApplyHeroSizing();
-        EnsureRecents();
-    }
-
-    private void ApplyResponsiveLayout()
-    {
-        var compact = ActualWidth < 680;
-        HeroActions.Orientation = compact ? Orientation.Vertical : Orientation.Horizontal;
-        HeroSurface.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        HeroSurface.MaxWidth = compact ? double.PositiveInfinity : 620;
-    }
-
-    private void SelectRecent(string id)
-    {
-        if (!_pcSelected && _selectedId == id) return;
-        _pcSelected = false;
-        _selectedId = id;
-        Refresh(rebuildRecents: false);
-        FadeHero();
-        UpdateRecentSelection(animate: true);
-    }
-
-    private void FadeHero()
-    {
-        _selectionTransition?.Stop();
-        Choreo.FadeSlideIn(_pcSelected ? PcHeroPanel : GameHeroPanel, Choreo.Base, 12);
-    }
-
-    private void SelectPc()
-    {
-        if (_pcSelected) return;
-        _pcSelected = true;
-        _selectedId = null;
-        Refresh(rebuildRecents: false);
-        FadeHero();
-        UpdateRecentSelection(animate: true);
-    }
-
-    private void Refresh(bool rebuildRecents = true)
-    {
-        if (_pcSelected)
-        {
-            GameHeroPanel.Visibility = Visibility.Collapsed;
-            PcHeroPanel.Visibility = Visibility.Visible;
-            EmptyHeroPanel.Visibility = Visibility.Collapsed;
-            HeroVerdictPanel.Visibility = Visibility.Collapsed;
-            _slides.Clear();
-            _backdropApplied = false;
-            ShellChrome.Shell?.ClearBackdrop();
-            if (rebuildRecents) ApplyViewportSizing();
-            else ApplyHeroSizing();
-            return;
-        }
-
-        var hero = CurrentHero();
-        if (hero is null && !_dataReady)
-        {
-            GameHeroPanel.Visibility = PcHeroPanel.Visibility = EmptyHeroPanel.Visibility = Visibility.Collapsed;
-            return;
-        }
-        if (hero is null)
-        {
-            GameHeroPanel.Visibility = Visibility.Collapsed;
-            PcHeroPanel.Visibility = Visibility.Collapsed;
-            EmptyHeroPanel.Visibility = Visibility.Visible;
-            HeroVerdictPanel.Visibility = Visibility.Collapsed;
-            _slides.Clear();
-            _backdropApplied = false;
-            ShellChrome.Shell?.ClearBackdrop();
-            if (rebuildRecents) EnsureRecents();
-            return;
-        }
-
-        _selectedId = hero.Id;
-        _pcSelected = false;
-        GameHeroPanel.Visibility = Visibility.Visible;
-        PcHeroPanel.Visibility = Visibility.Collapsed;
-        EmptyHeroPanel.Visibility = Visibility.Collapsed;
-
-        var logoArtPath = Artwork.FirstExisting(hero.LogoArtworkPath);
-        if (logoArtPath is not null)
-        {
-            GameLogoImage.Source = Artwork.Load(logoArtPath);
-            GameLogoImage.Visibility = Visibility.Visible;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(GameLogoImage, hero.Title);
-            GameTitleText.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            GameLogoImage.Source = null;
-            GameLogoImage.Visibility = Visibility.Collapsed;
-            GameTitleText.Visibility = Visibility.Visible;
-        }
-        GameTitleText.Text = hero.Title.ToUpperInvariant();
-        GamePillsHost.Child = GamePills.Create(hero);
-        _ = EnsureLocalizedHeroInfoAsync(hero);
-        ApplyPlatform(hero);
-        ApplyVerdict(hero);
-
-        var canTest = hero.CanTestConnection ? Visibility.Visible : Visibility.Collapsed;
-        CheckConnContainer.Visibility = canTest;
-        CheckConnShadow.Visibility = canTest;
-        CheckConnBtn.Visibility = canTest;
-        _canLaunch = hero.IsInstalled && hero.IsLaunchable;
-        LaunchBtn.IsEnabled = _canLaunch;
-        UpdateLaunchChrome();
-        FavIcon.IsFilled = hero.IsFavorite;
-        FavIcon.Foreground = hero.IsFavorite ? (Brush)Application.Current.Resources["CoralBrush"] : (Brush)Application.Current.Resources["TextPrimaryBrush"];
-        ToolTipService.SetToolTip(FavBtn, hero.FavoriteActionLabel);
-        DetailsBtn.Visibility = Visibility.Visible;
-
-        SetSlides(ArtsOf(hero));
-        if (rebuildRecents) ApplyViewportSizing();
-        else ApplyHeroSizing();
-    }
-
-    private async System.Threading.Tasks.Task EnsureLocalizedHeroInfoAsync(LibraryGame hero)
-    {
-        _heroInfoCts?.Cancel();
-        _heroInfoCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _heroInfoCts = cts;
-        var language = LocalizationService.Instance.EffectiveLanguage;
+        _catalogLoading = true;
+        _catalogFailed = false;
         try
         {
-            var localized = await LocalizedGameInfoResolver.ResolveAsync(hero, language, cts.Token);
-            if (cts.IsCancellationRequested || ReferenceEquals(localized, hero)) return;
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (cts.IsCancellationRequested || _pcSelected || _selectedId != hero.Id) return;
-                GamePillsHost.Child = GamePills.Create(localized);
-            });
+            var bridge = CatalogPageServices.Bridge;
+            var snapshot = forceRefresh
+                ? await bridge.RefreshAsync(force: true)
+                : await bridge.GetSnapshotV2Async(0, 600);
+
+            if (!IsCurrentLoad(generation)) return;
+            _catalogSnapshot = snapshot;
+            _catalogGames.Clear();
+            _catalogGames.AddRange(snapshot.Games);
+            _catalogFailed = string.Equals(snapshot.Status, "missing", StringComparison.OrdinalIgnoreCase) && snapshot.Games.Count == 0;
+        }
+        catch (DiagnosticEngineException)
+        {
+            if (!IsCurrentLoad(generation)) return;
+            _catalogFailed = true;
         }
         catch
         {
-            // Fallback silencioso para os rótulos já carregados.
+            if (!IsCurrentLoad(generation)) return;
+            _catalogFailed = true;
+        }
+        finally
+        {
+            if (IsCurrentLoad(generation)) _catalogLoading = false;
         }
     }
 
-    private void ApplyPlatform(LibraryGame hero)
+    private async Task LoadHistoryAndQuickAccessAsync(int generation)
     {
-        var logo = Glyphs.PlatformLogo(hero.Platform);
-        PlatformLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
-        PlatformMonitor.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
-        PlatformText.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
-        if (logo is not null) PlatformLogo.Data = logo;
-        ToolTipService.SetToolTip(PlatformPill, hero.PlatformLabel);
+        var client = WinUiEngineComposition.Client;
+        try
+        {
+            var historyTask = client.GetHistorySnapshotAsync();
+            var quickTask = client.GetQuickAccessAsync();
+            await Task.WhenAll(historyTask, quickTask);
+            if (!IsCurrentLoad(generation)) return;
+            _history = historyTask.Result;
+            _quickAccess = quickTask.Result;
+        }
+        catch
+        {
+            // Mantém estado atual sem inventar dados.
+        }
     }
 
-    private void ApplyVerdict(LibraryGame hero)
+    private async Task LoadLibraryAsync(int generation)
     {
-        var match = LagCheck.WinUI.History.SessionHistoryServices.Store.Entries.FirstOrDefault(entry =>
-            entry.PingMs.HasValue
-            && LagCheck.WinUI.History.SessionHistoryStore.MatchesGame(entry, hero.DiagnosticGameId, hero.Title));
-
-        if (match is null || !match.PingMs.HasValue)
+        try
         {
-            HeroVerdictPanel.Visibility = Visibility.Collapsed;
-            return;
+            var snapshot = await LibraryPageServices.Bridge.GetSnapshotAsync();
+            if (!IsCurrentLoad(generation)) return;
+            _libraryGames = snapshot.Games;
         }
-
-        HeroVerdictPanel.Visibility = Visibility.Visible;
-        ApplyVerdictStyle(match.Verdict);
-        PingEstimateText.Text = match.PingLabel;
+        catch
+        {
+            // Biblioteca opcional para badge "NO PC" e botão "Abrir jogo".
+        }
     }
 
-    private void ApplyVerdictStyle(string rawVerdict)
+    private async Task LoadPlatformStatusAsync(int generation)
     {
-        var v = rawVerdict.Trim().ToLowerInvariant();
-        var clean = v.TrimStart('●', '▲', '—', ' ').Trim();
-        string text;
-        Color color;
-        if (clean.StartsWith("not_ready") || clean.Contains("evitaria") || clean == "ruim")
+        try
         {
-            text = Strings.Tr("▲ EU EVITARIA RANKED AGORA");
-            color = Color.FromArgb(255, 0xFF, 0x5A, 0x36);
+            var snapshot = await PlatformStatusServices.Client.GetSnapshotAsync();
+            if (!IsCurrentLoad(generation)) return;
+            _platformSnapshot = snapshot;
         }
-        else if (clean.StartsWith("caution") || clean.Contains("instáv") || clean.Contains("instav"))
+        catch
         {
-            text = Strings.Tr("▲ CONDIÇÕES INSTÁVEIS");
-            color = Color.FromArgb(255, 0xF5, 0x9E, 0x0B);
+            // PlatformStatusClient já devolve snapshot seguro sem exceção em rede falha.
         }
-        else if (clean.StartsWith("ready") || clean.Contains("pronto") || clean == "boa")
+    }
+
+    private async Task ResolveVisibleArtworkAsync(int generation)
+    {
+        var visibleIds = new List<string>();
+        if (_currentHero.GameId is { } heroId) visibleIds.Add(heroId);
+        foreach (var item in _quickAccess.Items.Take(3)) visibleIds.Add(item.GameId);
+        foreach (var pop in CatalogLogic.PickPopularGames(_catalogGames)) visibleIds.Add(pop.Id);
+        var latest = HomeStateResolver.ResolveLatestTest(_history, _catalogGames, _libraryGames);
+        if (latest.GameId is { } latestId) visibleIds.Add(latestId);
+
+        var catalogById = _catalogGames.ToDictionary(g => g.Id, StringComparer.OrdinalIgnoreCase);
+        var batch = CatalogLogic.TakeArtworkBatch(
+            visibleIds,
+            id => catalogById.TryGetValue(id, out var g)
+                && Artwork.FirstExisting(g.CoverPath) is not null
+                && (id != _currentHero.GameId || Artwork.FirstExisting(g.WidePath) is not null),
+            _requestedArtworkIds,
+            CatalogLogic.MaxArtworkBatchSize);
+
+        if (batch.Count == 0) return;
+
+        try
         {
-            text = Strings.Tr("● PRONTO PARA RANKED");
-            color = Color.FromArgb(255, 0x22, 0xC5, 0x5E);
+            await CatalogPageServices.Bridge.ResolveArtworkAsync(batch);
+            if (!IsCurrentLoad(generation)) return;
+            // Atualiza o snapshot local para refletir widePath/coverPath gravados.
+            var refreshed = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+            if (!IsCurrentLoad(generation)) return;
+            _catalogSnapshot = refreshed;
+            _catalogGames.Clear();
+            _catalogGames.AddRange(refreshed.Games);
+            RenderAll();
+        }
+        catch
+        {
+            // Sem capa na rede/cache, as miniaturas neutras continuam visíveis.
+        }
+    }
+
+    private bool IsCompactLayout => (ActualHeight > 0 && ActualHeight < 660) || (ActualWidth > 0 && ActualWidth < 1100);
+
+    private void ApplyResponsiveSizing()
+    {
+        var compact = IsCompactLayout;
+        Stage.MinHeight = Math.Max(0, ActualHeight);
+        HeroContainer.MinHeight = compact ? 185 : 275;
+        HeroTitleText.FontSize = compact ? 44 : 62;
+        HeroTitleText.LineHeight = compact ? 42 : 59;
+        HeroActionsRow.Orientation = ActualWidth > 0 && ActualWidth < 680 ? Orientation.Vertical : Orientation.Horizontal;
+
+        if (ActualWidth > 0 && ActualWidth < 960)
+        {
+            Grid.SetColumn(FooterRightPanel, 0);
+            Grid.SetRow(FooterRightPanel, 1);
+            FooterRightPanel.HorizontalAlignment = HorizontalAlignment.Left;
+            if (FooterGrid.RowDefinitions.Count < 2)
+            {
+                FooterGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                FooterGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
         }
         else
         {
-            text = Strings.Tr("— INCONCLUSIVO");
-            color = Color.FromArgb(255, 0x9A, 0xA3, 0xB5);
+            FooterGrid.RowDefinitions.Clear();
+            Grid.SetColumn(FooterRightPanel, 1);
+            Grid.SetRow(FooterRightPanel, 0);
+            FooterRightPanel.HorizontalAlignment = HorizontalAlignment.Right;
         }
-        VerdictText.Text = text;
-        VerdictText.Foreground = new SolidColorBrush(color);
-        VerdictBorder.Background = new SolidColorBrush(Color.FromArgb(0x29, color.R, color.G, color.B));
-        VerdictBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x4D, color.R, color.G, color.B));
     }
 
-    private static List<string> ArtsOf(LibraryGame game) => Artwork.FirstExisting(game.HeroArtworkPath) is { } path ? new List<string> { path } : new List<string>();
-
-    private void SetSlides(IReadOnlyList<string> images)
+    private void RenderAll()
     {
-        if (images.Count == 0)
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var hasIgdbArt = false;
+
+        RenderHero(nowMs, ref hasIgdbArt);
+        RenderQuickAccess(ref hasIgdbArt);
+        RenderPopular(ref hasIgdbArt);
+        RenderLatestTest(nowMs, ref hasIgdbArt);
+        RenderPlatformStatus();
+
+        IgdbCreditText.Visibility = hasIgdbArt ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RenderHero(long nowMs, ref bool hasIgdbArt)
+    {
+        _currentHero = HomeStateResolver.ResolveHero(_history, _catalogGames, _libraryGames);
+        HeroContextText.Text = _currentHero.ContextLine.ToUpperInvariant();
+        HeroTitleText.Text = _currentHero.Title;
+
+        var widePath = Artwork.FirstExisting(_currentHero.WideArtworkPath);
+        if (widePath is not null)
         {
-            _slides.Clear();
-            _backdropApplied = false;
+            hasIgdbArt = true;
+            if (!string.Equals(_lastBackdropPath, widePath, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastBackdropPath = widePath;
+                ShellChrome.Shell?.SetBackdrop(new[] { widePath }, BackdropKind.Hero, 0);
+            }
+        }
+        else if (_lastBackdropPath is not null)
+        {
+            _lastBackdropPath = null;
             ShellChrome.Shell?.ClearBackdrop();
+        }
+
+        if (_currentHero.Kind == HomeHeroKind.Empty)
+        {
+            HeroEmptySubtitle.Text = Strings.Tr("Faça um teste geral ou escolha um jogo para ver como está sua rota.");
+            HeroEmptySubtitle.Visibility = Visibility.Visible;
+            HeroVerdictRow.Visibility = Visibility.Collapsed;
+            HeroPrimaryBtn.Content = Strings.Tr("TESTAR AGORA");
+            AutomationProperties.SetName(HeroPrimaryBtn, Strings.Tr("Testar conexão geral"));
+            HeroLaunchBtn.Visibility = Visibility.Collapsed;
+            HeroSwitchBtn.Content = Strings.Tr("Escolher jogo");
+            AutomationProperties.SetName(HeroSwitchBtn, Strings.Tr("Escolher jogo"));
             return;
         }
 
-        var changed = !images.SequenceEqual(_slides);
-        _slides = images.ToList();
-        if (changed || ShellChrome.Shell is { } && !_backdropApplied)
+        HeroEmptySubtitle.Visibility = Visibility.Collapsed;
+        HeroVerdictRow.Visibility = Visibility.Visible;
+        HeroVerdictMarkerHost.Children.Clear();
+        var tone = Verdicts.ToneOf(_currentHero.Verdict);
+        HeroVerdictMarkerHost.Children.Add(Verdicts.Marker(tone, 10));
+        HeroVerdictText.Text = HomeStateResolver.FormatHeroStatusLine(_currentHero, nowMs);
+
+        HeroPrimaryBtn.Content = Strings.Tr("TESTAR AGORA");
+        AutomationProperties.SetName(HeroPrimaryBtn, Strings.Format("Testar {0} agora", _currentHero.Title));
+        HeroLaunchBtn.Visibility = _currentHero.CanLaunch ? Visibility.Visible : Visibility.Collapsed;
+        HeroSwitchBtn.Content = Strings.Tr("Trocar jogo");
+        AutomationProperties.SetName(HeroSwitchBtn, Strings.Tr("Trocar jogo"));
+    }
+
+    private void RenderQuickAccess(ref bool hasIgdbArt)
+    {
+        QuickAccessPanel.Children.Clear();
+        var compact = IsCompactLayout;
+        var cardW = compact ? 92d : 108d;
+        var cardH = compact ? 123d : 144d;
+
+        var slots = HomeStateResolver.BuildQuickAccessSlots(_quickAccess, _libraryGames, _catalogGames);
+        var maxSlots = Math.Max(3, _quickAccess.MaxSlots);
+
+        foreach (var slot in slots.Take(maxSlots))
         {
-            ShellChrome.Shell?.SetBackdrop(_slides, BackdropKind.Hero, 0);
-            _backdropApplied = true;
+            if (Artwork.FirstExisting(slot.CoverPath) is not null) hasIgdbArt = true;
+            var handles = GameCoverFactory.CreateCard(cardW, cardH, showTitle: true, titleFontSize: 13, includeQuickAccessButton: false);
+            GameCoverFactory.BindCard(handles, slot.Name, slot.CoverPath, slot.IsInstalled, isInQuickAccess: true, decodeWidth: 216, accessibleHint: Strings.Tr("Acesso rápido"));
+            var captured = slot;
+            handles.MainButton.Click += (_, _) => ShellNavigation.NavigateToDiagnostic(captured.GameId, captured.Name);
+            QuickAccessPanel.Children.Add(handles.Root);
         }
-    }
 
-    private bool _backdropApplied;
-
-    private const double SlotW = 96, SlotH = 138, RestScale = 0.875;
-
-    private string ComputeRecentsKey() => string.Join("|", Recents().Select(game => game.Id + ":" + (Artwork.FirstExisting(game.CoverArtworkPath) ?? "-")));
-
-    private void EnsureRecents()
-    {
-        var key = ComputeRecentsKey();
-        if (_tiles.Count == 0 && _pcTile is null || key != _recentsKey)
+        for (var i = slots.Count; i < maxSlots; i++)
         {
-            _recentsKey = key;
-            BuildRecents();
-        }
-        else UpdateRecentSelection(animate: false);
-    }
-
-    private (float Scale, float Y) PoseOf(RecentTile item, bool selected)
-    {
-        var scale = (float)((selected ? 1.0 : RestScale) * (item.Hovered ? 1.03 : 1.0));
-        var y = (float)(SlotH * (1 - scale) / 2) + (item.Hovered ? -4f : 0f);
-        return (scale, y);
-    }
-
-    private void ApplyPose(RecentTile item, bool selected)
-    {
-        var (scale, y) = PoseOf(item, selected);
-        Fluid.SetPose(item.Tile, scale, y);
-    }
-
-    private RecentTile MakeTile(UIElement face, string name, bool selected, LibraryGame? game)
-    {
-        var tile = new Grid { Width = SlotW, Height = SlotH };
-        var shadowRect = new Rectangle
-        {
-            RadiusX = 10,
-            RadiusY = 10,
-            Fill = new SolidColorBrush(Color.FromArgb(255, 0x0B, 0x0D, 0x10)),
-            IsHitTestVisible = false,
-        };
-        GlowEffect.AttachShadow(shadowRect, Color.FromArgb(0xAA, 0, 0, 0), blur: 18f, offsetY: 6f);
-        tile.Children.Add(shadowRect);
-        var clip = new Border { CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(255, 0x15, 0x18, 0x1E)), Child = face };
-        tile.Children.Add(clip);
-        var borderHighlight = new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(0, 1),
-            GradientStops =
+            var emptyStack = new StackPanel
             {
-                new GradientStop { Color = Color.FromArgb(0x22, 255, 255, 255), Offset = 0 },
-                new GradientStop { Color = Color.FromArgb(0x0D, 255, 255, 255), Offset = 1 },
-            },
-        };
-        tile.Children.Add(new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), BorderBrush = borderHighlight, IsHitTestVisible = false });
-        var ring = new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(2),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 0xA7, 0x8B, 0xFA)),
-            Margin = new Thickness(-2),
-            Opacity = selected ? 1 : 0,
-            IsHitTestVisible = false,
-        };
-        tile.Children.Add(ring);
-        var button = new Button
-        {
-            Width = SlotW,
-            Height = SlotH,
-            Padding = new Thickness(0),
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-            Content = tile,
-            VerticalAlignment = VerticalAlignment.Bottom,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
-        ToolTipService.SetToolTip(button, game is null ? name : name + " · " + Strings.Tr("duplo clique para detalhes"));
-        Fluid.Prepare(button);
-        var item = new RecentTile { Game = game, Tile = button, Ring = ring };
-        button.PointerEntered += (_, _) => { item.Hovered = true; ApplyPose(item, IsSelected(item)); };
-        button.PointerExited += (_, _) => { item.Hovered = false; ApplyPose(item, IsSelected(item)); };
-        ApplyPose(item, selected);
-        return item;
-    }
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Spacing = 6,
+            };
+            emptyStack.Children.Add(new SvgIcon
+            {
+                Data = GameCoverFactory.PlusIconPath,
+                Size = 20,
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+            emptyStack.Children.Add(new TextBlock
+            {
+                Text = Strings.Tr("Adicionar"),
+                FontSize = 12,
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
 
-    private bool IsSelected(RecentTile item) => item.Game is null ? _pcSelected : !_pcSelected && item.Game.Id == _selectedId;
-
-    private void BuildRecents()
-    {
-        RecentsPanel.Children.Clear();
-        _tiles.Clear();
-        var hero = CurrentHero();
-
-        var pcFace = new Grid();
-        pcFace.Children.Add(new StripedBackground { Band = 14 });
-        pcFace.Children.Add(new SvgIcon
-        {
-            Data = "M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4",
-            Size = 30,
-            Foreground = (Brush)Application.Current.Resources["TextPrimaryBrush"],
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        _pcTile = MakeTile(pcFace, Strings.Tr("Este PC"), _pcSelected, null);
-        _pcTile.Tile.Click += (_, _) => SelectPc();
-        RecentsPanel.Children.Add(_pcTile.Tile);
-
-        foreach (var game in Recents())
-        {
-            var selected = !_pcSelected && hero is not null && game.Id == hero.Id;
-            var face = new Grid();
-            face.Children.Add(new StripedBackground { Band = 14 });
-            if (Artwork.Load(Artwork.FirstExisting(game.CoverArtworkPath)) is { } cover)
-                face.Children.Add(new Image { Source = cover, Stretch = Stretch.UniformToFill });
-            var item = MakeTile(face, game.Title, selected, game);
-            var id = game.Id;
-            item.Tile.Click += (_, _) => SelectRecent(id);
-            item.Tile.DoubleTapped += (_, _) => OpenDetails(game);
-            _tiles.Add(item);
-            RecentsPanel.Children.Add(item.Tile);
+            var emptyBtn = new Button
+            {
+                Width = cardW,
+                Height = cardH,
+                MinHeight = 40,
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(8),
+                Background = (Brush)Application.Current.Resources["SurfaceBrush"],
+                UseSystemFocusVisuals = true,
+                Content = emptyStack,
+            };
+            AutomationProperties.SetName(emptyBtn, Strings.Tr("Adicionar jogo ao Acesso Rápido"));
+            emptyBtn.Click += (_, _) => ShellNavigation.Navigate(NavigationRoute.Library);
+            QuickAccessPanel.Children.Add(emptyBtn);
         }
     }
 
-    private void UpdateRecentSelection(bool animate)
+    private void RenderPopular(ref bool hasIgdbArt)
     {
-        foreach (var item in _tiles.Prepend(_pcTile).OfType<RecentTile>())
+        PopularPanel.Children.Clear();
+        var state = CatalogLogic.ResolveLoadState(_catalogSnapshot, _catalogLoading, _catalogFailed);
+
+        PopularLoadingPanel.Visibility = state == CatalogLoadState.Loading ? Visibility.Visible : Visibility.Collapsed;
+        PopularErrorPanel.Visibility = state == CatalogLoadState.Unavailable ? Visibility.Visible : Visibility.Collapsed;
+        PopularStaleBadge.Visibility = state == CatalogLoadState.Stale ? Visibility.Visible : Visibility.Collapsed;
+        PopularRefreshBtn.Visibility = state == CatalogLoadState.Stale ? Visibility.Visible : Visibility.Collapsed;
+
+        if (state is CatalogLoadState.Loading or CatalogLoadState.Unavailable)
         {
-            var selected = IsSelected(item);
-            Choreo.FadeTo(item.Ring, selected ? 1 : 0, animate ? Choreo.Fast : 0);
-            ApplyPose(item, selected);
+            PopularPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        PopularPanel.Visibility = Visibility.Visible;
+        var compact = IsCompactLayout;
+        var cardW = compact ? 92d : 108d;
+        var cardH = compact ? 123d : 144d;
+        var maxPopular = ActualWidth > 0 && ActualWidth < 1040 ? 4 : CatalogLogic.MaxPopularCount;
+
+        var installedIds = HomeStateResolver.BuildInstalledCatalogIds(_libraryGames);
+        var popular = CatalogLogic.PickPopularGames(_catalogGames, maxPopular);
+
+        foreach (var game in popular)
+        {
+            if (Artwork.FirstExisting(game.CoverPath) is not null) hasIgdbArt = true;
+            var handles = GameCoverFactory.CreateCard(cardW, cardH, showTitle: true, titleFontSize: 13, includeQuickAccessButton: false);
+            var isInstalled = installedIds.Contains(game.Id);
+            GameCoverFactory.BindCard(handles, game.Name, game.CoverPath, isInstalled, isInQuickAccess: false, decodeWidth: 216);
+            var captured = game;
+            handles.MainButton.Click += (_, _) => ShellNavigation.NavigateToDiagnostic(captured.Id, captured.Name);
+            PopularPanel.Children.Add(handles.Root);
         }
     }
 
-    private void OpenDetails(LibraryGame game)
+    private void RenderLatestTest(long nowMs, ref bool hasIgdbArt)
     {
-        if (ViewModel.SelectGameCommand.CanExecute(game)) ViewModel.SelectGameCommand.Execute(game);
-        ShellNavigation.OpenGameDetails(game, NavigationRoute.Home);
+        var latest = HomeStateResolver.ResolveLatestTest(_history, _catalogGames, _libraryGames);
+        LastTestThumbHost.Children.Clear();
+        LastTestMarkerHost.Children.Clear();
+
+        if (!latest.HasEntry)
+        {
+            LastTestThumbHost.Children.Add(GameCoverFactory.CreateThumbnailBox(36, 48, null, Strings.Tr("Sem testes ainda"), 72));
+            LastTestGameText.Text = Strings.Tr("Nenhum teste ainda");
+            LastTestVerdictRow.Visibility = Visibility.Collapsed;
+            LastTestTimeText.Text = Strings.Tr("O primeiro teste completo aparece aqui.");
+            AutomationProperties.SetName(LastTestCardBtn, Strings.Tr("Último teste: nenhum teste ainda"));
+            return;
+        }
+
+        if (Artwork.FirstExisting(latest.CoverArtworkPath) is not null) hasIgdbArt = true;
+        LastTestThumbHost.Children.Add(GameCoverFactory.CreateThumbnailBox(36, 48, latest.CoverArtworkPath, latest.Title, 72));
+        LastTestGameText.Text = latest.Title;
+
+        var tone = Verdicts.ToneOf(latest.Verdict);
+        var verdictHeadline = Verdicts.Headline(tone, latest.GameId is not null);
+        LastTestVerdictRow.Visibility = Visibility.Visible;
+        LastTestMarkerHost.Children.Add(Verdicts.Marker(tone, 8));
+        LastTestVerdictText.Text = verdictHeadline;
+        LastTestVerdictText.Foreground = new SolidColorBrush(Verdicts.ColorOf(tone));
+
+        var timeLabel = latest.CapturedAtEpochMs is { } ms && ms > 0
+            ? HomeStateResolver.FormatTimestampLabel(ms, nowMs)
+            : string.Empty;
+        LastTestTimeText.Text = timeLabel;
+        AutomationProperties.SetName(LastTestCardBtn, $"{Strings.Tr("Último teste")}: {latest.Title}, {verdictHeadline}, {timeLabel}");
     }
 
-    private void OpenDetails_Click(object sender, RoutedEventArgs e) { if (CurrentHero() is { } game) OpenDetails(game); }
-
-    private async void Launch_Click(object sender, RoutedEventArgs e)
+    private void RenderPlatformStatus()
     {
-        if (CurrentHero() is not { } game) return;
-        ShellChrome.Shell?.ShowToast(Strings.Format("Abrindo {0}…", game.Title));
-        await ViewModel.LaunchAsync(game);
-        if (!ViewModel.LastOperationSucceeded && !string.IsNullOrWhiteSpace(ViewModel.Notice)) ShellChrome.Shell?.ShowToast(ViewModel.Notice!);
+        PlatformStatusPanel.Children.Clear();
+        var items = HomeStateResolver.BuildPlatformItems(_platformSnapshot);
+        if (items.Count == 0 || items.All(item => item.State == PlatformServiceState.Unknown))
+        {
+            var unavailable = new TextBlock
+            {
+                Text = Strings.Tr("Status das plataformas indisponível"),
+                FontSize = 12,
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ToolTipService.SetToolTip(unavailable, Strings.Tr("Consulta do site; não cobre todos os serviços da plataforma."));
+            PlatformStatusPanel.Children.Add(unavailable);
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            var color = item.State switch
+            {
+                PlatformServiceState.Operational => Color.FromArgb(255, 0x22, 0xC5, 0x5E),
+                PlatformServiceState.Degraded => Color.FromArgb(255, 0xF5, 0x9E, 0x0B),
+                PlatformServiceState.Outage => Color.FromArgb(255, 0xFF, 0x5A, 0x36),
+                _ => Color.FromArgb(255, 0x8A, 0x93, 0xA0),
+            };
+
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 7,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            row.Children.Add(new Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                Fill = new SolidColorBrush(color),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = item.StatusText,
+                FontSize = 12,
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            AutomationProperties.SetName(row, item.AccessibleLabel);
+            ToolTipService.SetToolTip(row, item.AccessibleLabel);
+            PlatformStatusPanel.Children.Add(row);
+        }
     }
 
-    private void CheckConnection_Click(object sender, RoutedEventArgs e)
+    private void HeroPrimary_Click(object sender, RoutedEventArgs e)
     {
-        if (CurrentHero() is { } game) ShellNavigation.NavigateToDiagnostic(game.DiagnosticGameId, game.Title);
+        if (_currentHero.Kind == HomeHeroKind.Game && !string.IsNullOrWhiteSpace(_currentHero.GameId))
+        {
+            ShellNavigation.NavigateToDiagnostic(_currentHero.GameId, _currentHero.Title);
+            return;
+        }
+        ShellNavigation.NavigateToDiagnostic(null, null);
     }
 
-    private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
+    private async void HeroLaunch_Click(object sender, RoutedEventArgs e)
     {
-        if (CurrentHero() is { } game && ViewModel.ToggleFavoriteCommand.CanExecute(game)) ViewModel.ToggleFavoriteCommand.Execute(game);
+        if (!_currentHero.CanLaunch || string.IsNullOrWhiteSpace(_currentHero.InstalledLibraryGameId)) return;
+        ShellChrome.Shell?.ShowToast(Strings.Format("Abrindo {0}…", _currentHero.Title));
+        try
+        {
+            var result = await LibraryPageServices.Bridge.LaunchAsync(_currentHero.InstalledLibraryGameId);
+            if (!result.Succeeded && !string.IsNullOrWhiteSpace(result.Message))
+            {
+                ShellChrome.Shell?.ShowToast(result.Message);
+            }
+        }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível pedir a abertura do jogo."));
+        }
     }
 
-    private async void Rescan_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.RefreshCommand.CanExecute(null)) ViewModel.RefreshCommand.Execute(null);
-        await ViewModel.LoadAsync();
-        Refresh();
-    }
+    private void HeroSwitch_Click(object sender, RoutedEventArgs e) => ShellNavigation.Navigate(NavigationRoute.Library);
 
-    private void GeneralCheck_Click(object sender, RoutedEventArgs e) => ShellNavigation.NavigateToDiagnostic(null, null);
+    private void LastTest_Click(object sender, RoutedEventArgs e) => ShellNavigation.OpenHistory();
+
+    private async void RetryCatalog_Click(object sender, RoutedEventArgs e)
+    {
+        var generation = _loadGeneration;
+        await LoadCatalogAsync(generation, forceRefresh: true);
+        if (!IsCurrentLoad(generation)) return;
+        RenderAll();
+        _ = ResolveVisibleArtworkAsync(generation);
+    }
 }

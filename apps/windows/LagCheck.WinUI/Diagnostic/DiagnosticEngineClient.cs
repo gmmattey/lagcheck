@@ -1289,6 +1289,10 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             {
                 request.Completion.TrySetResult(message);
             }
+            else if (string.Equals(message.Type, "catalog.artwork", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(message.Id))
+            {
+                CatalogArtworkReceived?.Invoke(this, new EngineCatalogArtworkItem(message.Id, message.CoverPath, message.WidePath));
+            }
             return;
         }
 

@@ -7,7 +7,9 @@
     xmlns:ctl="using:LagCheck.WinUI.Controls"
     xmlns:automation="using:Microsoft.UI.Xaml.Automation"
     Background="Transparent"
-    Loaded="LibraryPage_Loaded">
+    Loaded="LibraryPage_Loaded"
+    Unloaded="LibraryPage_Unloaded"
+    SizeChanged="LibraryPage_SizeChanged">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -15,98 +17,145 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Cabeçalho fixo: busca, ordenação e filtros ficam à mão enquanto a grade rola -->
-        <StackPanel Spacing="14" Padding="48,24,48,12">
-
-            <!-- Cabeçalho -->
-            <Grid Margin="0,0,0,6">
+        <!-- Cabeçalho + busca + filtros + ordenação -->
+        <StackPanel Grid.Row="0" Spacing="16" Padding="32,12,32,12">
+            <Grid MinHeight="46">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Bottom">
-                    <TextBlock x:Name="LibraryTitle" Text="BIBLIOTECA" Style="{StaticResource PageHeaderStyle}"/>
-                    <TextBlock x:Name="CountText" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
-                </StackPanel>
-                <Button x:Name="RescanButton" Grid.Column="1" Style="{StaticResource SecondaryCompactButtonStyle}"
-                        Click="Rescan_Click" VerticalAlignment="Bottom" automation:AutomationProperties.Name="Procurar jogos">
-                    <TextBlock x:Name="RescanButtonText" Text="Procurar jogos" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14"/>
+                <TextBlock x:Name="TitleText" Text="JOGOS" Style="{StaticResource PageHeaderStyle}" VerticalAlignment="Center"/>
+                <Button x:Name="HistoryBtn" Grid.Column="1" Width="46" Height="46" MinWidth="40" MinHeight="40"
+                        CornerRadius="12" Padding="0" BorderThickness="0" Background="{StaticResource SurfaceBrush}"
+                        UseSystemFocusVisuals="True" Click="History_Click">
+                    <ctl:SvgIcon Data="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2" Size="18" Foreground="{StaticResource TextPrimaryBrush}"/>
                 </Button>
             </Grid>
 
-            <!-- Busca e ordenação -->
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="12" RowSpacing="10">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="SearchBox" PlaceholderText="Buscar na sua biblioteca"
-                         Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         Height="46" CornerRadius="12" Padding="16,13,16,0" FontSize="14"/>
-                <ComboBox x:Name="SortBox" Grid.Column="1" SelectionChanged="Sort_SelectionChanged" Height="46" MinWidth="230" CornerRadius="12" Padding="14,0" FontSize="14" SelectedIndex="0">
-                    <ComboBoxItem x:Name="SortNameItem" Content="Ordenar: Nome A–Z" Tag="Name"/>
-                    <ComboBoxItem x:Name="SortRecentItem" Content="Ordenar: Mais recentes" Tag="Recent"/>
-                    <ComboBoxItem x:Name="SortPlatformItem" Content="Ordenar: Plataforma" Tag="Platform"/>
-                    <ComboBoxItem x:Name="SortFavoritesItem" Content="Ordenar: Favoritos primeiro" Tag="Favorites"/>
-                    <ComboBoxItem x:Name="SortPlaytimeItem" Content="Ordenar: Mais jogados" Tag="Playtime"/>
-                </ComboBox>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Busca (Ctrl+F) -->
+                <Grid x:Name="SearchContainer" Grid.Column="0" Grid.Row="0" Width="400" Height="46">
+                    <TextBox x:Name="SearchBox" Height="46" CornerRadius="12" BorderThickness="0"
+                             Background="{StaticResource SurfaceBrush}" Padding="40,12,68,0" FontSize="14"
+                             TextChanged="SearchBox_TextChanged"/>
+                    <ctl:SvgIcon Data="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" Size="16"
+                                 Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Margin="14,0,0,0" IsHitTestVisible="False"/>
+                    <TextBlock Text="Ctrl+F" FontFamily="{StaticResource TechnicalFont}" FontWeight="Normal" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Margin="0,0,14,0" IsHitTestVisible="False"/>
+                </Grid>
+
+                <!-- Chips de filtro -->
+                <ctl:WrapPanel x:Name="FilterChips" Grid.Column="1" Grid.Row="0" Spacing="8" VerticalAlignment="Center"/>
+
+                <!-- Ordenação (modo catálogo) ou Procurar de novo (modo Neste PC) -->
+                <Grid Grid.Column="2" Grid.Row="0" VerticalAlignment="Center">
+                    <ComboBox x:Name="SortBox" Height="40" MinHeight="40" MinWidth="172" CornerRadius="12" BorderThickness="0"
+                              Background="{StaticResource PanelBrush}" Padding="14,0" FontSize="13" SelectedIndex="0"
+                              SelectionChanged="Sort_SelectionChanged">
+                        <ComboBoxItem x:Name="SortAzItem" Tag="NameAsc"/>
+                        <ComboBoxItem x:Name="SortZaItem" Tag="NameDesc"/>
+                        <ComboBoxItem x:Name="SortLastTestedItem" Tag="LastTested"/>
+                    </ComboBox>
+                    <Button x:Name="RescanBtn" Height="40" MinHeight="40" CornerRadius="12" BorderThickness="0"
+                            Background="{StaticResource PanelBrush}" Padding="16,0" FontSize="13"
+                            FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal"
+                            Click="Rescan_Click" Visibility="Collapsed"/>
+                </Grid>
             </Grid>
-
-            <!-- Filtros -->
-            <ctl:WrapPanel x:Name="FilterChips" Spacing="8"/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" Margin="-10,-14,-10,0" Padding="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="22" Padding="58,26,58,40">
-            <Border x:Name="EmptyResultsBorder" Style="{StaticResource GlassCardStyle}" Visibility="Collapsed">
-                <TextBlock x:Name="EmptyResultsText" Text="Nenhum jogo corresponde à busca ou ao filtro atual." Foreground="{StaticResource TextSecondaryBrush}" FontSize="14"/>
-            </Border>
+        <!-- Área principal -->
+        <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="18" Padding="32,8,32,32">
 
-            <!-- Grade 2:3 (minmax(180px,1fr), gap 20) -->
-            <ItemsRepeater x:Name="GamesGrid" ItemsSource="{Binding VisibleGames}">
-                <ItemsRepeater.Layout>
-                    <UniformGridLayout MinItemWidth="180" MinItemHeight="270" MinColumnSpacing="20" MinRowSpacing="20" ItemsStretch="Uniform"/>
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate x:DataType="local:LibraryGame">
-                        <Grid Background="Transparent" IsTabStop="True" UseSystemFocusVisuals="True" automation:AutomationProperties.Name="{x:Bind Title}"
-                              ToolTipService.ToolTip="{x:Bind Title}">
-                            <Rectangle x:Name="CardShadowCaster" RadiusX="12" RadiusY="12" Fill="#FF0B0D10" IsHitTestVisible="False"/>
-                            <Grid CornerRadius="12" Background="#15181E">
-                                <ctl:StripedBackground Band="14"/>
-                                <Image Source="{x:Bind local:CardBind.Cover(CoverArtworkPath)}" Stretch="UniformToFill"/>
-                                <Grid VerticalAlignment="Bottom" Padding="14,30,14,12">
-                                    <Grid.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#000D0F14" Offset="0"/>
-                                            <GradientStop Color="#EB0D0F14" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Grid.Background>
-                                    <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="17" LineHeight="19.5" LineStackingStrategy="BlockLineHeight"
-                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                                </Grid>
-                                <Border Background="#B80D0F14" CornerRadius="8" BorderThickness="1" BorderBrush="#24FFFFFF" Width="30" Height="30" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
-                                        ToolTipService.ToolTip="{x:Bind PlatformLabel}">
-                                    <Grid>
-                                        <ctl:SvgIcon Data="{x:Bind local:CardBind.Logo(Platform)}" FillOnly="True" Size="15" Foreground="{StaticResource TextPrimaryBrush}"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind local:CardBind.HasLogo(Platform)}"/>
-                                        <ctl:SvgIcon Data="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4" Size="15" Foreground="{StaticResource TextPrimaryBrush}"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind local:CardBind.NoLogo(Platform)}"/>
-                                    </Grid>
-                                </Border>
-                                <Border Background="#B30D0F14" CornerRadius="8" BorderThickness="1" BorderBrush="#24FFFFFF" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
-                                        Visibility="{x:Bind local:CardBind.Show(IsFavorite)}">
-                                    <ctl:SvgIcon Data="M12 21s-7-4.6-9.3-9A5.3 5.3 0 0 1 12 6.6 5.3 5.3 0 0 1 21.3 12C19 16.4 12 21 12 21z" IsFilled="True" Size="14" Foreground="{StaticResource CoralBrush}"
-                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </Grid>
-                            <Border CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource SurfaceDepthBorderBrush}" IsHitTestVisible="False"/>
-                            <Border CornerRadius="12" BorderThickness="2" BorderBrush="#B3A78BFA" Opacity="0" IsHitTestVisible="False"/>
+                <!-- Visão Catálogo (Todos / PC e console / Mobile) -->
+                <StackPanel x:Name="CatalogViewPanel" Spacing="18">
+
+                    <!-- Aviso stale discreto -->
+                    <Border x:Name="StaleBanner" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="14,8" Visibility="Collapsed">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="StaleBannerText" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <Button x:Name="StaleRefreshBtn" Grid.Column="1" Style="{StaticResource TextLinkButtonStyle}" MinHeight="40" Height="40"
+                                    Padding="12,0" FontSize="13" Click="RetryCatalog_Click"/>
                         </Grid>
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
-        </StackPanel>
+                    </Border>
+
+                    <!-- Estado carregando -->
+                    <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Spacing="12" Padding="0,24" Visibility="Collapsed">
+                        <ProgressRing IsActive="True" Width="22" Height="22" Foreground="{StaticResource PurpleLightBrush}"/>
+                        <TextBlock x:Name="LoadingText" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Estado erro CATALOG_UNAVAILABLE -->
+                    <Border x:Name="CatalogErrorPanel" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="28" MaxWidth="460" Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <TextBlock x:Name="CatalogErrorTag" Style="{StaticResource TechLabelStyle}" Foreground="{StaticResource CoralBrush}"/>
+                            <TextBlock x:Name="CatalogErrorTitle" Style="{StaticResource PageHeaderStyle}" FontSize="28" LineHeight="30" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="CatalogErrorDesc" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            <Button x:Name="CatalogRetryBtn" Style="{StaticResource PillPrimaryButtonStyle}" Height="44" MinHeight="44"
+                                    Padding="24,0" FontSize="14" HorizontalAlignment="Left" Margin="0,6,0,0" Click="RetryCatalog_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Acesso Rápido (3 vagas) + Recentes (do histórico) -->
+                    <ctl:WrapPanel x:Name="HighlightsWrap" Spacing="40" Visibility="Collapsed">
+                        <StackPanel x:Name="QuickAccessSection" Spacing="10">
+                            <TextBlock x:Name="QuickAccessLabel" Style="{StaticResource TechLabelStyle}" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <StackPanel x:Name="QuickAccessRow" Orientation="Horizontal" Spacing="14"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="RecentsSection" Spacing="10" Visibility="Collapsed">
+                            <TextBlock x:Name="RecentsLabel" Style="{StaticResource TechLabelStyle}" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <StackPanel x:Name="RecentsRow" Orientation="Horizontal" Spacing="14"/>
+                        </StackPanel>
+                    </ctl:WrapPanel>
+
+                    <!-- Grade virtualizada "Todos os jogos" -->
+                    <StackPanel x:Name="AllGamesSection" Spacing="10" Visibility="Collapsed">
+                        <TextBlock x:Name="AllGamesHeader" Style="{StaticResource TechLabelStyle}" Foreground="{StaticResource TextSecondaryBrush}"/>
+
+                        <Border x:Name="EmptySearchPanel" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20" Visibility="Collapsed">
+                            <TextBlock x:Name="EmptySearchText" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </Border>
+
+                        <ItemsRepeater x:Name="CatalogGrid">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="122" MinItemHeight="212" MinColumnSpacing="14" MinRowSpacing="16" ItemsStretch="Uniform"/>
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Background="Transparent"/>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Visão Neste PC (3 casos de supportCase) -->
+                <local:InstalledPcSection x:Name="InstalledPcView" Visibility="Collapsed"/>
+            </StackPanel>
         </ScrollViewer>
+
+        <!-- Crédito IGDB visível quando há capa IGDB na tela -->
+        <TextBlock x:Name="IgdbCreditText" Grid.RowSpan="2" Text="IGDB" FontSize="11"
+                   FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal"
+                   Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Margin="0,0,12,6" IsHitTestVisible="False" Visibility="Collapsed"/>
     </Grid>
 </Page>
