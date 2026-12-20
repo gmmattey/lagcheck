@@ -69,14 +69,30 @@ public sealed partial class LibraryPage : Page
         _searchDebounceTimer.Tick += async (_, _) =>
         {
             _searchDebounceTimer.Stop();
-            await ExecuteCatalogSearchAsync();
+            if (!IsLoaded) return;
+            try
+            {
+                await ExecuteCatalogSearchAsync();
+            }
+            catch
+            {
+                // Falha na busca não pode derrubar a tela.
+            }
         };
 
         _artworkBatchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
         _artworkBatchTimer.Tick += async (_, _) =>
         {
             _artworkBatchTimer.Stop();
-            await FlushArtworkBatchAsync();
+            if (!IsLoaded) return;
+            try
+            {
+                await FlushArtworkBatchAsync();
+            }
+            catch
+            {
+                // Capa é complementar; falha silenciosa mantém miniaturas neutras.
+            }
         };
 
         InstalledPcView.LaunchRequested += game => _ = LaunchInstalledGameAsync(game);
@@ -181,8 +197,16 @@ public sealed partial class LibraryPage : Page
     private void OnDiagnosticResultReceived(object? sender, DiagnosticResult result) => DispatcherQueue.TryEnqueue(async () =>
     {
         if (!IsLoaded) return;
-        await LoadHistoryAndQuickAccessAsync(_loadGeneration);
-        if (IsLoaded) RenderCurrentView();
+        var generation = _loadGeneration;
+        try
+        {
+            await LoadHistoryAndQuickAccessAsync(generation);
+            if (IsCurrentLoad(generation)) RenderCurrentView();
+        }
+        catch
+        {
+            // Atualização em segundo plano nunca derruba a interface.
+        }
     });
 
     private void BuildFilterChips()
@@ -306,8 +330,8 @@ public sealed partial class LibraryPage : Page
         {
             var bridge = CatalogPageServices.Bridge;
             var snapshot = forceRefresh
-                ? await bridge.RefreshAsync(force: true)
-                : await bridge.GetSnapshotV2Async(0, 600);
+                ? await bridge.RefreshAllV2Async(force: true)
+                : await bridge.LoadAllSnapshotV2Async();
 
             if (!IsCurrentLoad(generation)) return;
             _catalogSnapshot = snapshot;
@@ -418,13 +442,11 @@ public sealed partial class LibraryPage : Page
         IReadOnlyList<EngineCatalogGame> matched;
         try
         {
-            var response = await CatalogPageServices.Bridge.SearchAsync(
+            var response = await CatalogPageServices.Bridge.SearchAllAsync(
                 _searchText,
                 platformKey,
                 onlyInstalled,
-                sort,
-                offset: 0,
-                limit: 600);
+                sort);
 
             if (!IsLoaded || searchGen != _searchGeneration) return;
             matched = response.Games;

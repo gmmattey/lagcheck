@@ -172,7 +172,7 @@ public partial class App : Application
     {
         try
         {
-            var cat = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+            var cat = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
             foreach (var game in cat.Games)
             {
                 if (!string.IsNullOrWhiteSpace(game.Id) && !string.IsNullOrWhiteSpace(game.Name))
@@ -255,7 +255,7 @@ public partial class App : Application
 
     private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (!_allowExit && WindowMode.MinimizeToTrayOnClose)
+        if (TrayClosePolicy.ShouldHideToTray(_allowExit, WindowMode.MinimizeToTrayOnClose, _trayIcon?.IsAvailable ?? false))
         {
             args.Cancel = true;
             WindowMode.HideToTray();

@@ -140,27 +140,30 @@
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                   <DataTemplate x:DataType="local:HistoryRow">
-                    <Grid Background="Transparent" BorderBrush="#0DFFFFFF" BorderThickness="0,0,0,1" Padding="8,14" ColumnSpacing="12" CornerRadius="8">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.4*"/>
-                        <ColumnDefinition Width="1*"/>
-                        <ColumnDefinition Width="1.3*"/>
-                        <ColumnDefinition Width="74"/>
-                        <ColumnDefinition Width="74"/>
-                        <ColumnDefinition Width="68"/>
-                        <ColumnDefinition Width="72"/>
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Text="{x:Bind Game}" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="16" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="1" Text="{x:Bind Region}" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Border x:Name="MarkerSlot" Width="11" Height="11" VerticalAlignment="Center"/>
-                        <TextBlock Text="{x:Bind Verdict}" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="14" Foreground="{x:Bind ToneBrush}" TextTrimming="CharacterEllipsis"/>
-                      </StackPanel>
-                      <TextBlock Grid.Column="3" Text="{x:Bind Ping}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="4" Text="{x:Bind Jitter}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="5" Text="{x:Bind Loss}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="6" Text="{x:Bind Time}" FontFamily="{StaticResource TechnicalFont}" FontWeight="Normal" FontSize="13" Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="8" MinHeight="48"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" UseSystemFocusVisuals="True">
+                      <Grid BorderBrush="#0DFFFFFF" BorderThickness="0,0,0,1" Padding="8,14" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="1.4*"/>
+                          <ColumnDefinition Width="1*"/>
+                          <ColumnDefinition Width="1.3*"/>
+                          <ColumnDefinition Width="74"/>
+                          <ColumnDefinition Width="74"/>
+                          <ColumnDefinition Width="68"/>
+                          <ColumnDefinition Width="72"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Game}" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="16" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{x:Bind Region}" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Border x:Name="MarkerSlot" Width="11" Height="11" VerticalAlignment="Center"/>
+                          <TextBlock Text="{x:Bind Verdict}" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="14" Foreground="{x:Bind ToneBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Text="{x:Bind Ping}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="{x:Bind Jitter}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="5" Text="{x:Bind Loss}" Style="{StaticResource MetricTextStyle}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="6" Text="{x:Bind Time}" FontFamily="{StaticResource TechnicalFont}" FontWeight="Normal" FontSize="13" Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Button>
                   </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
               </ItemsRepeater>

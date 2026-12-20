@@ -108,8 +108,16 @@ public sealed partial class HomePage : Page
     private void OnDiagnosticResultReceived(object? sender, DiagnosticResult result) => DispatcherQueue.TryEnqueue(async () =>
     {
         if (!IsLoaded) return;
-        await LoadHistoryAndQuickAccessAsync(_loadGeneration);
-        if (IsLoaded) RenderAll();
+        var generation = _loadGeneration;
+        try
+        {
+            await LoadHistoryAndQuickAccessAsync(generation);
+            if (IsCurrentLoad(generation)) RenderAll();
+        }
+        catch
+        {
+            // Atualização em segundo plano nunca derruba a interface.
+        }
     });
 
     private void LocalizeUI()
@@ -175,8 +183,8 @@ public sealed partial class HomePage : Page
         {
             var bridge = CatalogPageServices.Bridge;
             var snapshot = forceRefresh
-                ? await bridge.RefreshAsync(force: true)
-                : await bridge.GetSnapshotV2Async(0, 600);
+                ? await bridge.RefreshAllV2Async(force: true)
+                : await bridge.LoadAllSnapshotV2Async();
 
             if (!IsCurrentLoad(generation)) return;
             _catalogSnapshot = snapshot;
@@ -273,7 +281,7 @@ public sealed partial class HomePage : Page
             await CatalogPageServices.Bridge.ResolveArtworkAsync(batch);
             if (!IsCurrentLoad(generation)) return;
             // Atualiza o snapshot local para refletir widePath/coverPath gravados.
-            var refreshed = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+            var refreshed = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
             if (!IsCurrentLoad(generation)) return;
             _catalogSnapshot = refreshed;
             _catalogGames.Clear();
@@ -498,13 +506,10 @@ public sealed partial class HomePage : Page
 
         if (!latest.HasEntry)
         {
-            LastTestThumbHost.Children.Add(GameCoverFactory.CreateThumbnailBox(36, 48, null, Strings.Tr("Sem testes ainda"), 72));
-            LastTestGameText.Text = Strings.Tr("Nenhum teste ainda");
-            LastTestVerdictRow.Visibility = Visibility.Collapsed;
-            LastTestTimeText.Text = Strings.Tr("O primeiro teste completo aparece aqui.");
-            AutomationProperties.SetName(LastTestCardBtn, Strings.Tr("Último teste: nenhum teste ainda"));
+            LastTestCardBtn.Visibility = Visibility.Collapsed;
             return;
         }
+        LastTestCardBtn.Visibility = Visibility.Visible;
 
         if (Artwork.FirstExisting(latest.CoverArtworkPath) is not null) hasIgdbArt = true;
         LastTestThumbHost.Children.Add(GameCoverFactory.CreateThumbnailBox(36, 48, latest.CoverArtworkPath, latest.Title, 72));
@@ -530,15 +535,28 @@ public sealed partial class HomePage : Page
         var items = HomeStateResolver.BuildPlatformItems(_platformSnapshot);
         if (items.Count == 0 || items.All(item => item.State == PlatformServiceState.Unknown))
         {
-            var unavailable = new TextBlock
+            var unavailableText = Strings.Tr("Status das plataformas indisponível");
+            var unavailableNote = Strings.Tr("Consulta do site; não cobre todos os serviços da plataforma.");
+            var unavailableBtn = new Button
             {
-                Text = Strings.Tr("Status das plataformas indisponível"),
-                FontSize = 12,
-                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
-                VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                BorderThickness = new Thickness(0),
+                MinHeight = 40,
+                Padding = new Thickness(6, 0, 6, 0),
+                CornerRadius = new CornerRadius(8),
+                UseSystemFocusVisuals = true,
+                Content = new TextBlock
+                {
+                    Text = unavailableText,
+                    FontSize = 12,
+                    Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
             };
-            ToolTipService.SetToolTip(unavailable, Strings.Tr("Consulta do site; não cobre todos os serviços da plataforma."));
-            PlatformStatusPanel.Children.Add(unavailable);
+            AutomationProperties.SetName(unavailableBtn, $"{unavailableText}. {unavailableNote}");
+            ToolTipService.SetToolTip(unavailableBtn, unavailableNote);
+            unavailableBtn.Click += (_, _) => ShellChrome.Shell?.ShowToast(unavailableNote);
+            PlatformStatusPanel.Children.Add(unavailableBtn);
             return;
         }
 
@@ -573,9 +591,21 @@ public sealed partial class HomePage : Page
                 VerticalAlignment = VerticalAlignment.Center,
             });
 
-            AutomationProperties.SetName(row, item.AccessibleLabel);
-            ToolTipService.SetToolTip(row, item.AccessibleLabel);
-            PlatformStatusPanel.Children.Add(row);
+            var accessibleLabel = item.AccessibleLabel;
+            var btn = new Button
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                BorderThickness = new Thickness(0),
+                MinHeight = 40,
+                Padding = new Thickness(6, 0, 6, 0),
+                CornerRadius = new CornerRadius(8),
+                UseSystemFocusVisuals = true,
+                Content = row,
+            };
+            AutomationProperties.SetName(btn, accessibleLabel);
+            ToolTipService.SetToolTip(btn, accessibleLabel);
+            btn.Click += (_, _) => ShellChrome.Shell?.ShowToast(accessibleLabel);
+            PlatformStatusPanel.Children.Add(btn);
         }
     }
 

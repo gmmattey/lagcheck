@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using LagCheck.WinUI.Diagnostic;
 using LagCheck.WinUI.Duel;
 using LagCheck.WinUI.Localization;
@@ -285,6 +289,62 @@ public sealed class Stage7DuelTrayReminderTests : IDisposable
         Assert.True(PreMatchReminderLogic.TryParseLaunchArgument(payload.LaunchArgument, out var parsedGameId));
         Assert.Equal("fortnite", parsedGameId);
         Assert.False(PreMatchReminderLogic.TryParseLaunchArgument("action=open_reminder&gameId=../bad", out _));
+    }
+
+    [Theory]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(true, true, true, false)]
+    public void TrayClosePolicy_never_hides_window_when_tray_icon_is_unavailable(
+        bool allowExit,
+        bool minimizeToTrayOnClose,
+        bool trayIconAvailable,
+        bool expectedHide)
+    {
+        Assert.Equal(expectedHide, TrayClosePolicy.ShouldHideToTray(allowExit, minimizeToTrayOnClose, trayIconAvailable));
+    }
+
+    [Fact]
+    public async Task PipeActivationReader_drops_stalled_connection_on_timeout_and_reads_next_message()
+    {
+        using var stalled = new StalledReadStream();
+        var stalledLine = await PipeActivationReader.ReadLineWithTimeoutAsync(
+            stalled,
+            TimeSpan.FromMilliseconds(40),
+            CancellationToken.None);
+        Assert.Null(stalledLine);
+
+        const string validLine = "lagcheck://vs?g=fortnite&r=sa-east-1&p=17&l=0&j=2&v=ready&t=1765000000";
+        using var validStream = new MemoryStream(Encoding.UTF8.GetBytes(validLine + "\n"));
+        var line = await PipeActivationReader.ReadLineWithTimeoutAsync(
+            validStream,
+            TimeSpan.FromSeconds(1),
+            CancellationToken.None);
+        Assert.Equal(validLine, line);
+    }
+
+    private sealed class StalledReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 0;
+        public override long Position { get => 0; set { } }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => 0;
+        public override long Seek(long offset, SeekOrigin origin) => 0;
+        public override void SetLength(long value) { }
+        public override void Write(byte[] buffer, int offset, int count) { }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
     private static DuelParticipant Participant(string verdict, double p50, double loss, double jitter, string nick) =>

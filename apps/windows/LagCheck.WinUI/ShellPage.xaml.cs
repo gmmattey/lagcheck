@@ -45,6 +45,7 @@ public static class ShellChrome
 public sealed partial class ShellPage : Page
 {
     private bool _navigationLocked;
+    private Control? _lastFocusedBeforeModal;
     private double _stageTop = 64;
     private DispatcherTimer? _toastTimer;
     private NavigationRoute _currentRoute = NavigationRoute.Home;
@@ -157,7 +158,7 @@ public sealed partial class ShellPage : Page
         {
             var targetFullScreen = !WindowMode.IsFullScreen;
             WindowMode.SetFullScreen(targetFullScreen);
-            ShowToast(Strings.Tr(targetFullScreen ? "Tela cheia" : "Modo janela"));
+            ShowToast(targetFullScreen ? Strings.Tr("Tela cheia") : Strings.Tr("Modo janela"));
             e.Handled = true;
         };
         KeyboardAccelerators.Add(f11);
@@ -410,42 +411,58 @@ public sealed partial class ShellPage : Page
     {
         if (intent.Kind == ActivationIntentKind.None) return;
 
-        if (_navigationLocked)
+        try
         {
-            ShowToast(Strings.Tr("Aguarde ou cancele a medição atual antes de abrir outro fluxo."));
-            return;
-        }
-
-        switch (intent.Kind)
-        {
-            case ActivationIntentKind.DuelUri:
-                OpenDuel(new DuelNavigationArgs(intent.DuelUri));
-                break;
-
-            case ActivationIntentKind.InvalidUri:
-                OpenDuel(new DuelNavigationArgs());
-                ShowToast(DuelLinkValidator.FormatParseError(intent.Error));
-                break;
-
-            case ActivationIntentKind.OpenReminder:
+            if (_navigationLocked)
             {
-                string? gameTitle = null;
-                if (!string.IsNullOrWhiteSpace(intent.GameId))
+                ShowToast(Strings.Tr("Aguarde ou cancele a medição atual antes de abrir outro fluxo."));
+                return;
+            }
+
+            switch (intent.Kind)
+            {
+                case ActivationIntentKind.DuelUri:
+                    OpenDuel(new DuelNavigationArgs(intent.DuelUri));
+                    break;
+
+                case ActivationIntentKind.InvalidUri:
+                    OpenDuel(new DuelNavigationArgs());
+                    ShowToast(DuelLinkValidator.FormatParseError(intent.Error));
+                    break;
+
+                case ActivationIntentKind.OpenReminder:
                 {
-                    try
+                    string? gameTitle = null;
+                    if (!string.IsNullOrWhiteSpace(intent.GameId))
                     {
-                        var catalog = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
-                        gameTitle = catalog.Games
-                            .FirstOrDefault(g => string.Equals(g.Id, intent.GameId, StringComparison.OrdinalIgnoreCase))
-                            ?.Name ?? intent.GameId;
+                        try
+                        {
+                            var catalog = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
+                            gameTitle = catalog.Games
+                                .FirstOrDefault(g => string.Equals(g.Id, intent.GameId, StringComparison.OrdinalIgnoreCase))
+                                ?.Name ?? intent.GameId;
+                        }
+                        catch
+                        {
+                            gameTitle = intent.GameId;
+                        }
                     }
-                    catch
+                    if (!IsLoaded) return;
+                    if (_navigationLocked)
                     {
-                        gameTitle = intent.GameId;
+                        ShowToast(Strings.Tr("Aguarde ou cancele a medição atual antes de abrir outro fluxo."));
+                        return;
                     }
+                    ConfirmDiagnostic(intent.GameId, gameTitle);
+                    break;
                 }
-                ConfirmDiagnostic(intent.GameId, gameTitle);
-                break;
+            }
+        }
+        catch
+        {
+            if (IsLoaded)
+            {
+                ShowToast(Strings.Tr("Não foi possível abrir esta tela agora."));
             }
         }
     }
@@ -454,13 +471,14 @@ public sealed partial class ShellPage : Page
     public void ConfirmDiagnostic(string? gameId, string? gameTitle)
     {
         if (_navigationLocked) return;
-        CloseModalOverlay();
+        CloseModalOverlay(restoreFocus: false);
+        _lastFocusedBeforeModal = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
 
         var dialog = new ConfirmTestDialog(gameId, gameTitle, WinUiEngineComposition.Client);
-        dialog.Cancelled += CloseModalOverlay;
+        dialog.Cancelled += () => CloseModalOverlay(restoreFocus: true);
         dialog.GameDetailsRequested += () =>
         {
-            CloseModalOverlay();
+            CloseModalOverlay(restoreFocus: false);
             if (!string.IsNullOrWhiteSpace(gameId))
             {
                 OpenCatalogGameDetails(
@@ -470,7 +488,7 @@ public sealed partial class ShellPage : Page
         };
         dialog.ChangeServerRequested += (mode, decision, overrideRegionId) =>
         {
-            CloseModalOverlay();
+            CloseModalOverlay(restoreFocus: false);
             NavigateToDiagnosticRequest(new DiagnosticStartRequest(
                 GameId: gameId,
                 GameTitle: gameTitle,
@@ -483,7 +501,7 @@ public sealed partial class ShellPage : Page
         };
         dialog.TestConfirmed += result =>
         {
-            CloseModalOverlay();
+            CloseModalOverlay(restoreFocus: false);
             NavigateToDiagnosticRequest(new DiagnosticStartRequest(
                 GameId: gameId,
                 GameTitle: gameTitle,
@@ -499,11 +517,27 @@ public sealed partial class ShellPage : Page
         ModalOverlayHost.Visibility = Visibility.Visible;
     }
 
-    private void CloseModalOverlay()
+    private void CloseModalOverlay(bool restoreFocus = true)
     {
-        if (ModalOverlayHost.Visibility == Visibility.Collapsed && ModalOverlayHost.Children.Count == 0) return;
+        if (ModalOverlayHost.Visibility == Visibility.Collapsed && ModalOverlayHost.Children.Count == 0)
+        {
+            if (!restoreFocus) _lastFocusedBeforeModal = null;
+            return;
+        }
         ModalOverlayHost.Children.Clear();
         ModalOverlayHost.Visibility = Visibility.Collapsed;
+        var target = _lastFocusedBeforeModal;
+        _lastFocusedBeforeModal = null;
+        if (restoreFocus && target is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (target.IsLoaded && target.IsEnabled)
+                {
+                    target.Focus(FocusState.Keyboard);
+                }
+            });
+        }
     }
 
     /// <summary>Medição de rede contextual (com gameId) ou genérica de referência (sem gameId).</summary>

@@ -55,6 +55,8 @@ public sealed partial class HistoryPage : Page
     private EngineHistoryEntry? _selectedEntry;
     private HistorySubView _subView = HistorySubView.Main;
     private HistorySubView _shareBackTarget = HistorySubView.Details;
+    private Control? _lastFocusedBeforeMainSubView;
+    private Control? _lastFocusedBeforeShare;
 
     private string? _selectedGameId;
     private string? _selectedGameTitle;
@@ -80,7 +82,7 @@ public sealed partial class HistoryPage : Page
 
     private void WireSubViews()
     {
-        DetailsView.BackRequested += () => SetSubView(HistorySubView.Main);
+        DetailsView.BackRequested += () => SetSubView(HistorySubView.Main, restoreMainFocus: true);
         DetailsView.CopyRequested += text => CopyTextToClipboard(text, Strings.Tr("Detalhes copiados."));
         DetailsView.ShareRequested += async () =>
         {
@@ -90,9 +92,9 @@ public sealed partial class HistoryPage : Page
             }
         };
 
-        CompareView.BackRequested += () => SetSubView(HistorySubView.Main);
+        CompareView.BackRequested += () => SetSubView(HistorySubView.Main, restoreMainFocus: true);
 
-        ShareView.BackRequested += () => SetSubView(_shareBackTarget);
+        ShareView.BackRequested += () => SetSubView(_shareBackTarget, restoreShareFocus: true);
         ShareView.CopyRequested += (text, channel) =>
         {
             CopyTextToClipboard(text, toast: null);
@@ -183,7 +185,7 @@ public sealed partial class HistoryPage : Page
     {
         try
         {
-            var cat = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+            var cat = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
             foreach (var g in cat.Games)
             {
                 _catalogById[g.Id] = g;
@@ -572,6 +574,7 @@ public sealed partial class HistoryPage : Page
 
     private async void CompareBtn_Click(object sender, RoutedEventArgs e)
     {
+        _lastFocusedBeforeMainSubView = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
         SetSubView(HistorySubView.Compare);
         await CompareView.LoadAsync(_allEntries, _selectedGameId, ResolveGameName);
     }
@@ -615,66 +618,42 @@ public sealed partial class HistoryPage : Page
 
     private void HistoryList_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
-        if (args.Element is not Grid rowGrid) return;
-        rowGrid.Background = RowNormalBrush;
+        if (args.Element is not Button rowBtn) return;
+        rowBtn.Background = RowNormalBrush;
         if (args.Index < 0 || args.Index >= _visibleRows.Count) return;
 
         var row = _visibleRows[args.Index];
-        rowGrid.Tag = row;
-        rowGrid.IsTabStop = true;
-        rowGrid.UseSystemFocusVisuals = true;
-        AutomationProperties.SetName(rowGrid, row.AccessibleSummary);
+        rowBtn.Tag = row;
+        rowBtn.IsTabStop = true;
+        rowBtn.UseSystemFocusVisuals = true;
+        AutomationProperties.SetName(rowBtn, row.AccessibleSummary);
 
-        if (rowGrid.FindName("MarkerSlot") is Border slot)
+        if (rowBtn.FindName("MarkerSlot") is Border slot)
         {
             slot.Child = Verdicts.Marker(row.Tone, 9);
         }
 
-        rowGrid.PointerEntered += RowGrid_PointerEntered;
-        rowGrid.PointerExited += RowGrid_PointerExited;
-        rowGrid.Tapped += RowGrid_Tapped;
-        rowGrid.KeyDown += RowGrid_KeyDown;
+        rowBtn.Click += RowButton_Click;
     }
 
     private void HistoryList_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
-        if (args.Element is not Grid rowGrid) return;
-        rowGrid.Background = RowNormalBrush;
-        rowGrid.Tag = null;
-        if (rowGrid.FindName("MarkerSlot") is Border slot)
+        if (args.Element is not Button rowBtn) return;
+        rowBtn.Background = RowNormalBrush;
+        rowBtn.Tag = null;
+        if (rowBtn.FindName("MarkerSlot") is Border slot)
         {
             slot.Child = null;
         }
 
-        rowGrid.PointerEntered -= RowGrid_PointerEntered;
-        rowGrid.PointerExited -= RowGrid_PointerExited;
-        rowGrid.Tapped -= RowGrid_Tapped;
-        rowGrid.KeyDown -= RowGrid_KeyDown;
+        rowBtn.Click -= RowButton_Click;
     }
 
-    private void RowGrid_PointerEntered(object sender, PointerRoutedEventArgs e)
+    private void RowButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Grid rowGrid) rowGrid.Background = RowHoverBrush;
-    }
-
-    private void RowGrid_PointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Grid rowGrid) rowGrid.Background = RowNormalBrush;
-    }
-
-    private void RowGrid_Tapped(object sender, TappedRoutedEventArgs e)
-    {
-        if (sender is Grid { Tag: HistoryRow row })
+        if (sender is Button { Tag: HistoryRow row } btn)
         {
-            OpenEntryDetails(row.Entry);
-        }
-    }
-
-    private void RowGrid_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if ((e.Key == VirtualKey.Enter || e.Key == VirtualKey.Space) && sender is Grid { Tag: HistoryRow row })
-        {
-            e.Handled = true;
+            _lastFocusedBeforeMainSubView = btn;
             OpenEntryDetails(row.Entry);
         }
     }
@@ -691,6 +670,7 @@ public sealed partial class HistoryPage : Page
 
     private async Task OpenShareAsync(EngineHistoryEntry entry, HistorySubView backTarget)
     {
+        _lastFocusedBeforeShare = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
         _shareBackTarget = backTarget;
         SetSubView(HistorySubView.Share);
 
@@ -707,13 +687,36 @@ public sealed partial class HistoryPage : Page
         await ShareView.ShowAsync(entry, widePath, hasCredit);
     }
 
-    private void SetSubView(HistorySubView view)
+    private void SetSubView(HistorySubView view, bool restoreMainFocus = false, bool restoreShareFocus = false)
     {
         _subView = view;
         MainScroll.Visibility = view == HistorySubView.Main ? Visibility.Visible : Visibility.Collapsed;
         DetailsScrollHost.Visibility = view == HistorySubView.Details ? Visibility.Visible : Visibility.Collapsed;
         CompareHost.Visibility = view == HistorySubView.Compare ? Visibility.Visible : Visibility.Collapsed;
         ShareScrollHost.Visibility = view == HistorySubView.Share ? Visibility.Visible : Visibility.Collapsed;
+
+        Control? restoreTarget = null;
+        if (restoreMainFocus && view == HistorySubView.Main)
+        {
+            restoreTarget = _lastFocusedBeforeMainSubView;
+            _lastFocusedBeforeMainSubView = null;
+        }
+        else if (restoreShareFocus)
+        {
+            restoreTarget = _lastFocusedBeforeShare;
+            _lastFocusedBeforeShare = null;
+        }
+
+        if (restoreTarget is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_isPageLoaded && restoreTarget.IsLoaded && restoreTarget.IsEnabled)
+                {
+                    restoreTarget.Focus(FocusState.Keyboard);
+                }
+            });
+        }
     }
 
     private void HistoryPage_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -722,12 +725,12 @@ public sealed partial class HistoryPage : Page
         if (_subView == HistorySubView.Share)
         {
             e.Handled = true;
-            SetSubView(_shareBackTarget);
+            SetSubView(_shareBackTarget, restoreShareFocus: true);
         }
         else if (_subView is HistorySubView.Details or HistorySubView.Compare)
         {
             e.Handled = true;
-            SetSubView(HistorySubView.Main);
+            SetSubView(HistorySubView.Main, restoreMainFocus: true);
         }
     }
 

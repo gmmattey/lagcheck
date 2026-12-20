@@ -143,6 +143,8 @@ public static class WindowMode
 
     public static event Action? FullScreenChanged;
 
+    public static nint WindowHandle => _window is not null ? WinRT.Interop.WindowNative.GetWindowHandle(_window) : nint.Zero;
+
     internal static void SetRestoredBounds(RectInt32 bounds)
     {
         if (bounds.Width > 0 && bounds.Height > 0)

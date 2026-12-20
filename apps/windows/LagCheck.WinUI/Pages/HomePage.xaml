@@ -73,7 +73,7 @@
               <StackPanel Spacing="8">
                 <TextBlock x:Name="PopularErrorTitle" FontFamily="{StaticResource HeadingBoldFont}" FontWeight="Normal" FontSize="20" Foreground="{StaticResource CoralBrush}"/>
                 <TextBlock x:Name="PopularErrorDesc" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                <Button x:Name="PopularRetryBtn" Style="{StaticResource PillPrimaryButtonStyle}" Height="40" MinHeight="40" Padding="20,0" FontSize="13"
+                <Button x:Name="PopularRetryBtn" Style="{StaticResource SecondaryButtonStyle}" Height="40" MinHeight="40" Padding="20,0" FontSize="13"
                         HorizontalAlignment="Left" Margin="0,4,0,0" Click="RetryCatalog_Click"/>
               </StackPanel>
             </Border>

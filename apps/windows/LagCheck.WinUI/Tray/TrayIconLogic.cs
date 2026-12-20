@@ -159,3 +159,9 @@ public static class TrayStatusBuilder
         return text[..(MaxTooltipLength - 1)] + "…";
     }
 }
+
+public static class TrayClosePolicy
+{
+    public static bool ShouldHideToTray(bool allowExit, bool minimizeToTrayOnClose, bool trayIconAvailable) =>
+        !allowExit && minimizeToTrayOnClose && trayIconAvailable;
+}

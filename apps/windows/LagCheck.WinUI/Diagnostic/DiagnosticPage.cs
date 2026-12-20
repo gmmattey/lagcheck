@@ -59,9 +59,14 @@ public sealed class DiagnosticPage : Page
     private LibraryGame? _installedGame;
     private DiagnosticFlowStep _activeStep = DiagnosticFlowStep.Idle;
     private bool _running;
+    private int _runGeneration;
+    private bool _switchingRegion;
+    private bool _cancellingByUser;
     private bool _unloaded;
     private bool _pickingFromTesting;
     private string? _activePresetRegionLabel;
+    private Control? _lastFocusedBeforeConsent;
+    private Control? _lastFocusedBeforeSubView;
 
     public DiagnosticPage()
         : this(new DiagnosticStartRequest(null, null, AutoStart: false), WinUiEngineComposition.Client)
@@ -229,14 +234,16 @@ public sealed class DiagnosticPage : Page
     private async void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _unloaded = true;
+        ++_runGeneration;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
         _client.ProgressChanged -= OnEngineProgress;
-        _sessionCts?.Cancel();
         if (_running)
         {
+            _running = false;
             try { await _client.CancelAsync("user_cancelled"); }
             catch { /* encerrado no host */ }
         }
+        _sessionCts?.Cancel();
     }
 
     private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
@@ -254,6 +261,8 @@ public sealed class DiagnosticPage : Page
             _consentHost.Visibility = Visibility.Collapsed;
             args.Handled = true;
             if (_activeStep == DiagnosticFlowStep.Idle) ShellChrome.Shell?.NavigateBackFromOverlay();
+            else RestoreFocus(_lastFocusedBeforeConsent);
+            _lastFocusedBeforeConsent = null;
             return;
         }
 
@@ -368,6 +377,7 @@ public sealed class DiagnosticPage : Page
 
     private void ShowInlineConfirmDialog(bool consentOnly = false)
     {
+        _lastFocusedBeforeConsent = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
         _consentHost.Children.Clear();
         var dialog = new ConfirmTestDialog(
             _controller.GameId,
@@ -384,7 +394,13 @@ public sealed class DiagnosticPage : Page
             _consentHost.Visibility = Visibility.Collapsed;
             if (_activeStep is DiagnosticFlowStep.Idle or DiagnosticFlowStep.ConsentRequired)
             {
+                _lastFocusedBeforeConsent = null;
                 ShellChrome.Shell?.NavigateBackFromOverlay();
+            }
+            else
+            {
+                RestoreFocus(_lastFocusedBeforeConsent);
+                _lastFocusedBeforeConsent = null;
             }
         };
 
@@ -450,12 +466,13 @@ public sealed class DiagnosticPage : Page
 
     private async Task SwitchRegionDuringTestAsync()
     {
-        if (!_running) return;
-        _sessionCts?.Cancel();
+        if (!_running || _switchingRegion || _cancellingByUser) return;
+        var generation = _runGeneration;
+        _switchingRegion = true;
         try
         {
             var nextStep = await _controller.SwitchRegionDuringTestAsync();
-            if (_unloaded) return;
+            if (_unloaded || generation != _runGeneration) return;
             _running = false;
             if (nextStep == DiagnosticFlowStep.SelectingRegion && _controller.Decision is { } decision)
             {
@@ -464,12 +481,19 @@ public sealed class DiagnosticPage : Page
         }
         catch (DiagnosticEngineException ex)
         {
-            _running = false;
-            if (!_unloaded) ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
+            if (!_unloaded && generation == _runGeneration)
+            {
+                _running = false;
+                ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
+            }
         }
         catch
         {
-            _running = false;
+            if (generation == _runGeneration) _running = false;
+        }
+        finally
+        {
+            if (generation == _runGeneration) _switchingRegion = false;
         }
     }
 
@@ -480,7 +504,9 @@ public sealed class DiagnosticPage : Page
             ShellChrome.Shell?.NavigateBackFromOverlay();
             return;
         }
-        _sessionCts?.Cancel();
+        if (_cancellingByUser || _switchingRegion) return;
+        var generation = _runGeneration;
+        _cancellingByUser = true;
         try
         {
             await _controller.CancelByUserAsync();
@@ -489,7 +515,11 @@ public sealed class DiagnosticPage : Page
         {
             // Cancelado no host.
         }
-        if (!_unloaded)
+        finally
+        {
+            if (generation == _runGeneration) _cancellingByUser = false;
+        }
+        if (!_unloaded && generation == _runGeneration)
         {
             _running = false;
             ShowInterrupted(Strings.Tr("Nada foi salvo."), DiagnosticInterruptionKind.UserCancelled);
@@ -512,7 +542,10 @@ public sealed class DiagnosticPage : Page
             return;
         }
 
+        var runGeneration = ++_runGeneration;
         _running = true;
+        _switchingRegion = false;
+        _cancellingByUser = false;
         ShellChrome.Shell?.ClearBackdrop();
         _activePresetRegionLabel = DiagnosticFlowLogic.FindRegionLabel(_controller.Decision, regionChoice);
 
@@ -537,13 +570,17 @@ public sealed class DiagnosticPage : Page
                 consentGiven,
                 _sessionCts.Token);
 
-            if (_unloaded) return;
+            if (_unloaded || runGeneration != _runGeneration) return;
             _running = false;
 
             switch (step)
             {
                 case DiagnosticFlowStep.ConsentRequired:
                     ShowInlineConfirmDialog(consentOnly: true);
+                    break;
+
+                case DiagnosticFlowStep.SelectingRegion when _controller.LastInterruption == DiagnosticInterruptionKind.RegionChanged:
+                    // SwitchRegionDuringTestAsync abre o seletor com fromTesting: true.
                     break;
 
                 case DiagnosticFlowStep.SelectingRegion when _controller.Decision is { } decision:
@@ -568,7 +605,10 @@ public sealed class DiagnosticPage : Page
         }
         finally
         {
-            _running = false;
+            if (runGeneration == _runGeneration)
+            {
+                _running = false;
+            }
         }
     }
 
@@ -622,6 +662,7 @@ public sealed class DiagnosticPage : Page
     private void OpenDetails()
     {
         if (_controller.LastCompleteResult is not { } result) return;
+        _lastFocusedBeforeSubView = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
         var details = DiagnosticFlowLogic.BuildDetails(result);
         _detailsView.Show(details);
         SetActiveView(DiagnosticFlowStep.TechnicalDetails);
@@ -632,17 +673,21 @@ public sealed class DiagnosticPage : Page
     {
         if (_controller.LastCompleteResult is null)
         {
+            _lastFocusedBeforeSubView = null;
             ShellChrome.Shell?.NavigateBackFromOverlay();
             return;
         }
         SetActiveView(DiagnosticFlowLogic.IsInconclusive(_controller.LastCompleteResult)
             ? DiagnosticFlowStep.ResultInconclusive
             : DiagnosticFlowStep.ResultComplete);
+        RestoreFocus(_lastFocusedBeforeSubView);
+        _lastFocusedBeforeSubView = null;
     }
 
     private async Task OpenShareViewAsync()
     {
         if (_controller.LastCompleteResult is not { } result || DiagnosticFlowLogic.IsInconclusive(result)) return;
+        _lastFocusedBeforeSubView = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
 
         string? widePath = Artwork.FirstExisting(_installedGame?.HeroArtworkPath);
         bool hasIgdbCredit = false;
@@ -673,10 +718,25 @@ public sealed class DiagnosticPage : Page
     {
         if (_controller.LastCompleteResult is null)
         {
+            _lastFocusedBeforeSubView = null;
             ShellChrome.Shell?.NavigateBackFromOverlay();
             return;
         }
         SetActiveView(DiagnosticFlowStep.ResultComplete);
+        RestoreFocus(_lastFocusedBeforeSubView);
+        _lastFocusedBeforeSubView = null;
+    }
+
+    private void RestoreFocus(Control? target)
+    {
+        if (target is null) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_unloaded && target.IsLoaded && target.IsEnabled)
+            {
+                target.Focus(FocusState.Keyboard);
+            }
+        });
     }
 
     private async Task RestartCurrentTestAsync()
@@ -732,7 +792,12 @@ public sealed class DiagnosticPage : Page
     private void SetActiveView(DiagnosticFlowStep step)
     {
         _activeStep = step;
-        _regionPickerView.Visibility = step == DiagnosticFlowStep.SelectingRegion ? Visibility.Visible : Visibility.Collapsed;
+        var pickingRegion = step == DiagnosticFlowStep.SelectingRegion;
+        _scroller.VerticalScrollBarVisibility = pickingRegion ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        _stagePad.VerticalAlignment = pickingRegion ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        _stageHost.VerticalAlignment = pickingRegion ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+
+        _regionPickerView.Visibility = pickingRegion ? Visibility.Visible : Visibility.Collapsed;
         _testingView.Visibility = step == DiagnosticFlowStep.Testing ? Visibility.Visible : Visibility.Collapsed;
         _resultView.Visibility = step is DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultQuick or DiagnosticFlowStep.ResultInconclusive
             ? Visibility.Visible

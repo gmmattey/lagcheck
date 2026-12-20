@@ -1489,6 +1489,8 @@ class ProtocolV2Test {
             assertTrue(assertNotNull(dc1.str("customSchemeUrl")).startsWith("lagcheck://vs?"))
             assertTrue(assertNotNull(dc1.str("discordText")).contains("FalleN"))
             assertEquals(clock + 1_800_000L, dc1["expiresAtEpochMs"]!!.long())
+            val qrObj = assertNotNull(dc1["qr"]?.jsonObject)
+            assertEquals(webUrl, QrCodeGeneratorTest.decodeJsonQr(qrObj))
 
             host.send("""{"type":"duel.create","requestId":"dc-gen","sessionId":"s-gen"}""")
             assertEquals("duel.create", host.awaitMessage { it.str("requestId") == "dc-gen" }.str("type"))

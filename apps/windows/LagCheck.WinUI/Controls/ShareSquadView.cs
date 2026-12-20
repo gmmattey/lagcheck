@@ -1,5 +1,8 @@
 using System;
 using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -9,10 +12,16 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
 using Windows.UI;
 using LagCheck.WinUI.Diagnostic;
 using LagCheck.WinUI.History;
 using LagCheck.WinUI.Localization;
+using LagCheck.WinUI.Windowing;
 
 namespace LagCheck.WinUI.Controls;
 
@@ -33,6 +42,15 @@ public sealed class ShareSquadView : Grid
     private readonly TextBlock _previewVerdict = new();
     private readonly StackPanel _previewMetrics = new() { Orientation = Orientation.Horizontal, Spacing = 32 };
     private readonly TextBlock _previewFooter = new();
+    private readonly QrCodeVisual _previewQrVisual = new()
+    {
+        ModuleAreaSize = 68,
+        QuietZonePadding = new Thickness(6),
+        FrameCornerRadius = new CornerRadius(8),
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Visibility = Visibility.Collapsed,
+    };
     private readonly TextBlock _previewIgdbCredit = new() { Text = "IGDB", Visibility = Visibility.Collapsed };
 
     private readonly StackPanel _rightCol = new() { Spacing = 12 };
@@ -44,6 +62,8 @@ public sealed class ShareSquadView : Grid
     private readonly Button _retryBtn = new();
 
     private readonly StackPanel _contentStack = new() { Spacing = 12, Visibility = Visibility.Collapsed };
+    private readonly Button _copyImageBtn = new();
+    private readonly Button _saveImageBtn = new();
     private readonly Button _copyDiscordBtn = new();
     private readonly Button _copyLinkBtn = new();
     private readonly Button _duelBtn = new();
@@ -200,11 +220,21 @@ public sealed class ShareSquadView : Grid
 
         infoStack.Children.Add(_previewMetrics);
 
+        var footerGrid = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 8, 0, 0) };
+        footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
         _previewFooter.FontSize = 13;
         _previewFooter.Foreground = ResBrush("TextSecondaryBrush", Color.FromArgb(255, 0x8A, 0x93, 0xA0));
         _previewFooter.TextWrapping = TextWrapping.Wrap;
-        _previewFooter.Margin = new Thickness(0, 8, 0, 0);
-        infoStack.Children.Add(_previewFooter);
+        _previewFooter.VerticalAlignment = VerticalAlignment.Bottom;
+        Grid.SetColumn(_previewFooter, 0);
+        footerGrid.Children.Add(_previewFooter);
+
+        Grid.SetColumn(_previewQrVisual, 1);
+        footerGrid.Children.Add(_previewQrVisual);
+
+        infoStack.Children.Add(footerGrid);
 
         _previewCard.Children.Add(infoStack);
 
@@ -263,11 +293,29 @@ public sealed class ShareSquadView : Grid
         _errorCard.Child = errStack;
         _rightCol.Children.Add(_errorCard);
 
-        if (ResStyle("PillPrimaryButtonStyle") is { } priBtnStyle) _copyDiscordBtn.Style = priBtnStyle;
-        _copyDiscordBtn.Height = 48;
-        _copyDiscordBtn.MinHeight = 48;
-        _copyDiscordBtn.Padding = new Thickness(20, 0, 20, 0);
-        _copyDiscordBtn.FontSize = 14;
+        if (ResStyle("PillPrimaryButtonStyle") is { } priBtnStyle) _copyImageBtn.Style = priBtnStyle;
+        _copyImageBtn.Height = 48;
+        _copyImageBtn.MinHeight = 48;
+        _copyImageBtn.Padding = new Thickness(20, 0, 20, 0);
+        _copyImageBtn.FontSize = 14;
+        _copyImageBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _copyImageBtn.UseSystemFocusVisuals = true;
+        _copyImageBtn.Click += (sender, args) => _ = CopyImageAsync();
+        Fluid.Feedback(_copyImageBtn);
+        _contentStack.Children.Add(_copyImageBtn);
+
+        if (ResStyle("SecondaryButtonStyle") is { } saveBtnStyle) _saveImageBtn.Style = saveBtnStyle;
+        _saveImageBtn.Height = 46;
+        _saveImageBtn.MinHeight = 46;
+        _saveImageBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _saveImageBtn.UseSystemFocusVisuals = true;
+        _saveImageBtn.Click += (sender, args) => _ = SaveImageAsync();
+        Fluid.Feedback(_saveImageBtn);
+        _contentStack.Children.Add(_saveImageBtn);
+
+        if (ResStyle("SecondaryButtonStyle") is { } discordBtnStyle) _copyDiscordBtn.Style = discordBtnStyle;
+        _copyDiscordBtn.Height = 46;
+        _copyDiscordBtn.MinHeight = 46;
         _copyDiscordBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
         _copyDiscordBtn.UseSystemFocusVisuals = true;
         _copyDiscordBtn.Click += (_, _) => CopyChannel("discord");
@@ -288,7 +336,7 @@ public sealed class ShareSquadView : Grid
         _duelBtn.MinHeight = 46;
         _duelBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
         _duelBtn.UseSystemFocusVisuals = true;
-        _duelBtn.Click += (_, _) => ShellNavigation.OpenDuel();
+        _duelBtn.Click += (_, _) => ShellNavigation.OpenDuel(_presentation?.WebUrl ?? _presentation?.CustomSchemeUrl);
         Fluid.Feedback(_duelBtn);
         _contentStack.Children.Add(_duelBtn);
 
@@ -422,12 +470,17 @@ public sealed class ShareSquadView : Grid
         _errorTitle.Text = Strings.Tr("Não deu pra preparar o envio");
         _retryBtn.Content = Strings.Tr("Tentar de novo");
 
+        _copyImageBtn.Content = Strings.Tr("COPIAR IMAGEM");
+        _saveImageBtn.Content = Strings.Tr("Salvar imagem");
         _copyDiscordBtn.Content = Strings.Tr("Copiar texto pro Discord");
         _copyLinkBtn.Content = Strings.Tr("Copiar link");
         _duelBtn.Content = Strings.Tr("Desafiar o duo");
+        AutomationProperties.SetName(_copyImageBtn, Strings.Tr("Copiar imagem"));
+        AutomationProperties.SetName(_saveImageBtn, Strings.Tr("Salvar imagem"));
         AutomationProperties.SetName(_copyDiscordBtn, Strings.Tr("Copiar texto pro Discord"));
         AutomationProperties.SetName(_copyLinkBtn, Strings.Tr("Copiar link"));
         AutomationProperties.SetName(_duelBtn, Strings.Tr("Desafiar o duo"));
+        AutomationProperties.SetName(_previewQrVisual, Strings.Tr("QR Code do resultado"));
 
         _discordCardTitle.Text = Strings.Tr("TEXTO QUE VAI PRA CALL").ToUpper(CultureInfo.CurrentCulture);
         _linkCardTitle.Text = Strings.Tr("LINK DO RESULTADO").ToUpper(CultureInfo.CurrentCulture);
@@ -525,10 +578,12 @@ public sealed class ShareSquadView : Grid
 
             _discordTextBlock.Text = _presentation.DiscordText;
             _linkTextBlock.Text = _presentation.WebUrl;
+            _previewQrVisual.SetMatrix(_presentation.Qr);
+            _previewQrVisual.Visibility = _presentation.Qr is { IsValid: true } ? Visibility.Visible : Visibility.Collapsed;
 
             _loadingPanel.Visibility = Visibility.Collapsed;
             _contentStack.Visibility = Visibility.Visible;
-            _copyDiscordBtn.Focus(FocusState.Programmatic);
+            _copyImageBtn.Focus(FocusState.Programmatic);
         }
         catch (Exception ex)
         {
@@ -553,6 +608,149 @@ public sealed class ShareSquadView : Grid
         ShellChrome.Shell?.ShowToast(channel == "link"
             ? Strings.Tr("Link copiado.")
             : Strings.Tr("Texto pro Discord copiado."));
+    }
+
+    private async Task CopyImageAsync()
+    {
+        if (_presentation is null) return;
+        _copyImageBtn.IsEnabled = false;
+        try
+        {
+            var pngBytes = await RenderPreviewPngBytesAsync();
+            if (pngBytes is null || pngBytes.Length == 0)
+            {
+                ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível gerar a imagem agora."));
+                return;
+            }
+
+            var stream = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(pngBytes);
+                await writer.StoreAsync();
+                await writer.FlushAsync();
+            }
+            stream.Seek(0);
+
+            var package = new DataPackage();
+            package.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream));
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+
+            _copiedBannerText.Text = Strings.Tr("Imagem copiada para a área de transferência.");
+            _copiedBanner.Visibility = Visibility.Visible;
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Imagem copiada."));
+            _ = WinUiEngineComposition.Client.TrackAnalyticsAsync("result_shared", _gameId, _verdict, "image_clipboard");
+        }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível copiar a imagem agora."));
+        }
+        finally
+        {
+            _copyImageBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task SaveImageAsync()
+    {
+        if (_presentation is null) return;
+        _saveImageBtn.IsEnabled = false;
+        try
+        {
+            var pngBytes = await RenderPreviewPngBytesAsync();
+            if (pngBytes is null || pngBytes.Length == 0)
+            {
+                ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível gerar a imagem agora."));
+                return;
+            }
+
+            var picker = new FileSavePicker
+            {
+                SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+                SuggestedFileName = BuildImageFileName(),
+            };
+            picker.FileTypeChoices.Add("PNG", new[] { ".png" });
+
+            var hwnd = WindowMode.WindowHandle;
+            if (hwnd != nint.Zero)
+            {
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+            }
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            await FileIO.WriteBytesAsync(file, pngBytes);
+            _copiedBannerText.Text = Strings.Tr("Imagem salva.");
+            _copiedBanner.Visibility = Visibility.Visible;
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Imagem salva."));
+            _ = WinUiEngineComposition.Client.TrackAnalyticsAsync("result_shared", _gameId, _verdict, "image_file");
+        }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível salvar a imagem agora."));
+        }
+        finally
+        {
+            _saveImageBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task<byte[]?> RenderPreviewPngBytesAsync()
+    {
+        _previewCard.UpdateLayout();
+        var rtb = new RenderTargetBitmap();
+        await rtb.RenderAsync(_previewCard);
+        if (rtb.PixelWidth <= 0 || rtb.PixelHeight <= 0)
+        {
+            return null;
+        }
+
+        var pixelBuffer = await rtb.GetPixelsAsync();
+        var pixels = pixelBuffer.ToArray();
+        if (pixels.Length == 0)
+        {
+            return null;
+        }
+
+        using var stream = new InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(
+            BitmapPixelFormat.Bgra8,
+            BitmapAlphaMode.Premultiplied,
+            (uint)rtb.PixelWidth,
+            (uint)rtb.PixelHeight,
+            96,
+            96,
+            pixels);
+        await encoder.FlushAsync();
+
+        stream.Seek(0);
+        var byteCount = checked((uint)stream.Size);
+        if (byteCount == 0)
+        {
+            return null;
+        }
+
+        var bytes = new byte[byteCount];
+        using (var reader = new DataReader(stream.GetInputStreamAt(0)))
+        {
+            await reader.LoadAsync(byteCount);
+            reader.ReadBytes(bytes);
+        }
+        return bytes;
+    }
+
+    private string BuildImageFileName()
+    {
+        var raw = string.IsNullOrWhiteSpace(_gameTitle) ? "lagcheck" : $"lagcheck-{_gameTitle}";
+        var sb = new StringBuilder(raw.Length);
+        foreach (var ch in raw)
+        {
+            sb.Append(char.IsLetterOrDigit(ch) || ch is '-' or '_' ? char.ToLowerInvariant(ch) : '-');
+        }
+        return sb.ToString().Trim('-');
     }
 
     private void UpdateResponsive(double width)

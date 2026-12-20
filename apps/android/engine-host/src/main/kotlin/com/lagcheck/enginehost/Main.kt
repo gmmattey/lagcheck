@@ -299,6 +299,7 @@ internal class EngineHost(
                 "duel.create" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.create(command, requestId)) } else unknownCommand(requestId)
                 "duel.parse" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.parse(command, requestId)) } else unknownCommand(requestId)
                 "duel.resolve" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.resolve(command, requestId)) } else unknownCommand(requestId)
+                "qr.encode" -> handleQrEncode(command, requestId)
                 "diagnostics.server.start" -> if (version == ProtocolVersion.V2) diagnostics.serverStart(command, requestId) else unknownCommand(requestId)
                 "diagnostics.local.start" -> if (version == ProtocolVersion.V2) diagnostics.localStart(command, requestId) else unknownCommand(requestId)
                 "diagnostics.internet.start" -> if (version == ProtocolVersion.V2) diagnostics.internetStart(command, requestId) else unknownCommand(requestId)
@@ -637,6 +638,24 @@ internal class EngineHost(
         scope.launch {
             emit(regionBridge.remember(requestId, gameId, choiceId))
         }
+    }
+
+    private fun handleQrEncode(command: JsonObject, requestId: String?) {
+        val raw = if (command.containsKey("content") && !command.isExplicitNull("content")) {
+            command.strictString("content")
+        } else {
+            null
+        }
+        val content = raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= QrCodeGenerator.MAX_CONTENT_LENGTH }
+        if (content == null) {
+            emitError(requestId, code = ErrorCodes.INVALID_REQUEST, message = "content inválido")
+            return
+        }
+        val matrix = QrCodeGenerator.encode(content)
+        emit(HostJson.message("qr.encode", requestId) {
+            put("content", content)
+            put("qr", QrCodeGenerator.toJson(matrix))
+        })
     }
 
     private fun analyticsTrack(command: JsonObject, requestId: String?) {

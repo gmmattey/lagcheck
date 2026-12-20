@@ -40,14 +40,13 @@ public sealed class WindowsTrayIconService : IDisposable
     private const uint TPM_RETURNCMD = 0x0100;
     private const uint TPM_NONOTIFY = 0x0080;
 
-    private static readonly nint HWND_MESSAGE = new(-3);
-
     private readonly string _className = "LagCheckTrayWindow_" + Guid.NewGuid().ToString("N");
     private readonly WndProcDelegate _wndProcDelegate;
     private nint _hInstance;
     private nint _hwnd;
     private nint _baseIcon;
     private nint _currentIcon;
+    private uint _taskbarCreatedMessage;
     private bool _iconAdded;
     private bool _disposed;
 
@@ -59,6 +58,8 @@ public sealed class WindowsTrayIconService : IDisposable
     public event Action<string?, string?>? QuickTestRequested;
     public event Action? ExitRequested;
 
+    public bool IsAvailable => !_disposed && _hwnd != nint.Zero && _iconAdded;
+
     public WindowsTrayIconService()
     {
         _wndProcDelegate = WindowProc;
@@ -68,6 +69,7 @@ public sealed class WindowsTrayIconService : IDisposable
     {
         if (_disposed || _hwnd != nint.Zero) return;
 
+        _taskbarCreatedMessage = RegisterWindowMessageW("TaskbarCreated");
         _hInstance = GetModuleHandleW(null);
         var wc = new WNDCLASSEXW
         {
@@ -82,13 +84,14 @@ public sealed class WindowsTrayIconService : IDisposable
             return;
         }
 
+        // Janela invisível de nível superior (sem HWND_MESSAGE) para receber o broadcast "TaskbarCreated".
         _hwnd = CreateWindowExW(
             0,
             _className,
             string.Empty,
             0,
             0, 0, 0, 0,
-            HWND_MESSAGE,
+            nint.Zero,
             nint.Zero,
             _hInstance,
             nint.Zero);
@@ -121,7 +124,7 @@ public sealed class WindowsTrayIconService : IDisposable
         {
             var previousCustom = _currentIcon != nint.Zero && _currentIcon != _baseIcon ? _currentIcon : nint.Zero;
             var badgeArgb = TrayStatusBuilder.BadgeColorArgb(_status.VerdictKind);
-            _currentIcon = CreateIconWithBadge(_baseIcon, badgeArgb);
+            _currentIcon = CreateIconWithBadge(_baseIcon, badgeArgb, _status.VerdictKind);
             _renderedBadgeKind = _status.VerdictKind;
 
             if (previousCustom != nint.Zero)
@@ -144,14 +147,25 @@ public sealed class WindowsTrayIconService : IDisposable
         };
 
         var ok = Shell_NotifyIconW(add ? NIM_ADD : NIM_MODIFY, ref nid);
-        if (add && ok)
+        if (add)
         {
-            _iconAdded = true;
+            _iconAdded = ok;
+        }
+        else if (!ok)
+        {
+            _iconAdded = Shell_NotifyIconW(NIM_ADD, ref nid);
         }
     }
 
     private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
     {
+        if (_taskbarCreatedMessage != 0 && msg == _taskbarCreatedMessage && !_disposed)
+        {
+            _iconAdded = false;
+            ApplyTrayIcon(add: true);
+            return nint.Zero;
+        }
+
         if (msg == WM_TRAYICON && !_disposed)
         {
             var mouseMsg = (uint)(lParam.ToInt64() & 0xFFFF);
@@ -281,7 +295,7 @@ public sealed class WindowsTrayIconService : IDisposable
         return CreateIconFromPixels(pixels);
     }
 
-    private static nint CreateIconWithBadge(nint baseIcon, uint? badgeArgb)
+    private static nint CreateIconWithBadge(nint baseIcon, uint? badgeArgb, TrayVerdictKind kind)
     {
         if (badgeArgb is null)
         {
@@ -328,21 +342,44 @@ public sealed class WindowsTrayIconService : IDisposable
 
             Marshal.Copy(bits, pixels, 0, pixels.Length);
 
-            // Desenha ponto do veredito no canto inferior direito com anel escuro de contraste.
-            const double cx = 24.5;
-            const double cy = 24.5;
+            // Forma e cor do veredito (círculo = pronto, quadrado = atenção, losango = evitar) com anel escuro de contraste.
+            const double cx = 23.5;
+            const double cy = 24.0;
             const int borderColor = unchecked((int)0xFF0B0D10);
             var dotColor = unchecked((int)badgeArgb.Value);
-            for (var y = 16; y < size; y++)
+            for (var y = 15; y < size; y++)
             {
-                for (var x = 16; x < size; x++)
+                for (var x = 15; x < size; x++)
                 {
-                    var d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-                    if (d2 <= 5.2 * 5.2)
+                    var dx = x - cx;
+                    var dy = y - cy;
+                    var adx = Math.Abs(dx);
+                    var ady = Math.Abs(dy);
+
+                    bool insideFill;
+                    bool insideBorder;
+                    switch (kind)
+                    {
+                        case TrayVerdictKind.Caution:
+                            insideFill = Math.Max(adx, ady) <= 4.3;
+                            insideBorder = Math.Max(adx, ady) <= 6.3;
+                            break;
+                        case TrayVerdictKind.NotReady:
+                            insideFill = (adx + ady) <= 5.5;
+                            insideBorder = (adx + ady) <= 7.5;
+                            break;
+                        default:
+                            var d2 = dx * dx + dy * dy;
+                            insideFill = d2 <= 5.0 * 5.0;
+                            insideBorder = d2 <= 7.0 * 7.0;
+                            break;
+                    }
+
+                    if (insideFill)
                     {
                         pixels[y * size + x] = dotColor;
                     }
-                    else if (d2 <= 7.2 * 7.2)
+                    else if (insideBorder)
                     {
                         pixels[y * size + x] = borderColor;
                     }
@@ -564,6 +601,9 @@ public sealed class WindowsTrayIconService : IDisposable
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyWindow(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint DefWindowProcW(nint hWnd, uint msg, nint wParam, nint lParam);

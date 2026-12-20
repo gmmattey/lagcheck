@@ -261,7 +261,7 @@ public sealed partial class InstalledPcSection : UserControl
                     FontFamily = (FontFamily)Application.Current.Resources["TechnicalFont"],
                     FontWeight = Microsoft.UI.Text.FontWeights.Normal,
                     FontSize = 10,
-                    Foreground = (Brush)Application.Current.Resources["PurpleLightBrush"],
+                    Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
                 },
             };
             ToolTipService.SetToolTip(estPill, Strings.Tr("Estimativa regional medida pelo PC"));
@@ -270,9 +270,8 @@ public sealed partial class InstalledPcSection : UserControl
 
         info.Children.Add(metaRow);
 
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
             Spacing = 6,
             Margin = new Thickness(0, 6, 0, 0),
         };

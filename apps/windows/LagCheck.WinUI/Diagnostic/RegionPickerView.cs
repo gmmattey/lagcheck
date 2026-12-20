@@ -281,10 +281,11 @@ public sealed class RegionPickerView : Grid
             var chip = new Button
             {
                 Content = group.Name,
-                Height = 36,
-                MinHeight = 36,
+                Height = 44,
+                MinHeight = 44,
+                MinWidth = 44,
                 Padding = new Thickness(14, 0, 14, 0),
-                CornerRadius = new CornerRadius(18),
+                CornerRadius = new CornerRadius(22),
                 BorderThickness = new Thickness(0),
                 FontFamily = ResFont("BodySemiBoldFont"),
                 FontWeight = FontWeights.Normal,
@@ -432,7 +433,7 @@ public sealed class RegionPickerView : Grid
             Grid.SetColumn(_rightCol, 0);
             Grid.SetRow(_rightCol, 1);
             _bodyGrid.ColumnSpacing = 0;
-            _mapFrame.Height = Math.Clamp(height * 0.34, 180, 320);
+            _mapFrame.Height = Math.Clamp(height * 0.30, 150, 280);
         }
         else
         {
@@ -442,7 +443,7 @@ public sealed class RegionPickerView : Grid
             Grid.SetColumn(_rightCol, 1);
             Grid.SetRow(_rightCol, 0);
             _bodyGrid.ColumnSpacing = 24;
-            _mapFrame.Height = Math.Clamp(Math.Min(width * 0.48 * 0.54, height * 0.54), 220, 440);
+            _mapFrame.Height = Math.Clamp(Math.Min(width * 0.48 * 0.54, height * 0.46), 190, 440);
         }
     }
 

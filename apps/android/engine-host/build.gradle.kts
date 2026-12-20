@@ -26,5 +26,6 @@ dependencies {
     implementation("org.jetbrains.compose.runtime:runtime:1.7.0")
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
     testImplementation(kotlin("test"))
 }

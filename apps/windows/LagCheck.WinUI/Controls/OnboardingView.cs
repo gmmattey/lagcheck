@@ -23,6 +23,16 @@ namespace LagCheck.WinUI.Controls;
 public sealed class OnboardingView : Grid
 {
     private readonly Grid _cardsGrid = new() { ColumnSpacing = 18, RowSpacing = 16 };
+    private readonly StackPanel _rootStack = new()
+    {
+        MaxWidth = 1180,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(32, 24, 32, 28),
+        Spacing = 18,
+    };
+    private readonly List<Border> _cardArtHosts = new();
+    private readonly List<Border> _cards = new();
     private readonly Button _skipBtn = new();
     private readonly Button _confirmBtn = new();
 
@@ -32,7 +42,7 @@ public sealed class OnboardingView : Grid
     {
         BuildLayout();
         KeyDown += OnKeyDown;
-        SizeChanged += (_, e) => UpdateResponsive(e.NewSize.Width);
+        SizeChanged += (_, e) => UpdateResponsive(e.NewSize.Width, e.NewSize.Height);
     }
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
@@ -54,14 +64,7 @@ public sealed class OnboardingView : Grid
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
 
-        var root = new StackPanel
-        {
-            MaxWidth = 1180,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(32, 24, 32, 28),
-            Spacing = 18,
-        };
+        var root = _rootStack;
 
         // Wordmark oficial no topo
         var wordmark = new Image
@@ -176,6 +179,7 @@ public sealed class OnboardingView : Grid
             Child = visual,
             Clip = null,
         };
+        _cardArtHosts.Add(artHost);
         stack.Children.Add(artHost);
 
         stack.Children.Add(new TextBlock
@@ -216,13 +220,15 @@ public sealed class OnboardingView : Grid
         }
         stack.Children.Add(dots);
 
-        return new Border
+        var card = new Border
         {
             Background = surface,
             CornerRadius = new CornerRadius(22),
             Padding = new Thickness(22),
             Child = stack,
         };
+        _cards.Add(card);
+        return card;
     }
 
     private UIElement BuildMapArt()
@@ -251,7 +257,7 @@ public sealed class OnboardingView : Grid
         };
 
         row.Children.Add(BuildModeBadge("20", "s", Strings.Tr("Rápido"), pri, sec));
-        row.Children.Add(BuildModeBadge("35", "s", Strings.Tr("Completo"), lilac, sec));
+        row.Children.Add(BuildModeBadge(Strings.Tr("até 35"), "s", Strings.Tr("Completo"), lilac, sec));
         return row;
     }
 
@@ -263,8 +269,8 @@ public sealed class OnboardingView : Grid
         {
             Text = value,
             FontFamily = ResFont("MetricFont"),
-            FontSize = 48,
-            LineHeight = 48,
+            FontSize = 36,
+            LineHeight = 38,
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             Foreground = valueBrush,
         });
@@ -332,9 +338,9 @@ public sealed class OnboardingView : Grid
         var stack = new StackPanel { Spacing = 4 };
         stack.Children.Add(new TextBlock
         {
-            Text = Strings.Tr("TELEMETRIA ANÔNIMA").ToUpper(CultureInfo.CurrentCulture),
+            Text = Strings.Tr("ESTATÍSTICAS ANÔNIMAS").ToUpper(CultureInfo.CurrentCulture),
             Style = ResStyle("TechLabelStyle"),
-            Foreground = lilac,
+            Foreground = sec,
         });
         stack.Children.Add(new TextBlock
         {
@@ -370,9 +376,21 @@ public sealed class OnboardingView : Grid
         };
     }
 
-    private void UpdateResponsive(double width)
+    private void UpdateResponsive(double width, double height)
     {
         if (width <= 0 || _cardsGrid.Children.Count < 3) return;
+        var compactHeight = height > 0 && height < 720;
+        _rootStack.Margin = compactHeight ? new Thickness(24, 14, 24, 16) : new Thickness(32, 24, 32, 28);
+        _rootStack.Spacing = compactHeight ? 12 : 18;
+        foreach (var host in _cardArtHosts)
+        {
+            host.Height = compactHeight ? 104 : 164;
+        }
+        foreach (var card in _cards)
+        {
+            card.Padding = compactHeight ? new Thickness(16) : new Thickness(22);
+        }
+
         var stacked = width < 860;
         _cardsGrid.ColumnSpacing = stacked ? 0 : 18;
         if (stacked)

@@ -1,11 +1,23 @@
+using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using LagCheck.WinUI.Library;
+using LagCheck.WinUI.Localization;
 using Xunit;
 
 namespace LagCheck.WinUI.Tests;
 
-public sealed class LibraryDiagnosticMappingTests
+[Collection("Idioma")]
+public sealed class LibraryDiagnosticMappingTests : IDisposable
 {
+    private readonly AppLanguage _prevLang = LocalizationService.Instance.SelectedLanguage;
+
+    public void Dispose()
+    {
+        LocalizationService.Instance.SelectedLanguage = _prevLang;
+    }
     [Fact]
     public void Supported_snapshot_exposes_canonical_diagnostic_id()
     {
@@ -42,6 +54,25 @@ public sealed class LibraryDiagnosticMappingTests
         viewModel.TestConnectionCommand.Execute(game);
 
         Assert.Empty(navigator.Requests);
+    }
+
+    [Fact]
+    public void Dispose_unsubscribes_LanguageChanged_handler()
+    {
+        LocalizationService.Instance.SelectedLanguage = AppLanguage.PtBr;
+        var viewModel = new LibraryViewModel(EmptyBridge.Instance, new RecordingNavigator());
+        var changedProps = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changedProps.Add(args.PropertyName);
+
+        LocalizationService.Instance.SelectedLanguage = AppLanguage.En;
+        Assert.Contains(nameof(LibraryViewModel.SelectedFilterLabel), changedProps);
+
+        changedProps.Clear();
+        viewModel.Dispose();
+        viewModel.Dispose();
+
+        LocalizationService.Instance.SelectedLanguage = AppLanguage.Es;
+        Assert.Empty(changedProps);
     }
 
     [Fact]

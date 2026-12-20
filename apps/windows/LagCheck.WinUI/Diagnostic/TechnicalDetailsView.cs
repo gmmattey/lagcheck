@@ -100,7 +100,7 @@ public sealed class TechnicalDetailsView : Grid
         _estimateBadge.VerticalAlignment = VerticalAlignment.Center;
         _estimateBadge.Visibility = Visibility.Collapsed;
         _estimateBadgeText.Style = ResStyle("TechLabelStyle");
-        _estimateBadgeText.Foreground = ResBrush("PurpleLightBrush", Color.FromArgb(255, 0xA7, 0x8B, 0xFA));
+        _estimateBadgeText.Foreground = ResBrush("TextSecondaryBrush", Color.FromArgb(255, 0x8A, 0x93, 0xA0));
         _estimateBadge.Child = _estimateBadgeText;
         titleStack.Children.Add(_estimateBadge);
 
@@ -274,15 +274,15 @@ public sealed class TechnicalDetailsView : Grid
             });
             foreach (var f in findings)
             {
-                var (color, glyph) = f.Severity.ToUpperInvariant() switch
+                var tone = f.Severity.ToUpperInvariant() switch
                 {
-                    "POSITIVE" => (Color.FromArgb(255, 0x22, 0xC5, 0x5E), "●"),
-                    "WARNING" => (Color.FromArgb(255, 0xF5, 0x9E, 0x0B), "▲"),
-                    "NEGATIVE" => (Color.FromArgb(255, 0xFF, 0x5A, 0x36), "▲"),
-                    _ => (Color.FromArgb(255, 0x8A, 0x93, 0xA0), "—"),
+                    "POSITIVE" => VerdictTone.Ok,
+                    "WARNING" => VerdictTone.Warn,
+                    "NEGATIVE" => VerdictTone.Bad,
+                    _ => VerdictTone.Unknown,
                 };
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-                row.Children.Add(new TextBlock { Text = glyph, FontSize = 11, Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(Verdicts.Marker(tone, 8));
                 row.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(f.Detail) ? f.Label : $"{f.Label} ({f.Detail})", FontSize = 13, Foreground = pri, TextWrapping = TextWrapping.Wrap });
                 stack.Children.Add(row);
             }

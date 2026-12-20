@@ -238,6 +238,29 @@ public sealed class HistoryV2AndShareTests : IDisposable
         Assert.DoesNotContain("pipe", hostMsg);
     }
 
+    [Theory]
+    [InlineData("METERED_CONSENT_REQUIRED")]
+    [InlineData("SESSION_ACTIVE")]
+    [InlineData("NO_VIABLE_ROUTE")]
+    [InlineData("NO_REGIONAL_CANDIDATES")]
+    [InlineData("INVALID_REGION_CHOICE")]
+    [InlineData("UNSUPPORTED_GAME")]
+    [InlineData("GAME_NOT_FOUND")]
+    [InlineData("SESSION_NOT_FOUND")]
+    [InlineData("QUICK_ACCESS_FULL")]
+    [InlineData("INVALID_ARTWORK_REQUEST")]
+    [InlineData("DUEL_INVALID_URI")]
+    [InlineData("DUEL_EXPIRED")]
+    public void EngineErrorFormatter_maps_protocol_codes_without_generic_service_fallback(string code)
+    {
+        const string serviceFallback = "O serviço local de medição não respondeu. Tente de novo.";
+        var msg = EngineErrorFormatter.Format(new DiagnosticEngineException(code, "raw message"), serviceFallback);
+
+        Assert.False(string.IsNullOrWhiteSpace(msg));
+        Assert.NotEqual(serviceFallback, msg);
+        Assert.NotEqual("raw message", msg);
+    }
+
     private static EngineHistoryEntry Entry(
         string id,
         string verdict,

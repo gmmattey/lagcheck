@@ -44,6 +44,7 @@ public static class ProtocolRegistrar
 public sealed class SingleInstanceActivationRelay : IDisposable
 {
     private const int MaxPayloadBytes = 4096;
+    private static readonly TimeSpan ClientReadTimeout = TimeSpan.FromSeconds(2);
     private readonly CancellationTokenSource _cts = new();
     private Task? _listenTask;
     private bool _disposed;
@@ -154,8 +155,7 @@ public sealed class SingleInstanceActivationRelay : IDisposable
 
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
 
-                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
-                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+                var line = await PipeActivationReader.ReadLineWithTimeoutAsync(server, ClientReadTimeout, ct).ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(line) && line.Length <= 2048)
                 {
                     var intent = ProtocolActivationParser.ParseRawArguments(line);
@@ -164,6 +164,10 @@ public sealed class SingleInstanceActivationRelay : IDisposable
                         IntentReceived?.Invoke(intent);
                     }
                 }
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // Conexão presa foi descartada no timeout; continua ouvindo novas ativações.
             }
             catch (OperationCanceledException)
             {

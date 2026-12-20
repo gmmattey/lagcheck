@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
             height);
         AppWindow.MoveAndResize(restoredBounds);
         WindowMode.SetRestoredBounds(restoredBounds);
-        Title = "LagCheck";
+        Title = "Lagcheck";
         try
         {
             var icon = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "lagcheck.ico");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -244,6 +245,23 @@ public static class TelemetryCharts
         };
         grid.Children.Add(canvas);
 
+        void UpdateSummary()
+        {
+            var minVal = double.MaxValue;
+            var maxVal = double.MinValue;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var p = points[i].PingMs;
+                if (p < minVal) minVal = p;
+                if (p > maxVal) maxVal = p;
+            }
+            var summary = points.Count == 1
+                ? Strings.Format("Gráfico de estabilidade com 1 medição de {0:0.#} ms.", minVal)
+                : Strings.Format("Gráfico de estabilidade com {0} medições, de {1:0.#} a {2:0.#} ms.", points.Count, minVal, maxVal);
+            AutomationProperties.SetName(grid, summary);
+        }
+        UpdateSummary();
+
         void Redraw()
         {
             canvas.Children.Clear();
@@ -317,14 +335,23 @@ public static class TelemetryCharts
                     canvas.Children.Add(halo);
                 }
 
-                var dot = new Ellipse
+                var pointButton = new Button
                 {
-                    Width = dotSize,
-                    Height = dotSize,
-                    Fill = new SolidColorBrush(ptColor),
+                    Width = 22,
+                    Height = 22,
+                    MinWidth = 22,
+                    MinHeight = 22,
+                    Padding = new Thickness(0),
+                    Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(11),
+                    HorizontalContentAlignment = HorizontalAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    UseSystemFocusVisuals = true,
+                    Content = Verdicts.Marker(pt.Tone, dotSize),
                 };
-                Canvas.SetLeft(dot, x - (dotSize / 2.0));
-                Canvas.SetTop(dot, y - (dotSize / 2.0));
+                Canvas.SetLeft(pointButton, x - 11.0);
+                Canvas.SetTop(pointButton, y - 11.0);
 
                 var gameName = !string.IsNullOrWhiteSpace(pt.GameTitle)
                     ? pt.GameTitle
@@ -336,11 +363,14 @@ public static class TelemetryCharts
                     ? localTime.ToString("HH:mm", CultureInfo.CurrentCulture)
                     : localTime.ToString("d MMM HH:mm", LocalizationService.Instance.EffectiveCulture);
                 var jitterSuffix = pt.JitterMs is { } j
-                    ? $" · {Strings.Tr("JITTER").ToLower(CultureInfo.CurrentCulture)} {j:0.#} ms"
+                    ? $" · {Strings.Tr("jitter")} {j:0.#} ms"
                     : string.Empty;
+                var statusWord = Verdicts.StatusWord(pt.Tone);
+                var pointDescription = $"{gameName} · {statusWord} · {pt.PingMs:0.#} ms{jitterSuffix} · {timeLabel}";
 
-                ToolTipService.SetToolTip(dot, $"{gameName} · {pt.PingMs:0.#} ms{jitterSuffix} · {timeLabel}");
-                canvas.Children.Add(dot);
+                ToolTipService.SetToolTip(pointButton, pointDescription);
+                AutomationProperties.SetName(pointButton, pointDescription);
+                canvas.Children.Add(pointButton);
             }
 
             var insertIndex = Math.Min(2, canvas.Children.Count);

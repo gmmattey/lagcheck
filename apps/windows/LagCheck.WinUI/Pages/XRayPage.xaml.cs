@@ -221,7 +221,7 @@ public sealed partial class XRayPage : Page
         AutomationProperties.SetName(InternetMeasureBtn, InternetMeasureBtn.Content?.ToString() ?? Strings.Tr("MEDIR"));
         InternetCancelBtn.Content = Strings.Tr("Cancelar · Esc");
         AutomationProperties.SetName(InternetCancelBtn, Strings.Tr("Cancelar"));
-        InternetEmptyText.Text = Strings.Tr("Escolha uma região ou deixe em Mais próxima (automático) e clique em MEDIR para medir a latência UDP até a infraestrutura de referência.");
+        InternetEmptyText.Text = Strings.Tr("Escolha uma região ou deixe em Mais próxima (automático) e clique em MEDIR para ver a latência até os servidores de referência.");
         InternetComparisonHeader.Text = Strings.Tr("RESPOSTAS MEDIDAS NESTA SESSÃO").ToUpper(culture);
         InternetDisclaimerText.Text = Strings.Tr("Leitura sem nota e sem veredito de ranked. Não mede velocidade em Mbps.");
 
@@ -240,13 +240,13 @@ public sealed partial class XRayPage : Page
         ServerSaveBtn.Content = Strings.Tr("Salvar");
         AutomationProperties.SetName(ServerSaveBtn, Strings.Tr("Salvar servidor"));
 
-        ServerEmptyText.Text = Strings.Tr("Informe o endereço e a porta do servidor (ex.: 27015) e clique em MEDIR. O app testa UDP (Steam A2S) primeiro e usa TCP se não houver resposta UDP.");
-        ServerEmptyHint.Text = Strings.Tr("O protocolo usado, os IPs resolvidos e o motivo aparecem sempre no resultado.");
-        ServerUsedIpLabel.Text = Strings.Tr("IP USADO").ToUpper(culture);
-        ServerResolvedIpsLabel.Text = Strings.Tr("IPS RESOLVIDOS").ToUpper(culture);
+        ServerEmptyText.Text = Strings.Tr("Informe o endereço e a porta do servidor (ex.: 27015) e clique em MEDIR. O app testa o caminho padrão do jogo e tenta TCP se não houver resposta.");
+        ServerEmptyHint.Text = Strings.Tr("O endereço que respondeu e o tipo de teste aparecem no resultado.");
+        ServerUsedIpLabel.Text = Strings.Tr("ENDEREÇO QUE RESPONDEU").ToUpper(culture);
+        ServerResolvedIpsLabel.Text = Strings.Tr("ENDEREÇOS ENCONTRADOS").ToUpper(culture);
         ServerTransportLabel.Text = Strings.Tr("CONEXÃO").ToUpper(culture);
         ServerResponseCountLabel.Text = Strings.Tr("Respostas").ToUpper(culture);
-        ServerDisclaimerText.Text = Strings.Tr("Leitura direta até o destino informado. Sem nota, sem veredito e sem acusar roteador ou operadora.");
+        ServerDisclaimerText.Text = Strings.Tr("Medição direta até esse servidor, sem nota nem palpite sobre roteador ou operadora.");
 
         ServerSavedHeader.Text = Strings.Tr("SEUS SERVIDORES").ToUpper(culture);
         ServerSavedEmptyText.Text = Strings.Tr("Nenhum servidor salvo ainda.");
@@ -263,14 +263,14 @@ public sealed partial class XRayPage : Page
         AutomationProperties.SetName(LocalCancelBtn, Strings.Tr("Cancelar"));
         LocalCopyBtn.Content = Strings.Tr("Copiar relatório");
         AutomationProperties.SetName(LocalCopyBtn, Strings.Tr("Copiar relatório"));
-        LocalDisclaimerText.Text = Strings.Tr("Leitura observacional entre este PC e o gateway via DNS (UDP/53). Não mede Wi-Fi, sinal, NAT ou rota até o jogo.");
+        LocalDisclaimerText.Text = Strings.Tr("Mede só até o seu roteador. Não testa sinal de Wi-Fi, velocidade nem rota até o jogo.");
 
         LocalWhatMeasuredHeader.Text = Strings.Tr("O QUE É LIDO AQUI").ToUpper(culture);
-        LocalWhatMeasured1.Text = Strings.Tr("Tipo de conexão observada pelo Windows (cabo, Wi-Fi, rede móvel ou desconhecida), IP local e gateway IPv4.");
-        LocalWhatMeasured2.Text = Strings.Tr("Quando há cabo ou Wi-Fi com gateway IPv4 válido, envia 5 consultas DNS (UDP/53) até o gateway.");
+        LocalWhatMeasured1.Text = Strings.Tr("Mostra o tipo de conexão do Windows, o IP deste PC e o endereço do roteador.");
+        LocalWhatMeasured2.Text = Strings.Tr("Em cabo ou Wi-Fi, faz 5 testes curtos até o roteador.");
         LocalWhatNotMeasuredHeader.Text = Strings.Tr("O QUE NÃO É MEDIDO").ToUpper(culture);
-        LocalWhatNotMeasured1.Text = Strings.Tr("Não mede sinal, banda ou canal Wi-Fi, velocidade da porta de rede, NAT/CGNAT ou rota até o jogo.");
-        LocalWhatNotMeasured2.Text = Strings.Tr("Ausência de resposta do gateway nunca é tratada como defeito do roteador.");
+        LocalWhatNotMeasured1.Text = Strings.Tr("Não mede sinal de Wi-Fi, velocidade da internet nem rota até o jogo.");
+        LocalWhatNotMeasured2.Text = Strings.Tr("Se o roteador não responder, isso não prova defeito nele.");
     }
 
     private void TabButton_Click(object sender, RoutedEventArgs e)

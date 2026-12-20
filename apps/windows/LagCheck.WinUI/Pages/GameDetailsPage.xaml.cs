@@ -44,6 +44,7 @@ public sealed partial class GameDetailsPage : Page
     private Exception? _historyError;
     private bool _wired;
     private int _loadGeneration;
+    private Control? _lastFocusedBeforeInlineDetails;
 
     public GameDetailsPage()
     {
@@ -117,9 +118,17 @@ public sealed partial class GameDetailsPage : Page
     private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(async () =>
     {
         if (!IsLoaded) return;
-        LocalizeUI();
-        await RefreshHistoryAndStabilityAsync(_loadGeneration);
-        if (IsCurrentLoad(_loadGeneration)) RebuildAndRender();
+        var generation = _loadGeneration;
+        try
+        {
+            LocalizeUI();
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
+        }
+        catch
+        {
+            // Atualização de idioma nunca derruba a interface.
+        }
     });
 
     private void OnCatalogArtworkReceived(object? sender, EngineCatalogArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
@@ -146,8 +155,16 @@ public sealed partial class GameDetailsPage : Page
     private void OnDiagnosticResultReceived(object? sender, DiagnosticResult result) => DispatcherQueue.TryEnqueue(async () =>
     {
         if (!IsLoaded) return;
-        await RefreshHistoryAndStabilityAsync(_loadGeneration);
-        if (IsCurrentLoad(_loadGeneration)) RebuildAndRender();
+        var generation = _loadGeneration;
+        try
+        {
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
+        }
+        catch
+        {
+            // Recarga de histórico nunca derruba a interface.
+        }
     });
 
     private async void GameDetailsPage_Loaded(object sender, RoutedEventArgs e)
@@ -241,7 +258,7 @@ public sealed partial class GameDetailsPage : Page
 
             if (_catalogGame is null && !string.IsNullOrWhiteSpace(_target.CatalogGameId))
             {
-                var snap = await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+                var snap = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
                 if (!IsCurrentLoad(generation)) return;
                 _catalogGame = snap.Games.FirstOrDefault(g => string.Equals(g.Id, _target.CatalogGameId, StringComparison.OrdinalIgnoreCase));
             }
@@ -482,7 +499,7 @@ public sealed partial class GameDetailsPage : Page
             if (tone != VerdictTone.Unknown && entry.PingMs is { } ping)
             {
                 metaParts.Add($"{ping.ToString("0.#", culture)} ms");
-                if (entry.JitterMs is { } jitter) metaParts.Add($"{jitter.ToString("0.#", culture)} ms jitter");
+                if (entry.JitterMs is { } jitter) metaParts.Add($"{jitter.ToString("0.#", culture)} ms {Strings.Tr("jitter")}");
                 if (entry.PacketLossPercentage is { } loss) metaParts.Add($"{loss.ToString("0.#", culture)}%");
             }
             else
@@ -630,6 +647,7 @@ public sealed partial class GameDetailsPage : Page
 
     private void OpenInlineDetails(EngineHistoryEntry entry)
     {
+        _lastFocusedBeforeInlineDetails = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
         InlineDetailsView.Show(DiagnosticFlowLogic.BuildDetails(entry));
         MainScroll.Visibility = Visibility.Collapsed;
         DetailsScroll.Visibility = Visibility.Visible;
@@ -639,6 +657,18 @@ public sealed partial class GameDetailsPage : Page
     {
         DetailsScroll.Visibility = Visibility.Collapsed;
         MainScroll.Visibility = Visibility.Visible;
+        var restore = _lastFocusedBeforeInlineDetails;
+        _lastFocusedBeforeInlineDetails = null;
+        if (restore is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsLoaded && restore.IsLoaded && restore.IsEnabled)
+                {
+                    restore.Focus(FocusState.Keyboard);
+                }
+            });
+        }
     }
 
     private void CopyDetailsToClipboard(string text)
@@ -748,7 +778,17 @@ public sealed partial class GameDetailsPage : Page
         }
     }
 
-    private void RetryHistory_Click(object sender, RoutedEventArgs e) =>
-        _ = RefreshHistoryAndStabilityAsync(_loadGeneration).ContinueWith(_ =>
-            DispatcherQueue.TryEnqueue(RebuildAndRender));
+    private async void RetryHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var generation = _loadGeneration;
+        try
+        {
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
+        }
+        catch
+        {
+            // Erro já tratado por RefreshHistoryAndStabilityAsync.
+        }
+    }
 }

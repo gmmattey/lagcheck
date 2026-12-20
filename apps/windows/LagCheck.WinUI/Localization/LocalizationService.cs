@@ -1509,6 +1509,163 @@ public sealed class LocalizationService
         Add("Ao fechar a janela, o app continua na bandeja do sistema.",
             "Closing the window keeps the app running in the system tray.",
             "Al cerrar la ventana, la app sigue en la bandeja del sistema.");
+        Add("Confirme o uso de até 50 MB antes de iniciar o teste completo.",
+            "Confirm using up to 50 MB before starting the complete test.",
+            "Confirma el uso de hasta 50 MB antes de iniciar la prueba completa.");
+        Add("Nenhuma medição ativa foi encontrada para cancelar.",
+            "No active measurement was found to cancel.",
+            "No se encontró ninguna medición activa para cancelar.");
+        Add("Nenhuma rota viável respondeu na pré-leitura.",
+            "No viable route replied during pre-check.",
+            "Ninguna ruta viable respondió en la lectura previa.");
+        Add("Nenhuma região disponível para testar este jogo agora.",
+            "No region available to test this game right now.",
+            "No hay ninguna región disponible para probar este juego ahora.");
+        Add("Este jogo ainda não tem medição disponível.",
+            "This game does not have a measurement available yet.",
+            "Este juego aún no tiene medición disponible.");
+        Add("Esse jogo não foi encontrado no catálogo.",
+            "That game was not found in the catalog.",
+            "No se encontró ese juego en el catálogo.");
+        Add("Não foi possível atualizar essas capas agora.",
+            "Could not refresh those covers right now.",
+            "No se pudieron actualizar esas portadas ahora.");
+        Add("Endereço ou porta inválidos.",
+            "Invalid server address or port.",
+            "Dirección o puerto no válidos.");
+        Add("O Acesso Rápido já tem 3 jogos.",
+            "Quick Access already has 3 games.",
+            "Acceso Rápido ya tiene 3 juegos.");
+
+        // -------------------------------------------------------------
+        // Ajustes, Acessibilidade, Gráficos, QR e Copy Revisada
+        // -------------------------------------------------------------
+        Add("jitter", "jitter", "jitter");
+        Add("Gráfico de estabilidade com 1 medição de {0:0.#} ms.",
+            "Stability chart with 1 check of {0:0.#} ms.",
+            "Gráfico de estabilidad con 1 medición de {0:0.#} ms.");
+        Add("Gráfico de estabilidade com {0} medições, de {1:0.#} a {2:0.#} ms.",
+            "Stability chart with {0} checks, from {1:0.#} to {2:0.#} ms.",
+            "Gráfico de estabilidad con {0} mediciones, de {1:0.#} a {2:0.#} ms.");
+        Add("Mapa de rota a partir de {0}",
+            "Route map starting from {0}",
+            "Mapa de ruta desde {0}");
+        Add("Mapa de rota", "Route map", "Mapa de ruta");
+        Add("Servidor selecionado: {0}",
+            "Selected server: {0}",
+            "Servidor seleccionado: {0}");
+        Add("{0} servidores disponíveis",
+            "{0} servers available",
+            "{0} servidores disponibles");
+        Add("Use as setas para alternar o servidor",
+            "Use arrow keys to switch server",
+            "Usa las flechas para cambiar el servidor");
+
+        Add("COPIAR IMAGEM", "COPY IMAGE", "COPIAR IMAGEN");
+        Add("Copiar imagem", "Copy image", "Copiar imagen");
+        Add("Salvar imagem", "Save image", "Guardar imagen");
+        Add("QR Code do resultado", "Result QR code", "Código QR del resultado");
+        Add("Não foi possível gerar a imagem agora.",
+            "Could not generate the image right now.",
+            "No se pudo generar la imagen ahora.");
+        Add("Imagem copiada para a área de transferência.",
+            "Image copied to clipboard.",
+            "Imagen copiada al portapapeles.");
+        Add("Imagem copiada.", "Image copied.", "Imagen copiada.");
+        Add("Não foi possível copiar a imagem agora.",
+            "Could not copy image right now.",
+            "No se pudo copiar la imagen ahora.");
+        Add("Imagem salva.", "Image saved.", "Imagen guardada.");
+        Add("Não foi possível salvar a imagem agora.",
+            "Could not save image right now.",
+            "No se pudo guardar la imagen ahora.");
+
+        Add("até 35", "up to 35", "hasta 35");
+        Add("ESTATÍSTICAS ANÔNIMAS", "ANONYMOUS STATS", "ESTADÍSTICAS ANÓNIMAS");
+        Add("Instável em todos os testes", "Unstable in all tests", "Inestable en todas las pruebas");
+
+        Add("O servidor respondeu só por TCP (plano B).",
+            "The server replied over TCP only (fallback).",
+            "El servidor respondió solo por TCP (plan B).");
+        Add("O servidor respondeu pelo caminho padrão do jogo.",
+            "The server replied over the game's default path.",
+            "El servidor respondió por la ruta estándar del juego.");
+        Add("Como só respondeu por TCP, dá pra ver o tempo de resposta, mas não a perda de pacotes do jogo.",
+            "Since it only replied over TCP, you can see response time, but not game packet loss.",
+            "Como solo respondió por TCP, se ve el tiempo de respuesta, pero no la pérdida de paquetes del juego.");
+        Add("Medição direta até esse servidor, sem nota nem palpite sobre roteador ou operadora.",
+            "Direct measurement to this server, with no score or guess about router or ISP.",
+            "Medición directa a este servidor, sin nota ni suposiciones sobre router u operadora.");
+        Add("O roteador não respondeu ao teste local. Isso não quer dizer que ele esteja com defeito.",
+            "The router did not reply to the local test. That doesn't mean it's faulty.",
+            "El router no respondió a la prueba local. Eso no significa que esté fallando.");
+        Add("Faltaram respostas do roteador para fechar a leitura local.",
+            "Too few replies from the router to finish the local check.",
+            "Faltaron respuestas del router para completar la lectura local.");
+        Add("Não dá para testar o roteador nesta conexão agora.",
+            "Cannot test the router on this connection right now.",
+            "No se puede probar el router en esta conexión ahora.");
+        Add("Escolha uma região ou deixe em Mais próxima (automático) e clique em MEDIR para ver a latência até os servidores de referência.",
+            "Pick a region or keep Closest (automatic) and click MEASURE to check latency to reference servers.",
+            "Elige una región o deja Más cercana (automático) y haz clic en MEDIR para ver la latencia hasta los servidores de referencia.");
+        Add("Informe o endereço e a porta do servidor (ex.: 27015) e clique em MEDIR. O app testa o caminho padrão do jogo e tenta TCP se não houver resposta.",
+            "Enter the server address and port (e.g. 27015) and click MEASURE. The app tests the game's default path and tries TCP if there's no reply.",
+            "Ingresa la dirección y el puerto del servidor (ej.: 27015) y haz clic en MEDIR. La app prueba la ruta estándar del juego e intenta TCP si no hay respuesta.");
+        Add("O endereço que respondeu e o tipo de teste aparecem no resultado.",
+            "The responding address and test type appear in the result.",
+            "La dirección que respondió y el tipo de prueba aparecen en el resultado.");
+        Add("ENDEREÇO QUE RESPONDEU", "RESPONDING ADDRESS", "DIRECCIÓN QUE RESPONDIÓ");
+        Add("ENDEREÇOS ENCONTRADOS", "ADDRESSES FOUND", "DIRECCIONES ENCONTRADAS");
+        Add("Mede só até o seu roteador. Não testa sinal de Wi-Fi, velocidade nem rota até o jogo.",
+            "Measures only up to your router. Doesn't test Wi-Fi signal, speed, or game route.",
+            "Mide solo hasta tu router. No prueba señal Wi-Fi, velocidad ni ruta al juego.");
+        Add("Mostra o tipo de conexão do Windows, o IP deste PC e o endereço do roteador.",
+            "Shows Windows connection type, this PC's IP, and the router address.",
+            "Muestra el tipo de conexión en Windows, la IP de esta PC y la dirección del router.");
+        Add("Em cabo ou Wi-Fi, faz 5 testes curtos até o roteador.",
+            "On wired or Wi-Fi, runs 5 quick checks to your router.",
+            "Por cable o Wi-Fi, hace 5 pruebas cortas hasta el router.");
+        Add("Não mede sinal de Wi-Fi, velocidade da internet nem rota até o jogo.",
+            "Doesn't measure Wi-Fi signal, internet speed, or route to the game.",
+            "No mide señal Wi-Fi, velocidad de internet ni ruta al juego.");
+        Add("Se o roteador não responder, isso não prova defeito nele.",
+            "If your router doesn't reply, that doesn't mean it's broken.",
+            "Si el router no responde, eso no demuestra fallas en él.");
+
+        Add("Completo (até 35 s)", "Complete (up to 35 s)", "Completa (hasta 35 s)");
+        Add("Baixa capas dos jogos. Desligado, só usa o que já está no PC.",
+            "Downloads game covers. When off, only uses what is already on this PC.",
+            "Descarga portadas de los juegos. Apagado, solo usa lo que ya está en esta PC.");
+        Add("Lagcheck no celular", "Lagcheck on mobile", "Lagcheck en el móvil");
+        Add("iPhone e Android · mesmas regras de teste",
+            "iPhone and Android · same test rules",
+            "iPhone y Android · mismas reglas de prueba");
+        Add("Ver QR", "Show QR", "Ver QR");
+        Add("Aponte a câmera para abrir lagcheck.signallq.com",
+            "Point your camera to open lagcheck.signallq.com",
+            "Apunta tu cámara para abrir lagcheck.signallq.com");
+        Add("Não foi possível gerar o QR Code agora.",
+            "Could not generate the QR Code right now.",
+            "No se pudo generar el código QR ahora.");
+        Add("Medições UDP até servidores de referência. Sem conta e sem anúncios.",
+            "UDP measurements to reference servers. No account and no ads.",
+            "Mediciones UDP a servidores de referencia. Sin cuenta y sin anuncios.");
+
+        Add("Não foi possível procurar os jogos agora.",
+            "Could not scan games right now.",
+            "No se pudieron buscar los juegos ahora.");
+        Add("A busca continua em segundo plano. Atualize a biblioteca em instantes.",
+            "The scan continues in the background. Refresh your library shortly.",
+            "La búsqueda continúa en segundo plano. Actualiza la biblioteca en unos instantes.");
+        Add("Não foi possível selecionar esse jogo.",
+            "Could not select that game.",
+            "No se pudo seleccionar ese juego.");
+        Add("Este jogo não tem um mapeamento de diagnóstico homologado.",
+            "This game does not have a verified diagnostic mapping.",
+            "Este juego no tiene una asignación de diagnóstico homologada.");
+        Add("O teste manual não está disponível neste momento.",
+            "Manual check is unavailable right now.",
+            "La prueba manual no está disponible en este momento.");
     }
 
     private static string GetConfigFilePath()

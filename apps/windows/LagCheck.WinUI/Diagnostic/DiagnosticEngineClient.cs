@@ -160,7 +160,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
     private string? _activeSessionId;
     private string? _activeGameId;
     private string? _activeGameTitle;
-    private bool _autoCancelDispatched;
+    private bool _cancelDispatched;
     private bool _connected;
     private bool _disposed;
 
@@ -270,7 +270,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             _activeKind = ActiveSessionKind.CheckComplete;
             _activeGameId = gameId;
             _activeGameTitle = string.IsNullOrWhiteSpace(gameTitle) ? null : gameTitle;
-            _autoCancelDispatched = false;
+            _cancelDispatched = false;
             _activeResult = completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         SessionActivityChanged?.Invoke(this, true);
@@ -288,6 +288,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 return await completion.Task.ConfigureAwait(false);
 
             await CancelAsync("user_cancelled", CancellationToken.None).ConfigureAwait(false);
+            if (completion.Task.IsCompleted) return await completion.Task.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return await completion.Task.ConfigureAwait(false);
         }
@@ -320,7 +321,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             _activeKind = ActiveSessionKind.CheckQuick;
             _activeGameId = gameId;
             _activeGameTitle = string.IsNullOrWhiteSpace(gameTitle) ? null : gameTitle;
-            _autoCancelDispatched = false;
+            _cancelDispatched = false;
             _activeQuickResult = completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         SessionActivityChanged?.Invoke(this, true);
@@ -338,6 +339,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 return await completion.Task.ConfigureAwait(false);
 
             await CancelAsync("user_cancelled", CancellationToken.None).ConfigureAwait(false);
+            if (completion.Task.IsCompleted) return await completion.Task.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return await completion.Task.ConfigureAwait(false);
         }
@@ -356,6 +358,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         string? sessionId;
         ActiveSessionKind kind;
         Task? completionTask;
+        bool shouldSend;
         lock (_gate)
         {
             sessionId = _activeSessionId;
@@ -367,11 +370,20 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 ActiveSessionKind.Diagnostics => _activeDiagnosticsResult?.Task,
                 _ => null,
             };
+            if (sessionId is null || completionTask is null) return;
+            shouldSend = !_cancelDispatched;
+            if (shouldSend)
+            {
+                _cancelDispatched = true;
+            }
         }
-        if (sessionId is null || completionTask is null) return;
 
-        var commandType = kind == ActiveSessionKind.Diagnostics ? "diagnostics.cancel" : "cancel";
-        await SendAsync(new { type = commandType, requestId = NewId(), sessionId, reason }, cancellationToken).ConfigureAwait(false);
+        if (shouldSend)
+        {
+            _cancelReasons.TryAdd(sessionId, reason);
+            var commandType = kind == ActiveSessionKind.Diagnostics ? "diagnostics.cancel" : "cancel";
+            await SendAsync(new { type = commandType, requestId = NewId(), sessionId, reason }, cancellationToken).ConfigureAwait(false);
+        }
         try
         {
             await completionTask.ConfigureAwait(false);
@@ -394,8 +406,8 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         ActiveSessionKind kind;
         lock (_gate)
         {
-            if (_activeSessionId is null || _autoCancelDispatched || _disposed) return;
-            _autoCancelDispatched = true;
+            if (_activeSessionId is null || _cancelDispatched || _disposed) return;
+            _cancelDispatched = true;
             sessionId = _activeSessionId;
             kind = _activeKind;
         }
@@ -513,7 +525,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             _activeKind = ActiveSessionKind.Diagnostics;
             _activeGameId = null;
             _activeGameTitle = null;
-            _autoCancelDispatched = false;
+            _cancelDispatched = false;
             _activeDiagnosticsResult = completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         SessionActivityChanged?.Invoke(this, true);
@@ -533,6 +545,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 return await completion.Task.ConfigureAwait(false);
 
             await CancelAsync("user_cancelled", CancellationToken.None).ConfigureAwait(false);
+            if (completion.Task.IsCompleted) return await completion.Task.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return await completion.Task.ConfigureAwait(false);
         }
@@ -829,7 +842,16 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             response.WebUrl ?? string.Empty,
             response.CustomSchemeUrl ?? string.Empty,
             response.DiscordText ?? string.Empty,
-            response.ExpiresAtEpochMs ?? 0);
+            response.ExpiresAtEpochMs ?? 0,
+            ReadQrMatrix(response.Qr));
+    }
+
+    public async Task<QrEncodeResult> EncodeQrAsync(string content, CancellationToken cancellationToken = default)
+    {
+        var response = await RequestAsync("qr.encode", new Dictionary<string, object?> { ["content"] = content }, cancellationToken).ConfigureAwait(false);
+        var qr = ReadQrMatrix(response.Qr)
+            ?? throw new DiagnosticEngineException("INVALID_HOST_RESPONSE", "O motor local não devolveu uma matriz de QR válida.");
+        return new QrEncodeResult(response.Content ?? content, qr);
     }
 
     public async Task<DuelParseResult> ParseDuelAsync(string uri, CancellationToken cancellationToken = default)
@@ -1170,6 +1192,15 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             ? new ResolvedIpAddress(addr, String(obj, "kind") ?? string.Empty)
             : null;
 
+    internal static QrMatrix? ReadQrMatrix(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Object } obj) return null;
+        var size = Int(obj, "size") ?? 0;
+        var rows = StringArray(obj, "rows");
+        var matrix = new QrMatrix(size, rows);
+        return matrix.IsValid ? matrix : null;
+    }
+
     private static IReadOnlyList<ResolvedIpAddress> ReadResolvedIps(JsonElement? element) =>
         Array(element).Select(ip => new ResolvedIpAddress(String(ip, "address") ?? string.Empty, String(ip, "kind") ?? string.Empty))
             .Where(ip => ip.Address.Length > 0)
@@ -1466,7 +1497,10 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
                 }
                 else
                 {
-                    EngineFaulted?.Invoke(this, error);
+                    if (!IsIntentionalCancellation(error))
+                    {
+                        EngineFaulted?.Invoke(this, error);
+                    }
                     _hello?.TrySetException(error);
                 }
                 break;
@@ -1556,9 +1590,13 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         foreach (var pending in _requests.Values) pending.Completion.TrySetException(error);
     }
 
+    private static bool IsIntentionalCancellation(DiagnosticEngineException error) =>
+        string.Equals(error.Code, "CANCELLED", StringComparison.Ordinal)
+        || string.Equals(error.Reason, "user_cancelled", StringComparison.Ordinal)
+        || string.Equals(error.Reason, "region_changed", StringComparison.Ordinal);
+
     private void FaultSession(string sessionId, DiagnosticEngineException error)
     {
-        EngineFaulted?.Invoke(this, error);
         TaskCompletionSource<DiagnosticResult>? checkCompletion;
         TaskCompletionSource<QuickCheckResult>? quickCompletion;
         TaskCompletionSource<DiagnosticsResult>? diagCompletion;
@@ -1571,6 +1609,10 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
             ResetActiveStateLocked();
         }
         _cancelReasons.TryRemove(sessionId, out _);
+        if (!IsIntentionalCancellation(error))
+        {
+            EngineFaulted?.Invoke(this, error);
+        }
         checkCompletion?.TrySetException(error);
         quickCompletion?.TrySetException(error);
         diagCompletion?.TrySetException(error);
@@ -1601,7 +1643,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         _activeDiagnosticsResult = null;
         _activeGameId = null;
         _activeGameTitle = null;
-        _autoCancelDispatched = false;
+        _cancelDispatched = false;
     }
 
     private static string ResolveHostPath()

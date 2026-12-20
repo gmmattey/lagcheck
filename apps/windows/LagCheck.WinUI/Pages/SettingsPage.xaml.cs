@@ -15,6 +15,7 @@ using LagCheck.WinUI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace LagCheck.WinUI.Pages;
@@ -111,7 +112,7 @@ public sealed partial class SettingsPage : Page
 
         RowCheckMode.Title = Strings.Tr("Modo padrão");
         RowCheckMode.Description = Strings.Tr("Usado no Início e no Acesso Rápido.");
-        ModeItemComplete.Content = Strings.Tr("Completo (35 s)");
+        ModeItemComplete.Content = Strings.Tr("Completo (até 35 s)");
         ModeItemQuick.Content = Strings.Tr("Rápido (20 s)");
 
         RowManualRegion.Title = Strings.Tr("Servidor");
@@ -131,7 +132,7 @@ public sealed partial class SettingsPage : Page
         ScanGamesButton.Content = Strings.Tr("Procurar");
 
         RowArtwork.Title = Strings.Tr("Baixar imagens dos jogos");
-        RowArtwork.Description = Strings.Tr("Baixa capas e banners das lojas. Desligado, só usa o que já existe no PC.");
+        RowArtwork.Description = Strings.Tr("Baixa capas dos jogos. Desligado, só usa o que já está no PC.");
 
         RowMinimizeToTray.Title = Strings.Tr("Manter na bandeja ao fechar");
         RowMinimizeToTray.Description = Strings.Tr("Ao fechar a janela, o app continua na bandeja do sistema.");
@@ -176,8 +177,12 @@ public sealed partial class SettingsPage : Page
         RowSupport.Description = Strings.Tr("Abre no navegador.");
         SupportButton.Content = Strings.Tr("Abrir");
 
+        RowMobileQr.Title = Strings.Tr("Lagcheck no celular");
+        RowMobileQr.Description = Strings.Tr("iPhone e Android · mesmas regras de teste");
+        MobileQrButton.Content = Strings.Tr("Ver QR");
+
         RowAbout.Title = Strings.Tr("Sobre o Lagcheck");
-        RowAbout.Description = Strings.Tr("Medições UDP até infraestrutura de referência. Sem conta obrigatória e sem anúncios.");
+        RowAbout.Description = Strings.Tr("Medições UDP até servidores de referência. Sem conta e sem anúncios.");
         RowAbout.ValueText = SettingsLogic.FormatVersionLabel(EngineProtocol.ClientVersion);
     }
 
@@ -251,7 +256,7 @@ public sealed partial class SettingsPage : Page
     {
         try
         {
-            return await CatalogPageServices.Bridge.GetSnapshotV2Async(0, 600);
+            return await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
         }
         catch
         {
@@ -635,6 +640,67 @@ public sealed partial class SettingsPage : Page
     private async void PrivacyPolicy_Click(object sender, RoutedEventArgs e) => await OpenExternalUrlAsync(SettingsLogic.PrivacyPolicyUrl);
 
     private async void Support_Click(object sender, RoutedEventArgs e) => await OpenExternalUrlAsync(SettingsLogic.SupportUrl);
+
+    private async void MobileQr_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null) return;
+        const string mobileUrl = "https://lagcheck.signallq.com";
+        var restoreFocus = FocusManager.GetFocusedElement(XamlRoot) as Control;
+        MobileQrButton.IsEnabled = false;
+        try
+        {
+            var encoded = await WinUiEngineComposition.Client.EncodeQrAsync(mobileUrl);
+            if (!IsLoaded) return;
+
+            var qr = new QrCodeVisual
+            {
+                ModuleAreaSize = 196,
+                QuietZonePadding = new Thickness(12),
+                FrameCornerRadius = new CornerRadius(12),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            qr.SetMatrix(encoded.Qr);
+
+            var panel = new StackPanel
+            {
+                Spacing = 12,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Padding = new Thickness(0, 8, 0, 0),
+            };
+            panel.Children.Add(qr);
+            panel.Children.Add(new TextBlock
+            {
+                Text = Strings.Tr("Aponte a câmera para abrir lagcheck.signallq.com"),
+                FontSize = 13,
+                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+            });
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = Strings.Tr("Lagcheck no celular"),
+                Content = panel,
+                CloseButtonText = Strings.Tr("Fechar"),
+                DefaultButton = ContentDialogButton.Close,
+            };
+            await dialog.ShowAsync();
+        }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível gerar o QR Code agora."));
+        }
+        finally
+        {
+            MobileQrButton.IsEnabled = true;
+            if (IsLoaded && restoreFocus is not null && restoreFocus.IsLoaded && restoreFocus.IsEnabled)
+            {
+                restoreFocus.Focus(FocusState.Keyboard);
+            }
+        }
+    }
 
     private static async Task OpenExternalUrlAsync(string url)
     {

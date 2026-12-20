@@ -111,6 +111,99 @@ public sealed class DiagnosticFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Switching_region_while_test_is_running_cancels_once_and_allows_immediate_retest()
+    {
+        var env = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.20");
+        var firstStarted = new TaskCompletionSource();
+        var cancelSignalled = new TaskCompletionSource<string>();
+        var callCount = 0;
+
+        var engine = new FakeFlowEngine(env)
+        {
+            AsyncCompleteHandler = async (gameId, gameTitle, regionChoice, _, _, _) =>
+            {
+                if (Interlocked.Increment(ref callCount) == 1)
+                {
+                    firstStarted.TrySetResult();
+                    var reason = await cancelSignalled.Task;
+                    throw new DiagnosticEngineException("CANCELLED", "Cancelado", reason: reason);
+                }
+
+                return new DiagnosticResult(
+                    SessionId: "c-2",
+                    Status: "completed",
+                    Verdict: "ready",
+                    Score: 95,
+                    PingMs: 18.0,
+                    JitterMs: 1.0,
+                    PacketLossPercentage: 0.0,
+                    WorstSpikeMs: 22.0,
+                    LoadMeasured: true,
+                    RegionId: regionChoice ?? "us-east-1",
+                    ProfileId: "BattleRoyaleCompetitive",
+                    AbortReason: null,
+                    LatencySeries: [18.0, 19.0],
+                    GameId: gameId ?? "apex",
+                    GameTitle: gameTitle ?? "Apex Legends",
+                    ObservedTransport: "ethernet",
+                    RegionLabel: "Virgínia");
+            },
+            CancelHandler = reason => cancelSignalled.TrySetResult(reason),
+        };
+
+        var ctrl = new DiagnosticFlowController(engine);
+        ctrl.InitializeContext("apex", "Apex Legends", DiagnosticCheckMode.Complete, DefaultDecision("apex", ask: false));
+
+        var runningTask = ctrl.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        await firstStarted.Task;
+
+        var switchStep = await ctrl.SwitchRegionDuringTestAsync();
+        var originalFlowStep = await runningTask;
+
+        Assert.Equal(DiagnosticFlowStep.SelectingRegion, switchStep);
+        Assert.Equal(DiagnosticFlowStep.SelectingRegion, originalFlowStep);
+        Assert.Equal(["region_changed"], engine.CancelReasons);
+
+        var nextStep = await ctrl.ConfirmRegionAndStartAsync("us-east-1", remember: true);
+        Assert.Equal(DiagnosticFlowStep.ResultComplete, nextStep);
+        Assert.NotNull(ctrl.LastCompleteResult);
+        Assert.Equal("us-east-1", ctrl.LastCompleteResult!.RegionId);
+    }
+
+    [Fact]
+    public async Task Cancelling_by_user_while_test_is_running_sends_single_user_cancelled_and_discards_result()
+    {
+        var env = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.20");
+        var started = new TaskCompletionSource();
+        var cancelSignalled = new TaskCompletionSource<string>();
+
+        var engine = new FakeFlowEngine(env)
+        {
+            AsyncCompleteHandler = async (_, _, _, _, _, _) =>
+            {
+                started.TrySetResult();
+                var reason = await cancelSignalled.Task;
+                throw new DiagnosticEngineException("CANCELLED", "Cancelado", reason: reason);
+            },
+            CancelHandler = reason => cancelSignalled.TrySetResult(reason),
+        };
+
+        var ctrl = new DiagnosticFlowController(engine);
+        ctrl.InitializeContext("cs2", "Counter-Strike 2", DiagnosticCheckMode.Complete, DefaultDecision("cs2"));
+
+        var runTask = ctrl.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        await started.Task;
+
+        await ctrl.CancelByUserAsync();
+        var step = await runTask;
+
+        Assert.Equal(DiagnosticFlowStep.Interrupted, step);
+        Assert.Equal(DiagnosticInterruptionKind.UserCancelled, ctrl.LastInterruption);
+        Assert.Equal(["user_cancelled"], engine.CancelReasons);
+        Assert.Null(ctrl.LastCompleteResult);
+    }
+
+    [Fact]
     public async Task Generic_check_never_calls_region_remember_and_ask_opens_picker_before_start()
     {
         var env = new NetworkEnvironmentSnapshot("ethernet", IsMetered: false, "192.168.0.1", "192.168.0.20");
@@ -295,6 +388,8 @@ public sealed class DiagnosticFlowTests : IDisposable
         public NetworkEnvironmentSnapshot CurrentEnvironment { get; } = env;
         public RegionDecision? DecisionOverride { get; init; }
         public Func<string?, string?, string?, bool, bool, DiagnosticResult>? CompleteHandler { get; init; }
+        public Func<string?, string?, string?, bool, bool, CancellationToken, Task<DiagnosticResult>>? AsyncCompleteHandler { get; init; }
+        public Action<string>? CancelHandler { get; init; }
 
         public int CompleteStartCalls { get; private set; }
         public int QuickStartCalls { get; private set; }
@@ -327,6 +422,11 @@ public sealed class DiagnosticFlowTests : IDisposable
             CompleteStartCalls++;
             LastConsentGiven = consentGiven;
             LastRegionChoice = regionChoice;
+
+            if (AsyncCompleteHandler is not null)
+            {
+                return AsyncCompleteHandler(gameId, gameTitle, regionChoice, rememberChoice, consentGiven, cancellationToken);
+            }
 
             if (CompleteHandler is not null)
             {
@@ -389,6 +489,7 @@ public sealed class DiagnosticFlowTests : IDisposable
         public Task CancelAsync(string reason, CancellationToken cancellationToken = default)
         {
             CancelReasons.Add(reason);
+            CancelHandler?.Invoke(reason);
             return Task.CompletedTask;
         }
     }

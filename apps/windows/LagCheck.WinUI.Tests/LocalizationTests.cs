@@ -1,4 +1,10 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
@@ -263,5 +269,152 @@ public sealed class LocalizationTests
         {
             service.SelectedLanguage = prev;
         }
+    }
+
+    [Fact]
+    public void Every_Strings_key_in_WinUI_source_files_has_non_empty_en_and_es_translations()
+    {
+        var winUiDir = FindWinUiProjectDir();
+        var csFiles = Directory.EnumerateFiles(winUiDir, "*.cs", SearchOption.AllDirectories)
+            .Where(path =>
+                !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        Assert.NotEmpty(csFiles);
+
+        var callPattern = new Regex(
+            @"(?:Strings\.(?:Tr|Format)|LocalizationService\.Instance\.(?:Translate|Format))\(\s*""((?:[^""\\]|\\.)*)""",
+            RegexOptions.Singleline | RegexOptions.Compiled);
+        var placeholderPattern = new Regex(@"\{(\d+)(?:,[^}:]+)?(?::[^}]+)?\}", RegexOptions.Compiled);
+
+        var usages = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var file in csFiles)
+        {
+            var content = File.ReadAllText(file);
+            var relative = Path.GetRelativePath(winUiDir, file);
+            foreach (Match match in callPattern.Matches(content))
+            {
+                var key = UnescapeCSharpLiteral(match.Groups[1].Value);
+                if (!usages.TryGetValue(key, out var files))
+                {
+                    files = new List<string>();
+                    usages[key] = files;
+                }
+                if (!files.Contains(relative, StringComparer.Ordinal))
+                {
+                    files.Add(relative);
+                }
+            }
+        }
+
+        Assert.True(usages.Count >= 150, $"Expected at least 150 localization keys, found {usages.Count}.");
+
+        var service = LocalizationService.Instance;
+        var failures = new List<string>();
+        foreach (var (key, files) in usages.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            var entry = service.GetEntry(key);
+            if (entry is null)
+            {
+                failures.Add($"Missing key \"{key}\" (used in: {string.Join(", ", files)})");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.Value.En))
+            {
+                failures.Add($"Empty EN translation for \"{key}\"");
+            }
+            if (string.IsNullOrWhiteSpace(entry.Value.Es))
+            {
+                failures.Add($"Empty ES translation for \"{key}\"");
+            }
+
+            var expectedPlaceholders = placeholderPattern.Matches(key)
+                .Select(m => m.Groups[1].Value)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToArray();
+            if (expectedPlaceholders.Length > 0)
+            {
+                var enPlaceholders = placeholderPattern.Matches(entry.Value.En)
+                    .Select(m => m.Groups[1].Value)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(x => x, StringComparer.Ordinal)
+                    .ToArray();
+                var esPlaceholders = placeholderPattern.Matches(entry.Value.Es)
+                    .Select(m => m.Groups[1].Value)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(x => x, StringComparer.Ordinal)
+                    .ToArray();
+
+                if (!expectedPlaceholders.SequenceEqual(enPlaceholders, StringComparer.Ordinal))
+                {
+                    failures.Add($"EN placeholder mismatch for \"{key}\": expected [{string.Join(",", expectedPlaceholders)}], got [{string.Join(",", enPlaceholders)}]");
+                }
+                if (!expectedPlaceholders.SequenceEqual(esPlaceholders, StringComparer.Ordinal))
+                {
+                    failures.Add($"ES placeholder mismatch for \"{key}\": expected [{string.Join(",", expectedPlaceholders)}], got [{string.Join(",", esPlaceholders)}]");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static string FindWinUiProjectDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var sibling = Path.Combine(dir.FullName, "LagCheck.WinUI");
+            if (Directory.Exists(sibling) && File.Exists(Path.Combine(sibling, "LagCheck.WinUI.csproj")))
+            {
+                return sibling;
+            }
+            var nested = Path.Combine(dir.FullName, "apps", "windows", "LagCheck.WinUI");
+            if (Directory.Exists(nested) && File.Exists(Path.Combine(nested, "LagCheck.WinUI.csproj")))
+            {
+                return nested;
+            }
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Could not locate LagCheck.WinUI directory from AppContext.BaseDirectory.");
+    }
+
+    private static string UnescapeCSharpLiteral(string raw)
+    {
+        if (!raw.Contains('\\')) return raw;
+        var sb = new StringBuilder(raw.Length);
+        for (var i = 0; i < raw.Length; i++)
+        {
+            if (raw[i] != '\\' || i + 1 >= raw.Length)
+            {
+                sb.Append(raw[i]);
+                continue;
+            }
+
+            var next = raw[++i];
+            switch (next)
+            {
+                case '\\': sb.Append('\\'); break;
+                case '"': sb.Append('"'); break;
+                case '\'': sb.Append('\''); break;
+                case 'n': sb.Append('\n'); break;
+                case 'r': sb.Append('\r'); break;
+                case 't': sb.Append('\t'); break;
+                case '0': sb.Append('\0'); break;
+                case 'u' when i + 4 < raw.Length
+                    && int.TryParse(raw.Substring(i + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code):
+                    sb.Append((char)code);
+                    i += 4;
+                    break;
+                default:
+                    sb.Append(next);
+                    break;
+            }
+        }
+        return sb.ToString();
     }
 }

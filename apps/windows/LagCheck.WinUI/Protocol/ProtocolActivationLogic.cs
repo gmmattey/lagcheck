@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using LagCheck.WinUI.Duel;
 using LagCheck.WinUI.Notifications;
 
@@ -145,5 +148,23 @@ public static class ProtocolRegistrationBuilder
             new ProtocolRegistryEntry($@"{baseKey}\DefaultIcon", string.Empty, $"\"{trimmed}\",0"),
             new ProtocolRegistryEntry($@"{baseKey}\shell\open\command", string.Empty, $"\"{trimmed}\" \"%1\""),
         };
+    }
+}
+
+public static class PipeActivationReader
+{
+    public static async Task<string?> ReadLineWithTimeoutAsync(Stream stream, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(timeout);
+        try
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+            return await reader.ReadLineAsync(timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 }

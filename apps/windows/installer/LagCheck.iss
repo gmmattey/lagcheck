@@ -64,11 +64,74 @@ spanish.OldFound=Encontramos una versión anterior de LagCheck en este equipo.%n
 [Code]
 // A versão 0.1.x (Compose Desktop) foi instalada como pacote MSI e fica em %LOCALAPPDATA%\LagCheck.
 // Só entram na remoção entradas MSI chamadas "LagCheck" cuja pasta de instalação é essa. O desinstalador do
-// MSI remove a pasta do app inteira (por isso o ui_settings.json é salvo e restaurado abaixo); os dados em
-// %APPDATA%\LagCheck (biblioteca, favoritos, preferências) ficam fora do pacote e não são tocados.
+// MSI remove a pasta do app inteira, inclusive os arquivos de dados do jogador gravados ali
+// (history-v1.json, history-v2.json, ui_settings.json, window_settings.json e logs). Todos esses dados
+// são salvos antes do msiexec e restaurados apenas quando não houver um arquivo mais novo no destino.
+// Os dados em %APPDATA%\LagCheck (catálogo, biblioteca, favoritos, Raio-X, preferências) ficam fora do pacote.
+type
+  TUserBackupEntry = record
+    FileName: String;
+    BackupPath: String;
+    WriteHigh: DWORD;
+    WriteLow: DWORD;
+  end;
+  TUserBackupList = array of TUserBackupEntry;
+
 function OldInstallDir(): String;
 begin
   Result := ExpandConstant('{localappdata}\LagCheck');
+end;
+
+function IsNewerOrEqualFileTime(DestHigh, DestLow, SrcHigh, SrcLow: DWORD): Boolean;
+begin
+  Result := (DestHigh > SrcHigh) or ((DestHigh = SrcHigh) and (DestLow >= SrcLow));
+end;
+
+function BackupListContains(const Backups: TUserBackupList; const FileName: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to GetArrayLength(Backups) - 1 do
+  begin
+    if CompareText(Backups[I].FileName, FileName) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure CollectPatternBackups(
+  const SourceDir, BackupDir, Pattern: String;
+  var Backups: TUserBackupList);
+var
+  FindRec: TFindRec;
+  SrcPath, DstPath: String;
+  N: Integer;
+begin
+  if not FindFirst(SourceDir + '\' + Pattern, FindRec) then Exit;
+  try
+    repeat
+      if (FindRec.Name = '.') or (FindRec.Name = '..') then Continue;
+      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then Continue;
+      if BackupListContains(Backups, FindRec.Name) then Continue;
+      SrcPath := SourceDir + '\' + FindRec.Name;
+      DstPath := BackupDir + '\' + FindRec.Name;
+      if FileCopy(SrcPath, DstPath, False) then
+      begin
+        N := GetArrayLength(Backups);
+        SetArrayLength(Backups, N + 1);
+        Backups[N].FileName := FindRec.Name;
+        Backups[N].BackupPath := DstPath;
+        Backups[N].WriteHigh := FindRec.LastWriteTime.dwHighDateTime;
+        Backups[N].WriteLow := FindRec.LastWriteTime.dwLowDateTime;
+        Log(Format('Backup de dados do jogador: %s', [FindRec.Name]));
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
 end;
 
 procedure CollectOld(Root: Integer; var Codes: TArrayOfString);
@@ -97,9 +160,11 @@ end;
 procedure RemoveOldVersion();
 var
   Codes, Seen: TArrayOfString;
+  Backups: TUserBackupList;
   I, J, N, ResultCode: Integer;
-  Duplicate: Boolean;
-  SettingsFile, SettingsBackup: String;
+  Duplicate, ShouldRestore: Boolean;
+  InstallDir, BackupDir, DestFile: String;
+  DestRec: TFindRec;
 begin
   if ExpandConstant('{param:KeepOld|0}') = '1' then
   begin
@@ -127,10 +192,13 @@ begin
   end;
   Log(Format('Versões anteriores encontradas: %d', [GetArrayLength(Seen)]));
   if MsgBox(CustomMessage('OldFound'), mbConfirmation, MB_YESNO) <> IDYES then Exit;
-  // O MSI antigo apaga a pasta inteira, inclusive o ui_settings.json (idioma e tema do app novo): guarda e devolve.
-  SettingsFile := OldInstallDir() + '\ui_settings.json';
-  SettingsBackup := ExpandConstant('{tmp}\ui_settings.json');
-  if FileExists(SettingsFile) then FileCopy(SettingsFile, SettingsBackup, False);
+  // O MSI antigo apaga toda a pasta %LOCALAPPDATA%\LagCheck: preserva todos os dados do jogador ali.
+  InstallDir := OldInstallDir();
+  BackupDir := ExpandConstant('{tmp}\user_data_backup');
+  ForceDirectories(BackupDir);
+  CollectPatternBackups(InstallDir, BackupDir, '*.json', Backups);
+  CollectPatternBackups(InstallDir, BackupDir, '*.log', Backups);
+  CollectPatternBackups(InstallDir, BackupDir, '*.properties', Backups);
   for I := 0 to GetArrayLength(Seen) - 1 do
   begin
     // runas: o MSI antigo foi registrado para toda a máquina, então remover pede elevação.
@@ -139,11 +207,41 @@ begin
     else
       Log(Format('Não foi possível iniciar a remoção de %s (erro %d)', [Seen[I], ResultCode]));
   end;
-  if FileExists(SettingsBackup) then
+  if GetArrayLength(Backups) > 0 then
   begin
-    ForceDirectories(OldInstallDir());
-    FileCopy(SettingsBackup, SettingsFile, False);
-    Log('ui_settings.json restaurado.');
+    ForceDirectories(InstallDir);
+    for I := 0 to GetArrayLength(Backups) - 1 do
+    begin
+      if not FileExists(Backups[I].BackupPath) then Continue;
+      DestFile := InstallDir + '\' + Backups[I].FileName;
+      ShouldRestore := True;
+      if FileExists(DestFile) then
+      begin
+        if FindFirst(DestFile, DestRec) then
+        begin
+          try
+            if IsNewerOrEqualFileTime(
+              DestRec.LastWriteTime.dwHighDateTime,
+              DestRec.LastWriteTime.dwLowDateTime,
+              Backups[I].WriteHigh,
+              Backups[I].WriteLow) then
+            begin
+              ShouldRestore := False;
+              Log(Format('%s já existe no destino com data igual ou mais nova; preservado.', [Backups[I].FileName]));
+            end;
+          finally
+            FindClose(DestRec);
+          end;
+        end;
+      end;
+      if ShouldRestore then
+      begin
+        if FileCopy(Backups[I].BackupPath, DestFile, False) then
+          Log(Format('%s restaurado.', [Backups[I].FileName]))
+        else
+          Log(Format('Não foi possível restaurar %s.', [Backups[I].FileName]));
+      end;
+    end;
   end;
 end;
 

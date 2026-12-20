@@ -74,8 +74,8 @@
                             MinWidth="154" MaxWidth="200"
                             SelectionChanged="CheckModeComboBox_SelectionChanged"
                             IsEnabled="False"
-                            MinHeight="38" CornerRadius="8">
-                    <ComboBoxItem x:Name="ModeItemComplete" Content="Completo (35 s)" Tag="complete"/>
+                            MinHeight="40" CornerRadius="8">
+                    <ComboBoxItem x:Name="ModeItemComplete" Content="Completo (até 35 s)" Tag="complete"/>
                     <ComboBoxItem x:Name="ModeItemQuick" Content="Rápido (20 s)" Tag="quick"/>
                   </ComboBox>
                 </ctl:SettingsRow>
@@ -86,7 +86,7 @@
                             MinWidth="154" MaxWidth="200"
                             SelectionChanged="RegionComboBox_SelectionChanged"
                             IsEnabled="False"
-                            MinHeight="38" CornerRadius="8"/>
+                            MinHeight="40" CornerRadius="8"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowReminderEnabled"
                                  Title="Lembrete pré-partida"
@@ -103,7 +103,7 @@
                             MinWidth="154" MaxWidth="200"
                             SelectionChanged="ReminderTimeComboBox_SelectionChanged"
                             IsEnabled="False"
-                            MinHeight="38" CornerRadius="8"/>
+                            MinHeight="40" CornerRadius="8"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowReminderGame"
                                  Title="Jogo do lembrete"
@@ -112,7 +112,7 @@
                             MinWidth="154" MaxWidth="200"
                             SelectionChanged="ReminderGameComboBox_SelectionChanged"
                             IsEnabled="False"
-                            MinHeight="38" CornerRadius="8"/>
+                            MinHeight="40" CornerRadius="8"/>
                 </ctl:SettingsRow>
               </StackPanel>
             </Border>
@@ -129,12 +129,12 @@
                   <Button x:Name="ScanGamesButton"
                           Content="Procurar"
                           Style="{StaticResource SecondaryButtonStyle}"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="ScanGames_Click"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowArtwork"
                                  Title="Baixar imagens dos jogos"
-                                 Description="Capas dos jogos e cache local neste PC.">
+                                 Description="Baixa capas dos jogos. Desligado, só usa o que já está no PC.">
                   <ToggleSwitch x:Name="ArtworkSwitch"
                                 IsEnabled="False"
                                 Toggled="Preference_Toggled"
@@ -170,7 +170,7 @@
                   <ComboBox x:Name="LanguageComboBox"
                             MinWidth="154" MaxWidth="200"
                             SelectionChanged="LanguageComboBox_SelectionChanged"
-                            MinHeight="38" CornerRadius="8">
+                            MinHeight="40" CornerRadius="8">
                     <ComboBoxItem x:Name="LangItemSystem" Content="Sistema" Tag="system"/>
                     <ComboBoxItem Content="Português (Brasil)" Tag="pt-BR"/>
                     <ComboBoxItem Content="English" Tag="en"/>
@@ -219,7 +219,7 @@
                           Content="Gerar novo ID local"
                           Style="{StaticResource SecondaryButtonStyle}"
                           IsEnabled="False"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="RenewAnalyticsId_Click"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowClearHistory"
@@ -229,7 +229,7 @@
                           Content="Apagar"
                           Style="{StaticResource SecondaryButtonStyle}"
                           Foreground="#FFFF5A36"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="ClearHistory_Click"/>
                 </ctl:SettingsRow>
               </StackPanel>
@@ -256,7 +256,7 @@
                           Content="Verificar agora"
                           Style="{StaticResource SecondaryButtonStyle}"
                           IsEnabled="False"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="CheckUpdates_Click"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowPrivacyPolicy"
@@ -265,7 +265,7 @@
                   <Button x:Name="PrivacyPolicyButton"
                           Content="Abrir"
                           Style="{StaticResource SecondaryButtonStyle}"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="PrivacyPolicy_Click"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowSupport"
@@ -274,12 +274,21 @@
                   <Button x:Name="SupportButton"
                           Content="Abrir"
                           Style="{StaticResource SecondaryButtonStyle}"
-                          MinHeight="36"
+                          MinHeight="44"
                           Click="Support_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowMobileQr"
+                                 Title="Lagcheck no celular"
+                                 Description="iPhone e Android · mesmas regras de teste">
+                  <Button x:Name="MobileQrButton"
+                          Content="Ver QR"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          MinHeight="44"
+                          Click="MobileQr_Click"/>
                 </ctl:SettingsRow>
                 <ctl:SettingsRow x:Name="RowAbout"
                                  Title="Sobre o Lagcheck"
-                                 Description="Medições UDP até infraestrutura de referência. Sem conta obrigatória."
+                                 Description="Medições UDP até servidores de referência. Sem conta e sem anúncios."
                                  ValueText="WinUI 3 (x64)"/>
               </StackPanel>
             </Border>

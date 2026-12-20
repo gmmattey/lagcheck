@@ -518,8 +518,8 @@ public static class XRayLogic
                 XRayOutcomeStatus.Completed => (
                     Strings.Tr("LEITURA DO SERVIDOR CONCLUÍDA"),
                     isTcp
-                        ? Strings.Tr("O servidor respondeu apenas por conexão TCP.")
-                        : Strings.Tr("O servidor respondeu via UDP (Steam A2S).")),
+                        ? Strings.Tr("O servidor respondeu só por TCP (plano B).")
+                        : Strings.Tr("O servidor respondeu pelo caminho padrão do jogo.")),
                 XRayOutcomeStatus.NoResponse => (
                     Strings.Tr("SEM RESPOSTA"),
                     result.ResolvedIps.Count == 0
@@ -537,7 +537,7 @@ public static class XRayLogic
         }
 
         var tcpNotice = isTcp
-            ? Strings.Tr("Conexão TCP (fallback): mede abertura de porta, não mede a perda de pacotes do jogo.")
+            ? Strings.Tr("Como só respondeu por TCP, dá pra ver o tempo de resposta, mas não a perda de pacotes do jogo.")
             : null;
         var abortedNotice = result.TcpAbortedAfter5Failures
             ? Strings.Tr("Corte automático após 5 falhas seguidas de conexão TCP.")
@@ -568,7 +568,7 @@ public static class XRayLogic
             ResponseCountText: responseCountText,
             Metrics: metrics,
             LiveSeries: series,
-            Disclaimer: Strings.Tr("Leitura direta até o destino informado. Sem nota, sem veredito e sem acusar roteador ou operadora."));
+            Disclaimer: Strings.Tr("Medição direta até esse servidor, sem nota nem palpite sobre roteador ou operadora."));
     }
 
     public static XRayLocalResultPresentation BuildLocalResult(
@@ -596,13 +596,13 @@ public static class XRayLogic
                 Strings.Format("Medição via {0} até o gateway {1}.", transportLabel.ToLower(culture), gatewayIpText)),
             XRayOutcomeStatus.NoResponse => (
                 Strings.Tr("SEM RESPOSTA DO GATEWAY"),
-                Strings.Tr("O gateway não respondeu às consultas DNS (UDP/53). Isso não indica defeito do roteador.")),
+                Strings.Tr("O roteador não respondeu ao teste local. Isso não quer dizer que ele esteja com defeito.")),
             XRayOutcomeStatus.Inconclusive => (
                 Strings.Tr("— INCONCLUSIVO"),
-                Strings.Tr("Faltaram respostas do gateway para resumir a leitura local.")),
+                Strings.Tr("Faltaram respostas do roteador para fechar a leitura local.")),
             _ => (
                 Strings.Tr("NÃO OBSERVÁVEL"),
-                Strings.Tr("Não há gateway IPv4 válido ou a conexão atual não permite leitura local.")),
+                Strings.Tr("Não dá para testar o roteador nesta conexão agora.")),
         };
 
         var metrics = status == XRayOutcomeStatus.Completed

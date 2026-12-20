@@ -333,6 +333,116 @@ public sealed class EngineProtocolContractTests
         Assert.Equal(@"C:\cache\fortnite_wide.jpg", artwork.WidePath);
     }
 
+    [Fact]
+    public async Task CreateDuelAsync_and_EncodeQrAsync_validate_qr_matrix()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(NetworkEnvironmentSnapshot.Unknown);
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+
+        var rows = Enumerable.Repeat(new string('1', 21), 21).ToArray();
+        var rowsJson = JsonSerializer.Serialize(rows);
+        transport.OnCommand("duel.create", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$"""{"type":"duel.create","requestId":"{{reqId}}","webUrl":"https://lagcheck.signallq.com/vs?g=cs2","customSchemeUrl":"lagcheck://vs?g=cs2","discordText":"Pronto","expiresAtEpochMs":1765001800000,"qr":{"size":21,"rows":{{rowsJson}}}}""");
+        });
+        transport.OnCommand("qr.encode", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            var content = cmd.GetProperty("content").GetString();
+            if (content == "bad")
+            {
+                transport.EnqueueOutput($$"""{"type":"qr.encode","requestId":"{{reqId}}","content":"bad","qr":{"size":10,"rows":["101"]}}""");
+            }
+            else
+            {
+                transport.EnqueueOutput($$"""{"type":"qr.encode","requestId":"{{reqId}}","content":"{{content}}","qr":{"size":21,"rows":{{rowsJson}}}}""");
+            }
+        });
+
+        var duel = await client.CreateDuelAsync("sess-1");
+        Assert.NotNull(duel.Qr);
+        Assert.True(duel.Qr!.IsValid);
+        Assert.Equal(21, duel.Qr.Size);
+
+        var encoded = await client.EncodeQrAsync("https://lagcheck.signallq.com");
+        Assert.Equal("https://lagcheck.signallq.com", encoded.Content);
+        Assert.True(encoded.Qr.IsValid);
+
+        await Assert.ThrowsAsync<DiagnosticEngineException>(() => client.EncodeQrAsync("bad"));
+    }
+
+    [Fact]
+    public async Task CancelAsync_sends_single_cancel_with_reason_and_does_not_raise_EngineFaulted()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.23", "eth0"));
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+        var faulted = new List<DiagnosticEngineException>();
+        client.EngineFaulted += (_, err) => faulted.Add(err);
+
+        var startSent = new TaskCompletionSource();
+        var cancelReasons = new List<string?>();
+
+        transport.OnCommand("start", (_, _) => startSent.TrySetResult());
+        transport.OnCommand("cancel", (cmd, _) =>
+        {
+            var sessionId = cmd.GetProperty("sessionId").GetString()!;
+            var reason = cmd.TryGetProperty("reason", out var r) ? r.GetString() : null;
+            cancelReasons.Add(reason);
+            transport.EnqueueOutput($$"""{"type":"cancelled","requestId":"{{cmd.GetProperty("requestId").GetString()}}","sessionId":"{{sessionId}}","reason":"{{reason}}"}""");
+            transport.EnqueueOutput($$"""{"type":"error","sessionId":"{{sessionId}}","code":"CANCELLED","message":"Medição cancelada"}""");
+        });
+
+        using var cts = new CancellationTokenSource();
+        var startTask = client.StartCompleteAsync("fortnite", "Fortnite", cancellationToken: cts.Token);
+        await startSent.Task;
+
+        // Troca de região seguida de cancelamento pelo token não pode enviar um segundo cancel nem disparar toast de erro.
+        var switchCancelTask = client.CancelAsync("region_changed");
+        cts.Cancel();
+
+        await switchCancelTask;
+        var ex = await Assert.ThrowsAsync<DiagnosticEngineException>(() => startTask);
+
+        Assert.Equal("CANCELLED", ex.Code);
+        Assert.Equal("region_changed", ex.Reason);
+        Assert.Equal(["region_changed"], cancelReasons);
+        Assert.Empty(faulted);
+    }
+
+    [Fact]
+    public async Task Late_SESSION_NOT_FOUND_for_completed_session_does_not_raise_EngineFaulted()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.23", "eth0"));
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+        var faulted = new List<DiagnosticEngineException>();
+        client.EngineFaulted += (_, err) => faulted.Add(err);
+
+        string? capturedSessionId = null;
+        transport.OnCommand("start", (cmd, _) =>
+        {
+            capturedSessionId = cmd.GetProperty("sessionId").GetString()!;
+            transport.EnqueueOutput($$"""{"type":"result","sessionId":"{{capturedSessionId}}","mode":"complete","status":"completed","verdict":"ready","score":95,"pingMs":16.0,"jitterMs":1.0,"packetLossPercentage":0.0,"worstSpikeMs":20.0,"loadMeasured":true,"regionId":"sa-east-1","latencySeries":[16.0,17.0],"whatItProves":["UDP"],"whatItDoesNotProve":["Jogo"]}""");
+        });
+
+        var result = await client.StartCompleteAsync("fortnite", "Fortnite");
+        Assert.Equal("ready", result.Verdict);
+
+        transport.EnqueueOutput($$"""{"type":"error","sessionId":"{{capturedSessionId}}","code":"SESSION_NOT_FOUND","message":"Nenhuma medição ativa"}""");
+        await Task.Delay(50);
+
+        Assert.Empty(faulted);
+    }
+
     private static void EnqueueHelloV2(FakeEngineTransport transport)
     {
         transport.OnCommand("hello", (cmd, _) =>

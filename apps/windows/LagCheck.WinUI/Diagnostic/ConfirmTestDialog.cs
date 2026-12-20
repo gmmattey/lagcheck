@@ -31,6 +31,7 @@ public sealed record ConfirmTestResult(
 public sealed class ConfirmTestDialog : Grid
 {
     private readonly Border _card = new();
+    private readonly Grid _dialogFrame = new();
     private readonly StackPanel _confirmBody = new() { Spacing = 16 };
     private readonly StackPanel _consentBody = new() { Spacing = 16, Visibility = Visibility.Collapsed };
 
@@ -130,14 +131,11 @@ public sealed class ConfirmTestDialog : Grid
         _card.Background = ResBrush("SurfaceBrush", Color.FromArgb(255, 0x15, 0x18, 0x1E));
         // A sombra só se anexa a um Rectangle: ele fica atrás do cartão e acompanha o tamanho dele.
         var shadow = new Microsoft.UI.Xaml.Shapes.Rectangle { RadiusX = 26, RadiusY = 26, Fill = _card.Background };
-        var frame = new Grid
-        {
-            Width = 480,
-            MaxWidth = 520,
-            Margin = new Thickness(20),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        _dialogFrame.Width = 480;
+        _dialogFrame.MaxWidth = 520;
+        _dialogFrame.Margin = new Thickness(20);
+        _dialogFrame.HorizontalAlignment = HorizontalAlignment.Center;
+        _dialogFrame.VerticalAlignment = VerticalAlignment.Center;
         GlowEffect.AttachShadow(shadow, Color.FromArgb(0x99, 0, 0, 0), blur: 32f, offsetY: 12f);
 
         BuildConfirmBody();
@@ -146,10 +144,22 @@ public sealed class ConfirmTestDialog : Grid
         var container = new Grid();
         container.Children.Add(_confirmBody);
         container.Children.Add(_consentBody);
-        _card.Child = container;
-        frame.Children.Add(shadow);
-        frame.Children.Add(_card);
-        Children.Add(frame);
+        var cardScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = container,
+        };
+        _card.Child = cardScroll;
+        _dialogFrame.Children.Add(shadow);
+        _dialogFrame.Children.Add(_card);
+        Children.Add(_dialogFrame);
+
+        SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width > 0) _dialogFrame.Width = Math.Clamp(e.NewSize.Width - 40, 280, 480);
+            if (e.NewSize.Height > 0) _dialogFrame.MaxHeight = Math.Max(300, e.NewSize.Height - 40);
+        };
 
         if (_consentModeOnly)
         {
@@ -199,7 +209,7 @@ public sealed class ConfirmTestDialog : Grid
         titleCol.Children.Add(_subtitleText);
 
         _estimateNote.FontSize = 12;
-        _estimateNote.Foreground = ResBrush("PurpleLightBrush", Color.FromArgb(255, 0xA7, 0x8B, 0xFA));
+        _estimateNote.Foreground = ResBrush("TextSecondaryBrush", Color.FromArgb(255, 0x8A, 0x93, 0xA0));
         _estimateNote.TextWrapping = TextWrapping.Wrap;
         titleCol.Children.Add(_estimateNote);
 
@@ -408,8 +418,8 @@ public sealed class ConfirmTestDialog : Grid
 
     private static void ConfigureSegmentButton(Button button)
     {
-        button.Height = 38;
-        button.MinHeight = 38;
+        button.Height = 44;
+        button.MinHeight = 44;
         button.Padding = new Thickness(12, 0, 12, 0);
         button.CornerRadius = new CornerRadius(8);
         button.BorderThickness = new Thickness(0);
@@ -596,7 +606,7 @@ public sealed class ConfirmTestDialog : Grid
     private void UpdateSubtitle()
     {
         var env = _client.EnvironmentMonitor.Current;
-        _subtitleText.Text = DiagnosticFlowLogic.ConnectionSubtitle(_isInstalled, _gameId is not null, env.TransportType, _isEstimate);
+        _subtitleText.Text = DiagnosticFlowLogic.ConnectionSubtitle(_isInstalled, _gameId is not null, env.TransportType, isEstimate: false);
         _estimateNote.Visibility = _isEstimate ? Visibility.Visible : Visibility.Collapsed;
     }
 

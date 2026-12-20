@@ -62,12 +62,15 @@ internal class DuelBridge(
             challengerNick = nick,
         )
         val expiresAtEpochMs = (payload.timestamp + payload.ttlSeconds) * 1000L
+        val webUrl = payload.toWebUrl()
+        val qr = QrCodeGenerator.encode(webUrl)
 
         return HostJson.message("duel.create", requestId) {
-            put("webUrl", payload.toWebUrl())
+            put("webUrl", webUrl)
             put("customSchemeUrl", payload.toCustomSchemeUrl())
             put("discordText", payload.generateDiscordShareText(gameTitle = gameTitle, language = readinessLang))
             put("expiresAtEpochMs", expiresAtEpochMs)
+            put("qr", QrCodeGenerator.toJson(qr))
         }
     }
 

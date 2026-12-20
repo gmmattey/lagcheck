@@ -126,7 +126,9 @@ public static class EngineStabilityParser
             : points.LastOrDefault();
 
         var headlineKey = ReadString(root, "headlineKey") ?? "stability.headline.empty";
-        var headline = ReadString(root, "headline");
+        var headline = string.Equals(headlineKey, "stability.headline.never_ready", StringComparison.OrdinalIgnoreCase)
+            ? FallbackHeadline(headlineKey)
+            : ReadString(root, "headline");
         if (string.IsNullOrWhiteSpace(headline))
         {
             headline = FallbackHeadline(headlineKey);
@@ -218,7 +220,7 @@ public static class EngineStabilityParser
     private static string FallbackHeadline(string headlineKey) => headlineKey switch
     {
         "stability.headline.stable" => Strings.Tr("Rede estável"),
-        "stability.headline.never_ready" => Strings.Tr("Instável em todos os checks"),
+        "stability.headline.never_ready" => Strings.Tr("Instável em todos os testes"),
         "stability.headline.moderate" => Strings.Tr("Condições instáveis"),
         "stability.headline.unstable" => Strings.Tr("Rede instável"),
         "stability.headline.insufficient" => Strings.Tr("Poucas medições ainda"),
@@ -534,7 +536,8 @@ public sealed record ShareSquadPresentation(
     string DiscordText,
     string WebUrl,
     string CustomSchemeUrl,
-    long ExpiresAtEpochMs);
+    long ExpiresAtEpochMs,
+    QrMatrix? Qr = null);
 
 public static class ShareSquadLogic
 {
@@ -600,7 +603,8 @@ public static class ShareSquadLogic
             DiscordText: duel.DiscordText,
             WebUrl: duel.WebUrl,
             CustomSchemeUrl: duel.CustomSchemeUrl,
-            ExpiresAtEpochMs: duel.ExpiresAtEpochMs);
+            ExpiresAtEpochMs: duel.ExpiresAtEpochMs,
+            Qr: duel.Qr);
     }
 }
 
@@ -617,6 +621,34 @@ public static class EngineErrorFormatter
                 "HOST_NOT_FOUND" or "HOST_START_FAILED" or "HOST_OFFLINE" or "HOST_EXITED"
                     or "PROTOCOL_MISMATCH" or "PROTOCOL_READ_FAILED" or "ENGINE_FAILURE" =>
                     Strings.Tr("O serviço local de medição não respondeu. Tente de novo."),
+                "METERED_CONSENT_REQUIRED" =>
+                    Strings.Tr("Confirme o uso de até 50 MB antes de iniciar o teste completo."),
+                "SESSION_ACTIVE" =>
+                    Strings.Tr("Já existe uma medição em andamento. Cancele ou aguarde o fim dela para iniciar outra."),
+                "SESSION_NOT_FOUND" =>
+                    Strings.Tr("Nenhuma medição ativa foi encontrada para cancelar."),
+                "NO_VIABLE_ROUTE" =>
+                    Strings.Tr("Nenhuma rota viável respondeu na pré-leitura."),
+                "NO_REGIONAL_CANDIDATES" =>
+                    Strings.Tr("Nenhuma região disponível para testar este jogo agora."),
+                "INVALID_REGION_CHOICE" =>
+                    Strings.Tr("A região escolhida não é válida para esta medição."),
+                "UNSUPPORTED_GAME" =>
+                    Strings.Tr("Este jogo ainda não tem medição disponível."),
+                "GAME_NOT_FOUND" =>
+                    Strings.Tr("Esse jogo não foi encontrado no catálogo."),
+                "INVALID_ARTWORK_REQUEST" =>
+                    Strings.Tr("Não foi possível atualizar essas capas agora."),
+                "INVALID_TARGET" =>
+                    !string.IsNullOrWhiteSpace(diag.Message)
+                        ? diag.Message
+                        : Strings.Tr("Endereço ou porta inválidos."),
+                "QUICK_ACCESS_FULL" =>
+                    Strings.Tr("O Acesso Rápido já tem 3 jogos."),
+                "DUEL_INVALID_URI" =>
+                    Strings.Tr("Link de duelo inválido. Peça um novo link pelo Lagcheck."),
+                "DUEL_EXPIRED" =>
+                    Strings.Tr("Este duelo expirou (limite de 30 minutos)."),
                 "DUEL_UNSUPPORTED_GAME" =>
                     Strings.Tr("Só jogos do catálogo ou o teste geral podem ser compartilhados."),
                 "DUEL_INCONCLUSIVE_SOURCE" =>

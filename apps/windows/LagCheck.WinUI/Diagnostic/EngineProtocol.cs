@@ -286,11 +286,23 @@ public sealed record DuelParticipant(
     long Timestamp,
     string ChallengerNick);
 
+public sealed record QrMatrix(int Size, IReadOnlyList<string> Rows)
+{
+    public bool IsValid =>
+        Size >= 21
+        && Rows is not null
+        && Rows.Count == Size
+        && Rows.All(r => r is not null && r.Length == Size && r.All(ch => ch is '0' or '1'));
+}
+
+public sealed record QrEncodeResult(string Content, QrMatrix Qr);
+
 public sealed record DuelCreateResult(
     string WebUrl,
     string CustomSchemeUrl,
     string DiscordText,
-    long ExpiresAtEpochMs);
+    long ExpiresAtEpochMs,
+    QrMatrix? Qr = null);
 
 public sealed record DuelParseResult(
     DuelParticipant Challenger,
@@ -565,6 +577,8 @@ internal sealed class EngineWireMessage
     public string? CustomSchemeUrl { get; init; }
     public string? DiscordText { get; init; }
     public long? ExpiresAtEpochMs { get; init; }
+    public JsonElement? Qr { get; init; }
+    public string? Content { get; init; }
     public JsonElement? Challenger { get; init; }
     public bool? Expired { get; init; }
     public long? RemainingSeconds { get; init; }

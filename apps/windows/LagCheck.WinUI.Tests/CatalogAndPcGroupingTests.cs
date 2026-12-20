@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Diagnostic;
 using LagCheck.WinUI.Library;
@@ -165,6 +167,68 @@ public sealed class CatalogAndPcGroupingTests
         Assert.False(recents[0].IsInstalled);
         Assert.True(recents[1].IsInstalled);
         Assert.Equal(4000, recents[0].LastTestedEpochMs);
+    }
+
+    [Fact]
+    public async Task CatalogPaginationExtensions_loads_all_pages_when_catalog_exceeds_600_games()
+    {
+        var games = Enumerable.Range(1, 1350)
+            .Select(i => MakeCatalogGame($"game-{i}", $"Game {i:D4}", ["pc"]))
+            .ToArray();
+        var bridge = new PagedFakeCatalogBridge(games);
+
+        var snapshot = await bridge.LoadAllSnapshotV2Async();
+        Assert.Equal(1350, snapshot.TotalGames);
+        Assert.Equal(1350, snapshot.Games.Count);
+        Assert.Equal("game-1", snapshot.Games[0].Id);
+        Assert.Equal("game-1350", snapshot.Games[^1].Id);
+
+        var refreshed = await bridge.RefreshAllV2Async(force: true);
+        Assert.Equal(1350, refreshed.Games.Count);
+
+        var search = await bridge.SearchAllAsync("Game");
+        Assert.Equal(1350, search.Total);
+        Assert.Equal(1350, search.Games.Count);
+    }
+
+    private sealed class PagedFakeCatalogBridge(IReadOnlyList<EngineCatalogGame> allGames) : ICatalogBridge
+    {
+        public Task<IReadOnlyList<CatalogGame>> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CatalogGame>>(Array.Empty<CatalogGame>());
+
+        public Task<EngineCatalogSnapshot> GetSnapshotV2Async(int offset = 0, int limit = 600, CancellationToken cancellationToken = default)
+        {
+            var page = allGames.Skip(offset).Take(limit).ToArray();
+            return Task.FromResult(new EngineCatalogSnapshot(
+                "ready",
+                Revision: 1,
+                FetchedAtEpochMs: 1700000000000,
+                AgeSeconds: 10,
+                TotalGames: allGames.Count,
+                Offset: offset,
+                Games: page,
+                Regions: Array.Empty<EngineCatalogRegion>()));
+        }
+
+        public Task<EngineCatalogSnapshot> RefreshAsync(bool force = false, CancellationToken cancellationToken = default) =>
+            GetSnapshotV2Async(0, 100, cancellationToken);
+
+        public Task<EngineCatalogSearchResult> SearchAsync(
+            string query,
+            string? platformKey = null,
+            bool onlyInstalled = false,
+            string sort = "az",
+            int offset = 0,
+            int limit = 600,
+            CancellationToken cancellationToken = default)
+        {
+            var matched = allGames.Where(g => g.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var page = matched.Skip(offset).Take(limit).ToArray();
+            return Task.FromResult(new EngineCatalogSearchResult(matched.Length, FromServer: false, Games: page));
+        }
+
+        public Task<EngineArtworkResolutionResult> ResolveArtworkAsync(IReadOnlyList<string> gameIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new EngineArtworkResolutionResult(0, 0));
     }
 
     private static EngineCatalogGame MakeCatalogGame(string id, string name, string[] platforms) =>
