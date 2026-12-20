@@ -88,8 +88,7 @@ public static class HomeStateResolver
                 CoverArtworkPath: null,
                 CanLaunch: false,
                 InstalledLibraryGameId: null,
-                IsEstimate: false,
-                Headline: latestGeneral.Headline);
+                IsEstimate: false);
         }
 
         var latestGameEntry = ordered.FirstOrDefault(e => !SessionHistoryStore.IsGeneralId(e.GameId));
