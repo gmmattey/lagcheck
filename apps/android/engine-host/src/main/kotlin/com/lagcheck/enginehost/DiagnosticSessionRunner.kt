@@ -42,6 +42,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -136,13 +138,18 @@ internal class DiagnosticSessionRunner(
             "cancelled"
         }
 
-        if (sessionId == null || !sessionCoordinator.cancel(sessionId, SessionKind.CHECK, reason)) {
-            emitError(requestId, sessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
+        if (sessionId == null) {
+            emitError(requestId, null, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
             return
         }
-        emit(HostJson.message("cancelled", requestId, sessionId) {
-            if (version == ProtocolVersion.V2) put("reason", reason)
-        })
+        val accepted = sessionCoordinator.tryBeginCancel(sessionId, SessionKind.CHECK, reason) {
+            emit(HostJson.message("cancelled", requestId, sessionId) {
+                if (version == ProtocolVersion.V2) put("reason", reason)
+            })
+        }
+        if (!accepted) {
+            emitError(requestId, sessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
+        }
     }
 
     private fun startV1(command: JsonObject, requestId: String?) {
@@ -164,68 +171,72 @@ internal class DiagnosticSessionRunner(
         }
         val telemetry = AtomicReference(SessionTelemetry(analyticsGameId, "pc", "unknown", "unknown", System.nanoTime()))
         val started = AtomicBoolean(false)
-        val terminalEmitted = AtomicBoolean(false)
         val cancelReason = AtomicReference("cancelled")
+        val entryRef = AtomicReference<ActiveSessionCoordinator.ActiveEntry?>(null)
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val entry = requireNotNull(entryRef.get())
             try {
                 val result = v1Engine.run(
                     gameId = rawGameId,
                     onResolved = { resolved ->
                         val updated = SessionTelemetry(analyticsGameId, "pc", "unknown", resolved.regionId, System.nanoTime())
                         telemetry.set(updated)
-                        started.set(true)
-                        emit(HostJson.message("started", requestId, validSessionId) { put("protocol", PROTOCOL_V1) })
+                        val emitted = entry.emitIfRunning {
+                            started.set(true)
+                            emit(HostJson.message("started", requestId, validSessionId) { put("protocol", PROTOCOL_V1) })
+                        }
+                        if (!emitted) throw CancellationException("cancelled")
                         analytics.send(ProductAnalyticsEvent.LagcheckStarted(updated.gameId, "pc", "unknown", updated.regionId))
                     },
-                    onProgress = { emitV1Progress(validSessionId, it, telemetry.get().regionId) },
+                    onProgress = { progress ->
+                        entry.emitIfRunning { emitV1Progress(validSessionId, progress, telemetry.get().regionId) }
+                    },
                 )
+                currentCoroutineContext().ensureActive()
                 val currentTelemetry = telemetry.get()
                 val abortReason = result.abortReason
-                if (terminalKind(abortReason) == TerminalKind.INCONCLUSIVE || result.verdict == "inconclusive") {
+                val isInconclusive = terminalKind(abortReason) == TerminalKind.INCONCLUSIVE || result.verdict == "inconclusive"
+                val historyEntry = if (!isInconclusive) result.history(validSessionId, currentTelemetry.gameId) else null
+
+                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                    throw CancellationException("cancelled")
+                }
+
+                if (isInconclusive) {
                     trackOnce(currentTelemetry) {
                         ProductAnalyticsEvent.LagcheckInconclusive(
                             currentTelemetry.gameId, "pc", "unknown", result.regionId, abortReason ?: "verdict_inconclusive"
                         )
                     }
-                    clearActive(validSessionId)
-                    terminalEmitted.set(true)
                     emitError(sessionId = validSessionId, code = ErrorCodes.INCONCLUSIVE_V1, message = "Medição inconclusiva")
                 } else {
-                    v1History += result.history(validSessionId, currentTelemetry.gameId)
+                    v1History += requireNotNull(historyEntry)
                     trackOnce(currentTelemetry) {
                         ProductAnalyticsEvent.LagcheckCompleted(
                             currentTelemetry.gameId, "pc", "unknown", result.regionId, result.verdict, currentTelemetry.durationSeconds()
                         )
                     }
-                    clearActive(validSessionId)
-                    terminalEmitted.set(true)
                     emit(HostJson.message("result", sessionId = validSessionId) { result.putInto(this) })
                 }
             } catch (_: CancellationException) {
-                val currentTelemetry = telemetry.get()
-                if (started.get()) {
-                    trackOnce(currentTelemetry) {
-                        ProductAnalyticsEvent.LagcheckCancelled(
-                            currentTelemetry.gameId, "pc", "unknown", currentTelemetry.regionId, cancelReason.get()
-                        )
-                    }
-                }
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                handleSessionCancelled(entry, telemetry, started, cancelReason)
             } catch (error: EngineFailure) {
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = error.code, message = error.message)
+                if (entry.tryFail { sessionCoordinator.clear(entry) }) {
+                    emitError(sessionId = validSessionId, code = error.code, message = error.message)
+                } else if (entry.isCancelled()) {
+                    handleSessionCancelled(entry, telemetry, started, cancelReason)
+                }
             } catch (_: Exception) {
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                if (entry.tryFail { sessionCoordinator.clear(entry) }) {
+                    emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                } else if (entry.isCancelled()) {
+                    handleSessionCancelled(entry, telemetry, started, cancelReason)
+                }
             } finally {
-                clearActive(validSessionId)
+                sessionCoordinator.clear(entry)
             }
         }
-        launchSession(validSessionId, job, telemetry.get(), cancelReason, terminalEmitted, requestId)
+        launchSession(validSessionId, job, cancelReason, entryRef, requestId)
     }
 
     private fun startV2(command: JsonObject, requestId: String?) {
@@ -291,10 +302,11 @@ internal class DiagnosticSessionRunner(
             SessionTelemetry(canonicalGameId, "pc", parsedEnv.transportType, "unknown", System.nanoTime())
         )
         val started = AtomicBoolean(false)
-        val terminalEmitted = AtomicBoolean(false)
         val cancelReason = AtomicReference("user_cancelled")
+        val entryRef = AtomicReference<ActiveSessionCoordinator.ActiveEntry?>(null)
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val entry = requireNotNull(entryRef.get())
             try {
                 val state = catalog.currentOrAwait()
                     ?: throw EngineFailure(ErrorCodes.CATALOG_UNAVAILABLE, "Catálogo indisponível no momento. Verifique sua conexão e tente novamente.")
@@ -362,17 +374,21 @@ internal class DiagnosticSessionRunner(
                 telemetry.set(
                     SessionTelemetry(canonicalGameId, effectivePlatform, parsedEnv.transportType, "unknown", System.nanoTime())
                 )
-                started.set(true)
-                emit(HostJson.message("started", requestId, validSessionId) {
-                    put("protocol", PROTOCOL_V2)
-                    put("mode", modeStr)
-                    put("gameId", canonicalGameId)
-                    put("effectivePlatform", effectivePlatform)
-                    put("isEstimate", isEstimate)
-                })
+                val emittedStarted = entry.emitIfRunning {
+                    started.set(true)
+                    emit(HostJson.message("started", requestId, validSessionId) {
+                        put("protocol", PROTOCOL_V2)
+                        put("mode", modeStr)
+                        put("gameId", canonicalGameId)
+                        put("effectivePlatform", effectivePlatform)
+                        put("isEstimate", isEstimate)
+                    })
+                }
+                if (!emittedStarted) throw CancellationException("cancelled")
 
                 when (mode) {
                     CheckMode.COMPLETE -> runCompleteV2(
+                        entry = entry,
                         sessionId = validSessionId,
                         state = state,
                         canonicalGameId = canonicalGameId,
@@ -385,9 +401,9 @@ internal class DiagnosticSessionRunner(
                         language = language,
                         readinessLang = readinessLang,
                         telemetry = telemetry,
-                        terminalEmitted = terminalEmitted,
                     )
                     CheckMode.QUICK -> runQuickV2(
+                        entry = entry,
                         sessionId = validSessionId,
                         state = state,
                         canonicalGameId = canonicalGameId,
@@ -398,42 +414,32 @@ internal class DiagnosticSessionRunner(
                         snapshot = snapshot,
                         language = language,
                         telemetry = telemetry,
-                        terminalEmitted = terminalEmitted,
                     )
                 }
             } catch (_: CancellationException) {
-                val currentTelemetry = telemetry.get()
-                if (started.get()) {
-                    trackOnce(currentTelemetry) {
-                        ProductAnalyticsEvent.LagcheckCancelled(
-                            currentTelemetry.gameId,
-                            currentTelemetry.gamePlatform,
-                            currentTelemetry.networkType,
-                            currentTelemetry.regionId,
-                            cancelReason.get(),
-                        )
-                    }
-                }
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                handleSessionCancelled(entry, telemetry, started, cancelReason)
             } catch (error: EngineFailure) {
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = error.code, message = error.message)
+                if (entry.tryFail { sessionCoordinator.clear(entry) }) {
+                    emitError(sessionId = validSessionId, code = error.code, message = error.message)
+                } else if (entry.isCancelled()) {
+                    handleSessionCancelled(entry, telemetry, started, cancelReason)
+                }
             } catch (_: Exception) {
-                clearActive(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                if (entry.tryFail { sessionCoordinator.clear(entry) }) {
+                    emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                } else if (entry.isCancelled()) {
+                    handleSessionCancelled(entry, telemetry, started, cancelReason)
+                }
             } finally {
-                clearActive(validSessionId)
+                sessionCoordinator.clear(entry)
             }
         }
 
-        launchSession(validSessionId, job, telemetry.get(), cancelReason, terminalEmitted, requestId)
+        launchSession(validSessionId, job, cancelReason, entryRef, requestId)
     }
 
     private suspend fun runCompleteV2(
+        entry: ActiveSessionCoordinator.ActiveEntry,
         sessionId: String,
         state: CatalogBridge.CatalogState,
         canonicalGameId: String,
@@ -446,11 +452,13 @@ internal class DiagnosticSessionRunner(
         language: String,
         readinessLang: com.lagcheck.domain.presentation.ReadinessLanguage,
         telemetry: AtomicReference<SessionTelemetry>,
-        terminalEmitted: AtomicBoolean,
     ) {
-        emitProgressComplete(sessionId = sessionId, phase = "preread", ratio = 0.02f)
+        if (!entry.emitIfRunning { emitProgressComplete(sessionId = sessionId, phase = "preread", ratio = 0.02f) }) {
+            throw CancellationException("cancelled")
+        }
 
         val selection = preReadCoordinator.select(snapshot, manualRegionId = null)
+        currentCoroutineContext().ensureActive()
         val resolvedContext = when (selection) {
             is RegionalSelectionDecision.Selected -> selection.result.selected.resolvedContext
             is RegionalSelectionDecision.Inconclusive ->
@@ -461,19 +469,23 @@ internal class DiagnosticSessionRunner(
         val regionLabel = catalog.regionLabelForId(regionId, language, state)
         val updatedTelemetry = telemetry.get().copy(regionId = regionId, startedAtNanos = System.nanoTime())
         telemetry.set(updatedTelemetry)
+        if (!entry.isRunning()) throw CancellationException("cancelled")
         analytics.send(
             ProductAnalyticsEvent.LagcheckStarted(canonicalGameId, effectivePlatform, parsedEnv.transportType, regionId)
         )
 
+        val progressLock = Any()
         var maxRatio = 0.04f
         if (parsedEnv.checkEnvironment.isWiFi) {
-            emitProgressComplete(
-                sessionId = sessionId,
-                phase = "local",
-                ratio = maxRatio,
-                regionId = regionId,
-                regionLabel = regionLabel,
-            )
+            entry.emitIfRunning {
+                emitProgressComplete(
+                    sessionId = sessionId,
+                    phase = "local",
+                    ratio = maxRatio,
+                    regionId = regionId,
+                    regionLabel = regionLabel,
+                )
+            }
         }
 
         val restRtts = mutableListOf<Double>()
@@ -485,62 +497,96 @@ internal class DiagnosticSessionRunner(
             context = resolvedContext,
             env = parsedEnv.checkEnvironment,
             onLocalMeasured = { localReading ->
-                maxRatio = maxOf(maxRatio, 0.06f)
-                emitProgressComplete(
-                    sessionId = sessionId,
-                    phase = "local",
-                    ratio = maxRatio,
-                    regionId = regionId,
-                    regionLabel = regionLabel,
-                    localReading = localReading,
-                )
+                val ratioToEmit = synchronized(progressLock) {
+                    maxRatio = maxOf(maxRatio, 0.06f)
+                    maxRatio
+                }
+                entry.emitIfRunning {
+                    emitProgressComplete(
+                        sessionId = sessionId,
+                        phase = "local",
+                        ratio = ratioToEmit,
+                        regionId = regionId,
+                        regionLabel = regionLabel,
+                        localReading = localReading,
+                    )
+                }
             },
             onProgress = { progress ->
                 when (progress.phase) {
                     CheckPhase.REST -> {
-                        progress.latestPingMs?.let { restRtts.add(it) }
-                        val liveJitter = if (restRtts.size >= 2) averageAdjacentDiff(restRtts) else null
-                        val scaled = (0.06f + 0.44f * (progress.ratio / 0.5f)).coerceIn(0.06f, 0.50f)
-                        maxRatio = maxOf(maxRatio, scaled)
-                        emitProgressComplete(
-                            sessionId = sessionId,
-                            phase = "rest",
-                            ratio = maxRatio,
-                            latestPingMs = progress.latestPingMs,
-                            regionId = regionId,
-                            regionLabel = regionLabel,
-                            liveJitterMs = liveJitter,
-                        )
+                        val (ratioToEmit, liveJitter) = synchronized(progressLock) {
+                            progress.latestPingMs?.let { restRtts.add(it) }
+                            val jitter = if (restRtts.size >= 2) averageAdjacentDiff(restRtts) else null
+                            val scaled = (0.06f + 0.44f * (progress.ratio / 0.5f)).coerceIn(0.06f, 0.50f)
+                            maxRatio = maxOf(maxRatio, scaled)
+                            maxRatio to jitter
+                        }
+                        entry.emitIfRunning {
+                            emitProgressComplete(
+                                sessionId = sessionId,
+                                phase = "rest",
+                                ratio = ratioToEmit,
+                                latestPingMs = progress.latestPingMs,
+                                regionId = regionId,
+                                regionLabel = regionLabel,
+                                liveJitterMs = liveJitter,
+                            )
+                        }
                     }
                     CheckPhase.LOAD -> {
-                        if (restBaselineP50 == null && restRtts.isNotEmpty()) {
-                            restBaselineP50 = medianOf(restRtts)
-                            restBaselineJitter = if (restRtts.size >= 2) averageAdjacentDiff(restRtts) else 0.0
+                        val (ratioToEmit, liveLoadDelta, baseP50, baseJitter) = synchronized(progressLock) {
+                            if (restBaselineP50 == null && restRtts.isNotEmpty()) {
+                                restBaselineP50 = medianOf(restRtts)
+                                restBaselineJitter = if (restRtts.size >= 2) averageAdjacentDiff(restRtts) else 0.0
+                            }
+                            progress.latestPingMs?.let { loadRtts.add(it) }
+                            val p50 = restBaselineP50
+                            val delta = if (p50 != null && loadRtts.isNotEmpty()) medianOf(loadRtts) - p50 else null
+                            val scaled = progress.ratio.coerceIn(0.50f, 1.0f)
+                            maxRatio = maxOf(maxRatio, scaled)
+                            LoadProgressSnapshot(maxRatio, delta, restBaselineP50, restBaselineJitter)
                         }
-                        progress.latestPingMs?.let { loadRtts.add(it) }
-                        val baseP50 = restBaselineP50
-                        val liveLoadDelta = if (baseP50 != null && loadRtts.isNotEmpty()) medianOf(loadRtts) - baseP50 else null
-                        val scaled = progress.ratio.coerceIn(0.50f, 1.0f)
-                        maxRatio = maxOf(maxRatio, scaled)
-                        emitProgressComplete(
-                            sessionId = sessionId,
-                            phase = "load",
-                            ratio = maxRatio,
-                            latestPingMs = progress.latestPingMs,
-                            regionId = regionId,
-                            regionLabel = regionLabel,
-                            liveLoadDeltaMs = liveLoadDelta,
-                            restBaselineP50 = restBaselineP50,
-                            restBaselineJitter = restBaselineJitter,
-                        )
+                        entry.emitIfRunning {
+                            emitProgressComplete(
+                                sessionId = sessionId,
+                                phase = "load",
+                                ratio = ratioToEmit,
+                                latestPingMs = progress.latestPingMs,
+                                regionId = regionId,
+                                regionLabel = regionLabel,
+                                liveLoadDeltaMs = liveLoadDelta,
+                                restBaselineP50 = baseP50,
+                                restBaselineJitter = baseJitter,
+                            )
+                        }
                     }
                 }
             },
         )
 
         val capturedAt = clockMillis()
+        currentCoroutineContext().ensureActive()
         val isInconclusive = result.assessment.verdict == GameReadinessVerdict.INCONCLUSIVE || result.abortReason != null
         val verdictWire = result.assessment.verdict.toV2Wire()
+
+        val (resultJson, historyEntry) = buildCompleteResultArtifacts(
+            sessionId = sessionId,
+            result = result,
+            canonicalGameId = canonicalGameId,
+            gameTitle = gameTitle,
+            effectivePlatform = effectivePlatform,
+            isEstimate = isEstimate,
+            observedTransport = parsedEnv.transportType,
+            regionLabel = regionLabel,
+            decisionSource = decisionSource,
+            readinessLang = readinessLang,
+            capturedAtEpochMs = capturedAt,
+        )
+
+        if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+            throw CancellationException("cancelled")
+        }
 
         if (isInconclusive) {
             val reason = result.abortReason?.name?.lowercase()
@@ -564,27 +610,12 @@ internal class DiagnosticSessionRunner(
             }
         }
 
-        val (resultJson, historyEntry) = buildCompleteResultArtifacts(
-            sessionId = sessionId,
-            result = result,
-            canonicalGameId = canonicalGameId,
-            gameTitle = gameTitle,
-            effectivePlatform = effectivePlatform,
-            isEstimate = isEstimate,
-            observedTransport = parsedEnv.transportType,
-            regionLabel = regionLabel,
-            decisionSource = decisionSource,
-            readinessLang = readinessLang,
-            capturedAtEpochMs = capturedAt,
-        )
-
         historyV2.record(historyEntry)
-        clearActive(sessionId)
-        terminalEmitted.set(true)
         emit(resultJson)
     }
 
     private suspend fun runQuickV2(
+        entry: ActiveSessionCoordinator.ActiveEntry,
         sessionId: String,
         state: CatalogBridge.CatalogState,
         canonicalGameId: String,
@@ -595,14 +626,17 @@ internal class DiagnosticSessionRunner(
         snapshot: com.lagcheck.domain.rules.RegionalSelectionSnapshot<GameContext, com.lagcheck.session.ResolvedCandidate>,
         language: String,
         telemetry: AtomicReference<SessionTelemetry>,
-        terminalEmitted: AtomicBoolean,
     ) {
-        emitProgressQuick(sessionId = sessionId, stage = "regional", ratio = 0.02f)
+        if (!entry.emitIfRunning { emitProgressQuick(sessionId = sessionId, stage = "regional", ratio = 0.02f) }) {
+            throw CancellationException("cancelled")
+        }
         val quickResult = quickOrchestrator.run(
             env = parsedEnv.checkEnvironment,
             prepareRegional = {
                 when (val selection = preReadCoordinator.select(snapshot, manualRegionId = null)) {
                     is RegionalSelectionDecision.Selected -> {
+                        currentCoroutineContext().ensureActive()
+                        if (!entry.isRunning()) throw CancellationException("cancelled")
                         val ctx = selection.result.selected.resolvedContext
                         val updated = telemetry.get().copy(regionId = ctx.regionId)
                         telemetry.set(updated)
@@ -619,45 +653,25 @@ internal class DiagnosticSessionRunner(
             },
             onProgress = { qp ->
                 val regionLabel = qp.regionId?.let { catalog.regionLabelForId(it, language, state) }
-                emitProgressQuick(
-                    sessionId = sessionId,
-                    stage = qp.stage.name.lowercase(),
-                    ratio = maxOf(0.02f, qp.ratio).coerceIn(0f, 1f),
-                    latestPingMs = qp.latestPingMs,
-                    regionId = qp.regionId,
-                    regionLabel = regionLabel,
-                    wifiReading = qp.wifiReading,
-                )
+                entry.emitIfRunning {
+                    emitProgressQuick(
+                        sessionId = sessionId,
+                        stage = qp.stage.name.lowercase(),
+                        ratio = maxOf(0.02f, qp.ratio).coerceIn(0f, 1f),
+                        latestPingMs = qp.latestPingMs,
+                        regionId = qp.regionId,
+                        regionLabel = regionLabel,
+                        wifiReading = qp.wifiReading,
+                    )
+                }
             },
         )
 
+        currentCoroutineContext().ensureActive()
         val measuredRegionId = quickResult.context?.regionId
         val measuredRegionLabel = measuredRegionId?.let { catalog.regionLabelForId(it, language, state) }
         val routeSufficient = quickResult.routeReading != null
         val currentTelemetry = telemetry.get()
-
-        if (routeSufficient) {
-            trackOnce(currentTelemetry) {
-                ProductAnalyticsEvent.LagcheckCompleted(
-                    canonicalGameId,
-                    effectivePlatform,
-                    parsedEnv.transportType,
-                    measuredRegionId ?: "unknown",
-                    "quick_reading",
-                    currentTelemetry.durationSeconds(),
-                )
-            }
-        } else {
-            trackOnce(currentTelemetry) {
-                ProductAnalyticsEvent.LagcheckInconclusive(
-                    canonicalGameId,
-                    effectivePlatform,
-                    parsedEnv.transportType,
-                    measuredRegionId ?: "unknown",
-                    if (quickResult.timedOut) "quick_timeout" else "insufficient_udp_responses",
-                )
-            }
-        }
 
         val resultJson = HostJson.message("result", sessionId = sessionId) {
             put("mode", "quick")
@@ -705,8 +719,33 @@ internal class DiagnosticSessionRunner(
             }
         }
 
-        clearActive(sessionId)
-        terminalEmitted.set(true)
+        if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+            throw CancellationException("cancelled")
+        }
+
+        if (routeSufficient) {
+            trackOnce(currentTelemetry) {
+                ProductAnalyticsEvent.LagcheckCompleted(
+                    canonicalGameId,
+                    effectivePlatform,
+                    parsedEnv.transportType,
+                    measuredRegionId ?: "unknown",
+                    "quick_reading",
+                    currentTelemetry.durationSeconds(),
+                )
+            }
+        } else {
+            trackOnce(currentTelemetry) {
+                ProductAnalyticsEvent.LagcheckInconclusive(
+                    canonicalGameId,
+                    effectivePlatform,
+                    parsedEnv.transportType,
+                    measuredRegionId ?: "unknown",
+                    if (quickResult.timedOut) "quick_timeout" else "insufficient_udp_responses",
+                )
+            }
+        }
+
         emit(resultJson)
     }
 
@@ -926,25 +965,60 @@ internal class DiagnosticSessionRunner(
     private fun launchSession(
         sessionId: String,
         job: Job,
-        @Suppress("UNUSED_PARAMETER") initialTelemetry: SessionTelemetry,
         cancelReason: AtomicReference<String>,
-        terminalEmitted: AtomicBoolean,
+        entryRef: AtomicReference<ActiveSessionCoordinator.ActiveEntry?>,
         requestId: String?,
     ) {
-        if (!sessionCoordinator.tryAcquire(sessionId, SessionKind.CHECK, job, cancelReason)) {
+        val entry = sessionCoordinator.tryAcquire(sessionId, SessionKind.CHECK, job, cancelReason, entryRef)
+        if (entry == null) {
             job.cancel()
             emitError(requestId, sessionId, ErrorCodes.SESSION_ACTIVE, "Já existe uma medição em andamento")
             return
         }
         // Job lazy cancelado antes de start() não entra no catch; este callback ainda entrega o terminal obrigatório.
         job.invokeOnCompletion { cause ->
-            if (cause is CancellationException && terminalEmitted.compareAndSet(false, true)) {
-                clearActive(sessionId)
-                emitError(sessionId = sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+            if (cause is CancellationException) {
+                entry.forceCancelIfRunning()
+                sessionCoordinator.clear(entry)
+                entry.emitCancelledErrorOnce {
+                    emitError(sessionId = sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                }
             }
         }
         job.start()
     }
+
+    private fun handleSessionCancelled(
+        entry: ActiveSessionCoordinator.ActiveEntry,
+        telemetry: AtomicReference<SessionTelemetry>,
+        started: AtomicBoolean,
+        cancelReason: AtomicReference<String>,
+    ) {
+        entry.forceCancelIfRunning()
+        sessionCoordinator.clear(entry)
+        val currentTelemetry = telemetry.get()
+        if (started.get()) {
+            trackOnce(currentTelemetry) {
+                ProductAnalyticsEvent.LagcheckCancelled(
+                    currentTelemetry.gameId,
+                    currentTelemetry.gamePlatform,
+                    currentTelemetry.networkType,
+                    currentTelemetry.regionId,
+                    cancelReason.get(),
+                )
+            }
+        }
+        entry.emitCancelledErrorOnce {
+            emitError(sessionId = entry.sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+        }
+    }
+
+    private data class LoadProgressSnapshot(
+        val ratio: Float,
+        val liveLoadDeltaMs: Double?,
+        val restBaselineP50: Double?,
+        val restBaselineJitter: Double?,
+    )
 
     private fun emitV1Progress(sessionId: String, progress: CheckProgress, regionId: String? = null) =
         emit(HostJson.message("progress", sessionId = sessionId) {
@@ -1019,10 +1093,6 @@ internal class DiagnosticSessionRunner(
             put("code", code)
             put("message", message)
         })
-
-    private fun clearActive(sessionId: String) {
-        sessionCoordinator.clear(sessionId)
-    }
 
     private fun averageAdjacentDiff(values: List<Double>): Double {
         if (values.size <= 1) return 0.0

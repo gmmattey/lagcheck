@@ -32,6 +32,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Endereço IP resolvido para um alvo de diagnóstico personalizado. */
 data class ResolvedIp(
@@ -191,20 +193,7 @@ class DiagnosticsProber(
                 port = target.port,
                 protocolKind = ProbeProtocolKind.STEAM_A2S
             )
-            var latestPing: Double? = null
-            var completed = 0
-            val collection = udpTransport.collect(destination, plan) { progress ->
-                when (progress) {
-                    is ProbeProgress.Sent -> {
-                        onProgress(completed, plan.count, latestPing)
-                    }
-                    is ProbeProgress.Received -> {
-                        completed += 1
-                        latestPing = progress.sample.roundTripMilliseconds
-                        onProgress(completed, plan.count, latestPing)
-                    }
-                }
-            }
+            val collection = udpTransport.collect(destination, plan, onProgress = udpProgressForwarder(plan.count, onProgress))
             val reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_STEAM_A2S, collection.samples)
             return@withContext CustomServerProbeResult(
                 reading = reading,
@@ -338,19 +327,27 @@ class DiagnosticsProber(
         onProgress: (completed: Int, planned: Int, latestPingMs: Double?) -> Unit = { _, _, _ -> }
     ): DiagnosticsReadingResult {
         val destination = destinationOverride ?: DiagnosticsInternetPresets.destinationForRegion(regionId)
-        var completed = 0
-        var latestPing: Double? = null
-        val collection = udpTransport.collect(destination, plan) { progress ->
+        val collection = udpTransport.collect(destination, plan, onProgress = udpProgressForwarder(plan.count, onProgress))
+        return DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_GAMELIFT, collection.samples)
+    }
+
+    private fun udpProgressForwarder(
+        planned: Int,
+        onProgress: (completed: Int, planned: Int, latestPingMs: Double?) -> Unit
+    ): (ProbeProgress) -> Unit {
+        val completed = AtomicInteger(0)
+        val latestPing = AtomicReference<Double?>(null)
+        return { progress ->
             when (progress) {
-                is ProbeProgress.Sent -> onProgress(completed, plan.count, latestPing)
+                is ProbeProgress.Sent -> onProgress(completed.get(), planned, latestPing.get())
                 is ProbeProgress.Received -> {
-                    completed += 1
-                    latestPing = progress.sample.roundTripMilliseconds
-                    onProgress(completed, plan.count, latestPing)
+                    val count = completed.incrementAndGet()
+                    val ping = progress.sample.roundTripMilliseconds
+                    latestPing.set(ping)
+                    onProgress(count, planned, ping)
                 }
             }
         }
-        return DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_GAMELIFT, collection.samples)
     }
 
     private suspend fun findSteamA2sResponder(resolvedIps: List<ResolvedIp>, port: Int): ResolvedIp? {

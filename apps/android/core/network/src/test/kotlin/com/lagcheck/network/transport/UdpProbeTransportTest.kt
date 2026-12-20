@@ -18,6 +18,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.io.UncheckedIOException
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NoRouteToHostException
 
 /** Exercita o transporte real (DatagramSocket) contra servidores em loopback, em escala de tempo reduzida. */
 class UdpProbeTransportTest {
@@ -125,6 +129,25 @@ class UdpProbeTransportTest {
         val r = UdpProbeTransport().collect(ProbeDestination("host.invalid", 7770, ProbeProtocolKind.GAMELIFT_PING), fast)
         assertThat(r.samples).hasSize(12)
         assertThat(r.samples.all { it.outcome == ProbeOutcome.TRANSPORT_ERROR }).isTrue()
+    }
+
+    @Test fun uncheckedIoExceptionOnSocketConnectBecomesTransportErrorAndClosesSocket() = runBlocking {
+        val created = mutableListOf<DatagramSocket>()
+        val transport = UdpProbeTransport(
+            socketFactory = {
+                object : DatagramSocket(null as java.net.SocketAddress?) {
+                    override fun connect(address: InetAddress, port: Int) {
+                        throw UncheckedIOException(NoRouteToHostException("No route to host"))
+                    }
+                }.also { created += it }
+            }
+        )
+        val r = transport.collect(dest(7770, ProbeProtocolKind.GAMELIFT_PING), fast)
+        assertThat(r.aborted).isFalse()
+        assertThat(r.samples).hasSize(12)
+        assertThat(r.samples.all { it.outcome == ProbeOutcome.TRANSPORT_ERROR }).isTrue()
+        assertThat(created).hasSize(1)
+        assertThat(created.single().isClosed).isTrue()
     }
 
     @Test fun deadConnectionAbortsEarlyInsteadOfWaitingForTheFullWindow() = runBlocking {

@@ -8,6 +8,11 @@ import com.lagcheck.domain.model.WiFiBandInconclusiveReason
 import com.lagcheck.domain.rules.WiFiBandEvaluator
 import com.lagcheck.network.stun.StunPacketCodec
 import com.lagcheck.network.transport.LoopbackUdpServer
+import java.io.UncheckedIOException
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.net.SocketAddress
 import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -128,6 +133,22 @@ class LocalProbesTest {
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, dnsReply(q), q.size)).isTrue()
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1235, dnsReply(q), q.size)).isFalse()
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, byteArrayOf(0x12, 0x34), 2)).isFalse()
+    }
+
+    @Test fun uncheckedIoExceptionOnGatewayConnectReturnsNullAndClosesSocket() = runBlocking {
+        val created = mutableListOf<DatagramSocket>()
+        val exchange = UdpDnsGatewayExchange(
+            socketFactory = {
+                object : DatagramSocket(null as SocketAddress?) {
+                    override fun connect(address: InetAddress, port: Int) {
+                        throw UncheckedIOException(NoRouteToHostException("No route to host"))
+                    }
+                }.also { created += it }
+            }
+        )
+        assertThat(exchange.roundTripMillis("127.0.0.1", 300)).isNull()
+        assertThat(created).hasSize(1)
+        assertThat(created.single().isClosed).isTrue()
     }
     // endregion
 

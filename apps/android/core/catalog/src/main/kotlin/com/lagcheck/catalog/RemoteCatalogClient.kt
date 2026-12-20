@@ -10,6 +10,10 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 fun interface RemoteCatalogTransport {
     data class Response(val statusCode: Int, val body: ByteArray, val etag: String?)
@@ -192,12 +196,23 @@ class RemoteCatalogClient(
     private fun store(cache: CatalogCacheV2): CatalogCacheV2 {
         memory = cache
         runCatching {
-            cacheFile.parentFile?.mkdirs()
-            val tmp = File(cacheFile.parentFile, "${cacheFile.name}.tmp")
-            tmp.writeText(RemoteCatalogV2.encodeCache(cache))
-            if (!tmp.renameTo(cacheFile)) {
-                tmp.copyTo(cacheFile, overwrite = true)
-                tmp.delete()
+            val parent = cacheFile.absoluteFile.parentFile
+            parent?.mkdirs()
+            val tmp = File(parent ?: File("."), "${cacheFile.name}.${UUID.randomUUID()}.tmp")
+            try {
+                tmp.writeText(RemoteCatalogV2.encodeCache(cache))
+                try {
+                    Files.move(
+                        tmp.toPath(),
+                        cacheFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                runCatching { tmp.delete() }
             }
         }
         return cache

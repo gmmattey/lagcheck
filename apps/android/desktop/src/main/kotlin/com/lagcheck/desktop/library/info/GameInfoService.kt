@@ -20,7 +20,11 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Duration
+import java.util.UUID
 
 /** Download bloqueante de um texto (JSON). Os testes usam um falso. */
 fun interface InfoFetcher {
@@ -138,9 +142,22 @@ class GameInfoService(
                 put("v", JsonPrimitive(CACHE_VERSION))
                 info?.let { put("info", infoToJson(it)) }
             })
-            val temp = File(cacheDir, file.name + ".tmp")
-            temp.writeText(json.toString())
-            if (!temp.renameTo(file)) { file.delete(); temp.renameTo(file) }
+            val temp = File(cacheDir, "${file.name}.${UUID.randomUUID()}.tmp")
+            try {
+                temp.writeText(json.toString())
+                try {
+                    Files.move(
+                        temp.toPath(),
+                        file.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                runCatching { temp.delete() }
+            }
         }
     }
 

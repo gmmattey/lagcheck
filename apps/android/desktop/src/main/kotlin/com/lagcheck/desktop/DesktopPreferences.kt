@@ -1,22 +1,45 @@
 package com.lagcheck.desktop
 
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Properties
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Preferências persistidas consumidas pelo host WinUI. */
 class DesktopPreferencesStore(private val file: Path) {
-    private fun values() = Properties().apply { runCatching { Files.newInputStream(file).use { load(it) } } }
+    private val lock = fileLock(file)
 
-    @Synchronized
+    private fun values() = synchronized(lock) {
+        Properties().apply { runCatching { Files.newInputStream(file).use { load(it) } } }
+    }
+
     private fun write(key: String, value: String?) {
-        val props = values()
-        if (value == null) props.remove(key) else props.setProperty(key, value)
-        file.parent?.let { Files.createDirectories(it) }
-        val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
-        Files.newOutputStream(tmp).use { props.store(it, null) }
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+        synchronized(lock) {
+            runCatching {
+                val props = Properties().apply { runCatching { Files.newInputStream(file).use { load(it) } } }
+                if (value == null) props.remove(key) else props.setProperty(key, value)
+                file.parent?.let { Files.createDirectories(it) }
+                val tmp = file.resolveSibling("${file.fileName}.${UUID.randomUUID()}.tmp")
+                try {
+                    Files.newOutputStream(tmp).use { props.store(it, null) }
+                    try {
+                        Files.move(
+                            tmp,
+                            file,
+                            StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE,
+                        )
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } finally {
+                    runCatching { Files.deleteIfExists(tmp) }
+                }
+            }
+        }
     }
 
     fun locationEnabled() = values().getProperty("approximateLocation", "true").toBoolean()
@@ -68,6 +91,10 @@ class DesktopPreferencesStore(private val file: Path) {
         private const val REMEMBERED_PREFIX = "rememberedRegion."
         private val SUPPORTED_LANGUAGES = setOf("pt-BR", "en", "es")
         private val SUPPORTED_MODES = setOf("complete", "quick")
+        private val FILE_LOCKS = ConcurrentHashMap<Path, Any>()
+
+        private fun fileLock(file: Path): Any =
+            FILE_LOCKS.computeIfAbsent(file.toAbsolutePath().normalize()) { Any() }
     }
 }
 

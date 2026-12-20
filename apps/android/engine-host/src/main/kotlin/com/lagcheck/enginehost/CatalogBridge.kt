@@ -13,6 +13,7 @@ import com.lagcheck.domain.catalog.CatalogCacheV2
 import com.lagcheck.domain.catalog.CatalogGameV2
 import com.lagcheck.domain.catalog.RegionArea
 import com.lagcheck.domain.catalog.RemoteCatalogV2
+import com.lagcheck.domain.catalog.RemoteRegionRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -120,6 +121,41 @@ internal class CatalogBridge(
         return regionLabelForId(regionId, language, s)
     }
 
+    /**
+     * Devolve o ID da região que será medida sem ambiguidade para [gameId], seguindo a precedência de
+     * [RemoteRegionRule]: região manual nos Ajustes -> região confirmada única -> escolha lembrada (exceto "suggested").
+     * Quando houver várias candidatas ou necessidade de escolha, devolve `null`.
+     */
+    fun decidedRegionId(
+        gameId: String,
+        manualRegionId: String?,
+        rememberedRegionId: String?,
+        state: CatalogState? = currentState,
+    ): String? {
+        val s = state ?: return null
+        val game = s.gamesById[gameId] ?: return null
+        manualRegionId?.trim()?.takeIf { it in s.regionsById }?.let { return it }
+        val validConfirmed = game.confirmedRegions.filter { it in s.regionsById }.distinct()
+        if (validConfirmed.size == 1) return validConfirmed.single()
+        if (validConfirmed.size > 1) return null
+        rememberedRegionId?.trim()
+            ?.takeIf { it != RemoteRegionRule.SUGGESTED && it in s.regionsById }
+            ?.let { return it }
+        return null
+    }
+
+    fun decidedRegionLabel(
+        gameId: String,
+        manualRegionId: String?,
+        rememberedRegionId: String?,
+        language: String = "pt-BR",
+        state: CatalogState? = currentState,
+    ): String? {
+        val s = state ?: return null
+        val regionId = decidedRegionId(gameId, manualRegionId, rememberedRegionId, s) ?: return null
+        return regionLabelForId(regionId, language, s)
+    }
+
     fun regionLabelForId(regionId: String, language: String = "pt-BR", state: CatalogState? = currentState): String =
         state?.regionsById?.get(regionId)?.label?.get(language)
             ?: GlobalProbeRegions.label(regionId, language)
@@ -182,9 +218,15 @@ internal class CatalogBridge(
             val serverUpdated = withContext(ioDispatcher) { client.search(trimmed) }
             if (serverUpdated != null) {
                 val nextState = buildState(serverUpdated)
-                synchronized(stateLock) { currentState = nextState }
+                var changed = false
+                synchronized(stateLock) {
+                    val previous = currentState
+                    currentState = nextState
+                    changed = previous == null || previous.signature != nextState.signature
+                }
                 state = nextState
                 fromServer = true
+                if (changed) onCatalogChanged()
             }
         }
         val matched = filterGames(state.cache.page.games, trimmed, platformKey, onlyInstalled, installedCatalogIds)

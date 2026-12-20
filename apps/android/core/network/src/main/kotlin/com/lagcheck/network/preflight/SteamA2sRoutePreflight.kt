@@ -5,6 +5,7 @@ import com.lagcheck.catalog.ProbeProtocolKind
 import com.lagcheck.catalog.ResolvedMeasurementContext
 import com.lagcheck.catalog.RouteIdentity
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -22,20 +23,23 @@ import kotlinx.coroutines.withContext
  */
 class SteamA2sRoutePreflight(
     private val timeoutMillis: Long = 2_000,
-    private val nanoTime: () -> Long = System::nanoTime
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val socketFactory: () -> DatagramSocket = { DatagramSocket() }
 ) : GameRoutePreflighting {
 
     override suspend fun validates(candidate: ResolvedMeasurementContext, identity: RouteIdentity): Boolean {
         if (candidate.destination.protocolKind != ProbeProtocolKind.STEAM_A2S) return false
         return withContext(Dispatchers.IO) {
             try {
-                DatagramSocket().use { socket ->
+                socketFactory().use { socket ->
                     socket.connect(InetAddress.getByName(candidate.destination.host), candidate.destination.port)
                     exchange(socket, SteamA2sPreflightMachine(identity))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
+                false
+            } catch (_: UncheckedIOException) {
                 false
             } catch (_: SecurityException) {
                 false

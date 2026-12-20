@@ -4,6 +4,7 @@ import com.lagcheck.domain.model.WiFiLocalTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -93,14 +94,15 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
 class UdpDnsGatewayExchange(
     private val nanoTime: () -> Long = System::nanoTime,
     private val random: SecureRandom = SecureRandom(),
-    private val port: Int = DNS_PORT
+    private val port: Int = DNS_PORT,
+    private val socketFactory: () -> DatagramSocket = { DatagramSocket() }
 ) : GatewayExchange {
 
     override suspend fun roundTripMillis(address: String, timeoutMillis: Long): Double? = withContext(Dispatchers.IO) {
         val txId = 1 + random.nextInt(0xFFFE) // 1..0xFFFE
         val query = dnsQuery(txId)
         try {
-            DatagramSocket().use { socket ->
+            socketFactory().use { socket ->
                 socket.soTimeout = timeoutMillis.toInt().coerceAtLeast(1)
                 socket.connect(InetAddress.getByName(address), port)
                 val start = nanoTime()
@@ -114,6 +116,8 @@ class UdpDnsGatewayExchange(
         } catch (_: SocketTimeoutException) {
             null
         } catch (_: IOException) {
+            null
+        } catch (_: UncheckedIOException) {
             null
         }
     }

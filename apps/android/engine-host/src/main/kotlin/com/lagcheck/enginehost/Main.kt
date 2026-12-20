@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,6 +45,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -99,6 +102,7 @@ internal class EngineHost(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val outputLock = Any()
+    private val shuttingDown = AtomicBoolean(false)
     private val protocolVersion = AtomicReference(ProtocolVersion.V1)
     private val settings = SettingsBridge(dataDir, updateSource)
     private val catalog = CatalogBridge(
@@ -127,6 +131,9 @@ internal class EngineHost(
         infoFetcher = libraryInfoFetcher,
         scannersOverride = libraryScanners,
         ioDispatcher = ioDispatcher,
+        manualRegionId = settings::manualRegionId,
+        rememberedRegion = settings::rememberedRegion,
+        languageProvider = settings::language,
     )
     private val analyticsIdFile = dataDir.resolve("analytics-client-id")
     private val ga4Client = if (ga4Transport != null) {
@@ -221,9 +228,17 @@ internal class EngineHost(
                 handle(line)
             }
         } finally {
-            sessionCoordinator.cancelAll()
+            synchronized(outputLock) {
+                shuttingDown.set(true)
+            }
+            val activeJob = sessionCoordinator.cancelAll()
             library.close()
             scope.cancel()
+            if (activeJob != null) {
+                runBlocking {
+                    withTimeoutOrNull(500L) { activeJob.join() }
+                }
+            }
         }
     }
 
@@ -238,69 +253,74 @@ internal class EngineHost(
         val type = command.string("type")
         val version = protocolVersion.get()
 
-        if (version == ProtocolVersion.V2) {
-            if (command.containsKey("requestId") && !command.isExplicitNull("requestId")) {
-                val strictReq = command.strictString("requestId")
-                if (!strictReq.isValidId()) {
-                    emitError(code = ErrorCodes.INVALID_REQUEST, message = "requestId inválido")
+        try {
+            if (version == ProtocolVersion.V2) {
+                if (command.containsKey("requestId") && !command.isExplicitNull("requestId")) {
+                    val strictReq = command.strictString("requestId")
+                    if (!strictReq.isValidId()) {
+                        emitError(code = ErrorCodes.INVALID_REQUEST, message = "requestId inválido")
+                        return
+                    }
+                }
+                if (type.isNullOrBlank()) {
+                    emitError(requestId, code = ErrorCodes.INVALID_REQUEST, message = "type é obrigatório")
                     return
                 }
             }
-            if (type.isNullOrBlank()) {
-                emitError(requestId, code = ErrorCodes.INVALID_REQUEST, message = "type é obrigatório")
-                return
-            }
-        }
 
-        when (type) {
-            "hello" -> handleHello(command, requestId)
-            "start" -> sessions.start(command, requestId, version)
-            "cancel" -> sessions.cancel(command, requestId, version)
-            "library.snapshot" -> emitLibrarySnapshot(requestId, version)
-            "library.rescan" -> libraryRescan(requestId, version)
-            "library.favorite" -> libraryFavorite(command, requestId, version)
-            "library.select" -> librarySelect(command, requestId, version)
-            "library.launch" -> libraryLaunch(command, requestId, version)
-            "library.artwork.refresh" -> libraryArtworkRefresh(command, requestId, version)
-            "library.artwork.resolve" -> libraryArtworkResolve(command, requestId)
-            "catalog.snapshot" -> catalogSnapshot(command, requestId, version)
-            "catalog.refresh" -> if (version == ProtocolVersion.V2) catalogRefresh(command, requestId) else unknownCommand(requestId)
-            "catalog.search" -> if (version == ProtocolVersion.V2) catalogSearch(command, requestId) else unknownCommand(requestId)
-            "catalog.artwork.resolve" -> catalogArtworkResolve(command, requestId)
-            "region.decide" -> if (version == ProtocolVersion.V2) regionDecide(command, requestId) else unknownCommand(requestId)
-            "region.remember" -> if (version == ProtocolVersion.V2) regionRemember(command, requestId) else unknownCommand(requestId)
-            "quick_access.list" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.list(requestId)) } else unknownCommand(requestId)
-            "quick_access.add" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.add(command, requestId)) } else unknownCommand(requestId)
-            "quick_access.remove" -> if (version == ProtocolVersion.V2) emit(quickAccess.remove(command, requestId)) else unknownCommand(requestId)
-            "quick_access.replace" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.replace(command, requestId)) } else unknownCommand(requestId)
-            "history.snapshot" -> if (version == ProtocolVersion.V1) sessions.emitV1History(requestId) else emit(historyBridge.snapshot(requestId))
-            "history.stability" -> if (version == ProtocolVersion.V1) sessions.emitHistoryStability(command, requestId) else emit(historyBridge.stability(command, requestId))
-            "history.compare" -> if (version == ProtocolVersion.V2) emit(historyBridge.compare(command, requestId)) else unknownCommand(requestId)
-            "history.clear" -> if (version == ProtocolVersion.V2) {
-                sessions.clearLastTested()
-                emit(historyBridge.clear(requestId))
-            } else unknownCommand(requestId)
-            "duel.create" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.create(command, requestId)) } else unknownCommand(requestId)
-            "duel.parse" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.parse(command, requestId)) } else unknownCommand(requestId)
-            "duel.resolve" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.resolve(command, requestId)) } else unknownCommand(requestId)
-            "diagnostics.server.start" -> if (version == ProtocolVersion.V2) diagnostics.serverStart(command, requestId) else unknownCommand(requestId)
-            "diagnostics.local.start" -> if (version == ProtocolVersion.V2) diagnostics.localStart(command, requestId) else unknownCommand(requestId)
-            "diagnostics.internet.start" -> if (version == ProtocolVersion.V2) diagnostics.internetStart(command, requestId) else unknownCommand(requestId)
-            "diagnostics.cancel" -> if (version == ProtocolVersion.V2) diagnostics.cancel(command, requestId) else unknownCommand(requestId)
-            "diagnostics.targets.list" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsList(requestId)) else unknownCommand(requestId)
-            "diagnostics.targets.save" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsSave(command, requestId)) else unknownCommand(requestId)
-            "diagnostics.targets.remove" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsRemove(command, requestId)) else unknownCommand(requestId)
-            "diagnostics.history.list" -> if (version == ProtocolVersion.V2) emit(diagnostics.historyList(requestId)) else unknownCommand(requestId)
-            "diagnostics.history.clear" -> if (version == ProtocolVersion.V2) emit(diagnostics.historyClear(requestId)) else unknownCommand(requestId)
-            "settings.get" -> emitSettings(requestId, version)
-            "settings.set" -> setSettings(command, requestId, version)
-            "location.get" -> emitLocation(requestId, refresh = false, version = version)
-            "location.refresh" -> emitLocation(requestId, refresh = true, version = version)
-            "update.status" -> emitUpdate(requestId)
-            "update.check" -> checkUpdate(requestId)
-            "analytics.renew_id" -> emit(analytics.renewId(requestId))
-            "analytics.track" -> if (version == ProtocolVersion.V2) analyticsTrack(command, requestId) else unknownCommand(requestId)
-            else -> unknownCommand(requestId)
+            when (type) {
+                "hello" -> handleHello(command, requestId)
+                "start" -> sessions.start(command, requestId, version)
+                "cancel" -> sessions.cancel(command, requestId, version)
+                "library.snapshot" -> emitLibrarySnapshot(requestId, version)
+                "library.rescan" -> libraryRescan(requestId, version)
+                "library.favorite" -> libraryFavorite(command, requestId, version)
+                "library.select" -> librarySelect(command, requestId, version)
+                "library.launch" -> libraryLaunch(command, requestId, version)
+                "library.artwork.refresh" -> libraryArtworkRefresh(command, requestId, version)
+                "library.artwork.resolve" -> libraryArtworkResolve(command, requestId)
+                "catalog.snapshot" -> catalogSnapshot(command, requestId, version)
+                "catalog.refresh" -> if (version == ProtocolVersion.V2) catalogRefresh(command, requestId) else unknownCommand(requestId)
+                "catalog.search" -> if (version == ProtocolVersion.V2) catalogSearch(command, requestId) else unknownCommand(requestId)
+                "catalog.artwork.resolve" -> catalogArtworkResolve(command, requestId)
+                "region.decide" -> if (version == ProtocolVersion.V2) regionDecide(command, requestId) else unknownCommand(requestId)
+                "region.remember" -> if (version == ProtocolVersion.V2) regionRemember(command, requestId) else unknownCommand(requestId)
+                "quick_access.list" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.list(requestId)) } else unknownCommand(requestId)
+                "quick_access.add" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.add(command, requestId)) } else unknownCommand(requestId)
+                "quick_access.remove" -> if (version == ProtocolVersion.V2) emit(quickAccess.remove(command, requestId)) else unknownCommand(requestId)
+                "quick_access.replace" -> if (version == ProtocolVersion.V2) scope.launch { emit(quickAccess.replace(command, requestId)) } else unknownCommand(requestId)
+                "history.snapshot" -> if (version == ProtocolVersion.V1) sessions.emitV1History(requestId) else emit(historyBridge.snapshot(requestId))
+                "history.stability" -> if (version == ProtocolVersion.V1) sessions.emitHistoryStability(command, requestId) else emit(historyBridge.stability(command, requestId))
+                "history.compare" -> if (version == ProtocolVersion.V2) emit(historyBridge.compare(command, requestId)) else unknownCommand(requestId)
+                "history.clear" -> if (version == ProtocolVersion.V2) {
+                    sessions.clearLastTested()
+                    emit(historyBridge.clear(requestId))
+                } else unknownCommand(requestId)
+                "duel.create" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.create(command, requestId)) } else unknownCommand(requestId)
+                "duel.parse" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.parse(command, requestId)) } else unknownCommand(requestId)
+                "duel.resolve" -> if (version == ProtocolVersion.V2) scope.launch { emit(duel.resolve(command, requestId)) } else unknownCommand(requestId)
+                "diagnostics.server.start" -> if (version == ProtocolVersion.V2) diagnostics.serverStart(command, requestId) else unknownCommand(requestId)
+                "diagnostics.local.start" -> if (version == ProtocolVersion.V2) diagnostics.localStart(command, requestId) else unknownCommand(requestId)
+                "diagnostics.internet.start" -> if (version == ProtocolVersion.V2) diagnostics.internetStart(command, requestId) else unknownCommand(requestId)
+                "diagnostics.cancel" -> if (version == ProtocolVersion.V2) diagnostics.cancel(command, requestId) else unknownCommand(requestId)
+                "diagnostics.targets.list" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsList(requestId)) else unknownCommand(requestId)
+                "diagnostics.targets.save" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsSave(command, requestId)) else unknownCommand(requestId)
+                "diagnostics.targets.remove" -> if (version == ProtocolVersion.V2) emit(diagnostics.targetsRemove(command, requestId)) else unknownCommand(requestId)
+                "diagnostics.history.list" -> if (version == ProtocolVersion.V2) emit(diagnostics.historyList(requestId)) else unknownCommand(requestId)
+                "diagnostics.history.clear" -> if (version == ProtocolVersion.V2) emit(diagnostics.historyClear(requestId)) else unknownCommand(requestId)
+                "settings.get" -> emitSettings(requestId, version)
+                "settings.set" -> setSettings(command, requestId, version)
+                "location.get" -> emitLocation(requestId, refresh = false, version = version)
+                "location.refresh" -> emitLocation(requestId, refresh = true, version = version)
+                "update.status" -> emitUpdate(requestId)
+                "update.check" -> checkUpdate(requestId)
+                "analytics.renew_id" -> emit(analytics.renewId(requestId))
+                "analytics.track" -> if (version == ProtocolVersion.V2) analyticsTrack(command, requestId) else unknownCommand(requestId)
+                else -> unknownCommand(requestId)
+            }
+        } catch (e: Exception) {
+            System.err.println("engine-host: ${e.javaClass.simpleName}")
+            emitError(requestId, code = ErrorCodes.ENGINE_FAILURE, message = "Falha interna ao processar comando")
         }
     }
 
@@ -702,7 +722,11 @@ internal class EngineHost(
         }
     )
 
-    private fun emit(message: JsonObject) = synchronized(outputLock) { output(HostJson.encode(message)) }
+    private fun emit(message: JsonObject) = synchronized(outputLock) {
+        if (!shuttingDown.get()) {
+            output(HostJson.encode(message))
+        }
+    }
 
     companion object {
         private val VALID_CATALOG_SORTS = setOf("az", "za", "last_tested")

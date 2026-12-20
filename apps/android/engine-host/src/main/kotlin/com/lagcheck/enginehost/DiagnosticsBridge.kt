@@ -28,7 +28,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 internal interface DiagnosticsGateway {
@@ -131,29 +130,37 @@ internal class DiagnosticsBridge(
             return
         }
 
-        val terminalEmitted = AtomicBoolean(false)
         val cancelReason = AtomicReference("user_cancelled")
-        lateinit var jobRef: Job
+        val entryRef = AtomicReference<ActiveSessionCoordinator.ActiveEntry?>(null)
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val entry = requireNotNull(entryRef.get())
             try {
-                emitStarted(requestId, validSessionId, tab = TAB_SERVER)
-                emitProgress(
-                    sessionId = validSessionId,
-                    tab = TAB_SERVER,
-                    stage = "resolving_dns",
-                    completed = 0,
-                    planned = SERVER_PLANNED_PROBES,
-                    resolvedIps = emptyList(),
-                )
+                if (!entry.emitIfRunning { emitStarted(requestId, validSessionId, tab = TAB_SERVER) }) {
+                    throw CancellationException("cancelled")
+                }
+                if (!entry.emitIfRunning {
+                        emitProgress(
+                            sessionId = validSessionId,
+                            tab = TAB_SERVER,
+                            stage = "resolving_dns",
+                            completed = 0,
+                            planned = SERVER_PLANNED_PROBES,
+                            resolvedIps = emptyList(),
+                        )
+                    }
+                ) {
+                    throw CancellationException("cancelled")
+                }
 
                 val resolvedIps = gateway.resolveTargetAddresses(target)
                 currentCoroutineContext().ensureActive()
 
                 if (resolvedIps.isEmpty()) {
                     val reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_STEAM_A2S, emptyList())
-                    sessionCoordinator.clear(validSessionId)
-                    terminalEmitted.set(true)
+                    if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                        throw CancellationException("cancelled")
+                    }
                     emitResult(
                         sessionId = validSessionId,
                         tab = TAB_SERVER,
@@ -172,7 +179,7 @@ internal class DiagnosticsBridge(
                     target = target,
                     resolvedIps = resolvedIps,
                     onStage = { stage ->
-                        if (jobRef.isActive && !terminalEmitted.get()) {
+                        entry.emitIfRunning {
                             val stageWire = when (stage) {
                                 Stage.UDP_STEAM_A2S -> "probing_udp_a2s"
                                 Stage.TCP_FALLBACK -> "probing_tcp_connect"
@@ -189,7 +196,7 @@ internal class DiagnosticsBridge(
                         }
                     },
                     onProgress = { completed, planned, latestPingMs ->
-                        if (jobRef.isActive && !terminalEmitted.get()) {
+                        entry.emitIfRunning {
                             emitProgress(
                                 sessionId = validSessionId,
                                 tab = TAB_SERVER,
@@ -202,7 +209,12 @@ internal class DiagnosticsBridge(
                         }
                     },
                 )
+                val capturedAt = store.nowMillis()
                 currentCoroutineContext().ensureActive()
+
+                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                    throw CancellationException("cancelled")
+                }
 
                 store.recordHistory(
                     target = target,
@@ -211,10 +223,9 @@ internal class DiagnosticsBridge(
                     resolvedIps = probeResult.resolvedIps.map { it.address },
                     observedTransport = observedTransport,
                     tcpAbortedAfter5Failures = probeResult.tcpAbortedAfter5Failures,
+                    capturedAtEpochMs = capturedAt,
                 )
 
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_SERVER,
@@ -226,20 +237,14 @@ internal class DiagnosticsBridge(
                     reading = probeResult.reading,
                 )
             } catch (_: CancellationException) {
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                handleCancelled(entry)
             } catch (e: Exception) {
-                System.err.println("diagnostics: ${e.javaClass.simpleName}")
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                handleFailure(entry, e)
             } finally {
-                sessionCoordinator.clear(validSessionId)
+                sessionCoordinator.clear(entry)
             }
         }
-        jobRef = job
-        launchDiagnosticsSession(validSessionId, job, cancelReason, terminalEmitted, requestId)
+        launchDiagnosticsSession(validSessionId, job, cancelReason, entryRef, requestId)
     }
 
     fun localStart(command: JsonObject, requestId: String?) {
@@ -260,26 +265,34 @@ internal class DiagnosticsBridge(
             return
         }
 
-        val terminalEmitted = AtomicBoolean(false)
         val cancelReason = AtomicReference("user_cancelled")
+        val entryRef = AtomicReference<ActiveSessionCoordinator.ActiveEntry?>(null)
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val entry = requireNotNull(entryRef.get())
             try {
-                emitStarted(requestId, validSessionId, tab = TAB_LOCAL)
+                if (!entry.emitIfRunning { emitStarted(requestId, validSessionId, tab = TAB_LOCAL) }) {
+                    throw CancellationException("cancelled")
+                }
                 val supportsGatewayProbe =
                     (parsedEnv.radioTransport == RadioTelemetrySnapshot.TransportType.WIFI ||
                         parsedEnv.radioTransport == RadioTelemetrySnapshot.TransportType.ETHERNET) &&
                         isValidIpv4Literal(parsedEnv.gatewayAddress)
                 val planned = if (supportsGatewayProbe) LOCAL_PLANNED_PROBES else 0
 
-                emitProgress(
-                    sessionId = validSessionId,
-                    tab = TAB_LOCAL,
-                    stage = "probing_gateway_dns",
-                    completed = 0,
-                    planned = planned,
-                    resolvedIps = emptyList(),
-                )
+                if (!entry.emitIfRunning {
+                        emitProgress(
+                            sessionId = validSessionId,
+                            tab = TAB_LOCAL,
+                            stage = "probing_gateway_dns",
+                            completed = 0,
+                            planned = planned,
+                            resolvedIps = emptyList(),
+                        )
+                    }
+                ) {
+                    throw CancellationException("cancelled")
+                }
 
                 val probeResult = gateway.probeLocalNetwork(
                     transportType = parsedEnv.radioTransport,
@@ -294,8 +307,10 @@ internal class DiagnosticsBridge(
                         DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, emptyList())
                 }
 
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
+                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                    throw CancellationException("cancelled")
+                }
+
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_LOCAL,
@@ -305,20 +320,15 @@ internal class DiagnosticsBridge(
                     reading = reading,
                 )
             } catch (_: CancellationException) {
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                handleCancelled(entry)
             } catch (e: Exception) {
-                System.err.println("diagnostics: ${e.javaClass.simpleName}")
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                handleFailure(entry, e)
             } finally {
-                sessionCoordinator.clear(validSessionId)
+                sessionCoordinator.clear(entry)
             }
         }
 
-        launchDiagnosticsSession(validSessionId, job, cancelReason, terminalEmitted, requestId)
+        launchDiagnosticsSession(validSessionId, job, cancelReason, entryRef, requestId)
     }
 
     fun internetStart(command: JsonObject, requestId: String?) {
@@ -350,13 +360,15 @@ internal class DiagnosticsBridge(
             return
         }
 
-        val terminalEmitted = AtomicBoolean(false)
         val cancelReason = AtomicReference("user_cancelled")
-        lateinit var jobRef: Job
+        val entryRef = AtomicReference<ActiveSessionCoordinator.ActiveEntry?>(null)
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val entry = requireNotNull(entryRef.get())
             try {
-                emitStarted(requestId, validSessionId, tab = TAB_INTERNET)
+                if (!entry.emitIfRunning { emitStarted(requestId, validSessionId, tab = TAB_INTERNET) }) {
+                    throw CancellationException("cancelled")
+                }
                 val language = settings.language()
                 val catalogState = catalog.current()
                 val availableRegionIds = catalogState?.payload?.regions
@@ -368,23 +380,28 @@ internal class DiagnosticsBridge(
                 val activeRegionId = AtomicReference<String?>(if (isClosest) null else regionId)
                 val initialRegionLabel = activeRegionId.get()?.let { catalog.regionLabelForId(it, language, catalogState) }
 
-                emitProgress(
-                    sessionId = validSessionId,
-                    tab = TAB_INTERNET,
-                    stage = if (isClosest) "selecting_region" else "probing_gamelift",
-                    completed = 0,
-                    planned = plannedCount,
-                    resolvedIps = emptyList(),
-                    regionId = activeRegionId.get(),
-                    regionLabel = initialRegionLabel,
-                )
+                if (!entry.emitIfRunning {
+                        emitProgress(
+                            sessionId = validSessionId,
+                            tab = TAB_INTERNET,
+                            stage = if (isClosest) "selecting_region" else "probing_gamelift",
+                            completed = 0,
+                            planned = plannedCount,
+                            resolvedIps = emptyList(),
+                            regionId = activeRegionId.get(),
+                            regionLabel = initialRegionLabel,
+                        )
+                    }
+                ) {
+                    throw CancellationException("cancelled")
+                }
 
                 val result = gateway.probeInternet(
                     selectedRegionOrClosest = regionId,
                     availableRegionIds = availableRegionIds,
                     onRegionResolved = { resolvedId ->
                         activeRegionId.set(resolvedId)
-                        if (jobRef.isActive && !terminalEmitted.get()) {
+                        entry.emitIfRunning {
                             emitProgress(
                                 sessionId = validSessionId,
                                 tab = TAB_INTERNET,
@@ -398,7 +415,7 @@ internal class DiagnosticsBridge(
                         }
                     },
                     onProgress = { completed, planned, latestPingMs ->
-                        if (jobRef.isActive && !terminalEmitted.get()) {
+                        entry.emitIfRunning {
                             val currentRegion = activeRegionId.get()
                             emitProgress(
                                 sessionId = validSessionId,
@@ -417,8 +434,10 @@ internal class DiagnosticsBridge(
                 currentCoroutineContext().ensureActive()
 
                 val measuredLabel = catalog.regionLabelForId(result.regionId, language, catalogState)
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
+                if (!entry.tryBeginCompletion { sessionCoordinator.clear(entry) }) {
+                    throw CancellationException("cancelled")
+                }
+
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_INTERNET,
@@ -430,20 +449,14 @@ internal class DiagnosticsBridge(
                     reading = result.reading,
                 )
             } catch (_: CancellationException) {
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                handleCancelled(entry)
             } catch (e: Exception) {
-                System.err.println("diagnostics: ${e.javaClass.simpleName}")
-                sessionCoordinator.clear(validSessionId)
-                terminalEmitted.set(true)
-                emitError(sessionId = validSessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+                handleFailure(entry, e)
             } finally {
-                sessionCoordinator.clear(validSessionId)
+                sessionCoordinator.clear(entry)
             }
         }
-        jobRef = job
-        launchDiagnosticsSession(validSessionId, job, cancelReason, terminalEmitted, requestId)
+        launchDiagnosticsSession(validSessionId, job, cancelReason, entryRef, requestId)
     }
 
     fun cancel(command: JsonObject, requestId: String?) {
@@ -464,13 +477,14 @@ internal class DiagnosticsBridge(
         }
 
         val validSessionId = requireNotNull(sessionId)
-        if (!sessionCoordinator.cancel(validSessionId, SessionKind.DIAGNOSTICS, reason)) {
-            emitError(requestId, validSessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
-            return
+        val accepted = sessionCoordinator.tryBeginCancel(validSessionId, SessionKind.DIAGNOSTICS, reason) {
+            emit(HostJson.message("diagnostics.cancelled", requestId, validSessionId) {
+                put("reason", reason)
+            })
         }
-        emit(HostJson.message("diagnostics.cancelled", requestId, validSessionId) {
-            put("reason", reason)
-        })
+        if (!accepted) {
+            emitError(requestId, validSessionId, ErrorCodes.SESSION_NOT_FOUND, "Nenhuma medição ativa com este sessionId")
+        }
     }
 
     fun targetsList(requestId: String?): JsonObject =
@@ -549,21 +563,42 @@ internal class DiagnosticsBridge(
         sessionId: String,
         job: Job,
         cancelReason: AtomicReference<String>,
-        terminalEmitted: AtomicBoolean,
+        entryRef: AtomicReference<ActiveSessionCoordinator.ActiveEntry?>,
         requestId: String?,
     ) {
-        if (!sessionCoordinator.tryAcquire(sessionId, SessionKind.DIAGNOSTICS, job, cancelReason)) {
+        val entry = sessionCoordinator.tryAcquire(sessionId, SessionKind.DIAGNOSTICS, job, cancelReason, entryRef)
+        if (entry == null) {
             job.cancel()
             emitError(requestId, sessionId, ErrorCodes.SESSION_ACTIVE, "Já existe uma medição em andamento")
             return
         }
         job.invokeOnCompletion { cause ->
-            if (cause is CancellationException && terminalEmitted.compareAndSet(false, true)) {
-                sessionCoordinator.clear(sessionId)
-                emitError(sessionId = sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+            if (cause is CancellationException) {
+                entry.forceCancelIfRunning()
+                sessionCoordinator.clear(entry)
+                entry.emitCancelledErrorOnce {
+                    emitError(sessionId = sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+                }
             }
         }
         job.start()
+    }
+
+    private fun handleCancelled(entry: ActiveSessionCoordinator.ActiveEntry) {
+        entry.forceCancelIfRunning()
+        sessionCoordinator.clear(entry)
+        entry.emitCancelledErrorOnce {
+            emitError(sessionId = entry.sessionId, code = ErrorCodes.CANCELLED, message = "Medição cancelada")
+        }
+    }
+
+    private fun handleFailure(entry: ActiveSessionCoordinator.ActiveEntry, error: Exception) {
+        if (entry.tryFail { sessionCoordinator.clear(entry) }) {
+            System.err.println("diagnostics: ${error.javaClass.simpleName}")
+            emitError(sessionId = entry.sessionId, code = ErrorCodes.ENGINE_FAILURE, message = "O motor não concluiu a medição")
+        } else if (entry.isCancelled()) {
+            handleCancelled(entry)
+        }
     }
 
     private fun emitStarted(requestId: String?, sessionId: String, tab: String) =

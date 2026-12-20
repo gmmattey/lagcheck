@@ -68,6 +68,9 @@ internal class LibraryBridge(
     infoFetcher: InfoFetcher,
     scannersOverride: List<LibraryScanner>?,
     ioDispatcher: CoroutineDispatcher,
+    private val manualRegionId: () -> String? = { null },
+    private val rememberedRegion: (String) -> String? = { null },
+    private val languageProvider: () -> String = { "pt-BR" },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     private val storeCatalog = StoreCatalog(dataDir.resolve("store-catalog.json").toFile(), enabled = artworkEnabled)
@@ -90,7 +93,14 @@ internal class LibraryBridge(
     )
     private val networkResolver = NetworkSupportResolver(
         catalog = { catalog.catalogGames() },
-        regionLabel = { catalog.regionLabel(it) },
+        regionLabel = { gameId ->
+            catalog.decidedRegionLabel(
+                gameId = gameId,
+                manualRegionId = manualRegionId(),
+                rememberedRegionId = rememberedRegion(gameId),
+                language = languageProvider(),
+            )
+        },
     )
     private val repository = LibraryRepository(
         scope = scope,
@@ -175,9 +185,34 @@ internal class LibraryBridge(
                     val cachedInfo = info[game.id] ?: infoService.cachedInfo(game)
                     val shots = screenshotsOf(game)
                     if (version == ProtocolVersion.V1) {
-                        add(game.toJsonV1(artwork[game.id], cachedInfo, shots))
+                        add(
+                            game.toJsonV1(
+                                artwork = artwork[game.id],
+                                info = cachedInfo,
+                                screenshots = shots,
+                                catalogState = catalogState,
+                                catalog = catalog,
+                                language = language,
+                                readinessLang = readinessLang,
+                                manualRegionId = manualRegionId(),
+                                rememberedRegion = rememberedRegion,
+                            )
+                        )
                     } else {
-                        add(game.toJsonV2(artwork[game.id], cachedInfo, shots, catalogState, catalog, catalogArtwork, language, readinessLang))
+                        add(
+                            game.toJsonV2(
+                                artwork = artwork[game.id],
+                                info = cachedInfo,
+                                screenshots = shots,
+                                catalogState = catalogState,
+                                catalog = catalog,
+                                catalogArtwork = catalogArtwork,
+                                language = language,
+                                readinessLang = readinessLang,
+                                manualRegionId = manualRegionId(),
+                                rememberedRegion = rememberedRegion,
+                            )
+                        )
                     }
                 }
             })
@@ -197,13 +232,31 @@ private fun PcGame.toJsonV1(
     artwork: ArtworkPaths?,
     info: GameInfo? = null,
     screenshots: List<GameScreenshot> = emptyList(),
+    catalogState: CatalogBridge.CatalogState?,
+    catalog: CatalogBridge,
+    language: String,
+    readinessLang: ReadinessLanguage,
+    manualRegionId: String?,
+    rememberedRegion: (String) -> String?,
 ): JsonObject = buildJsonObject {
     putCommonFields(this@toJsonV1, artwork, info, screenshots)
     (artwork?.cover ?: localArtworkRes)?.let { put("coverArtworkPath", it) }
     (artwork?.hero ?: localArtworkRes)?.let { put("heroArtworkPath", it) }
     artwork?.logo?.let { put("logoArtworkPath", it) }
     put("networkKind", networkSupport.kind())
-    put("networkLabel", networkSupport.label())
+    put(
+        "networkLabel",
+        networkSupport.localizedLabel(
+            catalogId = diagnosticGameId(),
+            catalog = catalog,
+            catalogState = catalogState,
+            language = language,
+            readinessLang = readinessLang,
+            manualRegionId = manualRegionId,
+            rememberedRegion = rememberedRegion,
+            matchMeasuredV1 = true,
+        )
+    )
 }
 
 private fun PcGame.toJsonV2(
@@ -215,6 +268,8 @@ private fun PcGame.toJsonV2(
     catalogArtwork: CatalogArtworkCache,
     language: String,
     readinessLang: ReadinessLanguage,
+    manualRegionId: String?,
+    rememberedRegion: (String) -> String?,
 ): JsonObject = buildJsonObject {
     putCommonFields(this@toJsonV2, artwork, info, screenshots)
     val catalogId = diagnosticGameId()
@@ -232,7 +287,19 @@ private fun PcGame.toJsonV2(
     }
 
     put("networkKind", networkSupport.kind())
-    put("networkLabel", networkSupport.localizedLabel(catalogId, catalog, catalogState, language, readinessLang))
+    put(
+        "networkLabel",
+        networkSupport.localizedLabel(
+            catalogId = catalogId,
+            catalog = catalog,
+            catalogState = catalogState,
+            language = language,
+            readinessLang = readinessLang,
+            manualRegionId = manualRegionId,
+            rememberedRegion = rememberedRegion,
+            matchMeasuredV1 = false,
+        )
+    )
     put("supportCase", networkSupport.supportCase())
     val isEstimate = catalogGame != null && !catalogGame.platformKeys.any { it.equals("pc", ignoreCase = true) }
     put("isEstimate", isEstimate)
@@ -313,21 +380,31 @@ private fun GameNetworkSupport.supportCase() = when (this) {
     is GameNetworkSupport.OfflineSingleplayer -> "solo"
 }
 
-private fun GameNetworkSupport.label() = when (this) {
-    is GameNetworkSupport.LagcheckSupported -> regionLabel ?: "Medição disponível"
-    is GameNetworkSupport.GeneralConnectionOnly -> note
-    is GameNetworkSupport.OfflineSingleplayer -> note
-}
-
 private fun GameNetworkSupport.localizedLabel(
     catalogId: String?,
     catalog: CatalogBridge,
     catalogState: CatalogBridge.CatalogState?,
     language: String,
     readinessLang: ReadinessLanguage,
+    manualRegionId: String?,
+    rememberedRegion: (String) -> String?,
+    matchMeasuredV1: Boolean,
 ): String = when (this) {
     is GameNetworkSupport.LagcheckSupported -> {
-        val label = catalogId?.let { catalog.regionLabel(it, language, catalogState) }
+        val label = catalogId?.let { id ->
+            val decidedId = catalog.decidedRegionId(
+                gameId = id,
+                manualRegionId = manualRegionId,
+                rememberedRegionId = rememberedRegion(id),
+                state = catalogState,
+            )
+            val effectiveId = if (matchMeasuredV1) {
+                decidedId?.takeIf { it == catalog.representativeRegionId(id, catalogState) }
+            } else {
+                decidedId
+            }
+            effectiveId?.let { catalog.regionLabelForId(it, language, catalogState) }
+        }
         label ?: when (readinessLang) {
             ReadinessLanguage.PT_BR -> "Medição disponível"
             ReadinessLanguage.EN -> "Test available"

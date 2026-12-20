@@ -18,16 +18,20 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -135,14 +139,15 @@ internal class HistoryV2Store(
 ) {
     private val v2File: Path = historyDir.resolve("history-v2.json")
     private val v1File: Path = historyDir.resolve("history-v1.json")
-    private val lock = Any()
+    private val lockFile: Path = historyDir.resolve(".history-v2.lock")
+    private val lock = dirLock(historyDir)
     private var loaded = false
     private var writable = true
     private val entries = mutableListOf<HistoryEntryV2>()
 
     fun record(entry: HistoryEntryV2) {
-        synchronized(lock) {
-            ensureLoadedLocked()
+        withStoreLock {
+            syncFromDiskLocked()
             val updated = applyRetention(listOf(entry) + entries, clockMillis())
             entries.clear()
             entries.addAll(updated)
@@ -150,8 +155,8 @@ internal class HistoryV2Store(
         }
     }
 
-    fun snapshot(): List<HistoryEntryV2> = synchronized(lock) {
-        ensureLoadedLocked()
+    fun snapshot(): List<HistoryEntryV2> = withStoreLock {
+        syncFromDiskLocked()
         val retained = applyRetention(entries, clockMillis())
         if (retained.size != entries.size) {
             entries.clear()
@@ -161,23 +166,23 @@ internal class HistoryV2Store(
         entries.toList()
     }
 
-    fun findBySessionId(sessionId: String): HistoryEntryV2? = synchronized(lock) {
-        ensureLoadedLocked()
+    fun findBySessionId(sessionId: String): HistoryEntryV2? = withStoreLock {
+        syncFromDiskLocked()
         val retained = applyRetention(entries, clockMillis())
         entries.clear()
         entries.addAll(retained)
         entries.firstOrNull { it.sessionId == sessionId }
     }
 
-    fun latestForGame(gameId: String): HistoryEntryV2? = synchronized(lock) {
-        ensureLoadedLocked()
+    fun latestForGame(gameId: String): HistoryEntryV2? = withStoreLock {
+        syncFromDiskLocked()
         val bucket = gameBucketKey(gameId)
         applyRetention(entries, clockMillis())
             .firstOrNull { gameBucketKey(it.gameId) == bucket }
     }
 
-    fun lastTestedByGameId(): Map<String, Long> = synchronized(lock) {
-        ensureLoadedLocked()
+    fun lastTestedByGameId(): Map<String, Long> = withStoreLock {
+        syncFromDiskLocked()
         val map = LinkedHashMap<String, Long>()
         for (entry in applyRetention(entries, clockMillis())) {
             val id = entry.gameId?.takeIf { it.isNotBlank() } ?: continue
@@ -189,21 +194,41 @@ internal class HistoryV2Store(
         map
     }
 
-    fun clear(): List<HistoryEntryV2> = synchronized(lock) {
-        ensureLoadedLocked()
+    fun clear(): List<HistoryEntryV2> = withStoreLock {
+        syncFromDiskLocked()
         entries.clear()
         persistLocked()
         emptyList()
     }
 
-    private fun ensureLoadedLocked() {
-        if (loaded) return
-        loaded = true
+    private inline fun <T> withStoreLock(block: () -> T): T = synchronized(lock) {
+        var channel: FileChannel? = null
+        var fileLock: FileLock? = null
+        try {
+            runCatching {
+                Files.createDirectories(historyDir)
+                val ch = FileChannel.open(
+                    lockFile,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE,
+                )
+                channel = ch
+                fileLock = ch.lock()
+            }
+            return block()
+        } finally {
+            runCatching { fileLock?.release() }
+            runCatching { channel?.close() }
+        }
+    }
 
+    private fun syncFromDiskLocked() {
         if (Files.exists(v2File)) {
             val size = runCatching { Files.size(v2File) }.getOrElse { -1L }
             if (size <= 0L || size > MAXIMUM_FILE_BYTES) {
                 writable = false
+                entries.clear()
+                loaded = true
                 return
             }
             val parsed = runCatching {
@@ -212,12 +237,19 @@ internal class HistoryV2Store(
             }.getOrNull()
             if (parsed == null) {
                 writable = false
+                entries.clear()
+                loaded = true
                 return
             }
+            writable = true
+            loaded = true
             entries.clear()
             entries.addAll(applyRetention(parsed, clockMillis()))
             return
         }
+
+        if (loaded) return
+        loaded = true
 
         if (Files.exists(v1File)) {
             val size = runCatching { Files.size(v1File) }.getOrElse { -1L }
@@ -471,6 +503,10 @@ internal class HistoryV2Store(
         private const val MAXIMUM_FILE_BYTES = 2L * 1024L * 1024L
         private val VALID_TRANSPORTS = setOf("ethernet", "wifi", "cellular", "unknown")
         private val VALID_VERDICTS = setOf("ready", "caution", "not_ready", "inconclusive")
+        private val DIR_LOCKS = ConcurrentHashMap<Path, Any>()
+
+        private fun dirLock(dir: Path): Any =
+            DIR_LOCKS.computeIfAbsent(dir.toAbsolutePath().normalize()) { Any() }
 
         internal fun gameBucketKey(gameId: String?): String {
             val trimmed = gameId?.trim()?.takeIf { it.isNotEmpty() } ?: return GameContext.GENERIC_GAMING_ID

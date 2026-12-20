@@ -11,12 +11,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 internal fun DiagnosticsTarget.toTargetKey(): String =
     if (kind == DiagnosticsHostKind.IPV6) "[$host]:$port" else "$host:$port"
@@ -103,23 +107,24 @@ internal class DiagnosticsStore(
 ) {
     private val targetsFile: Path = dataDir.resolve(TARGETS_FILE_NAME)
     private val historyFile: Path = dataDir.resolve(HISTORY_FILE_NAME)
-    private val lock = Any()
+    private val lockFile: Path = dataDir.resolve(".diagnostics.lock")
+    private val lock = dirLock(dataDir)
 
-    private var targetsLoaded = false
     private var targetsWritable = true
     private val targets = mutableListOf<SavedDiagnosticsTargetEntry>()
 
-    private var historyLoaded = false
     private var historyWritable = true
     private val history = mutableListOf<DiagnosticsHistoryEntryV2>()
 
-    fun listTargets(): List<SavedDiagnosticsTargetEntry> = synchronized(lock) {
-        ensureTargetsLoadedLocked()
+    fun nowMillis(): Long = clockMillis()
+
+    fun listTargets(): List<SavedDiagnosticsTargetEntry> = withStoreLock {
+        syncTargetsFromDiskLocked()
         targets.toList()
     }
 
-    fun saveTarget(target: DiagnosticsTarget, label: String?): List<SavedDiagnosticsTargetEntry> = synchronized(lock) {
-        ensureTargetsLoadedLocked()
+    fun saveTarget(target: DiagnosticsTarget, label: String?): List<SavedDiagnosticsTargetEntry> = withStoreLock {
+        syncTargetsFromDiskLocked()
         val key = target.toTargetKey()
         val cleanLabel = label?.trim()?.takeIf { it.isNotEmpty() }
         val entry = SavedDiagnosticsTargetEntry(
@@ -137,8 +142,8 @@ internal class DiagnosticsStore(
         targets.toList()
     }
 
-    fun removeTarget(targetKey: String): List<SavedDiagnosticsTargetEntry> = synchronized(lock) {
-        ensureTargetsLoadedLocked()
+    fun removeTarget(targetKey: String): List<SavedDiagnosticsTargetEntry> = withStoreLock {
+        syncTargetsFromDiskLocked()
         val updated = targets.filterNot { it.targetKey == targetKey }
         if (updated.size != targets.size) {
             targets.clear()
@@ -148,12 +153,9 @@ internal class DiagnosticsStore(
         targets.toList()
     }
 
-    fun listHistory(): List<DiagnosticsHistoryEntryV2> = synchronized(lock) {
-        ensureHistoryLoadedLocked()
-        val retained = applyRetention(history, clockMillis())
-        if (retained.size != history.size) {
-            history.clear()
-            history.addAll(retained)
+    fun listHistory(): List<DiagnosticsHistoryEntryV2> = withStoreLock {
+        val hadExpiredOnDisk = syncHistoryFromDiskLocked()
+        if (hadExpiredOnDisk) {
             persistHistoryLocked()
         }
         history.toList()
@@ -166,16 +168,16 @@ internal class DiagnosticsStore(
         resolvedIps: List<String>,
         observedTransport: String,
         tcpAbortedAfter5Failures: Boolean,
-    ): DiagnosticsHistoryEntryV2 = synchronized(lock) {
-        ensureHistoryLoadedLocked()
-        val now = clockMillis()
+        capturedAtEpochMs: Long = clockMillis(),
+    ): DiagnosticsHistoryEntryV2 = withStoreLock {
+        syncHistoryFromDiskLocked()
         val entry = DiagnosticsHistoryEntryV2(
             id = UUID.randomUUID().toString(),
             targetKey = target.toTargetKey(),
             host = target.host,
             port = target.port,
             kind = target.kind,
-            capturedAtEpochMs = now,
+            capturedAtEpochMs = capturedAtEpochMs,
             protocol = reading.protocol,
             status = reading.status,
             plannedCount = reading.plannedCount,
@@ -195,27 +197,51 @@ internal class DiagnosticsStore(
             observedTransport = observedTransport,
             tcpAbortedAfter5Failures = tcpAbortedAfter5Failures,
         )
-        val retained = applyRetention(listOf(entry) + history, now)
+        val retained = applyRetention(listOf(entry) + history, capturedAtEpochMs)
         history.clear()
         history.addAll(retained)
         persistHistoryLocked()
         entry
     }
 
-    fun clearHistory(): List<DiagnosticsHistoryEntryV2> = synchronized(lock) {
-        ensureHistoryLoadedLocked()
+    fun clearHistory(): List<DiagnosticsHistoryEntryV2> = withStoreLock {
+        syncHistoryFromDiskLocked()
         history.clear()
         persistHistoryLocked()
         emptyList()
     }
 
-    private fun ensureTargetsLoadedLocked() {
-        if (targetsLoaded) return
-        targetsLoaded = true
-        if (!Files.exists(targetsFile)) return
+    private inline fun <T> withStoreLock(block: () -> T): T = synchronized(lock) {
+        var channel: FileChannel? = null
+        var fileLock: FileLock? = null
+        try {
+            runCatching {
+                Files.createDirectories(dataDir)
+                val ch = FileChannel.open(
+                    lockFile,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE,
+                )
+                channel = ch
+                fileLock = ch.lock()
+            }
+            return block()
+        } finally {
+            runCatching { fileLock?.release() }
+            runCatching { channel?.close() }
+        }
+    }
+
+    private fun syncTargetsFromDiskLocked() {
+        if (!Files.exists(targetsFile)) {
+            targetsWritable = true
+            targets.clear()
+            return
+        }
         val size = runCatching { Files.size(targetsFile) }.getOrElse { -1L }
         if (size <= 0L || size > MAXIMUM_FILE_BYTES) {
             targetsWritable = false
+            targets.clear()
             return
         }
         val parsed = runCatching {
@@ -224,20 +250,25 @@ internal class DiagnosticsStore(
         }.getOrNull()
         if (parsed == null) {
             targetsWritable = false
+            targets.clear()
             return
         }
+        targetsWritable = true
         targets.clear()
         targets.addAll(parsed)
     }
 
-    private fun ensureHistoryLoadedLocked() {
-        if (historyLoaded) return
-        historyLoaded = true
-        if (!Files.exists(historyFile)) return
+    private fun syncHistoryFromDiskLocked(): Boolean {
+        if (!Files.exists(historyFile)) {
+            historyWritable = true
+            history.clear()
+            return false
+        }
         val size = runCatching { Files.size(historyFile) }.getOrElse { -1L }
         if (size <= 0L || size > MAXIMUM_FILE_BYTES) {
             historyWritable = false
-            return
+            history.clear()
+            return false
         }
         val parsed = runCatching {
             val text = Files.readString(historyFile, StandardCharsets.UTF_8)
@@ -245,14 +276,14 @@ internal class DiagnosticsStore(
         }.getOrNull()
         if (parsed == null) {
             historyWritable = false
-            return
+            history.clear()
+            return false
         }
+        historyWritable = true
         val retained = applyRetention(parsed, clockMillis())
         history.clear()
         history.addAll(retained)
-        if (retained.size != parsed.size) {
-            persistHistoryLocked()
-        }
+        return retained.size != parsed.size
     }
 
     private fun persistTargetsLocked() {
@@ -442,5 +473,9 @@ internal class DiagnosticsStore(
         private const val DAY_MILLIS = 86_400_000L
         private const val MAX_ENTRIES_PER_TARGET = 100
         private const val MAXIMUM_FILE_BYTES = 2L * 1024L * 1024L
+        private val DIR_LOCKS = ConcurrentHashMap<Path, Any>()
+
+        private fun dirLock(dir: Path): Any =
+            DIR_LOCKS.computeIfAbsent(dir.toAbsolutePath().normalize()) { Any() }
     }
 }

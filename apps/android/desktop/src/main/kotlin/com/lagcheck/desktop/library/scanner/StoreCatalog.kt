@@ -10,7 +10,11 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Duration
+import java.util.UUID
 
 /** O que o catálogo público da Microsoft Store diz sobre um pacote instalado. */
 data class StoreProduct(
@@ -130,10 +134,24 @@ class StoreCatalog(
             },
         )
         runCatching {
-            cacheFile.parentFile?.mkdirs()
-            val temp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-            temp.writeText(json.toString())
-            temp.renameTo(cacheFile).also { if (!it) { cacheFile.delete(); temp.renameTo(cacheFile) } }
+            val parent = cacheFile.absoluteFile.parentFile
+            parent?.mkdirs()
+            val temp = File(parent ?: File("."), "${cacheFile.name}.${UUID.randomUUID()}.tmp")
+            try {
+                temp.writeText(json.toString())
+                try {
+                    Files.move(
+                        temp.toPath(),
+                        cacheFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temp.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                runCatching { temp.delete() }
+            }
         }
     }
 
