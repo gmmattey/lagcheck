@@ -65,7 +65,7 @@ public static class PreMatchReminderLogic
     {
         if (!enabled || !IsValidTime(hour, minute)) return false;
 
-        var localDateTime = nowLocal.LocalDateTime;
+        var localDateTime = nowLocal.DateTime;
         var today = DateOnly.FromDateTime(localDateTime);
         if (lastFiredLocalDate == today) return false;
 

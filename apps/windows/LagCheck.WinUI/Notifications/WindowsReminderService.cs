@@ -78,7 +78,7 @@ public sealed class WindowsReminderService : IDisposable
             return;
         }
 
-        _lastFiredLocalDate = DateOnly.FromDateTime(now.LocalDateTime);
+        _lastFiredLocalDate = DateOnly.FromDateTime(now.DateTime);
         ShowReminderNotification();
     }
 
