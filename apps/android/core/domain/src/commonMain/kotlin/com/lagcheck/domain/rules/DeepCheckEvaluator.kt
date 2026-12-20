@@ -62,7 +62,7 @@ data class DeepCheckLoadImpact(
     val deltaJitterMilliseconds: Double? = null,
     val deltaLossPercentage: Double? = null,
     val deltaSpikesCount: Int? = null,
-    val ruleVersion: String = DeepCheckLoadImpactRuleV4.VERSION,
+    val ruleVersion: String = DeepCheckLoadImpactRuleV5.VERSION,
     val bufferbloatGrade: BufferbloatGrade = BufferbloatGrade.fromIncrease(loadP50Milliseconds - restP50Milliseconds)
 ) {
     val increaseMilliseconds: Double get() = loadP50Milliseconds - restP50Milliseconds
@@ -84,13 +84,14 @@ object DeepCheckLoadImpactRuleV1 {
 }
 
 /**
- * Regra multidimensional calibrada por perfil (deep-load-impact-v4, Decisão 136).
+ * Regra multidimensional calibrada por perfil (deep-load-impact-v5, Decisões 136 e 185). Os limites são os da 136;
+ * a v5 só ajusta as contagens para a série sob carga de tamanho variável (picos e perdas por 60 envios).
  * A perda sob carga é contada em pacotes do plano de 60: 1 pacote isolado é ruído
  * estatístico (aparece em 26% dos checks de uma conexão com 0,5% de perda real), então
  * o material exige 2 pacotes a mais que o repouso e o severo, 3 ou 4.
  */
-object DeepCheckLoadImpactRuleV4 {
-    const val VERSION = "deep-load-impact-v4"
+object DeepCheckLoadImpactRuleV5 {
+    const val VERSION = "deep-load-impact-v5"
 
     /** Pacotes perdidos a mais sob carga, a partir do Δperda em % sobre o plano de 60. */
     fun extraLostPackets(deltaLossPercentage: Double): Int =
@@ -128,18 +129,18 @@ object DeepCheckLoadImpactRuleV4 {
 }
 
 /** Aliases legados; os consumidores devem usar a regra v4. */
-@Deprecated("Use DeepCheckLoadImpactRuleV4")
+@Deprecated("Use DeepCheckLoadImpactRuleV5")
 object DeepCheckLoadImpactRuleV3 {
-    const val VERSION = DeepCheckLoadImpactRuleV4.VERSION
+    const val VERSION = DeepCheckLoadImpactRuleV5.VERSION
     fun classify(profile: QualityProfileId, deltaP50: Double, deltaJitter: Double, deltaLoss: Double, deltaSpikes: Int) =
-        DeepCheckLoadImpactRuleV4.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
+        DeepCheckLoadImpactRuleV5.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
 }
 
-@Deprecated("Use DeepCheckLoadImpactRuleV4")
+@Deprecated("Use DeepCheckLoadImpactRuleV5")
 object DeepCheckLoadImpactRuleV2 {
-    const val VERSION = DeepCheckLoadImpactRuleV4.VERSION
+    const val VERSION = DeepCheckLoadImpactRuleV5.VERSION
     fun classify(profile: QualityProfileId, deltaP50: Double, deltaJitter: Double, deltaLoss: Double, deltaSpikes: Int) =
-        DeepCheckLoadImpactRuleV4.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
+        DeepCheckLoadImpactRuleV5.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
 }
 
 data class DeepCheckMetrics(
@@ -186,8 +187,8 @@ object DeepCheckEvaluator {
         val deltaP50 = maxOf(0.0, loadP50 - restP50)
         val deltaJitter = maxOf(0.0, (load.metrics.jitterMilliseconds ?: 0.0) - (rest.metrics.jitterMilliseconds ?: 0.0))
         val deltaLoss = maxOf(0.0, load.metrics.packetLossPercentage - rest.metrics.packetLossPercentage)
-        val deltaSpikes = maxOf(0, load.metrics.spikeCount - rest.metrics.spikeCount)
-        val tier = DeepCheckLoadImpactRuleV4.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
+        val deltaSpikes = maxOf(0, spikesPerPlan(load.metrics.spikeCount, loadSamples) - rest.metrics.spikeCount)
+        val tier = DeepCheckLoadImpactRuleV5.classify(profile, deltaP50, deltaJitter, deltaLoss, deltaSpikes)
 
         return DeepCheckEvaluation.Completed(
             DeepCheckResult(
@@ -199,5 +200,12 @@ object DeepCheckEvaluator {
                 )
             )
         )
+    }
+
+    /** Picos sob carga convertidos para "a cada 60 envios" quando a série é maior que o repouso (Decisão 185). */
+    private fun spikesPerPlan(spikes: Int, loadSamples: List<ProbeSample>): Int {
+        val plan = ProbeAcceptancePolicy.PLANNED_PROBE_COUNT
+        val sent = maxOf(loadSamples.count { it.sequence >= 0 }, plan)
+        return kotlin.math.round(spikes.toDouble() * plan / sent).toInt()
     }
 }

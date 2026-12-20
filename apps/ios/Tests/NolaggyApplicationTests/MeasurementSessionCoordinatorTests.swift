@@ -234,6 +234,7 @@ final class MeasurementSessionCoordinatorTests: XCTestCase {
             ProbeSample(sequence: 3, outcome: .timeout),
             ProbeSample(sequence: 4, outcome: .timeout),
             ProbeSample(sequence: 5, outcome: .timeout),
+            ProbeSample(sequence: 6, outcome: .timeout),
         ])
         let coordinator = MeasurementSessionCoordinator(
             transport: streamingTransport,

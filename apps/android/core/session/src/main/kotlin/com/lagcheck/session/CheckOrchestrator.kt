@@ -19,13 +19,16 @@ import com.lagcheck.domain.model.InconclusiveReason
 import com.lagcheck.domain.model.MeasurementConfidence
 import com.lagcheck.domain.model.ProbeAcceptancePolicy
 import com.lagcheck.domain.model.ProbeSample
+import com.lagcheck.domain.model.thinnedForDisplay
 import com.lagcheck.domain.rules.GameReadinessEvaluator
+import com.lagcheck.network.transport.LoadActivity
 import com.lagcheck.network.transport.ProbeCollection
 import com.lagcheck.network.transport.ProbePlan
 import com.lagcheck.network.transport.ProbeProgress
 import com.lagcheck.network.transport.UdpProbeTransport
 import com.lagcheck.network.worker.HttpLoadTransport
 import com.lagcheck.network.worker.LoadOutcome
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -34,10 +37,21 @@ fun interface ProbeCollector {
 }
 
 fun interface LoadTransfer {
-    suspend fun transfer(isWiFi: Boolean): LoadOutcome
+    /** [onFirstByte] marca o início da rede ocupada (Decisão 185); [onFraction] move a barra da fase (Decisão 186). */
+    suspend fun transfer(isWiFi: Boolean, onFirstByte: () -> Unit, onFraction: (Float) -> Unit): LoadOutcome
 }
 
-fun LoadTransfer(block: suspend () -> LoadOutcome) = LoadTransfer { _ -> block() }
+fun LoadTransfer(block: suspend () -> LoadOutcome) = LoadTransfer { _, onFirstByte, _ -> onFirstByte(); block() }
+
+/** Sondagem da fase de carga: só envia enquanto [LoadActivity] indica download em curso. */
+fun interface LoadProbeCollector {
+    suspend fun collect(
+        destination: ProbeDestination,
+        plan: ProbePlan,
+        activity: LoadActivity,
+        onProgress: (ProbeProgress) -> Unit
+    ): ProbeCollection
+}
 
 enum class CheckPhase { REST, LOAD }
 
@@ -46,7 +60,9 @@ data class CheckEnvironment(
     val isWiFi: Boolean = false,
     val gatewayAddress: String? = null,
     val localIp: String? = null,
-    val wifiRadio: RadioTelemetrySnapshot.WifiDetails? = null
+    val wifiRadio: RadioTelemetrySnapshot.WifiDetails? = null,
+    /** Wi-Fi que gasta franquia (roteado do celular, por exemplo): a carga usa o teto de dados móveis. */
+    val isMetered: Boolean = false
 ) {
     companion object { val NONE = CheckEnvironment() }
 }
@@ -87,33 +103,38 @@ data class CheckResult(
 
     /** Série de latência para o gráfico: repouso e depois carga, só respostas válidas. */
     val latencySeries: List<Double>
-        get() = (restSamples + (loadSamples ?: emptyList())).filter { it.isValidResponse }.mapNotNull { it.roundTripMilliseconds }
+        get() = (restSamples + (loadSamples?.thinnedForDisplay() ?: emptyList())).filter { it.isValidResponse }.mapNotNull { it.roundTripMilliseconds }
 }
 
+/** Fase do Check: termina assim que todos os envios têm resposta (Decisão 184). */
+private val CHECK_PLAN = ProbePlan(earlyExitWhenAllResolved = true)
+
 /**
- * Uma sessão de medição: repouso (30 probes) e depois carga (30 probes com download concorrente do Worker).
+ * Uma sessão de medição: repouso (60 probes) e depois carga (envios só enquanto o download do Worker está ativo).
  * Mesma ordem e regras do Deep Check do iOS. Uma única sessão por vez fica a cargo de quem chama; cancelar a
  * coroutine descarta tudo (mudança de rede, background e cancelamento nunca geram resultado parcial).
  */
 class CheckOrchestrator(
     private val probes: ProbeCollector,
     private val load: LoadTransfer,
-    private val restPlan: ProbePlan = ProbePlan(),
-    private val loadPlan: ProbePlan = ProbePlan(),
-    private val local: LocalDiagnostics? = null
+    private val restPlan: ProbePlan = CHECK_PLAN,
+    private val loadPlan: ProbePlan = CHECK_PLAN,
+    private val local: LocalDiagnostics? = null,
+    private val loadProbes: LoadProbeCollector = LoadProbeCollector { d, p, _, cb -> probes.collect(d, p, cb) }
 ) {
     constructor(
         probes: ProbeCollector,
         load: suspend () -> LoadOutcome,
-        restPlan: ProbePlan = ProbePlan(),
-        loadPlan: ProbePlan = ProbePlan(),
+        restPlan: ProbePlan = CHECK_PLAN,
+        loadPlan: ProbePlan = CHECK_PLAN,
         local: LocalDiagnostics? = null
-    ) : this(probes, LoadTransfer { _ -> load() }, restPlan, loadPlan, local)
+    ) : this(probes, LoadTransfer(load), restPlan, loadPlan, local)
 
     constructor(transport: UdpProbeTransport, loadTransport: HttpLoadTransport, local: LocalDiagnostics? = null) : this(
-        { d, p, cb -> transport.collect(d, p, cb) },
-        { isWiFi -> loadTransport.transfer(isWiFi) },
-        local = local
+        { d, p, cb -> transport.collect(d, p, onProgress = cb) },
+        { isWiFi, onFirstByte, onFraction -> loadTransport.transfer(isWiFi, onFirstByte, onFraction) },
+        local = local,
+        loadProbes = { d, p, activity, cb -> transport.collect(d, p, activity, cb) }
     )
 
     suspend fun run(
@@ -135,8 +156,23 @@ class CheckOrchestrator(
         if (rest.aborted) return inconclusive(context, rest.samples, null, rest.abortReason, gatewayTelemetry, wifiBand, wifiReading)
 
         val (loadCollection, loadOutcome) = coroutineScope {
-            val transfer = async { load.transfer(env.isWiFi) }
-            val collected = probes.collect(context.destination, loadPlan) { event -> onProgress(progress(CheckPhase.LOAD, event, loadPlan.count)) }
+            val activity = LoadActivity()
+            // Sob carga a barra segue o download (tempo ou volume), não a contagem de envios.
+            val loadFraction = AtomicReference(0f)
+            val transfer = async {
+                try {
+                    load.transfer(env.isWiFi && !env.isMetered, activity::markStarted) { fraction ->
+                        loadFraction.set(fraction)
+                        onProgress(CheckProgress(CheckPhase.LOAD, loadRatio(fraction), null))
+                    }
+                } finally {
+                    activity.markFinished()
+                }
+            }
+            val collected = loadProbes.collect(context.destination, loadPlan, activity) { event ->
+                val latest = (event as? ProbeProgress.Received)?.sample?.roundTripMilliseconds
+                onProgress(CheckProgress(CheckPhase.LOAD, loadRatio(loadFraction.get()), latest))
+            }
             if (collected.aborted) transfer.cancel()
             collected to (if (collected.aborted) LoadOutcome.Unavailable else transfer.await())
         }
@@ -152,6 +188,9 @@ class CheckOrchestrator(
         if (loadCollection.samples.count { it.isValidResponse } < ProbeAcceptancePolicy.MINIMUM_VALID_RESPONSES) {
             return inconclusive(context, rest.samples, loadCollection.samples, InconclusiveReason.POOR_SAMPLE_QUALITY, gatewayTelemetry, wifiBand, wifiReading)
         }
+
+        // A barra fecha antes de o resultado entrar.
+        onProgress(CheckProgress(CheckPhase.LOAD, 1f, null))
 
         val usableLoad = loadCollection.samples
 
@@ -210,6 +249,9 @@ class CheckOrchestrator(
         wifiBand: WiFiBandDiagnosticResult?,
         wifiReading: CheckReadingResult?
     ) = CheckResult(context, GameReadinessAssessment.INCONCLUSIVE, rest, null, null, gateway, wifiBand, null, wifiReading)
+
+    /** Para em 98%: os 100% são o resultado na tela. */
+    private fun loadRatio(fraction: Float) = 0.5f + 0.48f * fraction
 
     private fun progress(phase: CheckPhase, event: ProbeProgress, planned: Int): CheckProgress {
         val base = if (phase == CheckPhase.REST) 0f else 0.5f

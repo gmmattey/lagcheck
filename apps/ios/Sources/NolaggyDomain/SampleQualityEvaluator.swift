@@ -31,7 +31,7 @@ public struct SampleQualityAssessment: Equatable, Sendable {
 /// Watchdog determinístico executado diretamente no motor compartilhado (Decisões 55, 134 e 135).
 public enum SampleQualityEvaluator {
     public static var ruleVersion: String {
-        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["sampleQuality"] ?? "sample-quality-v2"
+        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["sampleQuality"] ?? "sample-quality-v3"
     }
 
     /// Avalia a sequência de amostras recebidas até o momento na ordem de sequência de envio via motor KMP.

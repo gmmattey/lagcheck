@@ -186,6 +186,9 @@
 | [181](#decisão-181) | Palavras-chave nos anúncios e teste no debug | **Vigente (na 2.1)** | Refina 82, 96 e 180 | Luiz / Produto / Apps |
 | [182](#decisão-182) | Funil completo e correlação por jornada e tentativa | **Vigente (na 2.1; recebimento no GA4 não conferido)** | Complementa 108, 109 e 178 | Luiz / Produto / Apps |
 | [183](#decisão-183) | Time único de agentes: Lucas, Davi, Camillo e Renan, com Mateus, Gui e Caio sob demanda | **Vigente** | Substitui a squad da 176 | Luiz |
+| [184](#decisão-184) | Check Completo em ~42 s: 60 medições a cada 350 ms, com encerramento antecipado | **Vigente (em implementação)** | Refina 135 e 153; não muda nota, veredito nem limites | Luiz / Camillo / Renan |
+| [185](#decisão-185) | Sob carga: medir só enquanto o download ocupa a rede, com 20 portas em paralelo | **Vigente (em implementação)** | Refina 136 e 184; não muda limites por perfil nem o teto de dados | Luiz / Camillo / Renan |
+| [186](#decisão-186) | Sob carga: download de 10 s, até 300 MB no Wi-Fi e 50 MB no celular, com a barra até o fim | **Vigente (em implementação)** | Refina 135 (tetos), 136 e 185 |
 
 
 
@@ -2243,3 +2246,72 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - Lucas substitui Marco na conversa, no produto e no aceite. Davi assume experiência, voz e arte no produto, e Gui as campanhas e peças de loja, no lugar de Bruno. Camillo e Renan permanecem.
 - Mateus (arquitetura), Gui e Caio (negócio) entram sob demanda.
 - Passa a valer o Handoff em `.agents/handoffs/`, sem segredo ou dado pessoal, por o repositório ser público.
+
+## Decisão 184
+
+- **Data:** 14 de dezembro de 2026.
+- **Título:** Check Completo em cerca de 42 segundos.
+- **Status Atual:** **Vigente (em implementação).** Sem distribuição antes de teste em iPhone e Android físicos, em Wi-Fi e rede móvel.
+- **Frentes envolvidas:** Luiz (decisão), Camillo (regra e engenharia), Renan (validação).
+- **Contexto:** o Check levava cerca de 64 s (Decisão 135): 60 medições por fase, uma a cada 500 ms, em repouso e sob carga. Luiz pediu para reduzir sem perder qualidade e escolheu a opção de 42 s.
+- **Decisão:**
+  1. **`sample-quality-v3`:** as mesmas 60 medições por fase, agora uma a cada **350 ms** (janela de envio de 21 s, fechamento em 23 s). Timeout de 2 s, mínimo de 20 respostas e perda por pacote (1,67%) não mudam.
+  2. **Encerramento antecipado:** a fase termina assim que os 60 envios têm um desfecho (resposta ou timeout vencido). No Android, com perda, espera até o fechamento; no iOS pode encerrar até 1 s antes, depois do último timeout.
+  3. **Desistência antecipada com o mesmo tempo de antes:** 6 sem resposta nos 9 primeiros envios (eram 4 em 6); 70% de perda entre o 9º e o 14º (eram 6º a 10º); 9 sem resposta seguidas depois (eram 6).
+  4. **`spike-pattern-v3`:** dois picos viram padrão recorrente numa janela de **7** medições (eram 5), para manter cerca de 2,5 s.
+  5. **Sem mudança:** nota, veredito, limites por perfil, versões de perfil, `deep-load-impact-v4`, teto de dados, catálogo e Worker. O Rápido segue com 20 s.
+  6. **Site:** o teste do navegador mantém 30 medições por fase e passa a usar 350 ms. A configuração é só do Lagcheck; o executor compartilhado com o SignallQ não muda. Como a fase de carga encurta, o mínimo de dados para ela valer no site passa de 5 para 3,5 MB, mantendo a mesma velocidade mínima.
+- **Limite do servidor:** os beacons da AWS aceitam 3 envios por segundo por IP e porta. O ritmo novo usa 2,86. O ritmo não pode subir sem nova decisão.
+- **Evidência:** três rodadas de 60 envios por ritmo (500, 400 e 350 ms) contra `sa-east-1`, de um Mac, só em repouso: nenhuma perda em nenhuma rodada e diferença de P50 entre ritmos dentro da variação entre rodadas. Não foi medido sob carga, em aparelho nem em rede móvel.
+- **Troca aceita:** cada fase observa 21 s em vez de 30 s; um problema raro tem menos chance de aparecer.
+- **Pendência, fora desta decisão:** a carga para ao atingir o teto de dados. Medido em 14/12/2026 a 220 Mbps, os 60 MB do Wi-Fi terminam em cerca de 2 s; o resto da fase "sob carga" mede a conexão parada e a mediana quase não sobe (ping de 14 ms em repouso, 21 a 26 ms com a carga ativa, cerca de 15 ms no resto). Corrigir exige mais dados ou outro método de medição e precisa de decisão de Luiz.
+- **Critérios de aceite:** testes do motor, do iOS, do Android e do site passando; aparelho real em Wi-Fi e rede móvel sem perda nova em relação à versão atual.
+
+## Decisão 185
+
+- **Data:** 14 de dezembro de 2026.
+- **Título:** A leitura sob carga mede só a rede ocupada.
+- **Autorização:** Luiz pediu a correção ("corrija a medição sob carga").
+- **Problema:** o teto de 60 MB no Wi-Fi (10 MB no celular) acaba em cerca de 2 s numa conexão de 220 Mbps. O resto da fase media a rede parada, e a mediana quase não subia. Medição de 14/12: ping de 14 ms parado, 21 a 26 ms durante o download, 15 ms no resto da fase.
+- **Método (Android e iOS):**
+  - A fase de carga começa a enviar no primeiro byte recebido e para quando o download termina (no máximo 21 s).
+  - Os envios saem por **20 portas UDP**, cada uma a cada 350 ms, escalonadas (um envio a cada 17,5 ms no total). Cada porta respeita o limite de 3 envios por segundo da AWS.
+  - **Mínimo de 30 envios:** se o download acabar antes, completa até 30 no mesmo ritmo.
+  - Só rotas GameLift usam várias portas; as demais seguem com uma.
+  - O vigia de conexão morta (`sample-quality-v3`) e a leitura ao vivo na tela olham só a primeira porta, que tem o mesmo ritmo de antes.
+- **Regra (`deep-load-impact-v5`):** como a série de carga passa a ter de 30 a cerca de 1.200 envios:
+  - picos sob carga são convertidos para "a cada 60 envios" quando há mais de 60;
+  - pacotes perdidos a mais usam como base o número de envios, limitado a 60 (abaixo de 60, conta pacotes reais; acima, vale a taxa);
+  - o jitter compara só respostas consecutivas **da mesma porta**: portas diferentes podem pegar caminhos diferentes, e isso não é jitter da conexão.
+- **Histórico (iOS):** a série sob carga é gravada compacta; registros antigos continuam abrindo.
+- **Não muda:** limites por perfil, nota de repouso, fase de repouso, teto de dados e consentimento, catálogo, Worker. O site já mantinha o download durante toda a fase e não muda.
+- **Duração:** em conexão rápida a carga passa a durar poucos segundos, e o teste completo pode cair para cerca de 30 s. O texto passa a dizer "até 45 s".
+- **Limites conhecidos:**
+  - acima de cerca de 1 Gbps no Wi-Fi ou 200 Mbps no celular, o download dura menos que os 30 envios, e a leitura volta a pegar rede parada;
+  - em rotas sem GameLift (uma porta) os 30 envios levam cerca de 10 s, e o limite passa a valer acima de cerca de 50 Mbps no Wi-Fi ou 8 Mbps no celular (nenhuma rota assim no catálogo embutido hoje);
+  - o gráfico mostra no máximo 60 pontos da carga e pode não desenhar todo pico que pesou no veredito;
+  - os envios densos acordam mais o rádio que os do repouso, o que pode esconder alguns milissegundos de piora;
+  - a perda medida com 20 portas ficou em até 1% no Mac, com e sem download. Falta medir em iPhone e Android, em Wi-Fi e rede móvel.
+- **Antes de distribuir:** prova em aparelho real, como na Decisão 184.
+
+## Decisão 186
+
+- **Data:** 14 de dezembro de 2026.
+- **Título:** A rede ocupada dura o bastante para medir e a barra termina.
+- **Autorização:** Luiz ("o download deve durar tempo suficiente para medir") e escolha dos tetos: **300 MB no Wi-Fi e 50 MB no celular**.
+- **Problema:** com 60 MB no Wi-Fi e 10 MB no celular, o download acabava em 1 a 3 s. Depois da Decisão 185 a sondagem parava junto, a barra ficava no meio e o resultado entrava de repente, parecendo falha.
+- **Regra (`load-transfer-v4`):**
+  - O download da fase de carga dura **10 s**, como no site.
+  - Teto por teste: **300 MB no Wi-Fi** e **50 MB no celular** (o consentimento passa a dizer 50 MB). Pedidos de 10 MB ao Worker; um pedido sem nenhum byte encerra aquela fila.
+  - A barra da fase segue o download (tempo ou volume, o que estiver mais adiantado) e chega ao fim antes do resultado.
+  - Wi-Fi que gasta franquia (roteado do celular, limitado ou em Modo de Poucos Dados) vale como dados móveis: consentimento e teto de 50 MB. No Android isso inclui VPN que o sistema marque como limitada.
+  - No iOS, teste iniciado no Wi-Fi não faz pedido pela rede móvel. No Android, cancelar (botão, segundo plano ou troca de rede) fecha o download na hora.
+- **Duração:** o teste completo passa a dizer "até 35 s".
+- **Limites conhecidos:**
+  - os 10 s valem até cerca de 250 Mbps no Wi-Fi e 40 Mbps no celular; acima disso o teto encerra antes (cerca de 5 s a 500 Mbps), e a barra acompanha;
+  - no plano gratuito do Worker (100 mil pedidos por dia), um teste no Wi-Fi rápido usa até 30 pedidos, o que dá cerca de 3 mil testes por dia; antes eram cerca de 16 mil. Acompanhar o uso;
+  - o consumo de dados no celular sobe de 10 para até 50 MB por teste completo.
+  - o protótipo Windows não informa o tipo de rede ao motor e usa o teto de 50 MB (antes, 10 MB);
+  - os textos do site sobre consumo de dados (FAQ e política de privacidade, no branch do site) só podem ir ao ar junto com o app.
+- **Não muda:** limites por perfil, nota de repouso, rotas do Worker (sem novo deploy), catálogo, site.
+- **Antes de distribuir:** prova em aparelho real (Wi-Fi e rede móvel), revisar a política pública e a ficha das lojas quanto ao consumo de dados.

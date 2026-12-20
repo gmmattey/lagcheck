@@ -13,12 +13,15 @@ public struct ProbeSample: Codable, Hashable, Sendable {
     public let roundTripMilliseconds: Double?
     public let outcome: ProbeOutcome
     public let arrivalIndex: Int?
+    /// Porta de origem na sondagem sob carga (Decisão 185). O motor só compara jitter dentro da mesma porta.
+    public let lane: Int?
 
-    public init(sequence: Int, roundTripMilliseconds: Double? = nil, outcome: ProbeOutcome, arrivalIndex: Int? = nil) {
+    public init(sequence: Int, roundTripMilliseconds: Double? = nil, outcome: ProbeOutcome, arrivalIndex: Int? = nil, lane: Int? = nil) {
         self.sequence = sequence
         self.roundTripMilliseconds = roundTripMilliseconds
         self.outcome = outcome
         self.arrivalIndex = arrivalIndex
+        self.lane = lane
     }
 
     public static func == (lhs: ProbeSample, rhs: ProbeSample) -> Bool {
@@ -44,6 +47,14 @@ public enum ProbeAcceptancePolicy {
     public static let timeoutSeconds: TimeInterval = Double(EnginePolicyProvider.policy.timeoutMillis) / 1000.0
     public static let closureSeconds: TimeInterval = Double(EnginePolicyProvider.policy.closureMillis) / 1000.0
     public static let minimumValidResponses: Int = EnginePolicyProvider.policy.minimumValidResponses
+    /// Sob carga (Decisão 185): portas em paralelo, cada uma no ritmo do repouso.
+    public static let loadPortCount: Int = EnginePolicyProvider.policy.loadPortCount
+    /// Se o download acabar antes, a fase de carga completa este número de envios.
+    public static let loadMinimumProbes: Int = EnginePolicyProvider.policy.loadMinimumProbes
+    /// Duração do download na fase de carga e teto de dados por teste (Decisão 186).
+    public static let loadWindowSeconds: TimeInterval = Double(EnginePolicyProvider.policy.loadWindowMillis) / 1000.0
+    public static let loadWifiMaxBytes = Int(EnginePolicyProvider.policy.loadWifiMaxBytes)
+    public static let loadCellularMaxBytes = Int(EnginePolicyProvider.policy.loadCellularMaxBytes)
 
     /// Classifica somente tempo: a correlação integral de payload pertence ao adaptador de transporte.
     public static func outcome(

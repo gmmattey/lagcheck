@@ -78,7 +78,9 @@ object QualityEvaluator {
         } else 0
         val invalidResponseCount = samples.count { it.outcome == com.lagcheck.domain.model.ProbeOutcome.INVALID_RESPONSE }
         val loss = if (source == MeasurementSource.APP_UDP) {
-            timeoutCount.toDouble() / ProbeAcceptancePolicy.PLANNED_PROBE_COUNT * 100.0
+            // Divide pelos envios, com piso no plano de 60: a série sob carga pode ter centenas (Decisão 185).
+            timeoutCount.toDouble() /
+                maxOf(samples.count { it.sequence >= 0 }, ProbeAcceptancePolicy.PLANNED_PROBE_COUNT) * 100.0
         } else 0.0
 
         if (validRTTs.size < ProbeAcceptancePolicy.MINIMUM_VALID_RESPONSES) {
@@ -91,7 +93,7 @@ object QualityEvaluator {
         val p50 = percentile(validRTTs, 0.50)
         val p95 = percentile(validRTTs, 0.95)
         val p99 = percentile(validRTTs, 0.99)
-        val jitter = averageAdjacentDifference(validRTTs)
+        val jitter = jitterByLane(samples)
         val ratio = if (p50 == 0.0) (if (p95 == 0.0) 1.0 else Double.POSITIVE_INFINITY) else p95 / p50
         val spikePattern = SpikePatternEvaluator.evaluate(samples, p50, profile)
         val spikeCount = when (spikePattern) {
@@ -236,7 +238,7 @@ object QualityEvaluator {
         val p50 = if (hasData) percentile(validRTTs, 0.50) else null
         val p95 = if (hasData) percentile(validRTTs, 0.95) else null
         val p99 = if (hasData) percentile(validRTTs, 0.99) else null
-        val jitter = if (hasData) averageAdjacentDifference(validRTTs) else null
+        val jitter = if (hasData) jitterByLane(samples) else null
         val ratio = if (p50 != null && p95 != null) {
             if (p50 == 0.0) (if (p95 == 0.0) 1.0 else Double.POSITIVE_INFINITY) else p95 / p50
         } else null
@@ -275,6 +277,25 @@ object QualityEvaluator {
         val lower = floor(position).toInt()
         val upper = ceil(position).toInt()
         return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower)
+    }
+
+    /**
+     * Média das diferenças entre respostas consecutivas da mesma porta. Na carga, portas diferentes podem pegar
+     * caminhos diferentes; compará-las viraria jitter que a conexão não tem (Decisão 185).
+     */
+    private fun jitterByLane(samples: List<ProbeSample>): Double {
+        var total = 0.0
+        var pairs = 0
+        val lastByLane = mutableMapOf<Int, Double>()
+        for (sample in samples.sortedBy { it.sequence }) {
+            if (!sample.isValidResponse) continue
+            val rtt = sample.roundTripMilliseconds ?: continue
+            lastByLane.put(sample.lane, rtt)?.let {
+                total += abs(rtt - it)
+                pairs += 1
+            }
+        }
+        return if (pairs == 0) 0.0 else total / pairs
     }
 
     internal fun averageAdjacentDifference(values: List<Double>): Double {

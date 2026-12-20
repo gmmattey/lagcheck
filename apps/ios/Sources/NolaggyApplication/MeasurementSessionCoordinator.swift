@@ -51,17 +51,21 @@ public struct QuickCheckPlan: Equatable, Sendable {
     public let probeCount: Int
     public let sendWindowSeconds: TimeInterval
     public let closureSeconds: TimeInterval
+    /// Encerra a fase assim que todos os envios têm resposta (Decisão 184).
+    public let closesWhenAllResolved: Bool
 
     public init(
         endpoint: MeasurementEndpoint,
         probeCount: Int = ProbeAcceptancePolicy.plannedProbeCount,
         sendWindowSeconds: TimeInterval = ProbeAcceptancePolicy.sendWindowSeconds,
-        closureSeconds: TimeInterval = ProbeAcceptancePolicy.closureSeconds
+        closureSeconds: TimeInterval = ProbeAcceptancePolicy.closureSeconds,
+        closesWhenAllResolved: Bool = true
     ) {
         self.endpoint = endpoint
         self.probeCount = probeCount
         self.sendWindowSeconds = sendWindowSeconds
         self.closureSeconds = closureSeconds
+        self.closesWhenAllResolved = closesWhenAllResolved
     }
 }
 
@@ -72,6 +76,50 @@ public protocol MeasurementTransport: Sendable {
         plan: QuickCheckPlan,
         onSample: @escaping @Sendable (ProbeSample) async -> Void
     ) async -> [ProbeSample]
+
+    /// Fase de carga (Decisão 185): envia só enquanto o download está ativo. `onSample` continua
+    /// refletindo o ritmo do repouso; o retorno traz todos os envios.
+    func collectUnderLoad(
+        session: MeasurementSession,
+        plan: QuickCheckPlan,
+        load: LoadActivitySignal,
+        onSample: @escaping @Sendable (ProbeSample) async -> Void
+    ) async -> [ProbeSample]
+}
+
+public extension MeasurementTransport {
+    func collectUnderLoad(
+        session: MeasurementSession,
+        plan: QuickCheckPlan,
+        load _: LoadActivitySignal,
+        onSample: @escaping @Sendable (ProbeSample) async -> Void
+    ) async -> [ProbeSample] {
+        await collect(session: session, plan: plan, onSample: onSample)
+    }
+}
+
+/// Diz à sondagem quando o download está de fato ocupando a rede.
+public final class LoadActivitySignal: @unchecked Sendable {
+    private let lock = NSLock()
+    private var started = false
+    private var finished = false
+    private var progress = 0.0
+
+    public init() {}
+
+    /// Fração do download da fase (0 a 1), para a barra.
+    public var fraction: Double { lock.withLock { progress } }
+
+    public func report(fraction: Double) { lock.withLock { progress = max(progress, fraction) } }
+
+    public var hasStarted: Bool { lock.withLock { started } }
+    public var isFinished: Bool { lock.withLock { finished } }
+
+    /// Primeiro byte recebido.
+    public func markStarted() { lock.withLock { started = true } }
+
+    /// Download encerrado, com ou sem bytes.
+    public func markFinished() { lock.withLock { finished = true } }
 }
 
 /// O adaptador do iOS só publica mudanças relevantes; o coordenador invalida a sessão atual.

@@ -66,7 +66,7 @@ public enum SpikePattern: Codable, Equatable, Hashable, Sendable {
 /// Avaliador determinístico da distribuição temporal de spikes via motor KMP (Decisões 55, 134 e 135).
 public enum SpikePatternEvaluator {
     public static var version: String {
-        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["spikePattern"] ?? "spike-pattern-v2"
+        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["spikePattern"] ?? "spike-pattern-v3"
     }
 
     public static func evaluate(

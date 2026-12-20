@@ -24,7 +24,7 @@ import com.lagcheck.domain.rules.AutomaticProfileClassifier
 import com.lagcheck.domain.rules.CheckReading
 import com.lagcheck.domain.rules.DeepCheckEvaluation
 import com.lagcheck.domain.rules.DeepCheckEvaluator
-import com.lagcheck.domain.rules.DeepCheckLoadImpactRuleV4
+import com.lagcheck.domain.rules.DeepCheckLoadImpactRuleV5
 import com.lagcheck.domain.rules.DiagnosticsProtocol
 import com.lagcheck.domain.rules.DiagnosticsReading
 import com.lagcheck.domain.rules.DiagnosticsReadingResult
@@ -230,6 +230,11 @@ object LagCheckEngine {
         timeoutMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.TIMEOUT_MILLIS,
         closureMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.CLOSURE_MILLIS,
         minimumValidResponses = com.lagcheck.domain.model.ProbeAcceptancePolicy.MINIMUM_VALID_RESPONSES,
+        loadPortCount = com.lagcheck.domain.model.ProbeAcceptancePolicy.LOAD_PORT_COUNT,
+        loadMinimumProbes = com.lagcheck.domain.model.ProbeAcceptancePolicy.LOAD_MINIMUM_PROBES,
+        loadWindowMillis = com.lagcheck.domain.model.ProbeAcceptancePolicy.LOAD_WINDOW_MILLIS,
+        loadWifiMaxBytes = com.lagcheck.domain.model.ProbeAcceptancePolicy.LOAD_WIFI_MAX_BYTES,
+        loadCellularMaxBytes = com.lagcheck.domain.model.ProbeAcceptancePolicy.LOAD_CELLULAR_MAX_BYTES,
         ruleVersions = QualityProfileId.entries.associate { it.name to ruleVersions(it) },
         lossGuardrailPercentage = QualityProfileId.entries.associate { it.name to QualityEvaluator.causeGuardrails(it).lossGuardrailPercentage }
     ))
@@ -237,7 +242,7 @@ object LagCheckEngine {
     internal fun ruleVersions(profile: QualityProfileId) = mapOf(
         "quality" to QualityEvaluator.ruleVersion(profile),
         "sampleQuality" to SampleQualityEvaluator.RULE_VERSION,
-        "loadImpact" to DeepCheckLoadImpactRuleV4.VERSION,
+        "loadImpact" to DeepCheckLoadImpactRuleV5.VERSION,
         "loadTransfer" to LoadTransfer.VERSION,
         "recommendations" to EvidenceRecommendationEngine.VERSION,
         "rootCause" to RootCauseEvaluator.VERSION,
@@ -282,13 +287,13 @@ private data class EngineRequest(
  * responsabilidade do transporte; o motor apenas preserva a distinção para a apresentação.
  */
 @Serializable private enum class LoadTransfer { MEASURED, INSUFFICIENT_TRANSFER, FAILED_NO_BYTES, NOT_RUN;
-    companion object { const val VERSION = "load-transfer-v3" }
+    companion object { const val VERSION = "load-transfer-v4" }
 }
 @Serializable private enum class ServerArchitecture { DEDICATED_SERVER, PEER_TO_PEER, HYBRID; fun toDomain() = GameServerArchitecture.valueOf(name) }
 @Serializable private enum class NatOrigin { STUN_APP, BROWSER_ESTIMATE }
 
-@Serializable private data class Sample(val sequence: Int, val outcome: Outcome, val rttMs: Double? = null, val arrivalIndex: Int? = null) {
-    fun toDomain() = ProbeSample(sequence, rttMs, outcome.toDomain(), arrivalIndex)
+@Serializable private data class Sample(val sequence: Int, val outcome: Outcome, val rttMs: Double? = null, val arrivalIndex: Int? = null, val lane: Int? = null) {
+    fun toDomain() = ProbeSample(sequence, rttMs, outcome.toDomain(), arrivalIndex, lane ?: 0)
 }
 @Serializable private data class Gateway(val rttMs: Double? = null, val jitterMs: Double? = null, val validResponses: Int = 0, val plannedResponses: Int = 0, val isWifi: Boolean = true) {
     fun toOutcome() = WiFiLocalTelemetry(rttMs, jitterMs, validSampleCount = validResponses, plannedSampleCount = plannedResponses, isWiFi = isWifi).gatewayOutcome
@@ -326,7 +331,7 @@ private fun UseCaseEvaluator.Evaluation.toDto() = UseCasesDto(overallTone.name, 
         )
     }
 }
-@Serializable private data class EnginePolicy(val plannedProbeCount: Int, val sendIntervalMillis: Long, val sendWindowMillis: Long, val timeoutMillis: Long, val closureMillis: Long, val minimumValidResponses: Int, val ruleVersions: Map<String, Map<String, String>>, val lossGuardrailPercentage: Map<String, Double>)
+@Serializable private data class EnginePolicy(val plannedProbeCount: Int, val sendIntervalMillis: Long, val sendWindowMillis: Long, val timeoutMillis: Long, val closureMillis: Long, val minimumValidResponses: Int, val loadPortCount: Int, val loadMinimumProbes: Int, val loadWindowMillis: Long, val loadWifiMaxBytes: Long, val loadCellularMaxBytes: Long, val ruleVersions: Map<String, Map<String, String>>, val lossGuardrailPercentage: Map<String, Double>)
 @Serializable private data class EngineError(val error: String)
 @Serializable private data class GatewayOutcomeDto(val kind: String, val rttMs: Double? = null, val lossPercentage: Double? = null) {
     fun toDomain(): GatewayProbeOutcome = when (kind) {

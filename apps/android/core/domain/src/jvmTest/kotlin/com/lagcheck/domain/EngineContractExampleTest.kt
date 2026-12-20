@@ -18,8 +18,8 @@ class EngineContractExampleTest {
     fun policyExposesSamplingPlanV2() {
         val policy = Json.parseToJsonElement(LagCheckEngine.policy()).jsonObject
         assertEquals(60, policy["plannedProbeCount"]!!.jsonPrimitive.int)
-        assertEquals(30_000, policy["sendWindowMillis"]!!.jsonPrimitive.int)
-        assertEquals(32_000, policy["closureMillis"]!!.jsonPrimitive.int)
+        assertEquals(21_000, policy["sendWindowMillis"]!!.jsonPrimitive.int)
+        assertEquals(23_000, policy["closureMillis"]!!.jsonPrimitive.int)
         assertEquals(20, policy["minimumValidResponses"]!!.jsonPrimitive.int)
     }
 

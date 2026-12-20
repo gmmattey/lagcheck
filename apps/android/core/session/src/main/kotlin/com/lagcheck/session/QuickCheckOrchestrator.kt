@@ -54,7 +54,7 @@ class QuickCheckOrchestrator(
     private val wifiBudgetCapMillis: Long = 1_500L
 ) {
     constructor(transport: UdpProbeTransport, local: LocalDiagnostics? = null) : this(
-        probes = { d, p, cb -> transport.collect(d, p, cb) },
+        probes = { d, p, cb -> transport.collect(d, p, onProgress = cb) },
         local = local
     )
 

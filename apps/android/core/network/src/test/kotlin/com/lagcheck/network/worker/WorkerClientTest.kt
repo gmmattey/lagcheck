@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -69,7 +71,7 @@ class WorkerClientTest {
         assertThat((out as LoadOutcome.Completed).bytesTransferred).isEqualTo(512L)
     }
 
-    @Test fun loadWiFiCapsAtSixRequests() = runBlocking {
+    @Test fun loadWiFiCapsTheNumberOfRequests() = runBlocking {
         val count = java.util.concurrent.atomic.AtomicInteger(0)
         server.createContext("/v1/load") { ex ->
             count.incrementAndGet()
@@ -79,9 +81,53 @@ class WorkerClientTest {
             ex.close()
         }
         server.start()
-        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000).transfer(isWiFi = true)
+        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, wifiMaximumBytes = 60_000).transfer(isWiFi = true)
         assertThat(count.get()).isEqualTo(6)
         assertThat(out).isEqualTo(LoadOutcome.Completed(600L))
+    }
+
+    @Test fun loadProgressReachesTheEndEvenWhenTheByteCapComesFirst() = runBlocking {
+        server.createContext("/v1/load") { ex ->
+            ex.sendResponseHeaders(200, 0)
+            repeat(10) {
+                ex.responseBody.write(ByteArray(1_000))
+                ex.responseBody.flush()
+                Thread.sleep(60)
+            }
+            ex.close()
+        }
+        server.start()
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Float>()
+        HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 60_000, cellularMaximumBytes = 10_000)
+            .transfer(isWiFi = false, onFraction = { seen.add(it) })
+        assertThat(seen).isInOrder()
+        // Com prazo de 60 s, só o volume explica passar da metade.
+        assertThat(seen.last()).isGreaterThan(0.5f)
+    }
+
+    @Test fun cancellingStopsTheDownloadRightAway() = runBlocking {
+        val serverStopped = java.util.concurrent.CountDownLatch(1)
+        server.createContext("/v1/load") { ex ->
+            ex.sendResponseHeaders(200, 0)
+            try {
+                repeat(400) {
+                    ex.responseBody.write(ByteArray(1_000))
+                    ex.responseBody.flush()
+                    Thread.sleep(20)
+                }
+            } catch (_: java.io.IOException) {
+                serverStopped.countDown()
+            }
+        }
+        server.start()
+        val transfer = launch(kotlinx.coroutines.Dispatchers.IO) {
+            HttpLoadTransport("$base/v1/load", maximumDurationMillis = 60_000).transfer(isWiFi = false)
+        }
+        kotlinx.coroutines.delay(400)
+        val cancelledAt = System.nanoTime()
+        transfer.cancelAndJoin()
+        assertThat((System.nanoTime() - cancelledAt) / 1_000_000).isLessThan(1_500)
+        assertThat(serverStopped.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
     }
 
     @Test fun loadCellularCapsAtOneRequest() = runBlocking {
@@ -94,7 +140,7 @@ class WorkerClientTest {
             ex.close()
         }
         server.start()
-        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000).transfer(isWiFi = false)
+        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, cellularMaximumBytes = 10_000).transfer(isWiFi = false)
         assertThat(count.get()).isEqualTo(1)
         assertThat(out).isEqualTo(LoadOutcome.Completed(100L))
     }

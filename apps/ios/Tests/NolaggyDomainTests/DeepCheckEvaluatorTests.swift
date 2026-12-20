@@ -2,6 +2,27 @@ import XCTest
 @testable import NolaggyDomain
 
 final class DeepCheckEvaluatorTests: XCTestCase {
+    // Decisão 185: o histórico grava a série sob carga compacta e continua lendo o formato antigo.
+    func testStoredLoadSeriesRoundTripsCompactAndReadsTheOldFormat() throws {
+        let samples = [
+            ProbeSample(sequence: 0, roundTripMilliseconds: 12.345, outcome: .received, arrivalIndex: 0, lane: 0),
+            ProbeSample(sequence: 1, outcome: .timeout, lane: 1)
+        ]
+        let metrics = try completedDeepCheck(restSamples: received(30, rtt: 30), loadSamples: received(30, rtt: 30)).metrics
+        let original = DeepCheckMetrics(rest: metrics.rest, load: metrics.load, loadImpact: metrics.loadImpact, loadSamples: samples)
+        let data = try JSONEncoder().encode(original)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("loadSamples"))
+        let decoded = try JSONDecoder().decode(DeepCheckMetrics.self, from: data)
+        XCTAssertEqual(decoded.loadSamples, samples)
+        XCTAssertEqual(decoded.loadSamples?.map(\.lane), [0, 1])
+
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy["loadSeries"] = nil
+        legacy["loadSamples"] = [["sequence": 0, "roundTripMilliseconds": 12.345, "outcome": "received"]]
+        let old = try JSONDecoder().decode(DeepCheckMetrics.self, from: JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertEqual(old.loadSamples, [samples[0]])
+    }
+
     func testRestScoreIsPreservedAndLoadImpactIsOnlyTheP50Difference() throws {
         let restSamples = received(30, rtt: 30)
         let loadSamples = received(30, rtt: 93)
@@ -17,7 +38,7 @@ final class DeepCheckEvaluatorTests: XCTestCase {
         XCTAssertEqual(result.metrics.loadImpact?.restP50Milliseconds, 30)
         XCTAssertEqual(result.metrics.loadImpact?.loadP50Milliseconds, 93)
         XCTAssertEqual(result.metrics.loadImpact?.increaseMilliseconds, 63)
-        XCTAssertEqual(result.metrics.loadImpact?.ruleVersion, "deep-load-impact-v4")
+        XCTAssertEqual(result.metrics.loadImpact?.ruleVersion, "deep-load-impact-v5")
         XCTAssertEqual(result.metrics.loadImpact?.classification, .material)
         XCTAssertEqual(result.metrics.loadImpact?.tier, .severe)
     }

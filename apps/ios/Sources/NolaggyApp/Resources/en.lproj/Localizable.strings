@@ -170,7 +170,7 @@
 "deep_check.title" = "Lagcheck";
 "deep_check.intro.title" = "Start Lagcheck?";
 "deep_check.intro.message" = "We’ll test the route with your network at rest and then under load.";
-"deep_check.intro.wifi" = "On cellular data, we’ll ask for your consent to use up to 10 MB before starting.";
+"deep_check.intro.wifi" = "On cellular data, we’ll ask for your consent to use up to 50 MB before starting.";
 "deep_check.intro.start" = "Start Lagcheck";
 "deep_check.intro.not_now" = "Not now";
 "deep_check.wifi.title" = "Test couldn’t start";
@@ -426,7 +426,7 @@
 /* Deep Check on Wi-Fi and cellular (Decision 36) */
 "deep_check.cellular_consent.title" = "Cellular Data Usage";
 "deep_check.cellular_consent.message" = "The test uses cellular data to evaluate your connection under load.";
-"deep_check.cellular_consent.limit" = "The test uses up to 10 MB of mobile data.";
+"deep_check.cellular_consent.limit" = "The test uses up to 50 MB of mobile data.";
 "deep_check.cellular_consent.confirm" = "Continue with cellular data";
 "deep_check.cellular_consent.cancel" = "Cancel";
 "live_trail.node.wifi" = "Wi-Fi";
@@ -704,7 +704,7 @@
 "measurement.alert.copy" = "The test was cancelled.";
 "measurement.alert.retry" = "Try again";
 "measurement.cellular.title" = "Use cellular data?";
-"measurement.cellular.copy" = "This test may consume up to 10 MB.";
+"measurement.cellular.copy" = "This test may consume up to 50 MB.";
 "result.kicker" = "Check Result";
 "result.weight.title" = "Primary factor";
 "result.weight.stable_route" = "Stable route under load";
@@ -1091,7 +1091,7 @@
 "check_mode.quick" = "Quick";
 "check_mode.complete" = "Full";
 "check_mode.quick.time" = "20 s";
-"check_mode.complete.time" = "~1 min";
+"check_mode.complete.time" = "up to 35 s";
 "check_mode.quick.info" = "See your ping now. No ranked verdict or history entry.";
 "check_mode.complete.info" = "Tests ping at rest and under load. Includes a ranked verdict and saves the result to History.";
 "check_mode.wifi.range" = "Wi-Fi · Local response from %d to %d ms";
@@ -1109,7 +1109,7 @@
 "measure.rest" = "Network at rest";
 "measure.load" = "Network under load";
 "measure.mobile" = "Mobile data";
-"measure.complete_time" = "About 1 min + setup";
+"measure.complete_time" = "Up to 35 s + setup";
 "measure.done" = "Done";
 "measure.active" = "In progress";
 "measure.pending" = "Up next";

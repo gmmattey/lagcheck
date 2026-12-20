@@ -1091,7 +1091,7 @@ internal fun GameCheckConfirmationDialog(
                 verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2)
             ) {
                 listOf(
-                    Triple(CheckMode.COMPLETE, tr("Completo · ~1 min"), tr("Repouso + carga · veredito")),
+                    Triple(CheckMode.COMPLETE, tr("Completo · até 35 s"), tr("Repouso + carga · veredito")),
                     Triple(CheckMode.QUICK, tr("Rápido (20 s)"), tr("Só repouso · sem nota"))
                 ).forEach { (modeOption, title, subtitle) ->
                     val isSelected = selectedMode == modeOption

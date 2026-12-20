@@ -65,7 +65,7 @@ import kotlin.math.roundToInt
 /**
  * 03 · Medição ao Vivo (Trilha Viva de Medição).
  * Paridade 1:1 com o protótipo de alta fidelidade Open Design (Screen 03 · Medição ao vivo).
- * Inclui modal de consentimento de dados móveis (até 10 MB).
+ * Inclui modal de consentimento de dados móveis (até 50 MB).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -252,7 +252,7 @@ fun CheckCockpitScreen(
                     )
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
                     Text(
-                        text = tr("O teste usa até 10 MB de dados móveis."),
+                        text = tr("O teste usa até 50 MB de dados móveis."),
                         style = LagCheckTypography.Subtext,
                         color = LagCheckColors.TextSecondary,
                         textAlign = TextAlign.Center
@@ -364,7 +364,7 @@ internal fun MeasurementLayout(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text((if (quick) tr("Rápido") else tr("Completo")).uppercase(), style = LagCheckTypography.MonoKicker, color = accent)
-                Text(if (quick) "20 s" else tr("Cerca de 1 min + preparo"), style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
+                Text(if (quick) "20 s" else tr("Até 35 s + preparo"), style = LagCheckTypography.Subtext, color = LagCheckColors.TextSecondary)
             }
             Text(title.uppercase(), style = LagCheckTypography.PageTitle, color = LagCheckColors.TextPrimary)
             Text(listOf(gameName, if (wifi) "Wi-Fi" else tr("Dados móveis"), region).filter { it.isNotBlank() }.joinToString(" · "),

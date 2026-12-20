@@ -8,23 +8,42 @@ public enum DeepCheckLoadEndpoint {
     public static let pilot = URL(string: "https://nolaggy-deep-check.buildealabs.workers.dev/v1/load")!
 }
 
-/// Adaptador do único endpoint de carga autorizado (load-transfer-v2).
+/// Adaptador do único endpoint de carga autorizado (load-transfer-v4).
 /// Encerra por volume ou por tempo, o que ocorrer primeiro.
 public struct URLSessionLoadTransport: LoadTransport {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    private let wifiMaximumBytes: Int
+    private let cellularMaximumBytes: Int
+
+    public init(
+        session: URLSession = .shared,
+        wifiMaximumBytes: Int = ProbeAcceptancePolicy.loadWifiMaxBytes,
+        cellularMaximumBytes: Int = ProbeAcceptancePolicy.loadCellularMaxBytes
+    ) {
         self.session = session
+        self.wifiMaximumBytes = wifiMaximumBytes
+        self.cellularMaximumBytes = cellularMaximumBytes
     }
 
     public func transfer(_ request: LoadRequest) async -> LoadTransferOutcome {
-        let maxRequests = request.isWiFi ? 6 : 1
+        await transfer(request, onFirstByte: {}, onProgress: { _ in })
+    }
+
+    /// `onProgress` vai de 0 a 1 pelo que estiver mais adiantado, prazo ou teto de dados: é a barra da fase.
+    public func transfer(
+        _ request: LoadRequest,
+        onFirstByte: @escaping @Sendable () -> Void,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async -> LoadTransferOutcome {
         let concurrency = request.isWiFi ? 2 : 1
-        let totalMaxBytes = request.isWiFi ? 60 * 1024 * 1024 : 10 * 1024 * 1024
+        let totalMaxBytes = request.isWiFi ? wifiMaximumBytes : cellularMaximumBytes
+        let maxRequests = (totalMaxBytes + request.maximumBytes - 1) / request.maximumBytes
 
         let delegate = LoadChunkDelegate(
             singleDownloadMaxBytes: request.maximumBytes,
-            totalMaxBytes: totalMaxBytes
+            totalMaxBytes: totalMaxBytes,
+            onFirstByte: onFirstByte
         )
         let downloadSession = URLSession(
             configuration: session.configuration,
@@ -34,6 +53,10 @@ public struct URLSessionLoadTransport: LoadTransport {
 
         var mutableRequest = URLRequest(url: request.url)
         mutableRequest.cachePolicy = .reloadIgnoringLocalCacheData
+        // No teste de Wi-Fi nenhum pedido pode sair pela rede móvel se o sinal cair no meio.
+        mutableRequest.allowsCellularAccess = !request.isWiFi
+        mutableRequest.allowsExpensiveNetworkAccess = !request.isWiFi
+        mutableRequest.allowsConstrainedNetworkAccess = !request.isWiFi
         mutableRequest.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         let urlRequest = mutableRequest
 
@@ -49,7 +72,8 @@ public struct URLSessionLoadTransport: LoadTransport {
                             workers.addTask {
                                 while !Task.isCancelled, requestCounter.claimNextRequest() {
                                     if delegate.getTotalBytes() >= totalMaxBytes { break }
-                                    _ = await delegate.runSingleDownload(using: downloadSession, request: urlRequest)
+                                    // Pedido sem nenhum byte: não insiste contra um servidor que está recusando.
+                                    if await delegate.runSingleDownload(using: downloadSession, request: urlRequest) == 0 { break }
                                 }
                             }
                         }
@@ -58,14 +82,26 @@ public struct URLSessionLoadTransport: LoadTransport {
                 group.addTask {
                     try? await Task.sleep(for: request.maximumDuration)
                 }
+                let meter = Task {
+                    let clock = ContinuousClock()
+                    let startedAt = clock.now
+                    while !Task.isCancelled {
+                        let byTime = (clock.now - startedAt) / request.maximumDuration
+                        let byBytes = Double(delegate.getTotalBytes()) / Double(totalMaxBytes)
+                        onProgress(min(1, max(byTime, byBytes)))
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                }
 
                 _ = await group.next()
+                meter.cancel()
                 group.cancelAll()
                 delegate.cancelAll()
                 downloadSession.invalidateAndCancel()
             }
 
             let total = delegate.getTotalBytes()
+            if total > 0 { onProgress(1) }
             return total > 0 ? .completed(bytesTransferred: total) : .unavailable
         }, onCancel: {
             delegate.cancelAll()
@@ -103,8 +139,10 @@ private final class LoadChunkDelegate: NSObject, URLSessionDataDelegate, @unchec
     private var isCancelled = false
     private let singleDownloadMaxBytes: Int
     private let totalMaxBytes: Int
+    private let onFirstByte: @Sendable () -> Void
 
-    init(singleDownloadMaxBytes: Int, totalMaxBytes: Int) {
+    init(singleDownloadMaxBytes: Int, totalMaxBytes: Int, onFirstByte: @escaping @Sendable () -> Void) {
+        self.onFirstByte = onFirstByte
         self.singleDownloadMaxBytes = singleDownloadMaxBytes
         self.totalMaxBytes = totalMaxBytes
     }
@@ -172,8 +210,10 @@ private final class LoadChunkDelegate: NSObject, URLSessionDataDelegate, @unchec
         var shouldCancel = false
         var continuationToResume: CheckedContinuation<Int, Never>?
         var finalTaskBytes = 0
+        var isFirstByte = false
 
         lock.withLock {
+            isFirstByte = totalBytes == 0
             let current = (taskBytes[dataTask.taskIdentifier] ?? 0) + chunkCount
             taskBytes[dataTask.taskIdentifier] = current
             totalBytes += chunkCount
@@ -185,6 +225,8 @@ private final class LoadChunkDelegate: NSObject, URLSessionDataDelegate, @unchec
                 activeTasks.remove(dataTask)
             }
         }
+
+        if isFirstByte { onFirstByte() }
 
         if shouldCancel {
             dataTask.cancel()

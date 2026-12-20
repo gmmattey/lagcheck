@@ -20,17 +20,12 @@ final class SampleQualityEvaluatorTests: XCTestCase {
         XCTAssertEqual(assessment.earlyLossPercentage, 0.0)
     }
 
-    func testFourConsecutiveTimeoutsInFirstSixProbesAbortsEarly() {
-        let samples = [
-            ProbeSample(sequence: 1, roundTripMilliseconds: 25.0, outcome: .received),
-            ProbeSample(sequence: 2, roundTripMilliseconds: nil, outcome: .timeout),
-            ProbeSample(sequence: 3, roundTripMilliseconds: nil, outcome: .timeout),
-            ProbeSample(sequence: 4, roundTripMilliseconds: nil, outcome: .timeout),
-            ProbeSample(sequence: 5, roundTripMilliseconds: nil, outcome: .timeout)
-        ]
+    func testSixConsecutiveTimeoutsInFirstNineProbesAbortsEarly() {
+        let samples = [ProbeSample(sequence: 1, roundTripMilliseconds: 25.0, outcome: .received)]
+            + (2...7).map { ProbeSample(sequence: $0, roundTripMilliseconds: nil, outcome: .timeout) }
         let assessment = SampleQualityEvaluator.assess(samples: samples)
         XCTAssertEqual(assessment.status, .shouldAbort(reason: .poorSampleQuality))
-        XCTAssertEqual(assessment.consecutiveTimeouts, 4)
+        XCTAssertEqual(assessment.consecutiveTimeouts, 6)
     }
 
     func testSevereInitialLossRateInFirstTenProbesAbortsEarly() {
@@ -51,18 +46,18 @@ final class SampleQualityEvaluatorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(assessment.earlyLossPercentage, 70.0)
     }
 
-    func testSuddenDisconnectWithSixConsecutiveTimeoutsAborts() {
+    func testSuddenDisconnectWithNineConsecutiveTimeoutsAborts() {
         var samples: [ProbeSample] = (1...12).map {
             ProbeSample(sequence: $0, roundTripMilliseconds: 22.0, outcome: .received)
         }
-        // Suddenly 6 timeouts occur
-        for seq in 13...18 {
+        // Suddenly 9 timeouts occur
+        for seq in 13...21 {
             samples.append(ProbeSample(sequence: seq, roundTripMilliseconds: nil, outcome: .timeout))
         }
 
         let assessment = SampleQualityEvaluator.assess(samples: samples)
         XCTAssertEqual(assessment.status, .shouldAbort(reason: .poorSampleQuality))
-        XCTAssertEqual(assessment.consecutiveTimeouts, 6)
+        XCTAssertEqual(assessment.consecutiveTimeouts, 9)
     }
 
     func testGatewayOutcomeEvaluationFromTelemetry() {

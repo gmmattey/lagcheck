@@ -156,4 +156,16 @@ final class NWConnectionMeasurementTransportTests: XCTestCase {
         XCTAssertEqual(playFab.probes[0].payload.prefix(2), Data([0xFF, 0xFF]))
         XCTAssertEqual(steam.probes[0].payload, SteamQueryA2SPayloadCodec.encodeInitialRequest())
     }
+
+    // Decisão 185: na carga o total de envios é variável; o que não saiu não vira perda.
+    func testLoadPhaseLedgerIgnoresProbesThatWereNeverSent() {
+        let payload = Data(repeating: 7, count: 33)
+        let ledger = ProbeLedger(probes: (0..<5).map { (sequence: $0, payload: payload) })
+        ledger.register(sequence: 0, payload: payload, sentAt: 1_000_000_000)
+        XCTAssertNotNil(ledger.accept(response: payload, receivedAt: 1_010_000_000))
+
+        XCTAssertFalse(ledger.isAllResolved())
+        XCTAssertTrue(ledger.isAllResolved(onlySent: true))
+        XCTAssertEqual(ledger.finish(at: 2_000_000_000, onlySent: true).map(\.sequence), [0])
+    }
 }

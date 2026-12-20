@@ -53,7 +53,9 @@ class ProbeLedger(
         if (p.sentAt != null && p.result == null) p.result = ProbeSample(sequence, outcome = ProbeOutcome.TRANSPORT_ERROR)
     }
 
-    fun isAllResolved(): Boolean = synchronized(lock) { probes.values.all { it.result != null } }
+    /** Com [onlySent], ignora o que nunca saiu (fase de carga, de tamanho variável). */
+    fun isAllResolved(onlySent: Boolean = false): Boolean =
+        synchronized(lock) { probes.values.all { it.result != null || (onlySent && it.sentAt == null) } }
 
     /** Estado parcial para o watchdog: probes sem resposta e já vencidos viram timeout; os recentes ainda não contam. */
     fun snapshot(nowNanos: Long): List<ProbeSample> = synchronized(lock) {
@@ -65,8 +67,10 @@ class ProbeLedger(
     }
 
     /** Fecha a medição: o que não respondeu é timeout. Respostas inválidas viram diagnóstico separado (sequence = -1). */
-    fun finish(): List<ProbeSample> = synchronized(lock) {
-        val planned = probes.keys.sorted().map { seq -> probes.getValue(seq).result ?: ProbeSample(seq, outcome = ProbeOutcome.TIMEOUT) }
+    fun finish(onlySent: Boolean = false): List<ProbeSample> = synchronized(lock) {
+        val planned = probes.keys.sorted()
+            .filter { !onlySent || probes.getValue(it).sentAt != null }
+            .map { seq -> probes.getValue(seq).result ?: ProbeSample(seq, outcome = ProbeOutcome.TIMEOUT) }
         planned + List(invalidResponseCount) { ProbeSample(-1, outcome = ProbeOutcome.INVALID_RESPONSE) }
     }
 }

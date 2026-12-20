@@ -26,10 +26,10 @@ Arquitetura modular em Gradle + Kotlin Multiplatform (`core:domain`). Os módulo
 apps/android/
 ├── core/
 │   ├── domain/          KMP (JVM + iOS XCFramework + JS). Única implementação de score, veredito readiness-v3.0,
-│   │                    SampleQuality v2, SpikePattern v2, DeepCheck carga v4, UseCases v1 e StabilitySummary v1.
+│   │                    SampleQuality v2, SpikePattern v2, DeepCheck carga v5, UseCases v1 e StabilitySummary v1.
 │   ├── catalog/         JVM puro. Envelope v3 embarcado sem assinatura (Decisão 106) + refresh opcional em cache.
 │   ├── network/         JVM. Codecs GameLift/PlayFab/Steam A2S, ProbeLedger, UdpProbeTransport, cliente do Worker.
-│   ├── session/         JVM. CheckOrchestrator (60 probes repouso + 60 probes carga contínua), MeasurementPlanner, TelemetryReporter.
+│   ├── session/         JVM. CheckOrchestrator (60 probes em repouso + carga densa só durante o download), MeasurementPlanner, TelemetryReporter.
 │   ├── telemetry-radio/ Android SDK: WifiManager, ConnectivityManager (o diferencial Android).
 │   └── designsystem/    Jetpack Compose: tokens Dark Competitive UI, Barlow/Chakra Petch e RouteMeasurementMap.
 ├── app/                 Composição (Compose). ViewModel fino sobre :core:session, AdMob/UMP e Glance Widget.
@@ -44,9 +44,9 @@ O widget Android autorizado pela Decisão 88 usa Glance dentro de `:app`, sem tr
 
 O módulo `apps/android/core/domain` (`LagCheckEngine`, ver `ENGINE_CONTRACT.md`) é a fonte única de verdade de todas as regras para Android, iOS (`LagCheckEngine.xcframework` encapsulado por `NolaggyDomain`), Windows (`engine-host`) e site (pacote JS).
 
-- **Regras:** `pilot-2026.11.14.1`, `mobile-realtime-2026.11.14.1`, `casual-realtime-2026.11.14.1`, `readiness-v3.0`, `spike-pattern-v2`, `sample-quality-v2`, `deep-load-impact-v4`, `recommendations-v2` e `stability-summary-v2`. Vetores normativos rodam nos três alvos via `:core:domain:allTests`.
+- **Regras:** `pilot-2026.11.14.1`, `mobile-realtime-2026.11.14.1`, `casual-realtime-2026.11.14.1`, `readiness-v3.0`, `spike-pattern-v3`, `sample-quality-v3`, `deep-load-impact-v5`, `recommendations-v2` e `stability-summary-v2`. Vetores normativos rodam nos três alvos via `:core:domain:allTests`.
 - **Veredito:** `READY`, `CAUTION`, `NOT_READY`, `INCONCLUSIVE`. Menos de 20 respostas UDP válidas por fase é inconclusivo, sem fallback HTTP/ICMP e sem nota inventada (Decisão 135).
-- **Medição:** repouso (60 probes, 1 a cada 500 ms, ~30 s) e carga contínua (60 probes com downloads paralelos `/v1/load` até 60 MB no Wi-Fi ou 10 MB no celular, ~64 s no total). O veredito avalia o repouso e penaliza a degradação sob carga. Conexão que morre no meio cancela a sessão por integridade.
+- **Medição:** repouso (60 probes, 1 a cada 350 ms, ~21 s) e carga (downloads paralelos `/v1/load` por 10 s, até 300 MB no Wi-Fi ou 50 MB no celular, Decisão 186, com envios por 20 portas enquanto o download está ativo, mínimo de 30, Decisão 185; até ~35 s no total). O veredito avalia o repouso e penaliza a degradação sob carga. Conexão que morre no meio cancela a sessão por integridade.
 - **Destino:** catálogo embarcado de 54 jogos com refresh opcional validado (`catalog-v3.json`, `ETag`), rotas `gameLiftPing`, `playFabQoS`, `steamA2S` e pré-leitura regional automática (`RouteMeasurementMap` + `/v1/approx-location`).
 - **Gateway e rádio:** gateway medido e exibido; sem resposta do roteador = `UNOBSERVABLE`, nunca acusa Wi-Fi ou operadora sem gateway comprovadamente estável.
 - **Idiomas:** PT-BR, EN e ES via `UiStrings.kt` (`tr(...)`) com teste de completude (`UiStringsCompletenessTest`).
@@ -65,7 +65,7 @@ Extrai do sistema operacional frequência, RSSI e velocidade de enlace sem invad
 
 Um único Cloudflare Worker (`nolaggy-deep-check`), sem endpoint novo (hosts iguais aos do iOS):
 - `assets/catalog-base.json`: envelope Ed25519 local, byte-idêntico à base do iOS, validado antes do uso. Não há atualização HTTP nem cache em arquivo.
-- `GET /v1/load`: carga de download, no máximo 10 MiB ou 15 s.
+- `GET /v1/load`: carga de download, no máximo 10 MiB por pedido; a fase de carga baixa por até 10 s e respeita o teto de 300 MB no Wi-Fi ou 50 MB no celular (Decisão 186).
 - `POST /v1/telemetry`: funil anônimo `app_open`, `check_started`, `verdict_viewed`, `retest_started`. O Worker não aceita `android` nem `nintendo` em `platform`, então para celular o campo é omitido.
 
 **Custo operacional recorrente adicional:** R$ 0,00. Sem SDK de terceiros.

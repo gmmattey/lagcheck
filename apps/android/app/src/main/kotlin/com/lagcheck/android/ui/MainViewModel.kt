@@ -641,9 +641,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         productAnalytics.track(ProductAnalyticsEvent.HistoryGroupToggled(gameId, isExpanded))
     }
 
+    /** Rede que gasta franquia segundo o sistema (Wi-Fi roteado do celular, por exemplo): vale como dados móveis. */
+    private fun isMeteredNetwork(): Boolean = runCatching {
+        getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered
+    }.getOrNull() == true
+
     /** O que o aparelho sabe do ambiente local agora, vindo só do sistema operacional. */
     private fun environmentOf(radio: RadioTelemetrySnapshot?) = CheckEnvironment(
         isWiFi = radio?.transportType == RadioTelemetrySnapshot.TransportType.WIFI,
+        isMetered = radio?.transportType == RadioTelemetrySnapshot.TransportType.WIFI && isMeteredNetwork(),
         gatewayAddress = radio?.gatewayAddress,
         localIp = radio?.localAddress,
         wifiRadio = radio?.wifiDetails
@@ -810,7 +816,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val observedConnection = observedConnectionLabel(radioSnapshot)
 
         // O aviso de dados móveis depende do que o sistema reporta, não do que foi escolhido na tela.
-        val isMobile = radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.CELLULAR
+        val isMobile = radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.CELLULAR ||
+            (radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.WIFI && isMeteredNetwork())
 
         if (radioSnapshot?.transportType != RadioTelemetrySnapshot.TransportType.WIFI && !isMobile) {
             if (mode == CheckMode.COMPLETE) {
@@ -820,7 +827,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // Completo via dados móveis sempre exige consentimento prévio (até 10 MB de carga).
+        // Completo via dados móveis sempre exige consentimento prévio (até 50 MB de carga).
         if (mode == CheckMode.COMPLETE && isMobile && !hasConsentedMobileData) {
             productAnalytics.track(ProductAnalyticsEvent.MobileDataConsentShown(targetGame.id, analyticsPlatform(resolvedPlatform)))
             _currentScreen.value = Screen.Measurement(

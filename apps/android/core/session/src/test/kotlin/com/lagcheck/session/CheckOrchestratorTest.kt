@@ -125,6 +125,15 @@ class CheckOrchestratorTest {
         assertThat(r.loadMeasured).isFalse()
     }
 
+    @Test fun meteredWifiDownloadsWithTheMobileDataCap() = runBlocking {
+        val asked = mutableListOf<Boolean>()
+        val load = LoadTransfer { isWiFi, onFirstByte, _ -> asked += isWiFi; onFirstByte(); LoadOutcome.Completed(1) }
+        val orchestrator = CheckOrchestrator(script(good(30.0), good(30.0), good(30.0), good(30.0)), load)
+        orchestrator.run(ctx, CheckEnvironment(isWiFi = true))
+        orchestrator.run(ctx, CheckEnvironment(isWiFi = true, isMetered = true))
+        assertThat(asked).containsExactly(true, false).inOrder()
+    }
+
     @Test fun progressIsMonotonicAcrossBothPhasesAndReportsPing() = runBlocking {
         val seen = mutableListOf<CheckProgress>()
         CheckOrchestrator(script(good(30.0), good(30.0)), { LoadOutcome.Completed(1) }).run(ctx) { seen += it }
