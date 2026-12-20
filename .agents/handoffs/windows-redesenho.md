@@ -1,6 +1,6 @@
 # Handoff — Redesenho do Lagcheck Windows
 
-**Status:** In progress
+**Status:** In review — falta a prova em Windows
 **Tipo:** Delivery
 **Trilha:** Standard
 **Architecture review:** sim — muda o contrato entre app e motor (`lagcheck-engine-v2`), ajusta carga/Raio-X no cabo e traz o catálogo remoto ao Windows.
@@ -248,13 +248,13 @@ Execução no Antigravity, por pedido do Luiz (20/12/2026). Ordem: Mateus revisa
 ## Pendências
 
 1. **Resolvida (Decisão 192):** no cabo sem limite de dados, até 300 MB; conexão limitada por dados (cabo ou Wi-Fi) e celular ficam em 50 MB.
-2. **Luiz:** "Exportar PDF" no Windows. Recomendação: usar a impressão do Windows para salvar em PDF, sem biblioteca nova. Precisa antes da etapa 5.
+2. **Luiz (em aberto; não implementado):** "Exportar PDF" no Windows. Recomendação: usar a impressão do Windows para salvar em PDF, sem biblioteca nova.
 3. **Técnica:** receber um convite de duelo no Windows exige registrar `lagcheck://` no instalador. Criar o convite não exige.
 
 ## Evidências exigidas
 
-- [ ] Testes Kotlin (`:core:domain:jvmTest`, `:core:catalog:test`, `:core:network:test`, `:core:session:test`, `:engine-host:test`, `:desktop:test`) e Android (`:app:testProductionDebugUnitTest`) após cada etapa Kotlin.
-- [ ] `LagCheck.WinUI.Tests` e build `Release|x64` no Windows (etapas 4A–7).
+- [x] Testes Kotlin (`:core:domain:jvmTest`, `:core:catalog:test`, `:core:network:test`, `:core:session:test`, `:engine-host:test`, `:desktop:test`) e Android (`:app:testProductionDebugUnitTest`) após cada etapa Kotlin.
+- [x] `LagCheck.WinUI.Tests` e build `Release|x64` no Windows (etapas 4A–7).
 - [ ] Teste em PC real no cabo e no Wi-Fi, com troca de rede e suspensão no meio.
 - [ ] Capturas com versão, commit e máquina.
 
@@ -280,13 +280,18 @@ Execução no Antigravity, por pedido do Luiz (20/12/2026). Ordem: Mateus revisa
 - **20/12/2026 · Lucas:** etapa 1C feita pelo Camillo. Lucas corrigiu três erros de compilação, um dado de teste e um erro de verdade: `catalog.snapshot` anunciava a região oficial do jogo e o teste media São Paulo (cerca de 200 jogos). Telemetria ligada por padrão no build (Decisão 195). Suíte: domain 259, catalog 77, network 98, desktop 135, engine-host 11, app 89, sem falhas; `core:session` 81 com a falha antiga dos widgets. No Mac, contra a base real: 556 jogos em 4,2 s (0,2 s com cache), capas IGDB baixadas e um teste completo do Fortnite (`ready`, 17 ms). Não verificado: WinUI, PowerShell e Windows.
 - **Para a etapa 2:** a região medida ainda é sempre a referência (`sa-east-1`); a ordem de escolha da Decisão 177 entra agora.
 
-## Sign-off
-
-- **Lucas:** NOT VERIFIED
-- **Luiz:** (release, publicação e produção)
-
 - **20/12/2026 · Lucas:** etapa 2 feita pelo Camillo em módulos compartilhados (coordenador de região, `isEthernet`, Raio-X no cabo, localização só em memória). Corrigido um teste que esperava o valor que ele mesmo sobrescrevia.
 
 - **20/12/2026 · Lucas:** etapa 3 feita pelo Camillo em três partes (núcleo do `v2`; histórico, acesso rápido e duelo; Raio-X). Testes: domain 259, catalog 77, network 101, session 87 (1 falha anterior: textos `LAGCHECK` nos widgets), engine-host 32, desktop 137, app 89. Conferido contra a base e a rede reais no Mac. Corrigido defeito que já existia no `DiagnosticsProber` (também usado pelo Android): endereço sem rota derrubava o teste de servidor em vez de tentar o próximo. Nomes de resposta adotados pelo Camillo por não estarem no esquema: `diagnostics.started`, `diagnostics.cancelled`, `analytics.tracked`. O histórico antigo do Windows é migrado sem apagar o arquivo; leituras com mais de 90 dias não aparecem.
 
 - Revisão do Renan no motor (`lagcheck-engine-v2`): **BLOCKED**, 7 achados mais encerramento por EOF. Camillo corrigiu: cancelar e concluir viraram decisão atômica; rota ausente vira erro de transporte em vez de derrubar o host; `library.snapshot` só anuncia cidade que será medida; arquivo corrompido ou sem permissão não derruba o host; duas instâncias não sobrescrevem histórico. Testes locais: tudo passa, exceto `UiStringsCompletenessTest` (falha anterior, widget Android). Uma falha isolada em `loadPhaseSendsNothingWhenTheDownloadNeverStarts` não se repetiu em três rodadas. Falta o Renan reconferir as correções.
+
+- **20/12/2026 · Lucas:** etapas 4A a 7 feitas pelo Camillo. Sem Windows aqui, a compilação foi feita pelo CI do PR #118; Lucas corrigiu os erros de compilação e de teste apontados.
+- **20/12/2026 · revisões (Antigravity, só leitura):** Davi **reprovou** (idiomas, squad sem QR, teclado, movimento reduzido), Renan **bloqueou** o app (histórico apagado na troca da versão antiga, cancelamento, bandeja) e Mateus deu **DIVERGES** (sessão encerrada antes de gravar, capas sob demanda, eventos fora do contrato). Camillo corrigiu.
+- **20/12/2026 · rechecagem:** Renan confirmou os sete bloqueios corrigidos; achou lote de capas acima do limite e corridas menores, que o Camillo corrigiu e o Renan aprovou por leitura. Davi manteve **reprovado** na rechecagem; os pontos dele foram corrigidos depois, menos o do Acesso Rápido (abaixo), e **não** foram reconferidos por ele, que só aprova o que vê rodando. O Mateus não reconferiu.
+- **20/12/2026 · Lucas:** o desenho diz "Acesso rápido · testa em 1 clique", mas o protótipo abria a tela do jogo. Mantido o teste direto, como o texto promete. Luiz pode inverter.
+
+## Sign-off
+
+- **Lucas:** NOT VERIFIED — código compilado e testado; nenhuma tela, instalador, bandeja, notificação, leitor de tela ou medição vista em um PC com Windows.
+- **Luiz:** (release, publicação e produção)
