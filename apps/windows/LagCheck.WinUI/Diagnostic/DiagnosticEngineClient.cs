@@ -1643,7 +1643,8 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
         if (_reader is not null) await _reader.ConfigureAwait(false);
         if (_stderr is not null) await _stderr.ConfigureAwait(false);
         _writeLock.Dispose();
-        _connectLock.Dispose();
+        // _connectLock não é descartado: ConnectAsync encerra o cliente com ela em uso (protocolo incompatível)
+        // e o Release seguinte esconderia o erro. SemaphoreSlim sem WaitHandle não segura recurso do sistema.
         _libraryScanLock.Dispose();
     }
 }
