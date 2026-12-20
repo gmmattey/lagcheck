@@ -5,6 +5,7 @@ import com.lagcheck.catalog.ProbeDestination
 import com.lagcheck.catalog.ProbeProtocolKind
 import com.lagcheck.domain.model.GameReadinessVerdict
 import com.lagcheck.domain.model.InconclusiveReason
+import com.lagcheck.domain.model.ProbeAcceptancePolicy
 import com.lagcheck.domain.model.ProbeOutcome
 import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.rules.GameReadinessEvaluator
@@ -200,6 +201,49 @@ class UdpProbeTransportTest {
             val partial = UdpProbeTransport().collect(dest(server.port, ProbeProtocolKind.GAMELIFT_PING), preReadPlan)
             assertThat(partial.samples.count { it.outcome == ProbeOutcome.RECEIVED }).isEqualTo(2)
             assertThat(partial.samples.count { it.outcome == ProbeOutcome.TIMEOUT }).isEqualTo(1)
+        }
+    }
+
+    // Decisão 185: na carga, envia por várias portas só enquanto o download está ativo.
+    @Test fun loadPhaseSendsFromManyPortsUntilTheDownloadEnds() = runBlocking {
+        LoopbackUdpServer { req, _ -> listOf(req) }.use { server ->
+            val plan = ProbePlan(count = 60, intervalMillis = 100, closureMillis = 6_000, probeTimeoutMillis = 300, earlyExitWhenAllResolved = true)
+            val load = LoadActivity()
+            val progress = mutableListOf<Int>()
+            val collecting = async {
+                UdpProbeTransport().collect(dest(server.port, ProbeProtocolKind.GAMELIFT_PING), plan, load) {
+                    if (it is ProbeProgress.Sent) progress += it.sequence
+                }
+            }
+            delay(150)
+            assertThat(server.received.get()).isEqualTo(0) // nada sai antes do primeiro byte
+            load.markStarted()
+            delay(600)
+            load.markFinished()
+            val result = collecting.await()
+            assertThat(result.aborted).isFalse()
+            assertThat(result.samples.size).isIn(60..250) // ~5 ms por envio durante ~600 ms, não os 1.200 do plano
+            assertThat(result.samples.all { it.outcome == ProbeOutcome.RECEIVED }).isTrue()
+            assertThat(progress).containsExactlyElementsIn((0 until progress.size).toList()).inOrder()
+            assertThat(progress.size).isLessThan(result.samples.size / 10)
+        }
+    }
+
+    @Test fun loadPhaseTopsUpToTheMinimumWhenTheDownloadIsTooFast() = runBlocking {
+        LoopbackUdpServer { req, _ -> listOf(req) }.use { server ->
+            val plan = ProbePlan(count = 60, intervalMillis = 100, closureMillis = 6_000, probeTimeoutMillis = 300, earlyExitWhenAllResolved = true)
+            val load = LoadActivity().apply { markStarted(); markFinished() }
+            val result = UdpProbeTransport().collect(dest(server.port, ProbeProtocolKind.GAMELIFT_PING), plan, load)
+            assertThat(result.samples).hasSize(ProbeAcceptancePolicy.LOAD_MINIMUM_PROBES)
+        }
+    }
+
+    @Test fun loadPhaseSendsNothingWhenTheDownloadNeverStarts() = runBlocking {
+        LoopbackUdpServer { req, _ -> listOf(req) }.use { server ->
+            val load = LoadActivity().apply { markFinished() }
+            val result = UdpProbeTransport().collect(dest(server.port, ProbeProtocolKind.GAMELIFT_PING), fast, load)
+            assertThat(result.samples).isEmpty()
+            assertThat(server.received.get()).isEqualTo(0)
         }
     }
 }

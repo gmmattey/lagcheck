@@ -2,7 +2,7 @@
 
 **Decisão 168 · mobile.** `CheckReading` (`check-reading-v1`) define a janela rápida de 20.000 ms. `checkReading(samplesJson, local)` recebe apenas RTTs aceitos na mesma medição. Descarta valores negativos e não finitos e devolve mediana, mínimo, máximo e contagem. Sem 20 respostas de rota ou 3 respostas locais, a leitura correspondente fica indisponível. Não infere potência do sinal nem modifica o score do Completo.
 
-Decisões 134 e 135. Única implementação das regras de score, veredito, causas, recomendações, carga, picos, watchdog e casos de uso, compartilhada por iOS (XCFramework `LagCheckEngine`), Android/desktop/Windows (JVM) e site (pacote JS `lagcheck-engine`). O estado da transferência de carga usa `load-transfer-v3`: distingue carga medida, tentativa insuficiente, falha sem bytes e etapa não iniciada.
+Decisões 134 e 135. Única implementação das regras de score, veredito, causas, recomendações, carga, picos, watchdog e casos de uso, compartilhada por iOS (XCFramework `LagCheckEngine`), Android/desktop/Windows (JVM) e site (pacote JS `lagcheck-engine`). O estado da transferência de carga usa `load-transfer-v4`: distingue carga medida, tentativa insuficiente, falha sem bytes e etapa não iniciada.
 
 O transporte (UDP, HTTP de carga, gateway, rádio, upload do site) é nativo de cada plataforma. O motor só recebe amostras e devolve a avaliação.
 
@@ -30,7 +30,7 @@ O transporte (UDP, HTTP de carga, gateway, rádio, upload do site) é nativo de 
 | `source` | `APP_UDP` \| `WEB_HTTPS` | `WEB_HTTPS`: sem score, sem perda, sem fora de ordem e sem gateway; resultado é estimativa (Decisão 134 item 4). |
 | `profile` | `BATTLE_ROYALE_COMPETITIVE` \| `MOBILE_REALTIME` \| `CASUAL_REALTIME` | Perfil de regra do jogo. |
 | `rest` | lista de amostras | Fase de repouso, uma amostra por probe planejado (`sequence` 0..59). |
-| `load` | lista de amostras, opcional | Fase sob carga. Só é usada com `loadTransfer = MEASURED`. |
+| `load` | lista de amostras, opcional | Fase sob carga. Só é usada com `loadTransfer = MEASURED`. Cada amostra pode trazer `lane` (porta de origem, padrão 0); o jitter só compara amostras da mesma porta (Decisão 185). |
 | `loadTransfer` | `MEASURED` \| `INSUFFICIENT_TRANSFER` \| `FAILED_NO_BYTES` \| `NOT_RUN` | `MEASURED` exige lista de probes e, com menos de 20 respostas válidas, → `INCONCLUSIVE` (Decisão 135 item 3). `INSUFFICIENT_TRANSFER` registra uma tentativa com bytes abaixo do mínimo definido pelo transporte; `FAILED_NO_BYTES` registra falha sem byte; ambos preservam só o repouso e não derivam impacto sob carga. `NOT_RUN` significa que a etapa não foi iniciada. |
 | `gateway` | `{rttMs, jitterMs, validResponses, plannedResponses, isWifi}`, opcional | Telemetria medida. Menos de 3 respostas válidas → não observável. |
 | `gatewayOutcome` | `{kind, rttMs, lossPercentage}`, opcional | Estado já classificado por `gatewayOutcome()`; usado quando `gateway` não vem. O iOS guarda só o estado e manda este campo. |
@@ -52,13 +52,13 @@ Amostra: `{"sequence": Int, "outcome": "RECEIVED" | "TIMEOUT" | "TRANSPORT_ERROR
 | `rest`, `load` | Métricas completas (P50/P95/P99, jitter, perda, spikes, padrão de picos, fora de ordem). |
 | `loadImpact` | `tier` (`NONE`/`LIGHT`/`MATERIAL`/`SEVERE`), deltas e nota de bufferbloat descritiva. |
 | `loadTransfer` | Estado factual da etapa de carga, sempre ecoado para a UI não apresentar uma conclusão sob carga quando ela não existe. |
-| `spikePattern` | `NONE` \| `ISOLATED` \| `RECURRING` (`spike-pattern-v2`). |
+| `spikePattern` | `NONE` \| `ISOLATED` \| `RECURRING` (`spike-pattern-v3`). |
 | `primaryCause`, `secondaryCauses` | Causas na ordem de precedência da spec §7.4.1. |
 | `findings` | Achados "O que encontramos" (`kind`, `severity`, `key`, `detail`). |
 | `recommendations` | Chaves `RecommendationKey` (no máximo 3). |
 | `useCases` | Resumo geral e status por caso (`fps`, `br`, `moba`, `fighting`, `casual`, `voice`, `streaming`, `cloud`, `nat`) — `use-cases-v1`, idêntico ao site. |
 | `inconclusiveReason` | `INSUFFICIENT_UDP_RESPONSES` \| `POOR_SAMPLE_QUALITY` quando inconclusivo. |
-| `ruleVersions` | Versão de cada regra usada (inclui `loadTransfer: load-transfer-v3`; gravar no histórico). |
+| `ruleVersions` | Versão de cada regra usada (inclui `loadTransfer: load-transfer-v4`; gravar no histórico). |
 
 ## Exemplo real
 
@@ -214,12 +214,12 @@ Resposta:
   "inconclusiveReason": null,
   "ruleVersions": {
     "quality": "pilot-2026.11.14.1",
-    "sampleQuality": "sample-quality-v2",
-    "loadImpact": "deep-load-impact-v4",
-    "loadTransfer": "load-transfer-v3",
+    "sampleQuality": "sample-quality-v3",
+    "loadImpact": "deep-load-impact-v5",
+    "loadTransfer": "load-transfer-v4",
     "recommendations": "recommendations-v2",
     "rootCause": "root-cause-v2",
-    "spikePattern": "spike-pattern-v2",
+    "spikePattern": "spike-pattern-v3",
     "readiness": "readiness-v3.0",
     "useCases": "use-cases-v1"
   }
@@ -231,20 +231,25 @@ Resposta:
 ```json
 {
   "plannedProbeCount": 60,
-  "sendIntervalMillis": 500,
-  "sendWindowMillis": 30000,
+  "sendIntervalMillis": 350,
+  "sendWindowMillis": 21000,
   "timeoutMillis": 2000,
-  "closureMillis": 32000,
+  "closureMillis": 23000,
   "minimumValidResponses": 20,
+  "loadPortCount": 20,
+  "loadMinimumProbes": 30,
+  "loadWindowMillis": 10000,
+  "loadWifiMaxBytes": 314572800,
+  "loadCellularMaxBytes": 52428800,
   "ruleVersions": {
     "BATTLE_ROYALE_COMPETITIVE": {
       "quality": "pilot-2026.11.14.1",
-      "sampleQuality": "sample-quality-v2",
-      "loadImpact": "deep-load-impact-v4",
-      "loadTransfer": "load-transfer-v3",
+      "sampleQuality": "sample-quality-v3",
+      "loadImpact": "deep-load-impact-v5",
+      "loadTransfer": "load-transfer-v4",
       "recommendations": "recommendations-v2",
       "rootCause": "root-cause-v2",
-      "spikePattern": "spike-pattern-v2",
+      "spikePattern": "spike-pattern-v3",
       "readiness": "readiness-v3.0",
       "useCases": "use-cases-v1"
     },

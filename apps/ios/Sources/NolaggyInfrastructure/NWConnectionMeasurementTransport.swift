@@ -10,15 +10,37 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
     public init() {}
 
     public func collect(
-        session: MeasurementSession,
+        session _: MeasurementSession,
         plan: QuickCheckPlan,
         onSample: @escaping @Sendable (ProbeSample) async -> Void
     ) async -> [ProbeSample] {
+        await measure(plan: plan, load: nil, onSample: onSample)
+    }
+
+    public func collectUnderLoad(
+        session _: MeasurementSession,
+        plan: QuickCheckPlan,
+        load: LoadActivitySignal,
+        onSample: @escaping @Sendable (ProbeSample) async -> Void
+    ) async -> [ProbeSample] {
+        await measure(plan: plan, load: load, onSample: onSample)
+    }
+
+    /// Com `load`, envia só enquanto o download está ativo e, em rotas GameLift, por várias portas
+    /// (Decisão 185). `onSample` reflete só a primeira porta, no mesmo ritmo do repouso.
+    private func measure(
+        plan: QuickCheckPlan,
+        load: LoadActivitySignal?,
+        onSample: @escaping @Sendable (ProbeSample) async -> Void
+    ) async -> [ProbeSample] {
         let protocolKind = plan.endpoint.protocolKind
+        let ports = load != nil && protocolKind == .gameLiftPing ? ProbeAcceptancePolicy.loadPortCount : 1
+        let maximumCount = plan.probeCount * ports
+        let minimumCount = load != nil ? min(ProbeAcceptancePolicy.loadMinimumProbes, maximumCount) : maximumCount
         let generated: (probes: [(sequence: Int, payload: Data)], validator: @Sendable (Data, Data) -> Bool)
         do {
             generated = try Self.generateProbes(
-                count: plan.probeCount,
+                count: maximumCount,
                 protocolKind: protocolKind
             )
         } catch {
@@ -29,62 +51,89 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
 
         let ledger = ProbeLedger(probes: generated.probes, isCorrelatedResponse: generated.validator)
         let challengeHolder = SteamChallengeHolder()
-
-        let connection = UDPConnection(
-            host: NWEndpoint.Host(plan.endpoint.host),
-            port: NWEndpoint.Port(rawValue: plan.endpoint.port)!
-        ) { response, receivedAt in
-            if protocolKind == .steamA2S && SteamQueryA2SPayloadCodec.isChallengeResponse(response) {
-                if let token = try? SteamQueryA2SPayloadCodec.decodeChallenge(response) {
-                    challengeHolder.setToken(token)
-                }
-                return
-            }
-            if let sample = ledger.accept(response: response, receivedAt: receivedAt) {
-                Task { await onSample(sample) }
-            }
+        let emit: @Sendable (ProbeSample) async -> Void = { sample in
+            guard sample.sequence % ports == 0 else { return }
+            await onSample(ProbeSample(
+                sequence: sample.sequence / ports,
+                roundTripMilliseconds: sample.roundTripMilliseconds,
+                outcome: sample.outcome,
+                arrivalIndex: sample.arrivalIndex
+            ))
         }
 
+        let connections = (0..<ports).map { _ in
+            UDPConnection(
+                host: NWEndpoint.Host(plan.endpoint.host),
+                port: NWEndpoint.Port(rawValue: plan.endpoint.port)!
+            ) { response, receivedAt in
+                if protocolKind == .steamA2S && SteamQueryA2SPayloadCodec.isChallengeResponse(response) {
+                    if let token = try? SteamQueryA2SPayloadCodec.decodeChallenge(response) {
+                        challengeHolder.setToken(token)
+                    }
+                    return
+                }
+                if let sample = ledger.accept(response: response, receivedAt: receivedAt) {
+                    Task { await emit(sample) }
+                }
+            }
+        }
+        let cancelAll: @Sendable () -> Void = { connections.forEach { $0.cancel() } }
+
         return await withTaskCancellationHandler(operation: {
-            guard await connection.start() else {
-                connection.cancel()
-                return (0..<plan.probeCount).map {
-                    ProbeSample(sequence: $0, outcome: .transportError)
+            for connection in connections {
+                guard await connection.start() else {
+                    cancelAll()
+                    return (0..<plan.probeCount).map {
+                        ProbeSample(sequence: $0, outcome: .transportError)
+                    }
+                }
+            }
+
+            // Sem o primeiro byte não há rede ocupada para medir.
+            if let load {
+                while !load.hasStarted, !load.isFinished, !Task.isCancelled {
+                    await sleep(until: DispatchTime.now().uptimeNanoseconds + 5_000_000)
+                }
+                guard load.hasStarted, !Task.isCancelled else {
+                    cancelAll()
+                    return []
                 }
             }
 
             // Para Steam A2S, realiza sondagem preliminar para obter o challengeToken antes dos probes.
             if protocolKind == .steamA2S {
-                connection.send(SteamQueryA2SPayloadCodec.encodeInitialRequest()) {}
+                connections[0].send(SteamQueryA2SPayloadCodec.encodeInitialRequest()) {}
                 for _ in 0..<6 {
                     if challengeHolder.getToken() != nil { break }
                     await sleep(until: DispatchTime.now().uptimeNanoseconds + 50_000_000)
                 }
             }
 
-            let intervalSeconds = plan.sendWindowSeconds / Double(plan.probeCount)
+            let intervalSeconds = plan.sendWindowSeconds / Double(maximumCount)
             let intervalNanoseconds = UInt64(intervalSeconds * 1_000_000_000)
             let closureNanoseconds = UInt64(plan.closureSeconds * 1_000_000_000)
 
             // `t0` é obtido imediatamente antes do primeiro envio; os payloads já estão prontos.
             let start = DispatchTime.now().uptimeNanoseconds
+            var lastSentAt = start
             for probe in generated.probes {
                 guard !Task.isCancelled else {
-                    connection.cancel()
+                    cancelAll()
                     return []
                 }
 
                 let scheduledAt = start + UInt64(probe.sequence) * intervalNanoseconds
                 await sleep(until: scheduledAt)
                 guard !Task.isCancelled else {
-                    connection.cancel()
+                    cancelAll()
                     return []
                 }
+                if let load, probe.sequence >= minimumCount, load.isFinished { break }
 
-                let now = DispatchTime.now().uptimeNanoseconds
-                let timedOut = ledger.expireTimeouts(at: now)
-                for sample in timedOut {
-                    await onSample(sample)
+                if probe.sequence % ports == 0 {
+                    for sample in ledger.expireTimeouts(at: DispatchTime.now().uptimeNanoseconds) {
+                        await emit(sample)
+                    }
                 }
 
                 let payloadToSend: Data
@@ -94,33 +143,41 @@ public struct NWConnectionMeasurementTransport: MeasurementTransport {
                     payloadToSend = probe.payload
                 }
 
-                let sentAt = DispatchTime.now().uptimeNanoseconds
-                ledger.register(sequence: probe.sequence, payload: payloadToSend, sentAt: sentAt)
-                connection.send(payloadToSend) {
+                lastSentAt = DispatchTime.now().uptimeNanoseconds
+                ledger.register(sequence: probe.sequence, payload: payloadToSend, sentAt: lastSentAt)
+                connections[probe.sequence % ports].send(payloadToSend) {
                     ledger.markTransportError(sequence: probe.sequence)
                 }
             }
 
-            // A drenagem termina exatamente no limite técnico de closureSeconds.
-            let closureDeadline = start + closureNanoseconds
-            while DispatchTime.now().uptimeNanoseconds < closureDeadline {
+            // A drenagem termina no limite de closureSeconds, ou antes se tudo já teve resposta.
+            // Na carga o último envio não tem hora fixa: espera o timeout dele.
+            let closureDeadline = load == nil
+                ? start + closureNanoseconds
+                : lastSentAt + UInt64(ProbeAcceptancePolicy.timeoutSeconds * 1_000_000_000)
+            while DispatchTime.now().uptimeNanoseconds < closureDeadline,
+                  !(plan.closesWhenAllResolved && ledger.isAllResolved(onlySent: load != nil)) {
                 guard !Task.isCancelled else {
-                    connection.cancel()
+                    cancelAll()
                     return []
                 }
-                let nextTick = min(DispatchTime.now().uptimeNanoseconds + intervalNanoseconds, closureDeadline)
+                let nextTick = min(DispatchTime.now().uptimeNanoseconds + 100_000_000, closureDeadline)
                 await sleep(until: nextTick)
-                let timedOut = ledger.expireTimeouts(at: DispatchTime.now().uptimeNanoseconds)
-                for sample in timedOut {
-                    await onSample(sample)
+                for sample in ledger.expireTimeouts(at: DispatchTime.now().uptimeNanoseconds) {
+                    await emit(sample)
                 }
             }
 
-            connection.cancel()
+            cancelAll()
             guard !Task.isCancelled else { return [] }
-            return ledger.finish(at: DispatchTime.now().uptimeNanoseconds)
+            let samples = ledger.finish(at: DispatchTime.now().uptimeNanoseconds, onlySent: load != nil)
+            guard ports > 1 else { return samples }
+            return samples.map {
+                ProbeSample(sequence: $0.sequence, roundTripMilliseconds: $0.roundTripMilliseconds, outcome: $0.outcome,
+                            arrivalIndex: $0.arrivalIndex, lane: max(0, $0.sequence) % ports)
+            }
         }, onCancel: {
-            connection.cancel()
+            cancelAll()
         })
     }
 
@@ -350,6 +407,11 @@ final class ProbeLedger: @unchecked Sendable {
         }
     }
 
+    /// Com `onlySent`, ignora o que nunca saiu (fase de carga, de tamanho variável).
+    func isAllResolved(onlySent: Bool = false) -> Bool {
+        lock.withLock { probes.values.allSatisfy { $0.result != nil || (onlySent && $0.sentAt == nil) } }
+    }
+
     func expireTimeouts(at currentTime: UInt64, timeoutNanoseconds: UInt64 = UInt64(ProbeAcceptancePolicy.timeoutSeconds * 1_000_000_000)) -> [ProbeSample] {
         lock.withLock {
             var timedOut: [ProbeSample] = []
@@ -376,9 +438,10 @@ final class ProbeLedger: @unchecked Sendable {
         }
     }
 
-    func finish(at closureTime: UInt64) -> [ProbeSample] {
+    func finish(at closureTime: UInt64, onlySent: Bool = false) -> [ProbeSample] {
         lock.withLock {
-            let planned = probes.keys.sorted().map { sequence -> ProbeSample in
+            let keys = probes.keys.sorted().filter { !onlySent || probes[$0]?.sentAt != nil }
+            let planned = keys.map { sequence -> ProbeSample in
                 guard let probe = probes[sequence] else { return ProbeSample(sequence: sequence, outcome: .transportError) }
                 if let result = probe.result { return result }
                 return ProbeSample(sequence: sequence, outcome: .timeout)

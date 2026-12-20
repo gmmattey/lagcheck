@@ -14,9 +14,11 @@ public struct NWPathWiFiAvailability: WiFiAvailability {
                 monitor.pathUpdateHandler = { path in
                     let result: NetworkInterfaceType
                     if path.status == .satisfied {
-                        if path.usesInterfaceType(.wifi) {
+                        // Wi-Fi que gasta franquia (roteado do celular ou Modo de Poucos Dados) vale como
+                        // dados móveis: pede consentimento e usa o teto menor (Decisão 186).
+                        if path.usesInterfaceType(.wifi) && !path.isExpensive && !path.isConstrained {
                             result = .wifi
-                        } else if path.usesInterfaceType(.cellular) {
+                        } else if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.cellular) {
                             result = .cellular
                         } else {
                             result = .other

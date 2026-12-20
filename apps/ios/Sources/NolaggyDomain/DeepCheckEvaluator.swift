@@ -15,6 +15,52 @@ public struct DeepCheckMetrics: Codable, Equatable, Sendable {
         self.loadImpact = loadImpact
         self.loadSamples = loadSamples
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case rest, load, loadImpact, loadSamples, loadSeries
+    }
+
+    /// A série sob carga pode ter mais de mil envios (Decisão 185): grava cada um como
+    /// `[sequência, rtt, desfecho, chegada, porta]` (-1 = ausente). Entradas antigas usam `loadSamples`.
+    private static let outcomeCodes: [ProbeOutcome] = [.received, .timeout, .transportError, .invalidResponse]
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        rest = try values.decode(QualityMetrics.self, forKey: .rest)
+        load = try values.decodeIfPresent(QualityMetrics.self, forKey: .load)
+        loadImpact = try values.decodeIfPresent(DeepCheckLoadImpact.self, forKey: .loadImpact)
+        if let rows = try values.decodeIfPresent([[Double]].self, forKey: .loadSeries) {
+            loadSamples = rows.compactMap { row in
+                guard row.count == 5, Self.outcomeCodes.indices.contains(Int(row[2])) else { return nil }
+                return ProbeSample(
+                    sequence: Int(row[0]),
+                    roundTripMilliseconds: row[1] < 0 ? nil : row[1],
+                    outcome: Self.outcomeCodes[Int(row[2])],
+                    arrivalIndex: row[3] < 0 ? nil : Int(row[3]),
+                    lane: row[4] < 0 ? nil : Int(row[4])
+                )
+            }
+        } else {
+            loadSamples = try values.decodeIfPresent([ProbeSample].self, forKey: .loadSamples)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(rest, forKey: .rest)
+        try values.encodeIfPresent(load, forKey: .load)
+        try values.encodeIfPresent(loadImpact, forKey: .loadImpact)
+        let rows = loadSamples?.map { sample -> [Double] in
+            [
+                Double(sample.sequence),
+                sample.roundTripMilliseconds.map { ($0 * 1000).rounded() / 1000 } ?? -1,
+                Double(Self.outcomeCodes.firstIndex(of: sample.outcome) ?? 1),
+                sample.arrivalIndex.map(Double.init) ?? -1,
+                sample.lane.map(Double.init) ?? -1
+            ]
+        }
+        try values.encodeIfPresent(rows, forKey: .loadSeries)
+    }
 }
 
 /// Como o delta de P50 deve ser apresentado no Deep Check.
@@ -48,7 +94,7 @@ public enum DeepCheckLoadImpactMaterialityRuleV1 {
 /// Regra multidimensional calibrada por perfil via motor compartilhado (Decisões 55, 134, 135 e 136).
 public enum DeepCheckLoadImpactMaterialityRuleV2 {
     public static var version: String {
-        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["loadImpact"] ?? "deep-load-impact-v4"
+        EnginePolicyProvider.policy.ruleVersions["BATTLE_ROYALE_COMPETITIVE"]?["loadImpact"] ?? "deep-load-impact-v5"
     }
 
     public static func classify(
@@ -67,7 +113,7 @@ public enum DeepCheckLoadImpactMaterialityRuleV2 {
         case .casualRealtime:
             kmpProfile = QualityProfileId.casualRealtime
         }
-        let kmpTier = DeepCheckLoadImpactRuleV4.shared.classify(
+        let kmpTier = DeepCheckLoadImpactRuleV5.shared.classify(
             profile: kmpProfile,
             deltaP50: deltaP50,
             deltaJitter: deltaJitter,

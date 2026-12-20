@@ -68,6 +68,7 @@ public struct CheckCompletoResultView: View {
     @State private var preparedSharePreview: UIImage? = nil
     @AppStorage("lagcheck_gamer_nick") private var savedNick: String = ""
     @State private var showingNickSheet = false
+    @State private var evaluationCache = EvaluationCache()
     @State private var showingVersusScreen = false
     public let incomingDuel: HostDuelPayload?
 
@@ -115,7 +116,21 @@ public struct CheckCompletoResultView: View {
         self.onShareChannel = onShareChannel
     }
 
+    /// A reavaliação serializa a série inteira e roda o motor: faz uma vez por resultado, não a cada desenho.
+    private final class EvaluationCache {
+        var entry: (result: DeepCheckResult?, profile: QualityProfileID, candidates: Set<QualityProfileID>?, value: GameReadinessEvaluation)?
+    }
+
     private var evaluation: GameReadinessEvaluation {
+        if let entry = evaluationCache.entry, entry.result == result, entry.profile == profileID, entry.candidates == candidateProfileIds {
+            return entry.value
+        }
+        let value = computeEvaluation()
+        evaluationCache.entry = (result, profileID, candidateProfileIds, value)
+        return value
+    }
+
+    private func computeEvaluation() -> GameReadinessEvaluation {
         if let candidateProfileIds {
             return GameReadinessEvaluator.evaluateConservative(
                 deepCheckResult: result,

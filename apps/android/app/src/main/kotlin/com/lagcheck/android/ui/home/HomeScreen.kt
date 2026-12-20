@@ -686,7 +686,7 @@ private fun HomeHeroGameSlideCard(
 private fun HeroModeBadge(mode: CheckMode, choose: (CheckMode) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val quick = tr("Rápido · 20 s")
-    val complete = tr("Completo · ~1 min")
+    val complete = tr("Completo · até 35 s")
     Box {
         Text(
             text = (if (mode == CheckMode.QUICK) quick else complete) + " ▾",

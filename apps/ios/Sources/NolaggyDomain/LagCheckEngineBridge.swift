@@ -10,6 +10,11 @@ public struct EnginePolicyDTO: Codable, Sendable {
     public let timeoutMillis: Int64
     public let closureMillis: Int64
     public let minimumValidResponses: Int
+    public let loadPortCount: Int
+    public let loadMinimumProbes: Int
+    public let loadWindowMillis: Int64
+    public let loadWifiMaxBytes: Int64
+    public let loadCellularMaxBytes: Int64
     public let ruleVersions: [String: [String: String]]
     /// Guardrail de perda por perfil: o mesmo corte do veredito vale para a recomendação (Decisão 136).
     public let lossGuardrailPercentage: [String: Double]
@@ -20,12 +25,14 @@ public struct EngineSampleDTO: Codable, Sendable {
     public let outcome: String
     public let rttMs: Double?
     public let arrivalIndex: Int?
+    public let lane: Int?
 
-    public init(sequence: Int, outcome: String, rttMs: Double?, arrivalIndex: Int? = nil) {
+    public init(sequence: Int, outcome: String, rttMs: Double?, arrivalIndex: Int? = nil, lane: Int? = nil) {
         self.sequence = sequence
         self.outcome = outcome
         self.rttMs = rttMs
         self.arrivalIndex = arrivalIndex
+        self.lane = lane
     }
 }
 
@@ -238,7 +245,8 @@ public enum LagCheckEngineBridge {
             sequence: sample.sequence,
             outcome: toOutcomeKey(sample.outcome),
             rttMs: sample.roundTripMilliseconds,
-            arrivalIndex: sample.arrivalIndex
+            arrivalIndex: sample.arrivalIndex,
+            lane: sample.lane
         )
     }
 
@@ -607,11 +615,11 @@ public enum KmpSampleQualityBridge {
         }
 
         let alloced = sampleClass.perform(NSSelectorFromString("alloc")).takeUnretainedValue()
-        let selector = NSSelectorFromString("initWithSequence:roundTripMilliseconds:outcome:arrivalIndex:")
+        let selector = NSSelectorFromString("initWithSequence:roundTripMilliseconds:outcome:arrivalIndex:lane:")
         guard let method = alloced.method(for: selector) else { return nil }
-        typealias InitFunc = @convention(c) (AnyObject, Selector, Int32, AnyObject?, AnyObject?, AnyObject?) -> AnyObject
+        typealias InitFunc = @convention(c) (AnyObject, Selector, Int32, AnyObject?, AnyObject?, AnyObject?, Int32) -> AnyObject
         let function = unsafeBitCast(method, to: InitFunc.self)
-        return function(alloced, selector, Int32(sample.sequence), rttObj, outcomeObj, arrivalObj)
+        return function(alloced, selector, Int32(sample.sequence), rttObj, outcomeObj, arrivalObj, Int32(sample.lane ?? 0))
     }
 
     public static func assess(_ samples: [ProbeSample]) -> SampleQualityAssessment {
@@ -620,7 +628,7 @@ public enum KmpSampleQualityBridge {
                 status: .normal,
                 consecutiveTimeouts: 0,
                 earlyLossPercentage: 0.0,
-                ruleVersion: "sample-quality-v2"
+                ruleVersion: "sample-quality-v3"
             )
         }
 
@@ -636,7 +644,7 @@ public enum KmpSampleQualityBridge {
         let shouldAbort = (rawAssessment.value(forKey: "shouldAbort") as? Bool) ?? false
         let consecutiveTimeouts = (rawAssessment.value(forKey: "consecutiveTimeouts") as? Int32) ?? 0
         let earlyLoss = (rawAssessment.value(forKey: "earlyLossPercentage") as? Double) ?? 0.0
-        let ruleVer = (rawAssessment.value(forKey: "ruleVersion") as? String) ?? "sample-quality-v2"
+        let ruleVer = (rawAssessment.value(forKey: "ruleVersion") as? String) ?? "sample-quality-v3"
         let abortReasonObj = rawAssessment.value(forKey: "abortReason") as AnyObject?
         let abortReasonName = (abortReasonObj?.value(forKey: "name") as? String)
 

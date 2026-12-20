@@ -10,7 +10,7 @@
 | --- | --- |
 | Apps & Motor | iOS (`apps/ios/`, SwiftUI) e Android (`apps/android/`, Kotlin/Compose) consumindo o motor único Kotlin Multiplatform (`apps/android/core/domain`, `LagCheckEngine`, Decisão 134). |
 | Medição | UDP direto do dispositivo para infraestrutura de referência (AWS GameLift, Azure PlayFab, Valve A2S) + mapa equiretangular nativo com `/v1/approx-location` (Decisão 123). |
-| Check (Deep Check) | Wi-Fi e rede móvel (com consentimento); 60 probes (~30 s) em repouso + 60 probes (~30 s) sob carga (~64 s no total; mínimo 20 respostas válidas por fase, Decisão 135); carga contínua até 60 MB no Wi-Fi e 10 MB na rede móvel via `GET /v1/load`. Chamado simplesmente de **Check** na interface. |
+| Check (Deep Check) | Wi-Fi e rede móvel (com consentimento); 60 probes (~21 s) em repouso + carga densa enquanto o download está ativo, até 10 s (até ~35 s no total, Decisões 185 e 186; mínimo 20 respostas válidas por fase, Decisões 135 e 184); carga contínua até 300 MB no Wi-Fi e 50 MB na rede móvel via `GET /v1/load`. Chamado simplesmente de **Check** na interface. |
 | Veredito Principal | `GameReadinessVerdict` (`READY`, `CAUTION`, `NOT_READY`, `INCONCLUSIVE`, regra `readiness-v3.0`). Protagonista visual imediato. |
 | Score | Local, determinístico (`0–100`), acoplado aos guardrails do veredito (mantido para detalhes, histórico e telemetria). |
 | Catálogo & Telemetria | Catálogo base mobile com 124 jogos e atualização por `catalog-v3.json` (Decisão 106), mais [suplemento IGDB](../shared/catalog/README.md) local e atualizável (Decisão 171); Cloudflare Worker gratuito somente para `/v1/load` e `/v1/telemetry`. |
@@ -124,7 +124,7 @@ enum ProbeOutcome: String, Codable { case received, timeout, transportError, inv
 
 | Rota | Método | Uso | Cache |
 | --- | --- | --- | --- |
-| `/v1/load` | `GET` | Carga HTTP do Check (Wi-Fi e celular com consentimento). | `Cache-Control: no-store`; até 10 MB. |
+| `/v1/load` | `GET` | Carga HTTP do Check (Wi-Fi e celular com consentimento). | `Cache-Control: no-store`; até 10 MB por pedido. |
 | `/v1/telemetry` | `POST` | Telemetria mínima e anônima de produto (retenção e retestes). | Sem cache; payload JSON enxuto sem PII/IP. |
 
 Enquanto não houver domínio próprio, essas rotas usam a URL `workers.dev` do Worker. A URL fica em configuração de build e pode ser trocada sem modificar os contratos de domínio. O catálogo não é uma rota de rede: ele acompanha o build e é validado localmente antes do uso.
@@ -225,7 +225,7 @@ O carregamento de assets é oportunista. Falha, cache ausente ou pressão de arm
  
 `NWPathMonitor` começa antes da sessão e registra o caminho inicial. Uma alteração relevante de interface, por exemplo Wi-Fi para celular ou celular para Wi-Fi, cancela imediatamente a sessão e descarta integralmente todas as amostras parciais da memória sem persistência. A UI recebe o estado `cancelled(networkChanged)` e oferece reinício na rede atual.
 
-`Quick Check` e `Deep Check` podem ser iniciados em Wi-Fi ou rede celular. Em rede celular, o `Deep Check` exige confirmação explícita prévia de uso de dados móveis (teto de 10 MB). Sem consentimento, permite apenas Quick Check ou cancelar.
+`Quick Check` e `Deep Check` podem ser iniciados em Wi-Fi ou rede celular. Em rede celular, o `Deep Check` exige confirmação explícita prévia de uso de dados móveis (teto de 50 MB). Sem consentimento, permite apenas Quick Check ou cancelar.
 
 ### 5.2 Transporte UDP
 
@@ -241,20 +241,20 @@ Este é o contrato exclusivo do piloto, versão `NLPG/1`. Ele existe para provar
 | Payload | Exatos 33 bytes: `4E 4C 50 47` (`NLPG`), versão `01`, UUID aleatório de sessão em 16 bytes, sequência `UInt32` big-endian e nonce aleatório `UInt64` big-endian. |
 | Resposta válida | Eco byte a byte dos 33 bytes enviados. Uma resposta com tamanho, magic, versão, UUID, sequência ou nonce diferente é inválida. |
 | Correlação | Cada payload é único na sessão por UUID, sequência e nonce. Só a resposta igual ao payload de um probe enviado, ainda sem resultado, pode gerar RTT. |
-| Prazo | O RTT é `receivedAt - sentAt`; a resposta precisa chegar em menos de 2 s do envio daquele probe. O último envio pode ocorrer aos 29,5 s e a drenagem termina aos 32 s (Decisão 135). |
+| Prazo | O RTT é `receivedAt - sentAt`; a resposta precisa chegar em menos de 2 s do envio daquele probe. O último envio ocorre aos 20,65 s e a drenagem termina aos 23 s, ou antes se todos os envios já tiverem resposta (Decisão 184). |
 | Rejeições | Duplicata, resposta sem payload pendente, eco tardio, dado diferente e erro de transporte nunca contam como RTT válido nem como sucesso. Não há fallback HTTP ou ICMP. |
 
 O transporte normaliza as amostras válidas pela sequência de envio antes da avaliação. Assim, uma resposta correlacionada que chegue fora de ordem continua válida para o seu probe, mas não reordena a série de RTT usada para jitter. Essa escolha mede a variação entre probes consecutivos da mesma janela e evita que a inversão de chegada por UDP altere a métrica. Respostas inválidas não entram nessa série.
 
-Plano de amostragem (`sample-quality-v2`, Decisão 135). Os números vivem em `ProbeAcceptancePolicy` no motor compartilhado (Decisão 134); nenhuma plataforma os redefine:
+Plano de amostragem (`sample-quality-v3`, Decisão 184). Os números vivem em `ProbeAcceptancePolicy` no motor compartilhado (Decisão 134); nenhuma plataforma os redefine:
 
 | Sessão | Região | Cadência | Janela de envio | Máximo planejado |
 | --- | --- | ---: | ---: | ---: |
-| Quick | Primária | 1 probe a cada 500 ms | 30 s | 60 |
-| Deep, repouso | Primária e alternativa, se existir | 1 probe a cada 500 ms por região | 30 s | 60 por região |
-| Deep, carga | Primária | 1 probe a cada 500 ms | 30 s | 60 |
+| Rápido (Decisão 168) | Primária | 1 probe a cada 500 ms | 20 s | 40 |
+| Deep, repouso | Primária e alternativa, se existir | 1 probe a cada 350 ms por região | 21 s | 60 por região |
+| Deep, carga (Decisão 185) | Primária | 20 portas, cada uma a cada 350 ms | enquanto o download está ativo, até 21 s | 30 a 1.200 |
 
-O timeout de cada probe é 2 s e a drenagem termina aos 32 s. Não há fallback para HTTP ou ICMP se UDP falhar. Com menos de **20** respostas válidas na fase (1/3 do plano), a sessão é `inconclusive` e não recebe LagCheck Score. Com 60 probes, 1 pacote perdido vale 1,67%.
+O timeout de cada probe é 2 s. No repouso a drenagem termina aos 23 s, ou antes com tudo respondido; na carga, até 2 s depois do último envio (Decisão 185). O ritmo respeita o limite de 3 envios por segundo por porta dos beacons da AWS. Não há fallback para HTTP ou ICMP se UDP falhar. Com menos de **20** respostas válidas na fase (1/3 do plano), a sessão é `inconclusive` e não recebe LagCheck Score. Com 60 probes, 1 pacote perdido vale 1,67%.
 
 #### 5.2.2 Contrato do Probe Isolado de Gateway Local (`en0`) — Decisão 55
 
@@ -271,22 +271,22 @@ Para separar sem falsas acusações o enlace doméstico da rota da operadora, o 
 
 ### 5.3 Deep Check e carga controlada (Wi-Fi e Rede Móvel)
 
-Durante a fase de carga, `URLSession` solicita `/v1/load` com política que não usa cache. A carga segue `load-transfer-v2` (Decisão 135) e dura a janela de envio da fase de carga (30 s):
-- Em Wi-Fi: executada diretamente, com 2 downloads paralelos de `/v1/load` (10 MB cada), reiniciados até a janela fechar, com teto de 6 requisições e 60 MB por check.
-- Em rede móvel: 1 download com teto de 10 MB, o mesmo valor informado no consentimento.
+Durante a fase de carga, `URLSession` solicita `/v1/load` com política que não usa cache. A carga segue `load-transfer-v4` (Decisão 186) e dura 10 s; ela para antes se atingir o teto de dados. A barra da fase segue o download (tempo ou volume, o que estiver mais adiantado). **Decisão 185:** a sondagem começa no primeiro byte recebido e para quando o download termina (mínimo de 30 envios), por 20 portas em rotas GameLift. O vigia e a leitura ao vivo olham só a primeira porta.
+- Em Wi-Fi: executada diretamente, com 2 downloads paralelos de `/v1/load` (10 MB por pedido), reiniciados até a janela fechar, com teto de 300 MB por check (30 pedidos).
+- Em rede móvel: 1 download por vez, com teto de 50 MB, o mesmo valor informado no consentimento.
 - Chegar ao fim da janela com bytes recebidos conta como carga medida; a carga só é indisponível quando nenhum byte chegou.
-- Em rede celular: exige consentimento explícito e transparente prévio (*"O Check Completo usa dados móveis para avaliar sua conexão sob carga."* com teto informado de 10 MB).
+- Em rede celular: exige consentimento explícito e transparente prévio (*"O Check Completo usa dados móveis para avaliar sua conexão sob carga."* com teto informado de 50 MB).
 - Cancelamento imediato: ao cancelar por ação do usuário, background ou troca de caminho de rede, tanto a transferência HTTP quanto os sockets UDP são cancelados imediatamente.
 
 O app mantém a série UDP de repouso e a série UDP sob carga estritamente separadas. Falha na transferência HTTP sem nenhum byte recebido não invalida o resultado em repouso, mas remove a conclusão sobre impacto sob carga e mostra a limitação ao usuário. Se a carga transferiu bytes e a série UDP sob carga ficou com menos de 20 respostas válidas, ou o watchdog abortou durante a carga, a conexão desabou sob carga: o check inteiro é `inconclusive(poorSampleQuality)`, sem nota (Decisão 135). O tipo de conexão (`.wifi` ou `.cellular`) é persistido no snapshot histórico.
 
-### 5.4 Watchdog de Qualidade da Amostra — `sample-quality-v2` (Decisões 55 e 135)
+### 5.4 Watchdog de Qualidade da Amostra — `sample-quality-v3` (Decisões 55, 135 e 184)
 
-O `SampleQualityEvaluator` monitora os primeiros probes para abortar sessões condenadas sem forçar o usuário a esperar 30 segundos por um resultado nulo. Os timeouts vencidos alimentam o watchdog em tempo real, no iOS e no Android:
+O `SampleQualityEvaluator` monitora os primeiros probes para abortar sessões condenadas sem forçar o usuário a esperar a janela inteira por um resultado nulo. Os timeouts vencidos alimentam o watchdog em tempo real, no iOS e no Android:
 
-1. **Aborto Precoce por Conexão Morta:** Se houver 4 timeouts consecutivos dentro dos primeiros 6 probes enviados, a sessão é interrompida imediatamente com estado `inconclusive(poorSampleQuality)`.
-2. **Taxa de Perda Inicial Excessiva:** Se a perda for $\ge 70\%$ nos primeiros 10 probes enviados, a sessão é invalidada de imediato.
-3. **Sequência Tardia de Perdas:** Se em qualquer momento após o décimo probe ocorrer uma sequência ininterrupta de 6 ou mais timeouts, a sessão é encerrada como inconclusiva por desconexão súbita.
+1. **Aborto Precoce por Conexão Morta:** Se houver 6 timeouts consecutivos dentro dos primeiros 9 probes enviados, a sessão é interrompida imediatamente com estado `inconclusive(poorSampleQuality)`.
+2. **Taxa de Perda Inicial Excessiva:** Se a perda for $\ge 70\%$ entre o 9º e o 14º probe enviado, a sessão é invalidada de imediato.
+3. **Sequência Tardia de Perdas:** Se em qualquer momento ocorrer uma sequência ininterrupta de 9 ou mais timeouts, a sessão é encerrada como inconclusiva por desconexão súbita.
 4. **Descarte em Troca de Interface:** Qualquer sinal de transição de interface via `NWPathMonitor` aborta o ciclo imediatamente, zera o buffer de memória e emite `cancelled(networkChanged)`.
 
 ## 6. Métricas
@@ -296,16 +296,16 @@ O `SampleQualityEvaluator` monitora os primeiros probes para abortar sessões co
 | RTT | `receivedAt - sentAt` para resposta UDP correlacionada. |
 | P50/P95/P99 | Percentil por interpolação linear sobre RTTs válidos ordenados. |
 | Jitter | Média de `abs(RTT[n] - RTT[n-1])` entre RTTs válidos consecutivos na ordem de sequência de envio. |
-| Perda | `timeouts / 60 × 100` (probes planejados da fase); respostas inválidas não são RTT e também não contam como sucesso. Medição do site (HTTPS) não reporta perda (Decisão 134). |
+| Perda | `timeouts / max(envios, 60) × 100` (Decisão 185; no repouso são sempre 60); respostas inválidas não são RTT e também não contam como sucesso. Medição do site (HTTPS) não reporta perda (Decisão 134). |
 | Spike | Regra dependente do perfil sobre RTT válido e P50 final. |
 | Consistência | Indicador 0–100 derivado de jitter, relação P95/P50, taxa de spikes e perda. |
 | Impacto sob carga | `P50 carga - P50 repouso`; a classificação usa a regra versionada da seção 6.1 e o tier entra no veredito (seção 7.5). |
 
 Percentis não recebem um RTT artificial para timeout. A perda é sempre reportada separadamente, inclusive quando torna uma medição inconclusiva.
 
-### 6.1 Materialidade do impacto sob carga — `deep-load-impact-v4` (Decisões 55, 135 e 136)
+### 6.1 Materialidade do impacto sob carga — `deep-load-impact-v5` (Decisões 55, 135, 136 e 185)
 
-A regra avalia P50, jitter, perda e spikes sob carga, calibrada pelo perfil do jogo. Δ = carga − repouso, com mínimo 0. A perda é contada em pacotes a mais que o repouso no plano de 60 (`round(Δperda × 60 / 100)`), porque 1 pacote isolado é ruído estatístico (Decisão 136). Todas as comparações são `≥`. O tier é o mais alto cujo critério for atendido.
+A regra avalia P50, jitter, perda e spikes sob carga, calibrada pelo perfil do jogo. Δ = carga − repouso, com mínimo 0. A perda é contada em pacotes a mais que o repouso no plano de 60 (`round(Δperda × 60 / 100)`), porque 1 pacote isolado é ruído estatístico (Decisão 136). Na série sob carga, perda e picos valem por 60 envios quando há mais de 60; com menos, contam pacotes reais (Decisão 185). Todas as comparações são `≥`. O tier é o mais alto cujo critério for atendido.
 
 | Perfil | Leve | Material | Severo |
 | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ A regra avalia P50, jitter, perda e spikes sob carga, calibrada pelo perfil do j
 
 Sem nenhum critério atendido, o tier é `.none`. O corte fixo de +20 ms (`deep-load-impact-v1`) não decide mais nada; só alimenta a nota descritiva de bufferbloat (`bufferbloat-grade-v1`).
 
-Vetores normativos da regra `deep-load-impact-v4` (os DLI2 da Decisão 55 continuam válidos):
+Vetores normativos da regra `deep-load-impact-v5` (os DLI2 da Decisão 55 continuam válidos):
 
 | ID | Perfil | P50 Repouso | P50 Carga | Delta Jitter | Delta Perda | Classificação | Veredito Impactado |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -340,14 +340,14 @@ Critérios de aceitação:
 1. O domínio classifica o delta bruto avaliando P50, jitter, perda e spikes sob carga.
 2. Score, classe e guardrails da fase de repouso são calculados só com o repouso; o tier de carga entra depois, no veredito e no teto da nota unificada (seção 7.5).
 3. Carga sem nenhum byte transferido não gera classificação nem impacto persistível. Carga com bytes e série UDP insuficiente torna o check inconclusivo (seção 5.3).
-4. O snapshot persiste `ruleVersion = deep-load-impact-v4` e o tier calculado.
+4. O snapshot persiste `ruleVersion = deep-load-impact-v5` e o tier calculado.
 5. Os vetores vivem em `apps/android/core/domain/src/commonTest/kotlin/com/lagcheck/domain/vectors/` e passam nos alvos JVM, iOS e JS.
 
-### 6.2 Classificação Temporal de Spikes — `spike-pattern-v2` (Decisões 55 e 135)
+### 6.2 Classificação Temporal de Spikes — `spike-pattern-v3` (Decisões 55, 135 e 184)
 
 O motor calcula o padrão em toda avaliação, na ordem de envio, com os limites de spike do próprio perfil:
-- **Spike Isolado (`.isolated`):** 1 ou 2 spikes em toda a sessão, sem 2 spikes numa mesma janela de 5 probes consecutivos. Spike severo isolado nunca leva a `.notReady`: no máximo `.caution`, coerente com o guardrail de nota 74.
-- **Spikes Recorrentes (`.recurring`):** $\ge 3$ spikes totais ou 2 spikes numa mesma janela deslizante de 5 probes consecutivos. Com $\ge 2$ spikes severos e padrão recorrente, o veredito é `.notReady`.
+- **Spike Isolado (`.isolated`):** 1 ou 2 spikes em toda a sessão, sem 2 spikes numa mesma janela de 7 probes consecutivos. Spike severo isolado nunca leva a `.notReady`: no máximo `.caution`, coerente com o guardrail de nota 74.
+- **Spikes Recorrentes (`.recurring`):** $\ge 3$ spikes totais ou 2 spikes numa mesma janela deslizante de 7 probes consecutivos. Com $\ge 2$ spikes severos e padrão recorrente, o veredito é `.notReady`.
 
 ### 6.3 Métrica de Latência de Cauda ($P95/P50$) e Consistência (Decisão 55)
 
@@ -545,7 +545,7 @@ Modelos persistidos:
 | Modelo | Campos essenciais |
 | --- | --- |
 | `GamePreference` | jogo, favorito, última plataforma e data de uso. |
-| `MeasurementRecord` | jogo/contexto, data, veredito de prontidão (`GameReadinessVerdict`), score/classe, métricas agregadas, causa primária, causas secundárias, recomendações geradas, resultado do probe do gateway local, tipo de conexão (`.wifi` ou `.cellular`), confiança, estratégia, região, versão de catálogo, perfil e versões de regras (`readiness-v3.0`, `deep-load-impact-v4`, `recommendations-v2`, `sample-quality-v2`, `spike-pattern-v2`, `root-cause-v2`, `load-transfer-v2` e a versão do perfil, por exemplo `pilot-2026.11.14.1`). Entradas antigas guardam as versões com que foram gravadas. |
+| `MeasurementRecord` | jogo/contexto, data, veredito de prontidão (`GameReadinessVerdict`), score/classe, métricas agregadas, causa primária, causas secundárias, recomendações geradas, resultado do probe do gateway local, tipo de conexão (`.wifi` ou `.cellular`), confiança, estratégia, região, versão de catálogo, perfil e versões de regras (`readiness-v3.0`, `deep-load-impact-v5`, `recommendations-v2`, `sample-quality-v3`, `spike-pattern-v3`, `root-cause-v2`, `load-transfer-v4` e a versão do perfil, por exemplo `pilot-2026.11.14.1`). Entradas antigas guardam as versões com que foram gravadas. |
 | `AppPreference` | idioma escolhido/sistema, estado de privacidade e configurações de apresentação. |
 
 Uma tarefa de manutenção remove registros com mais de 90 dias e conserva no máximo os 100 mais recentes por jogo. A ação “Apagar histórico” remove `MeasurementRecord` e dados derivados de recentes; não toca no catálogo-base.
@@ -571,7 +571,7 @@ As Decisões 82, 94 e 95 estabelecem consentimento, opções de privacidade, sup
 | Catálogo local inválido ou vencido | `catalogUnavailable` | Explica que a configuração do jogo não está disponível. |
 | Mudança de rede (Wi-Fi ⇄ celular) | `cancelled(networkChanged)` | Cancela na hora, descarta parciais e oferece reinício na rede atual. |
 | Amostra de baixa qualidade (Watchdog) | `inconclusive(poorSampleQuality)` | Aborta precocemente; explica instabilidade extrema da conexão e sugere nova tentativa. |
-| Deep Check em rede celular | Confirmação prévia de dados | Apresenta modal/aviso de consumo (máx 10 MB); permite aceitar, Quick Check ou cancelar. |
+| Deep Check em rede celular | Confirmação prévia de dados | Apresenta modal/aviso de consumo (máx 50 MB); permite aceitar, Quick Check ou cancelar. |
 | Menos de 10 RTTs válidos | `inconclusive(insufficientUDPResponses)` | Não dá nota; sugere outra rede. |
 | Falha de carga HTTP | `loadUnavailable` | Exibe resultado de repouso e limitação do Deep Check. |
 | Destino/configuração inválida | `failed(invalidContext)` | Não inicia medição e registra erro local de diagnóstico. |
@@ -580,7 +580,7 @@ As Decisões 82, 94 e 95 estabelecem consentimento, opções de privacidade, sup
 
 | Camada | Cobertura mínima |
 | --- | --- |
-| Domínio | Percentis, jitter, perda, spikes recorrentes/isolados, cauda P95/P50, carga multidimensional (`deep-load-impact-v4`), veredito `readiness-v3.0` sem margem de confiança e motor de recomendações. Os vetores normativos do motor compartilhado rodam em JVM, iOS e JS (Decisão 134). |
+| Domínio | Percentis, jitter, perda, spikes recorrentes/isolados, cauda P95/P50, carga multidimensional (`deep-load-impact-v5`), veredito `readiness-v3.0` sem margem de confiança e motor de recomendações. Os vetores normativos do motor compartilhado rodam em JVM, iOS e JS (Decisão 134). |
 | Watchdog | Invalidação antecipada por timeouts consecutivos ($\ge 4$ em 6 probes) e perda precoce ($\ge 70\%$). |
 | Gateway Prober | Resolução de rota BSD, probe UDP no gateway, classificação stable/degraded e tolerância a gateways firewall (`.unobservable`). |
 | Catálogo | Assinatura válida/inválida, validade, schema, rollback, cache de 24 h e fallback de 30 dias/base. |

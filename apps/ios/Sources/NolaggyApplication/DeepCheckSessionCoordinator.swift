@@ -48,7 +48,7 @@ public struct LoadRequest: Equatable, Sendable {
     public init(
         url: URL,
         maximumBytes: Int = 10 * 1024 * 1024,
-        maximumDuration: Duration = .seconds(ProbeAcceptancePolicy.sendWindowSeconds),
+        maximumDuration: Duration = .seconds(ProbeAcceptancePolicy.loadWindowSeconds),
         isWiFi: Bool = true
     ) {
         self.url = url
@@ -74,6 +74,23 @@ public enum LoadTransferOutcome: Equatable, Sendable {
 
 public protocol LoadTransport: Sendable {
     func transfer(_ request: LoadRequest) async -> LoadTransferOutcome
+    /// `onFirstByte` marca o início da rede ocupada (Decisão 185); `onProgress` move a barra da fase (Decisão 186).
+    func transfer(
+        _ request: LoadRequest,
+        onFirstByte: @escaping @Sendable () -> Void,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async -> LoadTransferOutcome
+}
+
+public extension LoadTransport {
+    func transfer(
+        _ request: LoadRequest,
+        onFirstByte: @escaping @Sendable () -> Void,
+        onProgress _: @escaping @Sendable (Double) -> Void
+    ) async -> LoadTransferOutcome {
+        onFirstByte()
+        return await transfer(request)
+    }
 }
 
 public enum DeepCheckPhase: Equatable, Sendable {
@@ -121,7 +138,11 @@ public struct DeepCheckMeasurementProgress: Equatable, Sendable {
     /// A apresentação pode desenhá-la como referência, sem misturar as distribuições.
     public let restSamples: [ProbeSample]
 
-    public init(phase: DeepCheckPhase, receivedSamples: [ProbeSample], restSamples: [ProbeSample] = []) {
+    /// Quanto do download da fase de carga já foi (0 a 1); 0 no repouso.
+    public let loadFraction: Double
+
+    public init(phase: DeepCheckPhase, receivedSamples: [ProbeSample], restSamples: [ProbeSample] = [], loadFraction: Double = 0) {
+        self.loadFraction = loadFraction
         self.phase = phase
         self.receivedSamples = receivedSamples
         self.restSamples = restSamples
@@ -145,6 +166,7 @@ public actor DeepCheckSessionCoordinator {
     private var partialSamples: [ProbeSample] = []
     private var allReceivedSamples: [ProbeSample] = []
     private var completedRestSamples: [ProbeSample] = []
+    private var activeLoadActivity: LoadActivitySignal?
     private var finalTrace: FinalDeepCheckTrace?
     private var executionTask: Task<Void, Never>?
     private var pathTask: Task<Void, Never>?
@@ -272,7 +294,12 @@ public actor DeepCheckSessionCoordinator {
 
     public func measurementProgress() -> DeepCheckMeasurementProgress? {
         guard activeSession != nil, let activePhase else { return nil }
-        return DeepCheckMeasurementProgress(phase: activePhase, receivedSamples: partialSamples, restSamples: completedRestSamples)
+        return DeepCheckMeasurementProgress(
+            phase: activePhase,
+            receivedSamples: partialSamples,
+            restSamples: completedRestSamples,
+            loadFraction: activePhase == .load ? (activeLoadActivity?.fraction ?? 0) : 0
+        )
     }
 
     private func beginLoadPhase(
@@ -299,12 +326,27 @@ public actor DeepCheckSessionCoordinator {
         let coordinator = self
         let isWiFi = currentInterface == .wifi
         let loadRequest = plan.loadRequest.configuring(isWiFi: isWiFi)
-        async let loadSamples = transport.collect(session: session, plan: plan.loadProbePlan) { sample in
+        let activity = LoadActivitySignal()
+        activeLoadActivity = activity
+        async let loadSamples = transport.collectUnderLoad(session: session, plan: plan.loadProbePlan, load: activity) { sample in
             await coordinator.record(sample: sample, for: sessionID, phase: .load)
         }
-        async let loadOutcome = loadTransport.transfer(loadRequest)
+        async let loadOutcome = Self.runLoad(loadTransport, loadRequest, activity)
         let (samples, outcome) = await (loadSamples, loadOutcome)
         await finish(sessionID: sessionID, session: session, restSamples: restSamples, loadSamples: samples, loadOutcome: outcome)
+    }
+
+    private static func runLoad(
+        _ transport: any LoadTransport,
+        _ request: LoadRequest,
+        _ activity: LoadActivitySignal
+    ) async -> LoadTransferOutcome {
+        defer { activity.markFinished() }
+        return await transport.transfer(
+            request,
+            onFirstByte: { activity.markStarted() },
+            onProgress: { activity.report(fraction: $0) }
+        )
     }
 
     private func finish(
@@ -354,7 +396,7 @@ public actor DeepCheckSessionCoordinator {
             finalTrace = FinalDeepCheckTrace(
                 sessionID: session.id,
                 restSamples: restSamples,
-                loadSamples: loadSamples
+                loadSamples: Self.thinnedForDisplay(loadSamples)
             )
         }
         if case let .completed(result) = evaluation {
@@ -370,6 +412,12 @@ public actor DeepCheckSessionCoordinator {
             )
         }
         state = .completed(session, evaluation, availability)
+    }
+
+    /// Só para gráfico: a fase de carga pode ter centenas de envios e espremeria o desenho.
+    static func thinnedForDisplay(_ samples: [ProbeSample], maximum: Int = ProbeAcceptancePolicy.plannedProbeCount) -> [ProbeSample] {
+        guard samples.count > maximum else { return samples }
+        return (0..<maximum).map { samples[$0 * samples.count / maximum] }
     }
 
     private func record(sample: ProbeSample, for sessionID: UUID, phase: DeepCheckPhase) {

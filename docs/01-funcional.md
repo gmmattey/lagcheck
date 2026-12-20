@@ -137,7 +137,7 @@ Durante o teste, a tela apresenta a **Trilha Viva de Medição (`MeasurementLive
 A trilha exibe:
 - Animação de pacotes fluindo entre os nós com cadência proporcional ao RTT ($P50$);
 - Evaporação visual de pacotes em caso de perda (*packet loss*);
-- Fase 1 (Repouso, ~15s) e Fase 2 (Sob carga controlada, ~15s via Cloudflare Worker);
+- Fase 1 (Repouso, ~21s) e Fase 2 (Sob carga controlada via Cloudflare Worker, só enquanto o download está ativo, até ~21s; Decisão 185);
 - Destaque visual de estresse e saturação de buffer (`MeasurementStressLocation`), discriminando se o gargalo é no enlace sem fio doméstico ou na rota externa da operadora.
 
 Se a conexão de rede mudar durante o teste (ex.: de Wi-Fi para celular), o teste é cancelado e a leitura parcial descartada, garantindo integridade e confiabilidade.
@@ -174,8 +174,8 @@ A Decisão 168 oferece dois modos no iOS e Android. O **Completo** é o padrão 
 O **Rápido** mede a rota em repouso por até 20 segundos, incluindo a escolha da região. Mostra o ping típico e o maior ping observado quando há respostas suficientes. Não gera veredito, nota, anúncio ou entrada no Histórico. Fazer teste completo inicia uma nova sessão. Em ambos os modos, o mapa acompanha a medição e a faixa de resposta local do Wi-Fi aparece quando há evidência suficiente.
 
 O **Completo** segue as regras de repouso e carga das Decisões 43, 46 e 50.
-- **Em Wi-Fi:** Executa rota em repouso por UDP e rota sob carga controlada (até 10 MB via endpoint seguro `/v1/load` do Cloudflare Worker).
-- **Em Rede Móvel:** Executa rota em repouso por UDP e rota sob carga controlada com o mesmo limite de 10 MB e até 15 s. Exige **confirmação explícita de uso de dados móveis** antes de iniciar (teto de 10 MB). Sem consentimento, a jornada é cancelada sem dados parciais.
+- **Em Wi-Fi:** Executa rota em repouso por UDP e rota sob carga controlada (por 10 s, até 300 MB, via endpoint seguro `/v1/load` do Cloudflare Worker).
+- **Em Rede Móvel:** Executa rota em repouso por UDP e rota sob carga controlada por 10 s, com limite de 50 MB. Exige **confirmação explícita de uso de dados móveis** antes de iniciar (teto de 50 MB). Sem consentimento, a jornada é cancelada sem dados parciais.
 - **Integridade da Execução:** Durante o Check, a interface exibe feedback calmo e contínuo (sem antecipar score, números oscilantes ou explicações prematuras).
 - **Troca de Rede:** Transição Wi-Fi ➔ Rede Móvel ou Rede Móvel ➔ Wi-Fi durante a sessão cancela tudo imediatamente, descarta dados parciais da memória sem persistência e não retoma automaticamente.
 - **Integridade Diagnóstica:** O app nunca infere que o Wi-Fi é o culpado com base na latência da rota remota (WAN). Diagnósticos de enlace local exigem medição isolada e confirmada.
@@ -262,12 +262,12 @@ Além da mediana P50, a avaliação detecta:
 
 ### 9.4 Spikes Recorrentes vs Isolados e Latência de Cauda
 - **Spike Isolado:** 1 a 2 eventos pontuais (ex: scan periódico de Wi-Fi do sistema). Informa no diagnóstico sem rebaixar severamente o veredito.
-- **Spikes Recorrentes:** $\ge 3$ spikes durante o teste ou 2 spikes em uma janela de 5 probes. Trata como falha crítica de estabilidade para partidas ranqueadas.
+- **Spikes Recorrentes:** $\ge 3$ spikes durante o teste ou 2 spikes em uma janela de 7 probes. Trata como falha crítica de estabilidade para partidas ranqueadas.
 - **Latência de Cauda ($P95/P50$):** Razão $P95/P50 \ge 1.8$ em conexões com P50 aparentemente aceitável sinaliza instabilidade de cauda, alertando que o jogo pode sofrer micro-congelamentos inesperados.
 
 ### 9.5 Qualidade da Amostra e Invalidação Precoce
 - Exige um mínimo absoluto de 10 respostas UDP válidas.
-- **Interrupção Precoce:** Se houver 4 timeouts consecutivos nos primeiros 6 probes ou taxa de perda inicial $\ge 70\%$, a sessão é interrompida como `inconclusive(poorSampleQuality)` em vez de forçar o usuário a esperar 15 segundos para receber um erro previsível.
+- **Interrupção Precoce:** Se houver 6 timeouts consecutivos nos primeiros 9 probes ou taxa de perda inicial $\ge 70\%$, a sessão é interrompida como `inconclusive(poorSampleQuality)` em vez de forçar o usuário a esperar a janela inteira para receber um erro previsível.
 
 ### 9.6 Hierarquia de Causas e Coocorrência
 Quando múltiplos problemas ocorrem em simultâneo, o app seleciona uma **causa principal** e até duas **secundárias**:

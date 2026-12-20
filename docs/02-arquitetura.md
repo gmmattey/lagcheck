@@ -8,7 +8,7 @@
 > **Decisão 159 (só Android e iOS):** o catálogo desses dois apps passa a ter busca/atualização viva com cache local obrigatório (fallback local embutido continua garantido) e capa oficial IGDB → Steam → Apple como fonte de arte. A rota de metadados/classificação IGDB é isolada em `/v1/catalog/igdb/*` no Worker **`lagcheck-site`** (revisão de 29/11/2026: não em `nolaggy-deep-check`, cuja conta Cloudflare esta squad não acessa). Site e Windows não são afetados.
 > **Decisão 160 (só Android e iOS):** o `profileID` desses jogos passa a ser decidido pelo `AutomaticProfileClassifier v1` no motor KMP, sem curadoria humana — ambiguidade sempre resolve pelo perfil mais rigoroso entre os candidatos, nunca pelo mais leniente. Catálogo de descoberta (IGDB) e catálogo de medição (`catalog-v3`) continuam dois contratos e dois caches independentes.
 > **Publicidade:** As Decisões 82, 96, 97 e 144 autorizam AdMob/UMP e unidades Native Advanced em faixa horizontal compacta (sem contorno) apenas em Início, Histórico, Jogos e Resultado concluído válido no iOS e no Android, mantendo medição e domínio isolados.
-> **Motor único KMP (Decisões 134, 135, 136 e 143):** toda regra de score, veredito (`readiness-v3.0`), carga (`deep-load-impact-v4`), picos (`spike-pattern-v2`), watchdog (`sample-quality-v2`), casos de uso (`use-cases-v1`) e evolução de estabilidade do Histórico (`stability-summary-v2`) mora exclusivamente em `apps/android/core/domain` (Kotlin Multiplatform), compilada para JVM (Android/`engine-host` Windows), XCFramework `LagCheckEngine` (iOS, encapsulada por `NolaggyDomain`) e pacote JS (site). O transporte (UDP, carga HTTP, gateway, rádio) permanece nativo em cada plataforma.
+> **Motor único KMP (Decisões 134, 135, 136 e 143):** toda regra de score, veredito (`readiness-v3.0`), carga (`deep-load-impact-v5`), picos (`spike-pattern-v3`), watchdog (`sample-quality-v3`), casos de uso (`use-cases-v1`) e evolução de estabilidade do Histórico (`stability-summary-v2`) mora exclusivamente em `apps/android/core/domain` (Kotlin Multiplatform), compilada para JVM (Android/`engine-host` Windows), XCFramework `LagCheckEngine` (iOS, encapsulada por `NolaggyDomain`) e pacote JS (site). O transporte (UDP, carga HTTP, gateway, rádio) permanece nativo em cada plataforma.
 
 ## 1. Objetivo arquitetural
 
@@ -100,7 +100,7 @@ Implementa adaptadores para capacidades externas:
 - Descoberta dinâmica de gateway local via rotas do sistema operacional (`sysctl`/`getifaddrs` na `en0`), sem assumir IP `.1`;
 - Transporte UDP para probes no gateway local (5 probes, 200 ms timeout) e detecção de estado observável/não-observável;
 - Transporte UDP para probes remotos em destinos AWS GameLift, Azure PlayFab ou Valve;
-- Carga HTTP controlada do Check (Worker `/v1/load`, teto de 10 MB);
+- Carga HTTP controlada do Check (Worker `/v1/load`, teto de 300 MB no Wi-Fi e 50 MB no celular);
 - Diagnóstico de banda Wi-Fi com níveis de confiança (`WiFiBandDetector`: `.high`, `.medium`, `.low`, `.unknown`);
 - Cliente leve de STUN RFC 5389 para detecção de topologia de NAT;
 - Observação contínua de caminho de rede via `NWPathMonitor` para descarte imediato em transição de interface;
@@ -206,12 +206,12 @@ O estado parcial alimenta somente a tela durante o teste. Score, classificação
 
 ### 5.2 Deep Check (Wi-Fi e Rede Móvel)
 
-O Deep Check reutiliza a resolução de contexto do Quick Check e opera tanto em **Wi-Fi** quanto em **rede móvel** (Decisão 36). Em rede móvel, o início da fase de carga exige consentimento explícito do usuário, informando o limite máximo de dados (até 10 MB). Ele divide a sessão em duas distribuições independentes:
+O Deep Check reutiliza a resolução de contexto do Quick Check e opera tanto em **Wi-Fi** quanto em **rede móvel** (Decisão 36). Em rede móvel, o início da fase de carga exige consentimento explícito do usuário, informando o limite máximo de dados (até 50 MB). Ele divide a sessão em duas distribuições independentes:
 
 1. fase de repouso, com probes UDP;
-2. fase sob carga controlada, com probes UDP simultâneos a uma transferência HTTP controlada de até 10 MB.
+2. fase sob carga controlada, com probes UDP simultâneos a uma transferência HTTP controlada por até 10 s (até 300 MB no Wi-Fi ou 50 MB no celular).
 
-Cada fase dura 15 segundos, totalizando aproximadamente 30 segundos, e executa até dois probes UDP por segundo.
+O repouso envia 60 probes UDP, um a cada 350 ms (janela de 21 s, Decisão 184). A carga envia só enquanto o download está ativo, por 20 portas, cada uma a cada 350 ms, com mínimo de 30 envios e máximo de 10 s de download (Decisões 185 e 186). O total vai até cerca de 35 segundos.
 
 O NGQE recebe ambas as séries separadas e calcula a degradação. Na fase de repouso, o Deep Check também compara a região primária com uma alternativa quando o catálogo a disponibilizar; a fase sob carga continua na região primária. O score principal representa somente a fase de repouso; a fase de carga produz um indicador separado de impacto sob carga. Uma falha de carga não invalida automaticamente as amostras de repouso, mas impede uma conclusão sobre comportamento sob carga e precisa aparecer como limitação do resultado.
 
@@ -235,7 +235,7 @@ O catálogo assinado declara a base HTTPS e o caminho da arte. Infraestrutura va
 
 O cache de imagens é separado do catálogo: falha de imagem não invalida contexto de medição. Imagens são chaveadas por URL/revisão, revalidadas após 24 h e limitadas a 50 MiB. A Home abre com o catálogo local válido e arte local/neutra imediata. Transferências de imagem são canceladas durante preparação/medição e background.
 
-O Worker publica duas rotas públicas: `/v1/load` e `/v1/telemetry`. A carga entrega até 10 MB sem cache e só é usada pelo Deep Check. Não há API autenticada, banco de dados ou endpoint individual por jogo no MVP. O catálogo não passa pelo Worker.
+O Worker publica duas rotas públicas: `/v1/load` e `/v1/telemetry`. A carga entrega até 10 MB por pedido, sem cache, e só é usada pelo Deep Check. Não há API autenticada, banco de dados ou endpoint individual por jogo no MVP. O catálogo não passa pelo Worker.
 
 ### 5.4 Publicidade no MVP1.1
 
@@ -282,7 +282,7 @@ Não há premissa de código compartilhado no MVP iPhone. A portabilidade vem do
 
 ### 8.3 Operação em Wi-Fi e celular
  
-Com a Decisão 36, o Check Completo opera tanto em Wi-Fi quanto em rede celular (com consentimento prévio para a carga HTTP de até 10 MB). Na V1, uma mudança de caminho durante a sessão cancela imediatamente a medição sem persistência parcial; o app não inicia comparação automatizada entre redes diferentes e nunca trata resultado de Wi-Fi e rede móvel como equivalentes.
+Com a Decisão 36, o Check Completo opera tanto em Wi-Fi quanto em rede celular (com consentimento prévio para a carga HTTP de até 50 MB). Na V1, uma mudança de caminho durante a sessão cancela imediatamente a medição sem persistência parcial; o app não inicia comparação automatizada entre redes diferentes e nunca trata resultado de Wi-Fi e rede móvel como equivalentes.
 
 ### 8.4 Monetização futura
 

@@ -13,10 +13,10 @@ data class SampleQualityAssessment(
 )
 
 /**
- * Watchdog determinístico (sample-quality-v2). Evita fazer o jogador esperar a janela inteira por uma conexão morta.
+ * Watchdog determinístico (sample-quality-v3, Decisão 184). Evita fazer o jogador esperar a janela inteira por uma conexão morta.
  */
 object SampleQualityEvaluator {
-    const val RULE_VERSION = "sample-quality-v2"
+    const val RULE_VERSION = "sample-quality-v3"
 
     fun assess(samples: List<ProbeSample>): SampleQualityAssessment {
         if (samples.isEmpty()) return SampleQualityAssessment(false, null, 0, 0.0)
@@ -32,9 +32,10 @@ object SampleQualityEvaluator {
         val nonReceived = sorted.count { it.outcome != ProbeOutcome.RECEIVED }
         val loss = nonReceived.toDouble() / sorted.size * 100.0
 
-        val abort = (sorted.size <= 6 && trailing >= 4) ||
-            (sorted.size in 6..10 && loss >= 70.0) ||
-            trailing >= 6
+        // Contagens equivalentes em tempo às de 500 ms: 6 envios a 350 ms duram o mesmo que 4.
+        val abort = (sorted.size <= 9 && trailing >= 6) ||
+            (sorted.size in 9..14 && loss >= 70.0) ||
+            trailing >= 9
         return SampleQualityAssessment(
             shouldAbort = abort,
             abortReason = if (abort) InconclusiveReason.POOR_SAMPLE_QUALITY else null,

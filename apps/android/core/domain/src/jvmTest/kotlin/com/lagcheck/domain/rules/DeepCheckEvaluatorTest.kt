@@ -2,6 +2,9 @@ package com.lagcheck.domain.rules
 
 import com.google.common.truth.Truth.assertThat
 import com.lagcheck.domain.model.QualityProfileId
+import com.lagcheck.domain.model.thinnedForDisplay
+import com.lagcheck.domain.model.ProbeOutcome
+import com.lagcheck.domain.model.ProbeSample
 import org.junit.Test
 
 /** Portado de DeepCheckEvaluatorTests.swift (carga v2). */
@@ -19,14 +22,14 @@ class DeepCheckEvaluatorTest {
         assertThat(r.metrics.load?.p50Milliseconds).isEqualTo(93.0)
         val impact = r.metrics.loadImpact!!
         assertThat(impact.increaseMilliseconds).isEqualTo(63.0)
-        assertThat(impact.ruleVersion).isEqualTo("deep-load-impact-v4")
+        assertThat(impact.ruleVersion).isEqualTo("deep-load-impact-v5")
         assertThat(impact.classification).isEqualTo(LoadImpactClassification.MATERIAL)
         assertThat(impact.tier).isEqualTo(LoadDegradationTier.SEVERE)
     }
 
     @Test fun ruleV3Vectors() {
         val br = QualityProfileId.BATTLE_ROYALE_COMPETITIVE
-        fun c(p: Double, j: Double, l: Double, s: Int) = DeepCheckLoadImpactRuleV4.classify(br, p, j, l, s)
+        fun c(p: Double, j: Double, l: Double, s: Int) = DeepCheckLoadImpactRuleV5.classify(br, p, j, l, s)
         assertThat(c(5.0, 2.0, 0.0, 0)).isEqualTo(LoadDegradationTier.LIGHT)
         assertThat(c(12.0, 5.0, 0.0, 0)).isEqualTo(LoadDegradationTier.LIGHT)
         assertThat(c(22.0, 6.0, 0.0, 0)).isEqualTo(LoadDegradationTier.MATERIAL)
@@ -35,7 +38,7 @@ class DeepCheckEvaluatorTest {
         assertThat(c(10.0, 2.0, 100.0 / 60.0, 0)).isEqualTo(LoadDegradationTier.LIGHT)
         assertThat(c(10.0, 2.0, 200.0 / 60.0, 0)).isEqualTo(LoadDegradationTier.MATERIAL)
         assertThat(c(10.0, 2.0, 300.0 / 60.0, 0)).isEqualTo(LoadDegradationTier.SEVERE)
-        assertThat(DeepCheckLoadImpactRuleV4.extraLostPackets(200.0 / 60.0)).isEqualTo(2)
+        assertThat(DeepCheckLoadImpactRuleV5.extraLostPackets(200.0 / 60.0)).isEqualTo(2)
         // Limites exatos com ≥.
         assertThat(c(4.9, 0.0, 0.0, 0)).isEqualTo(LoadDegradationTier.NONE)
         assertThat(c(14.9, 0.0, 0.0, 0)).isEqualTo(LoadDegradationTier.LIGHT)
@@ -115,5 +118,42 @@ class DeepCheckEvaluatorTest {
         val load = received(30, 23.0) // delta = +3.0 -> Grade A
         val result = deep(rest, load)
         assertThat(result.metrics.loadImpact?.bufferbloatGrade).isEqualTo(BufferbloatGrade.A)
+    }
+
+    // Decisão 185: a série sob carga tem tamanho variável; perda e picos valem "por 60 envios".
+    private fun series(count: Int, lost: Int, spikes: Int) = List(count) {
+        when {
+            it < lost -> com.lagcheck.domain.model.ProbeSample(it, outcome = com.lagcheck.domain.model.ProbeOutcome.TIMEOUT)
+            else -> com.lagcheck.domain.model.ProbeSample(
+                it, if (it >= count - spikes) 250.0 else 30.0, com.lagcheck.domain.model.ProbeOutcome.RECEIVED
+            )
+        }
+    }
+
+    @Test fun denseLoadSeriesCountsLossAndSpikesAsRates() {
+        val impact = deep(received(60, 30.0), series(600, lost = 6, spikes = 6)).metrics.loadImpact!!
+        assertThat(impact.deltaLossPercentage).isWithin(0.001).of(1.0)
+        assertThat(impact.deltaSpikesCount).isEqualTo(1)
+        assertThat(impact.tier).isEqualTo(LoadDegradationTier.NONE)
+        val bad = deep(received(60, 30.0), series(600, lost = 30, spikes = 0)).metrics.loadImpact!!
+        assertThat(bad.tier).isEqualTo(LoadDegradationTier.SEVERE)
+    }
+
+    @Test fun shortLoadSeriesStillCountsRealPackets() {
+        val impact = deep(received(60, 30.0), series(30, lost = 2, spikes = 0)).metrics.loadImpact!!
+        assertThat(DeepCheckLoadImpactRuleV5.extraLostPackets(impact.deltaLossPercentage!!)).isEqualTo(2)
+    }
+
+    @Test fun jitterUnderLoadComparesOnlySamplesFromTheSamePort() {
+        // Duas portas com caminhos de 30 ms e 50 ms, ambas estáveis: não há jitter.
+        val load = List(60) { ProbeSample(it, if (it % 2 == 0) 30.0 else 50.0, ProbeOutcome.RECEIVED, lane = it % 2) }
+        assertThat(deep(received(60, 30.0), load).metrics.load!!.jitterMilliseconds).isWithin(0.001).of(0.0)
+    }
+
+    @Test fun thinnedSeriesKeepsAtMostSixtyPointsInOrder() {
+        val thinned = received(600, 30.0).thinnedForDisplay()
+        assertThat(thinned).hasSize(60)
+        assertThat(thinned.map { it.sequence }).isInStrictOrder()
+        assertThat(received(30, 30.0).thinnedForDisplay()).hasSize(30)
     }
 }

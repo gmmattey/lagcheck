@@ -48,6 +48,7 @@ struct DeepCheckFeatureView: View {
     @State private var cancellationReason: MeasurementCancellationReason?
     @State private var reviewPromptTask: Task<Void, Never>?
     @State private var displayProgress: Double = 0.04
+    @State private var loadFraction: Double = 0
     /// Mapa de medição (comportamento do site): recebe a região escolhida e uma
     /// sonda por resposta UDP real lida do coordenador.
     @State private var routeMap: RouteMapController
@@ -911,7 +912,7 @@ struct DeepCheckFeatureView: View {
         let plan = QuickCheckPlan(endpoint: MeasurementEndpoint(
             host: activeContext.destination.host, port: activeContext.destination.port,
             protocolKind: activeContext.destination.protocolKind
-        ), probeCount: 40, sendWindowSeconds: seconds, closureSeconds: seconds)
+        ), probeCount: 40, sendWindowSeconds: seconds, closureSeconds: seconds, closesWhenAllResolved: false)
         trackQuickStart()
         do {
             let session = try await quickReadingCoordinator.start(resolvedContext: activeContext, plan: plan, deadline: deadline)
@@ -1119,6 +1120,7 @@ struct DeepCheckFeatureView: View {
                 guard !Task.isCancelled else { return }
                 samples = progress.receivedSamples
                 restSamples = progress.restSamples
+                loadFraction = progress.loadFraction
                 routeMap.ingestProbeResponses(
                     progress.receivedSamples.map(\.roundTripMilliseconds),
                     phase: String(describing: progress.phase)
@@ -1149,8 +1151,9 @@ struct DeepCheckFeatureView: View {
             target = min(0.48, max(0.04, (count / maxPerPhase) * 0.48))
             cap = 0.49
         case .measuring(.load):
-            target = min(0.97, max(0.50, 0.50 + (count / maxPerPhase) * 0.47))
-            cap = 0.98
+            // Segue o download (tempo ou volume): a contagem de envios não diz quanto falta.
+            target = 0.50 + min(1, max(0, loadFraction)) * 0.48
+            cap = target
         case .result, .inconclusive:
             displayProgress = 1.0
             return

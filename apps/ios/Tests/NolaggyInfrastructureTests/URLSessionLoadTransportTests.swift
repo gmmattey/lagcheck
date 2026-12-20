@@ -59,11 +59,11 @@ final class URLSessionLoadTransportTests: XCTestCase {
         XCTAssertEqual(outcome, .unavailable)
     }
 
-    func testWiFiCapsAtSixRequests() async {
+    func testWiFiCapsTheNumberOfRequests() async {
         MockLoadURLProtocol.reset(responseData: Data(repeating: 1, count: 100), statusCode: 200, hangForever: false)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockLoadURLProtocol.self]
-        let transport = URLSessionLoadTransport(session: URLSession(configuration: configuration))
+        let transport = URLSessionLoadTransport(session: URLSession(configuration: configuration), wifiMaximumBytes: 60_000)
 
         let outcome = await transport.transfer(
             LoadRequest(url: URL(string: "https://nolaggy.test/load")!, maximumBytes: 10_000, maximumDuration: .seconds(2), isWiFi: true)
@@ -77,7 +77,7 @@ final class URLSessionLoadTransportTests: XCTestCase {
         MockLoadURLProtocol.reset(responseData: Data(repeating: 1, count: 100), statusCode: 200, hangForever: false)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockLoadURLProtocol.self]
-        let transport = URLSessionLoadTransport(session: URLSession(configuration: configuration))
+        let transport = URLSessionLoadTransport(session: URLSession(configuration: configuration), cellularMaximumBytes: 10_000)
 
         let outcome = await transport.transfer(
             LoadRequest(url: URL(string: "https://nolaggy.test/load")!, maximumBytes: 10_000, maximumDuration: .seconds(2), isWiFi: false)

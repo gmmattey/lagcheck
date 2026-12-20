@@ -135,7 +135,7 @@ fun SettingsScreen(
 
             SettingRow(
                 title = tr("Modo padrão"),
-                value = if (defaultCheckMode == CheckMode.QUICK) tr("Rápido (20 s)") else tr("Completo · ~1 min"),
+                value = if (defaultCheckMode == CheckMode.QUICK) tr("Rápido (20 s)") else tr("Completo · até 35 s"),
                 onClick = { showCheckModeSheet = true }
             )
 
@@ -445,7 +445,7 @@ fun SettingsScreen(
                     listOf(
                         Triple(
                             CheckMode.COMPLETE,
-                            tr("Completo · ~1 min"),
+                            tr("Completo · até 35 s"),
                             tr("Mede repouso e carga, com veredito para ranked")
                         ),
                         Triple(

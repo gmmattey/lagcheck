@@ -4,9 +4,12 @@ import com.lagcheck.domain.model.ProbeSample
 import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.model.SpikePattern
 
-/** Distribuição temporal de spikes (spike-pattern-v2), sempre na ordem de envio. */
+/** Distribuição temporal de spikes (spike-pattern-v3, Decisão 184), sempre na ordem de envio. */
 object SpikePatternEvaluator {
-    const val VERSION = "spike-pattern-v2"
+    /** Dois picos dentro desta janela (cerca de 2,5 s a 350 ms) já são padrão recorrente. */
+    const val RECURRING_WINDOW_PROBES = 7
+
+    const val VERSION = "spike-pattern-v3"
 
     fun evaluate(samples: List<ProbeSample>, p50Milliseconds: Double, profile: QualityProfileId): SpikePattern {
         val limits = QualityEvaluator.spikeLimits(profile)
@@ -47,7 +50,7 @@ object SpikePatternEvaluator {
 
         if (flags.size >= 2) {
             for (i in flags.indices) {
-                val end = minOf(i + 5, flags.size)
+                val end = minOf(i + RECURRING_WINDOW_PROBES, flags.size)
                 if (flags.subList(i, end).count { it } >= 2) return SpikePattern.Recurring(totalSpikes, totalSevere)
             }
         }
