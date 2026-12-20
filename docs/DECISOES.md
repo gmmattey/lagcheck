@@ -189,6 +189,7 @@
 | [184](#decisão-184) | Check Completo em ~42 s: 60 medições a cada 350 ms, com encerramento antecipado | **Vigente (em implementação)** | Refina 135 e 153; não muda nota, veredito nem limites | Luiz / Camillo / Renan |
 | [185](#decisão-185) | Sob carga: medir só enquanto o download ocupa a rede, com 20 portas em paralelo | **Vigente (em implementação)** | Refina 136 e 184; não muda limites por perfil nem o teto de dados | Luiz / Camillo / Renan |
 | [186](#decisão-186) | Sob carga: download de 10 s, até 300 MB no Wi-Fi e 50 MB no celular, com a barra até o fim | **Vigente (em implementação)** | Refina 135 (tetos), 136 e 185 | Luiz / Camillo / Renan |
+| [187](#decisão-187) | Teste do site igual ao do app, exceto o protocolo | **Em implementação (nada publicado)** | Refina 177 e 184 a 186 no site; encerra o upload curto do site | Luiz / Produto / Engenharia |
 
 
 
@@ -2315,3 +2316,22 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
   - os textos do site sobre consumo de dados (FAQ e política de privacidade, no branch do site) só podem ir ao ar junto com o app.
 - **Não muda:** limites por perfil, nota de repouso, rotas do Worker (sem novo deploy), catálogo, site.
 - **Antes de distribuir:** prova em aparelho real (Wi-Fi e rede móvel), revisar a política pública e a ficha das lojas quanto ao consumo de dados.
+
+## Decisão 187
+
+- **Data:** 14 de dezembro de 2026.
+- **Título:** O site mede e escolhe o servidor como o app, exceto no protocolo.
+- **Autorização:** Luiz ("equalize os dois, com exceção do UDP").
+- **Problema:** o site media 30 vezes em repouso, baixava sem limite, pulava a rede ocupada nos dados móveis, media upload e testava a região mais próxima qualquer que fosse o jogo.
+- **Decisão:**
+  1. **Escolha de servidor:** `game-region-scope-4` e catálogo `/v2/catalog`, com o mesmo seletor "Escolha o servidor", a troca durante o teste e a escolha lembrada por jogo no navegador. A região mais próxima sai da mesma `regional-selection-1`.
+  2. **Repouso:** 60 medições a cada 350 ms e a mesma desistência antecipada (`sample-quality-v3`).
+  3. **Rede ocupada:** download de 10 s, até 300 MB no Wi-Fi (2 conexões) e 50 MB nos dados móveis (1 conexão); mínimo de 30 medições, a primeira só depois do primeiro byte. Nos dados móveis, economia de dados ou celular sem tipo de rede informado pelo navegador, pede consentimento antes.
+  4. **Upload:** o site deixa de medir, porque o app não mede.
+- **O que continua diferente, por causa do protocolo ou do navegador:**
+  - HTTPS em vez de UDP: não mede perda de pacotes nem dá LagCheck Score, e o resultado é estimativa;
+  - a rede ocupada usa uma linha de medição, não as 20 portas do app. Se o download bate no teto antes dos 10 s (acima de uns 250 Mbps no Wi-Fi ou 40 Mbps no celular), parte das 30 medições pega a rede já parada e o site pode mostrar menos piora do que o app;
+  - há uma medição de aquecimento para abrir a conexão;
+  - o download vem da Cloudflare, não do Worker do app;
+  - o navegador nem sempre informa o tipo de rede; no iPhone o site pergunta antes.
+- **Antes de publicar:** revisão independente, prova no celular (Wi-Fi e dados móveis) e pedido expresso de Luiz.
