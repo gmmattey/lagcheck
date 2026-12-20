@@ -76,7 +76,7 @@ function Test-EngineHandshake([string]$Java, [string]$EngineRoot, [string]$Expec
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $start
     if (-not $process.Start()) { throw "Não foi possível iniciar a verificação do motor empacotado." }
-    $process.StandardInput.WriteLine('{"type":"hello","requestId":"package-check","clientVersion":"0.3.0"}')
+    $process.StandardInput.WriteLine('{"type":"hello","requestId":"package-check","clientVersion":"0.4.0"}')
     $process.StandardInput.Close()
     $stdout = $process.StandardOutput.ReadToEnd()
     $stderr = $process.StandardError.ReadToEnd()

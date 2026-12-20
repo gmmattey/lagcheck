@@ -114,7 +114,7 @@ public static class SettingsLogic
 
     public static string FormatVersionLabel(string? clientVersion)
     {
-        var ver = string.IsNullOrWhiteSpace(clientVersion) ? "0.3.0" : clientVersion.Trim();
+        var ver = string.IsNullOrWhiteSpace(clientVersion) ? "0.4.0" : clientVersion.Trim();
         return Strings.Format("Versão {0} · WinUI 3 (x64)", ver);
     }
 

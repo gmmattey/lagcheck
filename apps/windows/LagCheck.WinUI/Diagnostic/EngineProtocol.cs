@@ -12,7 +12,7 @@ public static class EngineProtocol
     public static string ClientVersion { get; } =
         typeof(EngineProtocol).Assembly.GetName().Version is { } v
             ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}"
-            : "0.3.0";
+            : "0.4.0";
 
     internal static readonly JsonSerializerOptions Json = new()
     {
