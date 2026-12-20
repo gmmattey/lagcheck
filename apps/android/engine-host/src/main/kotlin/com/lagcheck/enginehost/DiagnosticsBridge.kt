@@ -161,6 +161,7 @@ internal class DiagnosticsBridge(
                     if (!entry.tryBeginCompletion()) {
                         throw CancellationException("cancelled")
                     }
+                    sessionCoordinator.clear(entry)
                     emitResult(
                         sessionId = validSessionId,
                         tab = TAB_SERVER,
@@ -171,7 +172,6 @@ internal class DiagnosticsBridge(
                         tcpAbortedAfter5Failures = false,
                         reading = reading,
                     )
-                    sessionCoordinator.clear(entry)
                     return@launch
                 }
 
@@ -227,6 +227,7 @@ internal class DiagnosticsBridge(
                     capturedAtEpochMs = capturedAt,
                 )
 
+                sessionCoordinator.clear(entry)
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_SERVER,
@@ -237,7 +238,6 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = probeResult.tcpAbortedAfter5Failures,
                     reading = probeResult.reading,
                 )
-                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {
@@ -313,6 +313,7 @@ internal class DiagnosticsBridge(
                     throw CancellationException("cancelled")
                 }
 
+                sessionCoordinator.clear(entry)
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_LOCAL,
@@ -321,7 +322,6 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = false,
                     reading = reading,
                 )
-                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {
@@ -441,6 +441,7 @@ internal class DiagnosticsBridge(
                     throw CancellationException("cancelled")
                 }
 
+                sessionCoordinator.clear(entry)
                 emitResult(
                     sessionId = validSessionId,
                     tab = TAB_INTERNET,
@@ -451,7 +452,6 @@ internal class DiagnosticsBridge(
                     tcpAbortedAfter5Failures = false,
                     reading = result.reading,
                 )
-                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleCancelled(entry)
             } catch (e: Exception) {

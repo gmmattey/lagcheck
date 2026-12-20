@@ -205,6 +205,9 @@ internal class DiagnosticSessionRunner(
                 if (!entry.tryBeginCompletion()) {
                     throw CancellationException("cancelled")
                 }
+                if (historyEntry != null) v1History += historyEntry
+                // Livre antes de entregar: o pedido seguinte chega logo após o resultado.
+                sessionCoordinator.clear(entry)
 
                 if (isInconclusive) {
                     trackOnce(currentTelemetry) {
@@ -214,7 +217,6 @@ internal class DiagnosticSessionRunner(
                     }
                     emitError(sessionId = validSessionId, code = ErrorCodes.INCONCLUSIVE_V1, message = "Medição inconclusiva")
                 } else {
-                    v1History += requireNotNull(historyEntry)
                     trackOnce(currentTelemetry) {
                         ProductAnalyticsEvent.LagcheckCompleted(
                             currentTelemetry.gameId, "pc", "unknown", result.regionId, result.verdict, currentTelemetry.durationSeconds()
@@ -222,7 +224,6 @@ internal class DiagnosticSessionRunner(
                     }
                     emit(HostJson.message("result", sessionId = validSessionId) { result.putInto(this) })
                 }
-                sessionCoordinator.clear(entry)
             } catch (_: CancellationException) {
                 handleSessionCancelled(entry, telemetry, started, cancelReason)
             } catch (error: EngineFailure) {
@@ -617,8 +618,9 @@ internal class DiagnosticSessionRunner(
         }
 
         historyV2.record(historyEntry)
-        emit(resultJson)
+        // Livre só depois de gravar e antes de entregar: o pedido seguinte chega logo após o resultado.
         sessionCoordinator.clear(entry)
+        emit(resultJson)
     }
 
     private suspend fun runQuickV2(
@@ -753,8 +755,8 @@ internal class DiagnosticSessionRunner(
             }
         }
 
-        emit(resultJson)
         sessionCoordinator.clear(entry)
+        emit(resultJson)
     }
 
     private fun buildCompleteResultArtifacts(
