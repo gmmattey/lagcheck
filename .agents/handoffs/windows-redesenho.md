@@ -308,3 +308,4 @@ Execução no Antigravity, por pedido do Luiz (20/12/2026). Ordem: Mateus revisa
 
 - **Lucas:** PARCIAL — instalador, telas principais, medições no cabo, bandeja e lembrete vistos num PC com Windows; Wi-Fi, troca de rede, suspensão, atualização de versão antiga, Narrador e escalas não testados. Não liberado para publicação.
 - **Luiz:** (release, publicação e produção)
+- **20/12/2026 · publicação (pedido do Luiz):** `windows-v0.4.0` publicada como prévia a partir de a80c7b4, sem telemetria (sem ID e segredo no ambiente). Visto rodando: atualização da 0.3.0 com 5 leituras e preferências preservadas. Sem revisão nova do Renan nem do Davi nas últimas mudanças; a confirmação de que a autorização do IGDB cobre o Windows (Decisão 190) segue sem registro.
