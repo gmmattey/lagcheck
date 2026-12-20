@@ -188,7 +188,7 @@
 | [183](#decisão-183) | Time único de agentes: Lucas, Davi, Camillo e Renan, com Mateus, Gui e Caio sob demanda | **Vigente** | Substitui a squad da 176 | Luiz |
 | [184](#decisão-184) | Check Completo em ~42 s: 60 medições a cada 350 ms, com encerramento antecipado | **Vigente (em implementação)** | Refina 135 e 153; não muda nota, veredito nem limites | Luiz / Camillo / Renan |
 | [185](#decisão-185) | Sob carga: medir só enquanto o download ocupa a rede, com 20 portas em paralelo | **Vigente (em implementação)** | Refina 136 e 184; não muda limites por perfil nem o teto de dados | Luiz / Camillo / Renan |
-| [186](#decisão-186) | Sob carga: download de 10 s, até 300 MB no Wi-Fi e 50 MB no celular, com a barra até o fim | **Vigente (em implementação)** | Refina 135 (tetos), 136 e 185 |
+| [186](#decisão-186) | Sob carga: download de 10 s, até 300 MB no Wi-Fi e 50 MB no celular, com a barra até o fim | **Vigente (em implementação)** | Refina 135 (tetos), 136 e 185 | Luiz / Camillo / Renan |
 
 
 

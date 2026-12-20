@@ -1,6 +1,6 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
-**Check mais curto e carga corrigida em 14/12/2026** · [Decisão 184](DECISOES.md#decisão-184) e [185](DECISOES.md#decisão-185) · Repouso com 60 medições a cada 350 ms; sob carga, o iOS e o Android medem só enquanto o download está ativo, por 20 portas. A carga baixa por 10 s, até 300 MB no Wi-Fi e 50 MB no celular ([180](DECISOES.md#decisão-186)), com a barra até o fim; o teste completo leva até cerca de 35 s. O site usa o mesmo ritmo no repouso. Implementado e testado localmente, sem commit nem publicação. Falta aparelho real em Wi-Fi e rede móvel.
+**Check mais curto e carga corrigida em 14/12/2026** · [Decisão 184](DECISOES.md#decisão-184) e [185](DECISOES.md#decisão-185) · Repouso com 60 medições a cada 350 ms; sob carga, o iOS e o Android medem só enquanto o download está ativo, por 20 portas. A carga baixa por 10 s, até 300 MB no Wi-Fi e 50 MB no celular ([186](DECISOES.md#decisão-186)), com a barra até o fim; o teste completo leva até cerca de 35 s. O site usa o mesmo ritmo no repouso. Implementado e testado localmente, PR rascunho [113](https://github.com/gmmattey/lagcheck/pull/113), sem publicação. Falta aparelho real em Wi-Fi e rede móvel.
 
 **2.1 distribuída e correção no iOS em 12/12/2026** · PRs [110](https://github.com/gmmattey/lagcheck/pull/110) e [111](https://github.com/gmmattey/lagcheck/pull/111) na `main`.
 

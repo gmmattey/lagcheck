@@ -76,7 +76,7 @@ final class LocalizationSmokeUITests: XCTestCase {
         XCTAssertTrue((mode.value as? String)?.contains("20 s") == true)
         mode.tap()
         app.buttons["Completo · até 35 s"].firstMatch.tap()
-        XCTAssertTrue((mode.value as? String)?.contains("45 s") == true)
+        XCTAssertTrue((mode.value as? String)?.contains("35 s") == true)
         app.terminate()
         app.launch()
         XCTAssertTrue(mode.waitForExistence(timeout: 8))
