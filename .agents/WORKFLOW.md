@@ -1,14 +1,12 @@
 # Trabalho sob demanda no Lagcheck
 
-## 1. Escolha de especialistas
+## 1. Time
 
-Marco conduz a conversa, preserva o trabalho existente e mantém uma entrega por vez. Uma pergunta exploratória pode ser respondida diretamente. Compartilhe apenas a questão em aberto, os arquivos relevantes e os achados já disponíveis. Cada especialista devolve conclusão, evidência e pendência relevante. Sem reuniões simuladas ou cartões em disco.
-
-Use a [divisão de responsabilidades](../AGENTS.md#equipe-sob-demanda-decisões-163-165-e-176) para escolher um responsável por pergunta. Em loja, Marco define o que medir, Bruno propõe a peça e Renan confere sua fidelidade ao build antes da distribuição. Camillo entra se houver implementação. Uma revisão de texto pode terminar com Bruno. Reaproveite capturas identificadas e encaminhe apenas a dúvida pendente.
+O time, o fluxo, o Handoff e os vereditos estão em [`TIME.md`](TIME.md). Uma entrega por vez. Uma pergunta exploratória pode ser respondida direto, sem Handoff e sem reuniões simuladas. As responsabilidades no Lagcheck estão no [AGENTS.md](../AGENTS.md).
 
 ## 2. Execução
 
-Combine o comportamento esperado e a prova necessária. Reutilize o que existe. Registre decisões aprovadas em `docs/DECISOES.md`. Camillo verifica o diff, compila e testa antes da auditoria. Preserve os requisitos de prova física e rastreabilidade do AGENTS.md. Quando houver aceite de produto, Marco aplica as sete perguntas. Marco comunica o que foi implementado, testado, homologado e publicado e cuida dos registros da missão no roadmap e no Obsidian.
+Combine o comportamento esperado e a prova necessária. Reutilize o que existe. Registre decisões aprovadas em `docs/DECISOES.md`. Camillo verifica o diff, compila e testa antes da auditoria. Preserve os requisitos de prova física e rastreabilidade do AGENTS.md. Quando houver aceite de produto, Lucas aplica as sete perguntas. Lucas comunica o que foi implementado, testado, homologado e publicado e cuida dos registros da missão no roadmap e no Obsidian.
 
 ## 3. Estratégia de Validação Rápida (3 Níveis) e Comandos Canônicos
 
@@ -41,7 +39,7 @@ Para evitar burocracia e saber exatamente o que rodar após cada alteração:
 
 ## 5. Delegação a Codex e Antigravity
 
-O Luiz pode pedir que Marco delegue partes da missão a agentes externos. O orquestrador divide por especialidade, mantém **donos de pasta disjuntos** e continua responsável pela entrega.
+O Luiz pode pedir que Lucas delegue partes da missão a agentes externos. O orquestrador divide por especialidade, mantém **donos de pasta disjuntos** e continua responsável pela entrega.
 
 1. **Brief curto e fechado** por agente: objetivo, leitura obrigatória, pastas permitidas e proibidas, contrato público entre as partes, critérios de aceite, formato do relatório (verificado × não verificado). Briefs são temporários e **não entram no repositório**.
 2. **Regras fixas:** sem `commit`, `branch`, `push`, deploy, instalação ou segredo; trabalho alheio no working tree é preservado.

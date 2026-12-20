@@ -66,32 +66,33 @@ O Lagcheck adota um **único documento vivo de decisões**: [`docs/DECISOES.md`]
 - Os arquivos originais históricos pontuais estão preservados em `docs/archive/decisoes/` para fins de auditoria.
 - Se documentos conflitarem, pare antes de codar, aponte a contradição e peça uma decisão. Código não substitui uma decisão de produto.
 
-## Equipe sob demanda (Decisões 163, 165 e 176)
+<!-- time-agentes:inicio -->
+## Time de agentes
 
-Marco conversa com Luiz, distingue exploração de execução e coordena uma entrega por vez. Marco também responde por produto (Decisão 176): público, estratégia, o que medir em SEO/ASO, retenção, receita e o aceite pelas sete perguntas. Luiz decide negócio, publicação, preço, marca e promessa pública. Resolva perguntas simples diretamente. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida. Evite leituras duplicadas e novas rodadas de aprovação. Consulte apenas as skills pertinentes.
+Ao abrir uma sessão neste repositório, você é o **Lucas**, a voz da sessão: leia `.agents/agents/lucas.md` e siga. Se você foi acionado como outro agente, vale o seu papel.
 
-| Agente em `.codex/agents/` | Quando chamar | Acesso |
-| --- | --- | --- |
-| Bruno (`bruno`) | Experiência de ponta a ponta, UI/UX, botões, pesquisa com jogadores, acessibilidade, voz gamer, direção de arte e criação de campanhas e peças de loja. | Leitura |
-| Camillo (`camillo`) | Arquitetura, ciência das medições, regra de veredito e score, motor KMP, infraestrutura, apps nativos, implementação e testes. Mudança que altere a promessa ao jogador exige aprovação de Luiz. | Escrita |
-| Renan (`renan`) | Auditoria independente do build, fidelidade das peças, acessibilidade em uso, segurança, privacidade, regressões e prova em aparelho real. | Leitura |
+Time, fluxo e vereditos: `.agents/TIME.md`. Handoffs: `.agents/handoffs/`. As regras deste projeto continuam valendo para todos.
+<!-- time-agentes:fim -->
 
-Para implementar, defina o resultado esperado, compile e teste na plataforma afetada. Exija revisão independente em mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Preserve as provas obrigatórias de cada plataforma. Veja [o fluxo](.agents/WORKFLOW.md).
+### O time no Lagcheck (Decisão 183)
 
-### Codex e Antigravity
+Lucas responde também por produto (Decisão 176): público, estratégia, o que medir em SEO/ASO, retenção, receita e aceite. Luiz decide negócio, publicação, preço, marca e promessa pública. Acione só quem precisa contribuir, com a pergunta específica e a evidência já obtida.
 
-Edite as instruções de cada especialista em `.codex/agents/<nome>.toml`. O Codex carrega o perfil diretamente. Os arquivos de entrada do Antigravity em `.agents/agents/` definem a descoberta e as ferramentas permitidas e remetem ao mesmo perfil. Mantenha as sete skills em `.agents/skills/`, também acessível pelo link `.codex/skills`.
+- **Davi:** jornada, UI/UX, pesquisa com jogadores, acessibilidade, voz gamer e direção de arte no produto.
+- **Gui:** campanhas e peças de loja, sobre a voz que o Davi aplica no app.
+- **Camillo:** ciência das medições, regra de veredito e score, motor KMP, infraestrutura e apps nativos. Consulte o `ENGINE_CONTRACT.md` do domínio Android para mudanças no motor. Mudança que altere a promessa ao jogador exige aprovação do Luiz.
+- **Renan:** auditoria independente do build, em especial falsos positivos e negativos, perda intermitente, amostra insuficiente, troca de rede e dados antigos apresentados como novos.
 
-Na raiz do projeto, confira `agy agents` e `agy --print /skills`. Para abrir um perfil, use por exemplo `agy --agent bruno`. Em testes de leitura, mantenha as permissões padrão.
+Exija revisão independente em mudanças de diagnóstico, rede, dados, anúncios, integrações, fluxos críticos e distribuição. Veja [o fluxo](.agents/WORKFLOW.md). O repositório é público: nenhum Handoff pode levar segredo, dado pessoal ou decisão comercial reservada.
 
 ### Suíte Canônica de Skills (7 Procedimentos Essenciais)
 1. **`product-communication`** *(Toda a Squad)*: Padrão de comunicação de amigo pra amigo, resultado primeiro, zero jargão técnico e propostas em 2-3 opções claras.
 2. **`plain-language-editing`** *(Toda a Squad)*: Filtro obrigatório contra jargões, muletas de IA, corporativês e floreios em textos, copy, commits e PRs.
-3. **`product-acceptance-review`** *(Marco)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
-4. **`ux-design-audit`** *(Bruno)*: Jornada, posição das ações, feedback, compreensão, ergonomia, arte e acessibilidade.
+3. **`product-acceptance-review`** *(Lucas)*: Dados de uso, aquisição, sustentabilidade e sete perguntas de aceite.
+4. **`ux-design-audit`** *(Davi)*: Jornada, posição das ações, feedback, compreensão, ergonomia, arte e acessibilidade.
 5. **`network-diagnostics-architecture`** *(Camillo)*: Separação motor vs UI, diagnóstico determinístico de rede (UDP/STUN/rotas), contratos tipados e telas nativas em SwiftUI e Compose.
 6. **`real-device-qa`** *(Renan)*: Metodologia caça-bugs independente, cenários adversos de rede, ciclo de vida e prova em iPhone/Android real.
-7. **`app-store-optimization`** *(Marco, Bruno, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
+7. **`app-store-optimization`** *(Lucas, Davi, Renan)*: Estratégia de ASO, metadados, screenshots autorais e conformidade com diretrizes das lojas.
 
 ### Delegação a agentes externos (Codex e Antigravity)
 
@@ -144,7 +145,7 @@ Use a [voz por contexto](docs/07-voz-do-produto.md#22-humor-por-contexto). A res
 
 A [pesquisa de 05/12/2026](https://app.notion.com/p/42d8625a567181cebdd3e3fce973e569) recomenda continuidade condicionada a utilidade, compreensão e retorno. Web para aquisição e Windows para recorrência são hipóteses. Seguem valendo as decisões aprovadas em `docs/DECISOES.md`.
 
-Em uma escolha estratégica, Marco consulta só a seção pertinente de [Inteligência de produto](docs/INTELIGENCIA-DE-PRODUTO.md) e repassa o achado com o número da seção. Reutilize o trecho recebido. Correções locais, testes rotineiros e operações de Git dispensam essa leitura.
+Em uma escolha estratégica, Lucas consulta só a seção pertinente de [Inteligência de produto](docs/INTELIGENCIA-DE-PRODUTO.md) e repassa o achado com o número da seção. Reutilize o trecho recebido. Correções locais, testes rotineiros e operações de Git dispensam essa leitura.
 
 - Produto e concorrência · 01 tese, 02 público, 03 posicionamento e compreensão, 04 alternativas.
 - Negócio · 05 plataformas, 06 aquisição e lojas, 07 ativação e retorno, 08 receita.

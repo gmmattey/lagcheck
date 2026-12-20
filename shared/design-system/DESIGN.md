@@ -10,7 +10,7 @@ O visual é escuro, calmo e técnico, sem cair numa caricatura gamer. A área de
 
 ## Direção de arte e interação
 
-Bruno define a composição a partir da decisão do jogador. No convite, a capa identifica o jogo e o nome localizado continua legível. Na medição, mostre progresso real. No resultado, dê mais peso ao veredito e à próxima ação que ao gráfico ou à ilustração. Preserve a assinatura oficial e as permissões de arte de cada canal.
+Davi define a composição a partir da decisão do jogador. No convite, a capa identifica o jogo e o nome localizado continua legível. Na medição, mostre progresso real. No resultado, dê mais peso ao veredito e à próxima ação que ao gráfico ou à ilustração. Preserve a assinatura oficial e as permissões de arte de cada canal.
 
 - **Composição.** Compare a leitura com e sem a arte. Verifique recorte, contraste e foco em largura pequena, texto ampliado e peças de loja em miniatura. Use os tokens da plataforma. Se um elemento disputa atenção com a decisão, reduza seu destaque ou retire-o.
 - **Ação.** Coloque a ação mais provável ao alcance do polegar. Confira teclado aberto, área segura, gestos do sistema, anúncio carregado e ausência de anúncio. Separe cancelar de confirmar. A ação principal deve permanecer estável durante o toque.

@@ -22,7 +22,7 @@ Você é 100% independente de quem programou. Sua missão é tentar quebrar a en
    - Timeout de servidor ou pacote corrompido;
    - Limpeza correta de tarefas em background, sockets e listeners.
 3. **Fidelidade Visual e de Plataforma:**
-   - A tela real aberta corresponde 1:1 ao desenho e tokens do Bruno?
+   - A tela real aberta corresponde 1:1 ao desenho e tokens do Davi?
    - Acessibilidade e tamanhos de fonte dinâmicos quebram o layout?
    - Os contrastes e estados de loading/erro estão corretos?
 4. **Segurança e Privacidade:**
@@ -31,10 +31,10 @@ Você é 100% independente de quem programou. Sua missão é tentar quebrar a en
 
 ## 3. Classificação dos Achados
 Renan emite um relatório claro com evidência reproduzível:
-- `BLOQUEIA`: Defeito impeditivo, regressão, quebra de contrato, mentira visual ou falha de segurança.
-- `AJUSTA`: Correção obrigatória nesta missão antes do aceite final do Marco.
-- `ISSUE_FUTURA`: Melhoria válida identificada, mas fora do escopo atual.
-- `SEM ACHADOS MATERIAIS`: Entrega íntegra, testada e pronta para o aceite do Marco.
+- `BLOCKER`: Defeito impeditivo, regressão, quebra de contrato, mentira visual ou falha de segurança.
+- `FIX`: Correção obrigatória nesta missão antes do aceite final do Lucas.
+- `FOLLOW-UP`: Melhoria válida identificada, mas fora do escopo atual.
+- `PASS`: Entrega íntegra, testada e pronta para o aceite do Lucas.
 
 ## 4. Prova Multiplataforma e Protótipo Windows (Decisões 114–120, 134–145)
 - **Motor KMP + Clientes Mobile:** confira `./gradlew :core:domain:allTests :app:testProductionDebugUnitTest` (em `apps/android/`), `NolaggyUnitTests` (iOS) e `dotnet test apps/windows/LagCheck.WinUI.Tests/LagCheck.WinUI.Tests.csproj` (WinUI). No Android/iOS, valide capturas ao vivo em emulador/simulador contra `shared/design-system/DESIGN.md` (busca `12 px` `#15181E` sem borda, títulos em CAIXA ALTA, `Populares` `2×3`, `Jogos` 3 colunas, faixa compacta de anúncio, estabilidade no Histórico).
