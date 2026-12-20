@@ -1,41 +1,750 @@
 <Page x:Class="LagCheck.WinUI.Pages.XRayPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ctl="using:LagCheck.WinUI.Controls"
       xmlns:automation="using:Microsoft.UI.Xaml.Automation"
       Background="Transparent"
       Loaded="XRayPage_Loaded"
-      Unloaded="XRayPage_Unloaded">
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Padding="{StaticResource PagePadding}" Spacing="20" MaxWidth="920" HorizontalAlignment="Left">
-      <TextBlock x:Name="TitleText" Text="RAIO-X DA CONEXÃO" Style="{StaticResource PageHeaderStyle}"/>
+      Unloaded="XRayPage_Unloaded"
+      KeyDown="XRayPage_KeyDown"
+      SizeChanged="XRayPage_SizeChanged">
+  <ScrollViewer x:Name="MainScroll"
+                VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled">
+    <Grid x:Name="RootStage"
+          MaxWidth="1220"
+          HorizontalAlignment="Stretch"
+          Padding="{StaticResource PagePadding}"
+          RowSpacing="18">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
 
-      <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20">
-        <StackPanel Spacing="14">
-          <TextBlock x:Name="EnvEyebrow" Text="REDE OBSERVADA NESTE PC" Style="{StaticResource TechLabelStyle}"/>
-          <Grid ColumnSpacing="32">
+      <!-- Cabeçalho: título + abas segmentadas (Internet | Servidor | Minha rede) -->
+      <Grid x:Name="HeaderGrid" ColumnSpacing="16" RowSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   Text="RAIO-X DA CONEXÃO"
+                   Style="{StaticResource PageHeaderStyle}"
+                   VerticalAlignment="Center"/>
+
+        <Border x:Name="TabSegmentedBorder"
+                Grid.Column="1"
+                Background="{StaticResource SurfaceBrush}"
+                CornerRadius="12"
+                Padding="4"
+                VerticalAlignment="Center">
+          <StackPanel x:Name="TabSegmentedPanel" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="TabInternetBtn"
+                    Tag="Internet"
+                    Height="40"
+                    MinHeight="40"
+                    Padding="18,0"
+                    CornerRadius="8"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    IsTabStop="True"
+                    UseSystemFocusVisuals="True"
+                    Click="TabButton_Click"
+                    KeyDown="TabButton_KeyDown">
+              <TextBlock x:Name="TabInternetLabel"
+                         Text="Internet"
+                         FontFamily="{StaticResource BodySemiBoldFont}"
+                         FontWeight="Normal"
+                         FontSize="13"
+                         VerticalAlignment="Center"/>
+            </Button>
+            <Button x:Name="TabServerBtn"
+                    Tag="Server"
+                    Height="40"
+                    MinHeight="40"
+                    Padding="18,0"
+                    CornerRadius="8"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    IsTabStop="True"
+                    UseSystemFocusVisuals="True"
+                    Click="TabButton_Click"
+                    KeyDown="TabButton_KeyDown">
+              <TextBlock x:Name="TabServerLabel"
+                         Text="Servidor"
+                         FontFamily="{StaticResource BodySemiBoldFont}"
+                         FontWeight="Normal"
+                         FontSize="13"
+                         VerticalAlignment="Center"/>
+            </Button>
+            <Button x:Name="TabLocalBtn"
+                    Tag="Local"
+                    Height="40"
+                    MinHeight="40"
+                    Padding="18,0"
+                    CornerRadius="8"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    IsTabStop="True"
+                    UseSystemFocusVisuals="True"
+                    Click="TabButton_Click"
+                    KeyDown="TabButton_KeyDown">
+              <TextBlock x:Name="TabLocalLabel"
+                         Text="Minha rede"
+                         FontFamily="{StaticResource BodySemiBoldFont}"
+                         FontWeight="Normal"
+                         FontSize="13"
+                         VerticalAlignment="Center"/>
+            </Button>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Faixa de erro de sessão única / cancelamento por rede ou suspensão -->
+      <Border x:Name="SessionErrorBanner"
+              Grid.Row="1"
+              Background="{StaticResource SurfaceBrush}"
+              CornerRadius="12"
+              Padding="16,12"
+              Visibility="Collapsed">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="SessionErrorTag"
+                     Style="{StaticResource TechLabelStyle}"
+                     Foreground="{StaticResource CautionBrush}"/>
+          <TextBlock x:Name="SessionErrorText"
+                     FontSize="14"
+                     Foreground="{StaticResource TextPrimaryBrush}"
+                     TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Conteúdo das 3 abas -->
+      <Grid Grid.Row="2">
+
+        <!-- ABA 1: INTERNET -->
+        <Grid x:Name="InternetPanel" Visibility="Visible">
+          <Grid x:Name="InternetLayoutGrid" ColumnSpacing="24" RowSpacing="18">
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="1.35*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel x:Name="InternetLeftCol" Spacing="14">
+              <Border x:Name="InternetMapFrame"
+                      Background="{StaticResource DeepBrush}"
+                      CornerRadius="12"
+                      Height="360"/>
+
+              <Grid x:Name="InternetControlsGrid" ColumnSpacing="10" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <ComboBox x:Name="InternetRegionCombo"
+                          HorizontalAlignment="Stretch"
+                          MinHeight="46"
+                          Height="46"
+                          CornerRadius="12"
+                          SelectionChanged="InternetRegionCombo_SelectionChanged"/>
+
+                <Button x:Name="InternetMeasureBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource PillPrimaryButtonStyle}"
+                        Height="46"
+                        MinHeight="46"
+                        Padding="24,0"
+                        FontSize="14"
+                        UseSystemFocusVisuals="True"
+                        Click="InternetMeasureBtn_Click"/>
+
+                <Button x:Name="InternetCancelBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Height="46"
+                        MinHeight="46"
+                        Padding="20,0"
+                        UseSystemFocusVisuals="True"
+                        Visibility="Collapsed"
+                        Click="CancelActive_Click"/>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel x:Name="InternetRightCol" Grid.Column="1" Spacing="14">
+              <!-- Progresso ao vivo -->
+              <Border x:Name="InternetProgressCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20"
+                      Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="InternetProgressStage"
+                               FontFamily="{StaticResource BodySemiBoldFont}"
+                               FontWeight="Normal"
+                               FontSize="14"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="InternetProgressPing"
+                               Grid.Column="1"
+                               Style="{StaticResource MetricTextStyle}"
+                               FontSize="18"
+                               Foreground="{StaticResource PurpleLightBrush}"
+                               VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid x:Name="InternetProgressTrack" Height="6" CornerRadius="3" Background="{StaticResource PanelBrush}">
+                    <Border x:Name="InternetProgressFill"
+                            Height="6"
+                            CornerRadius="3"
+                            HorizontalAlignment="Left"
+                            Width="0"
+                            Background="{StaticResource PurpleBrush}"/>
+                  </Grid>
+                  <TextBlock x:Name="InternetProgressCount"
+                             Style="{StaticResource TechLabelStyle}"
+                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                </StackPanel>
+              </Border>
+
+              <!-- Resultado / vazio -->
+              <Border x:Name="InternetResultCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20">
+                <Grid>
+                  <TextBlock x:Name="InternetEmptyText"
+                             FontSize="14"
+                             Foreground="{StaticResource TextSecondaryBrush}"
+                             TextWrapping="Wrap"/>
+
+                  <StackPanel x:Name="InternetResultBody" Spacing="14" Visibility="Collapsed">
+                    <Grid ColumnSpacing="10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock x:Name="InternetProtocolBadge"
+                                 Style="{StaticResource TechLabelStyle}"
+                                 Foreground="{StaticResource PurpleLightBrush}"/>
+                      <TextBlock x:Name="InternetTransportBadge"
+                                 Grid.Column="1"
+                                 Style="{StaticResource TechLabelStyle}"
+                                 Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border x:Name="InternetStatusMarkerHost" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="InternetStatusHeadline"
+                                   FontFamily="{StaticResource HeadingBoldFont}"
+                                   FontWeight="Normal"
+                                   FontSize="24"
+                                   TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <TextBlock x:Name="InternetStatusSubtitle"
+                                 FontSize="14"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <ctl:WrapPanel x:Name="InternetMetricsWrap" Spacing="24"/>
+
+                    <Border x:Name="InternetSeriesHost" Height="96" Visibility="Collapsed"/>
+
+                    <TextBlock x:Name="InternetResponseCount"
+                               Style="{StaticResource TechLabelStyle}"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Regiões medidas nesta sessão -->
+              <Border x:Name="InternetComparisonCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20"
+                      Visibility="Collapsed">
+                <StackPanel Spacing="14">
+                  <TextBlock x:Name="InternetComparisonHeader" Style="{StaticResource TechLabelStyle}"/>
+                  <StackPanel x:Name="InternetComparisonList" Spacing="12"/>
+                </StackPanel>
+              </Border>
+
+              <TextBlock x:Name="InternetDisclaimerText"
+                         FontSize="13"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <!-- ABA 2: SERVIDOR -->
+        <StackPanel x:Name="ServerPanel" Spacing="16" Visibility="Collapsed">
+          <Grid x:Name="ServerInputGrid" ColumnSpacing="10" RowSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.6*"/>
+              <ColumnDefinition Width="116"/>
+              <ColumnDefinition Width="1*"/>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="4">
-              <TextBlock x:Name="TransportLabel" Text="CONEXÃO" Style="{StaticResource TechLabelStyle}"/>
-              <TextBlock x:Name="TransportValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBox x:Name="ServerHostBox"
+                     Height="46"
+                     CornerRadius="12"
+                     KeyDown="ServerInput_KeyDown"/>
+            <TextBox x:Name="ServerPortBox"
+                     Grid.Column="1"
+                     Height="46"
+                     CornerRadius="12"
+                     MaxLength="5"
+                     KeyDown="ServerInput_KeyDown"/>
+            <TextBox x:Name="ServerLabelBox"
+                     Grid.Column="2"
+                     Height="46"
+                     CornerRadius="12"
+                     MaxLength="48"
+                     KeyDown="ServerInput_KeyDown"/>
+
+            <Button x:Name="ServerMeasureBtn"
+                    Grid.Column="3"
+                    Style="{StaticResource PillPrimaryButtonStyle}"
+                    Height="46"
+                    MinHeight="46"
+                    Padding="24,0"
+                    FontSize="14"
+                    UseSystemFocusVisuals="True"
+                    Click="ServerMeasureBtn_Click"/>
+
+            <Button x:Name="ServerCancelBtn"
+                    Grid.Column="3"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Height="46"
+                    MinHeight="46"
+                    Padding="20,0"
+                    UseSystemFocusVisuals="True"
+                    Visibility="Collapsed"
+                    Click="CancelActive_Click"/>
+
+            <Button x:Name="ServerSaveBtn"
+                    Grid.Column="4"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Height="46"
+                    MinHeight="46"
+                    Padding="18,0"
+                    UseSystemFocusVisuals="True"
+                    Click="ServerSaveBtn_Click"/>
+          </Grid>
+
+          <TextBlock x:Name="ServerValidationText"
+                     FontSize="13"
+                     Foreground="{StaticResource CoralBrush}"
+                     TextWrapping="Wrap"
+                     Visibility="Collapsed"/>
+
+          <Grid x:Name="ServerBodyGrid" ColumnSpacing="24" RowSpacing="18">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.4*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Esquerda: progresso + resultado -->
+            <StackPanel x:Name="ServerLeftCol" Spacing="14">
+              <Border x:Name="ServerProgressCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20"
+                      Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ServerProgressStage"
+                               FontFamily="{StaticResource BodySemiBoldFont}"
+                               FontWeight="Normal"
+                               FontSize="14"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ServerProgressPing"
+                               Grid.Column="1"
+                               Style="{StaticResource MetricTextStyle}"
+                               FontSize="18"
+                               Foreground="{StaticResource PurpleLightBrush}"
+                               VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid x:Name="ServerProgressTrack" Height="6" CornerRadius="3" Background="{StaticResource PanelBrush}">
+                    <Border x:Name="ServerProgressFill"
+                            Height="6"
+                            CornerRadius="3"
+                            HorizontalAlignment="Left"
+                            Width="0"
+                            Background="{StaticResource PurpleBrush}"/>
+                  </Grid>
+                  <TextBlock x:Name="ServerProgressCount"
+                             Style="{StaticResource TechLabelStyle}"
+                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                  <ctl:WrapPanel x:Name="ServerProgressIpsPanel" Spacing="8"/>
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="ServerResultCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20">
+                <Grid>
+                  <StackPanel x:Name="ServerEmptyPanel" Spacing="8">
+                    <TextBlock x:Name="ServerEmptyText"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ServerEmptyHint"
+                               FontSize="13"
+                               Foreground="{StaticResource TextTertiaryBrush}"
+                               TextWrapping="Wrap"/>
+                  </StackPanel>
+
+                  <StackPanel x:Name="ServerResultBody" Spacing="14" Visibility="Collapsed">
+                    <Grid ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock x:Name="ServerProtocolLabel"
+                                 Style="{StaticResource TechLabelStyle}"
+                                 Foreground="{StaticResource PurpleLightBrush}"
+                                 TextWrapping="Wrap"/>
+                      <TextBlock x:Name="ServerTargetText"
+                                 Grid.Column="1"
+                                 Style="{StaticResource TechLabelStyle}"
+                                 Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border x:Name="ServerStatusMarkerHost" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ServerStatusHeadline"
+                                   FontFamily="{StaticResource HeadingBoldFont}"
+                                   FontWeight="Normal"
+                                   FontSize="24"
+                                   TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <TextBlock x:Name="ServerStatusSubtitle"
+                                 FontSize="14"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <Border x:Name="ServerTcpNoticeBanner"
+                            Background="{StaticResource PanelBrush}"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Visibility="Collapsed">
+                      <TextBlock x:Name="ServerTcpNoticeText"
+                                 FontSize="13"
+                                 Foreground="{StaticResource CautionBrush}"
+                                 TextWrapping="Wrap"/>
+                    </Border>
+
+                    <Border x:Name="ServerAbortedBanner"
+                            Background="{StaticResource PanelBrush}"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Visibility="Collapsed">
+                      <TextBlock x:Name="ServerAbortedText"
+                                 FontSize="13"
+                                 Foreground="{StaticResource CoralBrush}"
+                                 TextWrapping="Wrap"/>
+                    </Border>
+
+                    <ctl:WrapPanel x:Name="ServerMetricsWrap" Spacing="24"/>
+
+                    <Border x:Name="ServerSeriesHost" Height="110" Visibility="Collapsed"/>
+
+                    <!-- IPs resolvidos, IP usado, transporte e respostas -->
+                    <StackPanel Spacing="10" Margin="0,4,0,0">
+                      <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="128"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ServerUsedIpLabel" Style="{StaticResource TechLabelStyle}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ServerUsedIpValue" Grid.Column="1" Style="{StaticResource MetricTextStyle}" FontSize="13" TextWrapping="Wrap"/>
+                      </Grid>
+
+                      <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="128"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ServerResolvedIpsLabel" Style="{StaticResource TechLabelStyle}" Margin="0,4,0,0"/>
+                        <ctl:WrapPanel x:Name="ServerResolvedIpsPanel" Grid.Column="1" Spacing="6"/>
+                      </Grid>
+
+                      <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="128"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ServerTransportLabel" Style="{StaticResource TechLabelStyle}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ServerTransportValue" Grid.Column="1" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"/>
+                      </Grid>
+
+                      <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="128"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ServerResponseCountLabel" Style="{StaticResource TechLabelStyle}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ServerResponseCountValue" Grid.Column="1" Style="{StaticResource MetricTextStyle}" FontSize="13"/>
+                      </Grid>
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <TextBlock x:Name="ServerDisclaimerText"
+                         FontSize="13"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         TextWrapping="Wrap"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock x:Name="LocalIpLabel" Text="IP LOCAL" Style="{StaticResource TechLabelStyle}"/>
-              <TextBlock x:Name="LocalIpValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="4">
-              <TextBlock x:Name="GatewayLabel" Text="ROTEADOR" Style="{StaticResource TechLabelStyle}"/>
-              <TextBlock x:Name="GatewayValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
+
+            <!-- Direita: alvos salvos + histórico DX-04 -->
+            <StackPanel x:Name="ServerRightCol" Grid.Column="1" Spacing="18">
+              <StackPanel Spacing="10">
+                <TextBlock x:Name="ServerSavedHeader" Style="{StaticResource TechLabelStyle}"/>
+                <TextBlock x:Name="ServerSavedEmptyText"
+                           FontSize="13"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"/>
+                <StackPanel x:Name="ServerSavedList" Spacing="8"/>
+              </StackPanel>
+
+              <StackPanel Spacing="10">
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="ServerHistoryHeader"
+                             Style="{StaticResource TechLabelStyle}"
+                             VerticalAlignment="Center"/>
+                  <Button x:Name="ServerHistoryClearBtn"
+                          Grid.Column="1"
+                          Style="{StaticResource TextLinkButtonStyle}"
+                          MinHeight="40"
+                          Height="40"
+                          Padding="12,0"
+                          FontSize="13"
+                          UseSystemFocusVisuals="True"
+                          Click="ServerHistoryClearBtn_Click"/>
+                </Grid>
+                <TextBlock x:Name="ServerHistoryEmptyText"
+                           FontSize="13"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"/>
+                <StackPanel x:Name="ServerHistoryList" Spacing="8"/>
+              </StackPanel>
             </StackPanel>
           </Grid>
-          <TextBlock x:Name="NoticeText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="14" TextWrapping="Wrap"/>
-          <Button x:Name="GeneralCheckBtn" Style="{StaticResource PillPrimaryButtonStyle}" Content="Testar conexão geral"
-                  HorizontalAlignment="Left" Click="GeneralCheck_Click" automation:AutomationProperties.Name="Testar conexão geral"/>
         </StackPanel>
-      </Border>
-    </StackPanel>
+
+        <!-- ABA 3: MINHA REDE -->
+        <Grid x:Name="LocalPanel" Visibility="Collapsed">
+          <Grid x:Name="LocalLayoutGrid" ColumnSpacing="24" RowSpacing="18">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.25*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel x:Name="LocalLeftCol" Spacing="14">
+              <!-- Ambiente observado -->
+              <Border x:Name="LocalEnvCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20">
+                <StackPanel Spacing="14">
+                  <TextBlock x:Name="LocalEnvEyebrow" Style="{StaticResource TechLabelStyle}"/>
+
+                  <ctl:WrapPanel x:Name="LocalEnvMetricsWrap" Spacing="28"/>
+
+                  <Border x:Name="LocalPreCheckBanner"
+                          Background="{StaticResource PanelBrush}"
+                          CornerRadius="8"
+                          Padding="12,10"
+                          Visibility="Collapsed">
+                    <TextBlock x:Name="LocalPreCheckText"
+                               FontSize="13"
+                               Foreground="{StaticResource CautionBrush}"
+                               TextWrapping="Wrap"/>
+                  </Border>
+
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="LocalMeasureBtn"
+                            Style="{StaticResource PillPrimaryButtonStyle}"
+                            Height="46"
+                            MinHeight="46"
+                            Padding="24,0"
+                            FontSize="14"
+                            UseSystemFocusVisuals="True"
+                            Click="LocalMeasureBtn_Click"/>
+                    <Button x:Name="LocalCancelBtn"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Height="46"
+                            MinHeight="46"
+                            Padding="20,0"
+                            UseSystemFocusVisuals="True"
+                            Visibility="Collapsed"
+                            Click="CancelActive_Click"/>
+                    <Button x:Name="LocalCopyBtn"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Height="46"
+                            MinHeight="46"
+                            Padding="18,0"
+                            UseSystemFocusVisuals="True"
+                            Visibility="Collapsed"
+                            Click="LocalCopyBtn_Click"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Progresso ao vivo -->
+              <Border x:Name="LocalProgressCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20"
+                      Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                  <TextBlock x:Name="LocalProgressStage"
+                             FontFamily="{StaticResource BodySemiBoldFont}"
+                             FontWeight="Normal"
+                             FontSize="14"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             TextWrapping="Wrap"/>
+                  <Grid x:Name="LocalProgressTrack" Height="6" CornerRadius="3" Background="{StaticResource PanelBrush}">
+                    <Border x:Name="LocalProgressFill"
+                            Height="6"
+                            CornerRadius="3"
+                            HorizontalAlignment="Left"
+                            Width="0"
+                            Background="{StaticResource PurpleBrush}"/>
+                  </Grid>
+                  <TextBlock x:Name="LocalProgressCount"
+                             Style="{StaticResource TechLabelStyle}"
+                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                </StackPanel>
+              </Border>
+
+              <!-- Resultado local -->
+              <Border x:Name="LocalResultCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20"
+                      Visibility="Collapsed">
+                <StackPanel Spacing="14">
+                  <TextBlock x:Name="LocalProtocolLabel"
+                             Style="{StaticResource TechLabelStyle}"
+                             Foreground="{StaticResource PurpleLightBrush}"/>
+
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Border x:Name="LocalStatusMarkerHost" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="LocalStatusHeadline"
+                                 FontFamily="{StaticResource HeadingBoldFont}"
+                                 FontWeight="Normal"
+                                 FontSize="24"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock x:Name="LocalStatusSubtitle"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                  </StackPanel>
+
+                  <ctl:WrapPanel x:Name="LocalMetricsWrap" Spacing="24"/>
+
+                  <TextBlock x:Name="LocalResponseCount"
+                             Style="{StaticResource TechLabelStyle}"
+                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Direita: escopo observacional honesto -->
+            <StackPanel x:Name="LocalRightCol" Grid.Column="1" Spacing="14">
+              <Border x:Name="LocalScopeCard"
+                      Background="{StaticResource SurfaceBrush}"
+                      CornerRadius="12"
+                      Padding="20">
+                <StackPanel Spacing="14">
+                  <StackPanel Spacing="8">
+                    <TextBlock x:Name="LocalWhatMeasuredHeader" Style="{StaticResource TechLabelStyle}"/>
+                    <TextBlock x:Name="LocalWhatMeasured1"
+                               FontSize="14"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="LocalWhatMeasured2"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                  </StackPanel>
+
+                  <StackPanel Spacing="8">
+                    <TextBlock x:Name="LocalWhatNotMeasuredHeader" Style="{StaticResource TechLabelStyle}"/>
+                    <TextBlock x:Name="LocalWhatNotMeasured1"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="LocalWhatNotMeasured2"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <TextBlock x:Name="LocalDisclaimerText"
+                         FontSize="13"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+      </Grid>
+    </Grid>
   </ScrollViewer>
 </Page>

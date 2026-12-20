@@ -1185,6 +1185,193 @@ public sealed class LocalizationService
         Add("Ver página do jogo", "View game page", "Ver página del juego");
         Add("Ver página de {0}", "View {0} page", "Ver página de {0}");
         Add("Detalhes", "Details", "Detalles");
+
+        // -------------------------------------------------------------
+        // Etapa 6: Raio-X da Conexão (Internet, Servidor, Minha rede, DX-04)
+        // -------------------------------------------------------------
+        Add("Internet", "Internet", "Internet");
+        Add("Minha rede", "My network", "Mi red");
+        Add("Abas do Raio-X", "X-ray tabs", "Pestañas de Rayos X");
+        Add("REGIÃO DE MEDIÇÃO", "MEASUREMENT REGION", "REGIÓN DE MEDICIÓN");
+        Add("MEDIR", "MEASURE", "MEDIR");
+        Add("MEDIR DE NOVO", "MEASURE AGAIN", "MEDIR DE NUEVO");
+        Add("RESPOSTAS MEDIDAS NESTA SESSÃO", "MEASURED REPLIES THIS SESSION", "RESPUESTAS MEDIDAS EN ESTA SESIÓN");
+        Add("Escolha uma região ou deixe em Mais próxima (automático) e clique em MEDIR para medir a latência UDP até a infraestrutura de referência.",
+            "Pick a region or leave Closest (automatic) and click MEASURE to check UDP latency to reference infrastructure.",
+            "Elige una región o deja Más cercana (automático) y haz clic en MEDIR para medir la latencia UDP hacia la infraestructura de referencia.");
+        Add("Mais próxima (automático)", "Closest (automatic)", "Más cercana (automático)");
+        Add("Selecionar região", "Select region", "Seleccionar región");
+        Add("Endereço do servidor (IP ou domínio)", "Server address (IP or domain)", "Dirección del servidor (IP o dominio)");
+        Add("Porta", "Port", "Puerto");
+        Add("Apelido (opcional)", "Label (optional)", "Alias (opcional)");
+        Add("Salvar", "Save", "Guardar");
+        Add("Salvar servidor", "Save server", "Guardar servidor");
+        Add("Remover", "Remove", "Quitar");
+        Add("Remover {0}", "Remove {0}", "Quitar {0}");
+        Add("Usar {0}", "Use {0}", "Usar {0}");
+        Add("Limpar", "Clear", "Limpiar");
+        Add("Servidor salvo.", "Server saved.", "Servidor guardado.");
+        Add("Servidor removido.", "Server removed.", "Servidor quitado.");
+        Add("SEUS SERVIDORES", "YOUR SERVERS", "TUS SERVIDORES");
+        Add("Nenhum servidor salvo ainda.", "No saved servers yet.", "Aún no hay servidores guardados.");
+        Add("HISTÓRICO DO RAIO-X", "X-RAY HISTORY", "HISTORIAL DE RAYOS X");
+        Add("Nenhum teste de servidor registrado ainda.", "No server tests recorded yet.", "Aún no hay pruebas de servidor registradas.");
+        Add("Apagar histórico do Raio-X?", "Clear X-ray history?", "¿Borrar historial de Rayos X?");
+        Add("Todos os registros de servidores salvos no histórico do Raio-X serão removidos.",
+            "All saved server entries in X-ray history will be removed.",
+            "Se eliminarán todos los registros de servidores guardados en el historial de Rayos X.");
+        Add("Histórico do Raio-X apagado.", "X-ray history cleared.", "Historial de Rayos X borrado.");
+        Add("PROTOCOLO MEDIDO: {0}", "MEASURED PROTOCOL: {0}", "PROTOCOLO MEDIDO: {0}");
+        Add("PROTOCOLO MEDIDO", "MEASURED PROTOCOL", "PROTOCOLO MEDIDO");
+        Add("DESTINO", "TARGET", "DESTINO");
+        Add("IP USADO", "USED IP", "IP USADA");
+        Add("IPS RESOLVIDOS", "RESOLVED IPS", "IPS RESUELTAS");
+        Add("Informe o endereço e a porta do servidor (ex.: 27015) e clique em MEDIR. O app testa UDP (Steam A2S) primeiro e usa TCP se não houver resposta UDP.",
+            "Enter the server address and port (e.g. 27015) and click MEASURE. The app tries UDP (Steam A2S) first and falls back to TCP if there is no UDP reply.",
+            "Ingresa la dirección y el puerto del servidor (ej.: 27015) y haz clic en MEDIR. La app prueba UDP (Steam A2S) primero y usa TCP si no hay respuesta UDP.");
+        Add("O protocolo usado, os IPs resolvidos e o motivo aparecem sempre no resultado.",
+            "The protocol used, resolved IPs, and reason always appear in the result.",
+            "El protocolo usado, las IPs resueltas y el motivo siempre aparecen en el resultado.");
+        Add("MEDIR REDE LOCAL", "MEASURE LOCAL NETWORK", "MEDIR RED LOCAL");
+        Add("LER DE NOVO", "READ AGAIN", "LEER DE NUEVO");
+        Add("Copiar relatório", "Copy report", "Copiar informe");
+        Add("Relatório copiado.", "Report copied.", "Informe copiado.");
+        Add("GATEWAY IPV4", "IPV4 GATEWAY", "GATEWAY IPV4");
+        Add("LIMITE DE DADOS", "DATA LIMIT", "LÍMITE DE DATOS");
+        Add("Limitada", "Metered", "Medida");
+        Add("Sem limite informado", "No limit reported", "Sin límite informado");
+        Add("O QUE É LIDO AQUI", "WHAT IS READ HERE", "QUÉ SE LEE AQUÍ");
+        Add("Tipo de conexão observada pelo Windows (cabo, Wi-Fi, rede móvel ou desconhecida), IP local e gateway IPv4.",
+            "Connection type observed by Windows (wired, Wi-Fi, cellular, or unknown), local IP, and IPv4 gateway.",
+            "Tipo de conexión observada por Windows (cable, Wi-Fi, red móvil o desconocida), IP local y gateway IPv4.");
+        Add("Quando há cabo ou Wi-Fi com gateway IPv4 válido, envia 5 consultas DNS (UDP/53) até o gateway.",
+            "When on wired or Wi-Fi with a valid IPv4 gateway, sends 5 DNS (UDP/53) probes to the gateway.",
+            "Cuando hay cable o Wi-Fi con una puerta de enlace IPv4 válida, envía 5 consultas DNS (UDP/53) al gateway.");
+        Add("O QUE NÃO É MEDIDO", "WHAT IS NOT MEASURED", "QUÉ NO SE MIDE");
+        Add("Não mede sinal, banda ou canal Wi-Fi, velocidade da porta de rede, NAT/CGNAT ou rota até o jogo.",
+            "Does not measure Wi-Fi signal, band or channel, link speed, NAT/CGNAT, or route to the game.",
+            "No mide señal, banda o canal Wi-Fi, velocidad del enlace, NAT/CGNAT ni ruta hasta el juego.");
+        Add("Ausência de resposta do gateway nunca é tratada como defeito do roteador.",
+            "No reply from the gateway is never treated as a router fault.",
+            "La falta de respuesta del gateway nunca se trata como falla del router.");
+        Add("MEDIÇÃO EM ANDAMENTO", "MEASUREMENT IN PROGRESS", "MEDICIÓN EN CURSO");
+        Add("Amostras ao vivo ({0} de {1})", "Live samples ({0} of {1})", "Muestras en vivo ({0} de {1})");
+        Add("SESSÃO ÚNICA", "SINGLE SESSION", "SESIÓN ÚNICA");
+        Add("Informe o endereço do servidor (IP ou domínio).", "Enter the server address (IP or domain).", "Ingresa la dirección del servidor (IP o dominio).");
+        Add("O endereço do servidor não pode conter espaços.", "Server address cannot contain spaces.", "La dirección del servidor no puede contener espacios.");
+        Add("Endereço não especificado não é permitido.", "Unspecified address is not allowed.", "No se permite una dirección no especificada.");
+        Add("Informe a porta do servidor (1 a 65535).", "Enter the server port (1 to 65535).", "Ingresa el puerto del servidor (1 a 65535).");
+        Add("Porta inválida. Use um número entre 1 e 65535.", "Invalid port. Use a number from 1 to 65535.", "Puerto inválido. Usa un número entre 1 y 65535.");
+        Add("Sem gateway IPv4 válido informado pelo Windows. A sonda DNS local fica não observável.",
+            "No valid IPv4 gateway reported by Windows. Local DNS probe is unobservable.",
+            "Windows no informó una puerta de enlace IPv4 válida. La sonda DNS local queda no observable.");
+        Add("A sonda local até o gateway só roda em cabo ou Wi-Fi com gateway IPv4 válido.",
+            "Local gateway probing only runs on wired or Wi-Fi with a valid IPv4 gateway.",
+            "La sonda local al gateway solo se ejecuta por cable o Wi-Fi con una puerta de enlace IPv4 válida.");
+        Add("UDP (Steam A2S)", "UDP (Steam A2S)", "UDP (Steam A2S)");
+        Add("TCP Connect", "TCP Connect", "TCP Connect");
+        Add("UDP (DNS local · porta 53)", "UDP (local DNS · port 53)", "UDP (DNS local · puerto 53)");
+        Add("UDP (GameLift)", "UDP (GameLift)", "UDP (GameLift)");
+        Add("Resolvendo endereço (DNS)…", "Resolving address (DNS)…", "Resolviendo dirección (DNS)…");
+        Add("Sondando servidor via UDP (Steam A2S)…", "Probing server over UDP (Steam A2S)…", "Sondeando servidor por UDP (Steam A2S)…");
+        Add("Sem resposta UDP; testando conexão TCP…", "No UDP reply; testing TCP connect…", "Sin respuesta UDP; probando conexión TCP…");
+        Add("Sondando gateway IPv4 via DNS (UDP/53)…", "Probing IPv4 gateway via DNS (UDP/53)…", "Sondeando gateway IPv4 por DNS (UDP/53)…");
+        Add("Procurando região de referência mais próxima…", "Finding nearest reference region…", "Buscando región de referencia más cercana…");
+        Add("Medindo rota até a região selecionada…", "Measuring route to selected region…", "Midiendo ruta hasta la región seleccionada…");
+        Add("Medindo servidor…", "Measuring server…", "Midiendo servidor…");
+        Add("Lendo rede local…", "Reading local network…", "Leyendo red local…");
+        Add("Medindo rota na internet…", "Measuring internet route…", "Midiendo ruta en internet…");
+        Add("MEDIANA ATÉ {0}", "MEDIAN TO {0}", "MEDIANA HASTA {0}");
+        Add("Leitura concluída até {0}. Sem nota nem veredito de partida.",
+            "Reading completed to {0}. No score or match verdict.",
+            "Lectura completada hasta {0}. Sin puntuación ni veredicto de partida.");
+        Add("SEM RESPOSTA DA REGIÃO", "NO REPLY FROM REGION", "SIN RESPUESTA DE LA REGIÓN");
+        Add("Nenhuma resposta UDP válida chegou de {0}.", "No valid UDP replies arrived from {0}.", "No llegaron respuestas UDP válidas de {0}.");
+        Add("Faltaram respostas válidas para resumir a latência até esta região.",
+            "Not enough valid replies to summarize latency to this region.",
+            "Faltaron respuestas válidas para resumir la latencia hasta esta región.");
+        Add("NÃO OBSERVÁVEL", "UNOBSERVABLE", "NO OBSERVABLE");
+        Add("Não foi possível medir a rota até esta região agora.",
+            "Could not measure the route to this region right now.",
+            "No se pudo medir la ruta hasta esta región ahora.");
+        Add("Leitura sem nota e sem veredito de ranked. Não mede velocidade em Mbps.",
+            "Reading without score or ranked verdict. Does not measure speed in Mbps.",
+            "Lectura sin puntuación ni veredicto de ranked. No mide velocidad en Mbps.");
+        Add("Nenhum IP respondeu", "No IP replied", "Ninguna IP respondió");
+        Add("SEM RESPOSTA", "NO RESPONSE", "SIN RESPUESTA");
+        Add("As 5 primeiras tentativas TCP falharam sem resposta; o teste foi encerrado antes das 20 sondas.",
+            "The first 5 TCP attempts failed with no reply; the test stopped before 20 probes.",
+            "Los primeros 5 intentos TCP fallaron sin respuesta; la prueba terminó antes de las 20 sondas.");
+        Add("LEITURA DO SERVIDOR CONCLUÍDA", "SERVER READING COMPLETED", "LECTURA DEL SERVIDOR COMPLETADA");
+        Add("O servidor respondeu apenas por conexão TCP.",
+            "The server replied only via TCP connection.",
+            "El servidor respondió solo por conexión TCP.");
+        Add("O servidor respondeu via UDP (Steam A2S).",
+            "The server replied via UDP (Steam A2S).",
+            "El servidor respondió por UDP (Steam A2S).");
+        Add("Nenhum endereço IP foi encontrado para este destino.",
+            "No IP address was found for this target.",
+            "No se encontró ninguna dirección IP para este destino.");
+        Add("O servidor não respondeu às tentativas UDP nem TCP.",
+            "The server did not respond to UDP or TCP attempts.",
+            "El servidor no respondió a los intentos UDP ni TCP.");
+        Add("Faltaram respostas válidas para resumir o tempo de resposta deste servidor.",
+            "Not enough valid replies to summarize this server's response time.",
+            "Faltaron respuestas válidas para resumir el tiempo de respuesta de este servidor.");
+        Add("Não foi possível resolver o endereço DNS deste servidor.",
+            "Could not resolve this server's DNS address.",
+            "No se pudo resolver la dirección DNS de este servidor.");
+        Add("Não foi possível observar a resposta deste destino.",
+            "Could not observe a response from this target.",
+            "No se pudo observar la respuesta de este destino.");
+        Add("Conexão TCP (fallback): mede abertura de porta, não mede a perda de pacotes do jogo.",
+            "TCP connection (fallback): measures port reachability, not in-game packet loss.",
+            "Conexión TCP (alternativa): mide apertura de puerto, no mide la pérdida de paquetes del juego.");
+        Add("Corte automático após 5 falhas seguidas de conexão TCP.",
+            "Automatic cutoff after 5 consecutive TCP connection failures.",
+            "Corte automático tras 5 fallos seguidos de conexión TCP.");
+        Add("Leitura direta até o destino informado. Sem nota, sem veredito e sem acusar roteador ou operadora.",
+            "Direct reading to the entered target. No score, no verdict, and no router or ISP blame.",
+            "Lectura directa hasta el destino indicado. Sin puntuación, sin veredicto y sin culpar al router ni al proveedor.");
+        Add("LEITURA ATÉ O GATEWAY CONCLUÍDA", "GATEWAY READING COMPLETED", "LECTURA AL GATEWAY COMPLETADA");
+        Add("Medição via {0} até o gateway {1}.",
+            "Measurement over {0} to gateway {1}.",
+            "Medición por {0} hasta el gateway {1}.");
+        Add("SEM RESPOSTA DO GATEWAY", "NO GATEWAY REPLY", "SIN RESPUESTA DEL GATEWAY");
+        Add("O gateway não respondeu às consultas DNS (UDP/53). Isso não indica defeito do roteador.",
+            "The gateway did not reply to DNS (UDP/53) probes. This does not indicate a router fault.",
+            "El gateway no respondió a las consultas DNS (UDP/53). Esto no indica un fallo del router.");
+        Add("Faltaram respostas do gateway para resumir a leitura local.",
+            "Not enough gateway replies to summarize the local reading.",
+            "Faltaron respuestas del gateway para resumir la lectura local.");
+        Add("Não há gateway IPv4 válido ou a conexão atual não permite leitura local.",
+            "There is no valid IPv4 gateway or the current connection does not support local probing.",
+            "No hay un gateway IPv4 válido o la conexión actual no permite la lectura local.");
+        Add("RAIO-X · MINHA REDE", "X-RAY · MY NETWORK", "RAYOS X · MI RED");
+        Add("Leitura observacional entre este PC e o gateway via DNS (UDP/53). Não mede Wi-Fi, sinal, NAT ou rota até o jogo.",
+            "Observational reading between this PC and the gateway over DNS (UDP/53). Does not measure Wi-Fi, signal, NAT, or game route.",
+            "Lectura observacional entre esta PC y el gateway por DNS (UDP/53). No mide Wi-Fi, señal, NAT ni ruta hasta el juego.");
+        Add("Sem resposta", "No response", "Sin respuesta");
+        Add("Não observável", "Unobservable", "No observable");
+        Add("Já existe uma medição em andamento. Cancele ou aguarde o fim dela para iniciar outra.",
+            "A measurement is already running. Cancel or wait for it to finish before starting another.",
+            "Ya hay una medición en curso. Cancélala o espera a que termine antes de iniciar otra.");
+        Add("Endereço ou porta inválidos.", "Invalid address or port.", "Dirección o puerto inválidos.");
+        Add("A região escolhida não é válida para esta medição.",
+            "The selected region is not valid for this measurement.",
+            "La región elegida no es válida para esta medición.");
+        Add("A conexão mudou no meio; a medição foi cancelada e a leitura parcial descartada.",
+            "The connection changed mid-test; the measurement was cancelled and partial data was discarded.",
+            "La conexión cambió a mitad de la prueba; se canceló la medición y se descartaron los datos parciales.");
+        Add("O PC entrou em suspensão; a medição foi cancelada e a leitura parcial descartada.",
+            "The PC went to sleep; the measurement was cancelled and partial data was discarded.",
+            "La PC entró en suspensión; se canceló la medición y se descartaron los datos parciales.");
+        Add("Medição cancelada. Nenhuma leitura parcial foi mantida.",
+            "Measurement cancelled. No partial reading was kept.",
+            "Medición cancelada. No se conservó ninguna lectura parcial.");
+        Add("Mediana", "Median", "Mediana");
+        Add("Mín", "Min", "Mín");
+        Add("Máx", "Max", "Máx");
     }
 
     private static string GetConfigFilePath()

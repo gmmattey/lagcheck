@@ -22,6 +22,7 @@
     <Compile Include="..\LagCheck.WinUI\Diagnostic\EngineProtocol.cs" Link="Diagnostic\EngineProtocol.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\RegionCatalog.cs" Link="Diagnostic\RegionCatalog.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticFlowLogic.cs" Link="Diagnostic\DiagnosticFlowLogic.cs" />
+    <Compile Include="..\LagCheck.WinUI\Diagnostic\XRayLogic.cs" Link="Diagnostic\XRayLogic.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\SystemEnvironmentMonitor.cs" Link="Diagnostic\SystemEnvironmentMonitor.cs" />
     <Compile Include="..\LagCheck.WinUI\History\HistoryContracts.cs" Link="History\HistoryContracts.cs" />
     <Compile Include="..\LagCheck.WinUI\GameDetails\GameDetailsLogic.cs" Link="GameDetails\GameDetailsLogic.cs" />
