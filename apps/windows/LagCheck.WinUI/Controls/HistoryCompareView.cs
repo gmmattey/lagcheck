@@ -592,18 +592,18 @@ public sealed class HistoryCompareView : Grid
             if (narrowSelectors)
             {
                 _selectorGrid.ColumnDefinitions[1].Width = new GridLength(0);
-                Grid.SetColumn(_selectorGrid.Children[0], 0);
-                Grid.SetRow(_selectorGrid.Children[0], 0);
-                Grid.SetColumn(_selectorGrid.Children[1], 0);
-                Grid.SetRow(_selectorGrid.Children[1], 1);
+                Grid.SetColumn((FrameworkElement)_selectorGrid.Children[0], 0);
+                Grid.SetRow((FrameworkElement)_selectorGrid.Children[0], 0);
+                Grid.SetColumn((FrameworkElement)_selectorGrid.Children[1], 0);
+                Grid.SetRow((FrameworkElement)_selectorGrid.Children[1], 1);
             }
             else
             {
                 _selectorGrid.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
-                Grid.SetColumn(_selectorGrid.Children[0], 0);
-                Grid.SetRow(_selectorGrid.Children[0], 0);
-                Grid.SetColumn(_selectorGrid.Children[1], 1);
-                Grid.SetRow(_selectorGrid.Children[1], 0);
+                Grid.SetColumn((FrameworkElement)_selectorGrid.Children[0], 0);
+                Grid.SetRow((FrameworkElement)_selectorGrid.Children[0], 0);
+                Grid.SetColumn((FrameworkElement)_selectorGrid.Children[1], 1);
+                Grid.SetRow((FrameworkElement)_selectorGrid.Children[1], 0);
             }
         }
 
