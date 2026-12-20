@@ -347,7 +347,7 @@ public sealed class EngineProtocolContractTests
         transport.OnCommand("duel.create", (cmd, _) =>
         {
             var reqId = cmd.GetProperty("requestId").GetString();
-            transport.EnqueueOutput($$"""{"type":"duel.create","requestId":"{{reqId}}","webUrl":"https://lagcheck.signallq.com/vs?g=cs2","customSchemeUrl":"lagcheck://vs?g=cs2","discordText":"Pronto","expiresAtEpochMs":1765001800000,"qr":{"size":21,"rows":{{rowsJson}}}}""");
+            transport.EnqueueOutput($$$"""{"type":"duel.create","requestId":"{{{reqId}}}","webUrl":"https://lagcheck.signallq.com/vs?g=cs2","customSchemeUrl":"lagcheck://vs?g=cs2","discordText":"Pronto","expiresAtEpochMs":1765001800000,"qr":{"size":21,"rows":{{{rowsJson}}}}}""");
         });
         transport.OnCommand("qr.encode", (cmd, _) =>
         {
@@ -355,11 +355,11 @@ public sealed class EngineProtocolContractTests
             var content = cmd.GetProperty("content").GetString();
             if (content == "bad")
             {
-                transport.EnqueueOutput($$"""{"type":"qr.encode","requestId":"{{reqId}}","content":"bad","qr":{"size":10,"rows":["101"]}}""");
+                transport.EnqueueOutput($$$"""{"type":"qr.encode","requestId":"{{{reqId}}}","content":"bad","qr":{"size":10,"rows":["101"]}}""");
             }
             else
             {
-                transport.EnqueueOutput($$"""{"type":"qr.encode","requestId":"{{reqId}}","content":"{{content}}","qr":{"size":21,"rows":{{rowsJson}}}}""");
+                transport.EnqueueOutput($$$"""{"type":"qr.encode","requestId":"{{{reqId}}}","content":"{{{content}}}","qr":{"size":21,"rows":{{{rowsJson}}}}}""");
             }
         });
 
