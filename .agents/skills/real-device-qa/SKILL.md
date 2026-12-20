@@ -38,7 +38,7 @@ Renan emite um relatório claro com evidência reproduzível:
 
 ## 4. Prova Multiplataforma e Protótipo Windows (Decisões 114–120, 134–145)
 - **Motor KMP + Clientes Mobile:** confira `./gradlew :core:domain:allTests :app:testProductionDebugUnitTest` (em `apps/android/`), `NolaggyUnitTests` (iOS) e `dotnet test apps/windows/LagCheck.WinUI.Tests/LagCheck.WinUI.Tests.csproj` (WinUI). No Android/iOS, valide capturas ao vivo em emulador/simulador contra `shared/design-system/DESIGN.md` (busca `12 px` `#15181E` sem borda, títulos em CAIXA ALTA, `Populares` `2×3`, `Jogos` 3 colunas, faixa compacta de anúncio, estabilidade no Histórico).
-- **Compose Desktop legado (`apps/android/desktop/`):** se tocado, rode `./gradlew :desktop:test` e `:desktop:shots` e inspecione `apps/android/desktop/build/shots/`.
+- **Biblioteca do motor do Windows (`apps/android/desktop/`):** se tocada, rode `./gradlew :engine-host:test :desktop:test`.
 - Privacidade da telemetria: nenhum IP, SSID, BSSID, MAC, localização, destino, nome do PC ou do usuário no payload; um único evento de desfecho por medição; nada enviado com a coleta desligada, em build de desenvolvimento ou sem ID/segredo; `git grep` por `G-`, `api_secret` e `apiSecret` sem ocorrência no repositório.
 - Atualizador: hash divergente nunca executa, host fora da lista bloqueia, resposta malformada/403/429/rede ausente não trava a abertura, sem fonte configurada não faz chamada.
 - Prova em aparelho físico / Windows real (firewall, VPN, múltiplos adaptadores, escala de tela 100–200%, instalador sem assinatura e SmartScreen) é um estado distinto de "compila e passa nos testes": reporte-o como não validado até existir evidência.

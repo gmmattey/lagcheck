@@ -1,5 +1,7 @@
 # Windows: testes e validação da biblioteca
 
+> **Registro histórico.** O protótipo Compose Desktop foi aposentado (Decisão 194) e os jogos embutidos saíram (Decisão 193): `:desktop:shots` e o `catalog-base.json` não existem mais. Hoje: `./gradlew :engine-host:test :desktop:test`.
+
 > Estado em 11 de novembro de 2026, após as Etapas 0 a 2 (Decisão 118). Separa o que foi executado do que depende de Windows físico.
 
 ## Executado

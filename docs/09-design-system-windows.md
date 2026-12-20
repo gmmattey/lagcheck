@@ -3,7 +3,7 @@
 > **Nota (Decisões 119, 120 e 137–143):** A especificação visual ativa para o protótipo **WinUI 3** (`apps/windows/`) mora em [`apps/windows/DESIGN.md`](../apps/windows/DESIGN.md) em conjunto com [`shared/design-system/DESIGN.md`](../shared/design-system/DESIGN.md) (`Styles/Theme.xaml`). Este documento preserva a referência inicial da prévia Compose Desktop em `apps/android/desktop/` (Decisões 114–116).
 > **Status:** Protótipo interno de referência. Não é alvo oficial de distribuição ampla; cada publicação exige autorização explícita do Luiz.
 > **Protótipo visual histórico:** `shared/design-system/prototypes/windows-premium/index.html`.
-> **Implementação Compose Desktop:** `apps/android/desktop/` (sobre o `core` Kotlin do Android).
+> **Implementação Compose Desktop:** aposentada em 20/12/2026 (Decisão 194); este documento fica só como registro.
 
 ---
 

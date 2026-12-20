@@ -194,6 +194,10 @@
 | [189](#decisão-189) | Widgets: correções de catálogo/expiração (Etapa 1) e redesign multi-tamanho (Etapa 2) | **Aprovada; Etapa 1 aberta** | Refina 75 e 88; mantém Live Activity/Dynamic Island/StandBy fora | Luiz / Davi / Camillo / Renan |
 | [190](#decisão-190) | Windows usa a mesma arte do IGDB que o celular | **Aprovada; não implementada** | Refina 118, 159 e 177 só quanto à arte no Windows | Luiz |
 | [191](#decisão-191) | Redesenho do Windows aprovado: mesma navegação, veredito e catálogo do celular | **Aprovada; plano técnico pendente** | Refina 118, 141 e 142; segue 190 | Luiz |
+| [192](#decisão-192) | Windows no cabo pode usar até 300 MB no teste completo, como no Wi-Fi | **Aprovada; não implementada** | Completa 184 a 186 no Windows | Luiz |
+| [193](#decisão-193) | Windows não leva jogos dentro do app: só o que vem da base pela API, como iOS e Android | **Aprovada; não implementada** | Estende a 177 ao Windows | Luiz |
+| [194](#decisão-194) | Protótipo Compose Desktop do Windows aposentado; fica o WinUI | **Aprovada; não implementada** | Substitui o que as 114 a 116 mantinham para o Compose | Luiz |
+| [195](#decisão-195) | Telemetria do Windows nasce ligada; só a pessoa desliga, em Ajustes | **Aprovada; não implementada** | Confirma a 116 para o WinUI | Luiz |
 
 
 
@@ -2381,12 +2385,30 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 
 #### Decisão 191
 
-**20/12/2026 · Aprovada por Luiz · Desenho aprovado; plano técnico e implementação não iniciados · Windows.** Vale o desenho do canvas “Lagcheck Windows — redesenho” (24 telas).
+**20/12/2026 · Aprovada por Luiz · Desenho aprovado; plano técnico e implementação não iniciados · Windows.** Vale o desenho do canvas “Lagcheck Windows — redesenho” (25 telas).
 
 - **Mesmo ecossistema.** Início, Jogos, Raio-X e Ajustes numa barra no topo, sem menu lateral, com o mesmo veredito, os três números e a ordem de ações do celular.
 - **Só no PC.** Jogos instalados, abrir o jogo, bandeja, lembrete antes da partida e leitura de cabo no Raio-X.
+- **Jogos neste PC.** Três casos, sempre com Jogar: jogo do catálogo tem Testar; jogo fora do catálogo tem só o teste de conexão geral, avisando que mede a conexão e não o servidor do jogo; jogo solo confirmado não tem teste. Estar fora do catálogo não torna um jogo solo.
 - **Resultado.** Diz o que o teste prova e não prova e quantas respostas chegaram. Sem selo de confiança.
+- **Sem escolha de plataforma.** Como no celular (Decisões 80 e 147), o teste vale para o aparelho que mede: o PC. A conexão detectada aparece como informação, sem seletor. Os filtros do catálogo não mudam.
 - **Sai.** Galeria de capturas, grade de widgets da tela inicial, notícias, capturas da loja, requisitos, ficha técnica e atalhos soltos no canto.
 - **Piloto.** A sessão de jogo segue como hipótese, com viabilidade não confirmada.
 - **Altera:** 118, 141 e 142 no que conflitar com o desenho. Não muda motor, score, veredito, rotas nem Android e iOS.
 - **Antes de implementar:** plano técnico para o catálogo remoto (Decisão 177) no Windows e para o que o motor ainda não entrega a ele. O Windows segue fora dos alvos oficiais e cada publicação exige autorização de Luiz.
+
+#### Decisão 192
+
+**20/12/2026 · Aprovada por Luiz · Não implementada · Windows.** No cabo, o teste completo usa o mesmo teto de carga do Wi-Fi: 10 s e até 300 MB. Conexão marcada como limitada por dados (cabo ou Wi-Fi) e rede celular ficam em até 50 MB. Não muda score, veredito nem limiares, e não muda Android e iOS.
+
+#### Decisão 193
+
+**20/12/2026 · Aprovada por Luiz · Não implementada · Windows.** O Windows não leva jogo nenhum embutido. A lista, os perfis, as regiões e a arte vêm só da base, pela API, como no iOS e no Android (Decisão 177), com o cache persistido. Sem cache e sem internet, a tela mostra erro e “Tentar de novo”. Vale para o app WinUI, para o motor (`engine-host`) e para o protótipo Compose Desktop: saem o `catalog-base.json`, o `game-server-regions.json` e as tabelas de jogos escritas no código. O que a loja do próprio PC informa sobre um jogo instalado continua valendo (Decisão 118). O reconhecimento dos instalados passa a ser por nome até a base trazer o número da loja.
+
+#### Decisão 194
+
+**20/12/2026 · Aprovada por Luiz · Não implementada · Windows.** O protótipo Compose Desktop está aposentado: o WinUI é o único app do Windows. Saem a interface, as capturas, o empacotamento e o catálogo embutido do Compose. O que o `engine-host` usa de `apps/android/desktop` (leitura dos jogos instalados, dados da loja, localização e atualização) continua até ter outro lugar, assim como o mapa e as fontes que o WinUI copia dali. A adaptação do Compose à base, prevista na Decisão 193, deixa de existir.
+
+#### Decisão 195
+
+**20/12/2026 · Aprovada por Luiz · Não implementada · Windows.** No WinUI a telemetria nasce ligada e só é desligada por escolha da pessoa, em Ajustes. Confirma a Decisão 116, que o pacote do WinUI não cumpria: saía sempre desligada. Todo pacote gerado com o ID e o segredo leva a coleta ligada, sem opção extra de build. ID e segredo continuam vindo de fora do repositório; sem eles nada é enviado. O aviso curto da primeira abertura, previsto na 116 e ainda ausente no WinUI, entra na tela de boas-vindas e não muda o padrão.
