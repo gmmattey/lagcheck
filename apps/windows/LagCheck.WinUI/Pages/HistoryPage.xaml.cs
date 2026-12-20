@@ -332,7 +332,7 @@ public sealed partial class HistoryPage : Page
             StabilityGaugesHost.Children.Clear();
             StabilityChartHost.Visibility = summary.Points.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             StabilityChartHost.Child = summary.Points.Count > 0
-                ? LagCheck.WinUI.Widgets.WidgetParts.StabilityChart(summary.Points, Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0))
+                ? TelemetryCharts.StabilityChart(summary.Points, Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0))
                 : null;
 
             var hints = new List<string> { Strings.Tr("Faça pelo menos 3 checks na mesma rede para ver a evolução.") };
@@ -367,7 +367,7 @@ public sealed partial class HistoryPage : Page
         var chartColor = summary.HasMixedContexts
             ? Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0)
             : toneColor;
-        StabilityChartHost.Child = LagCheck.WinUI.Widgets.WidgetParts.StabilityChart(summary.Points, chartColor);
+        StabilityChartHost.Child = TelemetryCharts.StabilityChart(summary.Points, chartColor);
 
         var activeHints = new List<string>();
         if (!summary.CanDrawCurve)
@@ -391,51 +391,51 @@ public sealed partial class HistoryPage : Page
         }
 
         StabilityGaugesHost.Children.Clear();
-        var pingTone = LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(summary.AvgPing, 45, 90);
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
+        var pingTone = TelemetryCharts.MetricVerdictTone(summary.AvgPing, 45, 90);
+        StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
             Strings.Tr("PING MÉD"),
             string.Format(culture, "{0:0.#}", summary.AvgPing),
             "ms",
             Verdicts.ColorOf(pingTone),
             pingTone,
-            LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(summary.AvgPing, 45, 90, 160),
+            TelemetryCharts.MetricRatio(summary.AvgPing, 45, 90, 160),
             ringSize: 54));
 
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
+        StabilityGaugesHost.Children.Add(TelemetryCharts.VerticalDivider(10));
 
-        var jitterTone = summary.AvgJitter is { } j ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(j, 12, 25) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
+        var jitterTone = summary.AvgJitter is { } j ? TelemetryCharts.MetricVerdictTone(j, 12, 25) : VerdictTone.Unknown;
+        StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
             Strings.Tr("JITTER"),
             summary.AvgJitter is { } jv ? string.Format(culture, "{0:0.#}", jv) : "—",
             summary.AvgJitter.HasValue ? "ms" : null,
             Verdicts.ColorOf(jitterTone),
             jitterTone,
-            summary.AvgJitter is { } jr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(jr, 12, 25, 40) : 0,
+            summary.AvgJitter is { } jr ? TelemetryCharts.MetricRatio(jr, 12, 25, 40) : 0,
             ringSize: 54));
 
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
+        StabilityGaugesHost.Children.Add(TelemetryCharts.VerticalDivider(10));
 
         var avgLoss = summary.AvgLoss ?? summary.MaxLoss;
-        var lossTone = avgLoss is { } l ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(l, 1, 3) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
+        var lossTone = avgLoss is { } l ? TelemetryCharts.MetricVerdictTone(l, 1, 3) : VerdictTone.Unknown;
+        StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
             Strings.Tr("PERDA"),
             avgLoss is { } lv ? string.Format(culture, "{0:0.#}", lv) : "—",
             avgLoss.HasValue ? "%" : null,
             Verdicts.ColorOf(lossTone),
             lossTone,
-            avgLoss is { } lr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(lr, 1, 3, 10) : 0,
+            avgLoss is { } lr ? TelemetryCharts.MetricRatio(lr, 1, 3, 10) : 0,
             ringSize: 54));
 
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
+        StabilityGaugesHost.Children.Add(TelemetryCharts.VerticalDivider(10));
 
-        var loadTone = summary.AvgLoadDelta is { } ld ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(ld, 15, 40) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
+        var loadTone = summary.AvgLoadDelta is { } ld ? TelemetryCharts.MetricVerdictTone(ld, 15, 40) : VerdictTone.Unknown;
+        StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
             Strings.Tr("SOB CARGA"),
             summary.AvgLoadDelta is { } ldv ? string.Format(culture, ldv >= 0 ? "+{0:0.#}" : "{0:0.#}", ldv) : "—",
             summary.AvgLoadDelta.HasValue ? "ms" : null,
             Verdicts.ColorOf(loadTone),
             loadTone,
-            summary.AvgLoadDelta is { } ldr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(ldr, 15, 40, 80) : 0,
+            summary.AvgLoadDelta is { } ldr ? TelemetryCharts.MetricRatio(ldr, 15, 40, 80) : 0,
             ringSize: 54));
 
         if (summary.Latest?.PingMs is { } latestPing)

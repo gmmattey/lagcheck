@@ -143,36 +143,6 @@ public sealed class StoreApiExtensionsWinUiTests
     }
 
     [Fact]
-    public void SteamLiveStatsParserHandlesPlayersAndNewsSafely()
-    {
-        Assert.Equal(123456, SteamLiveStatsResolver.ParsePlayerCount("""{"response":{"player_count":123456,"result":1}}"""));
-        Assert.Null(SteamLiveStatsResolver.ParsePlayerCount("""{"response":{"player_count":123456,"result":42}}"""));
-        Assert.Null(SteamLiveStatsResolver.ParsePlayerCount("not json"));
-
-        var newsJson = """
-        {
-          "appnews": {
-            "appid": 730,
-            "newsitems": [
-              {"title": "Patch 1.4", "url": "https://store.steampowered.com/news/1", "author": "Valve", "feedlabel": "Steam Announcements", "date": 1730000000},
-              {"title": "Bad Scheme", "url": "javascript:alert(1)", "author": "X", "feedlabel": "Y", "date": 1730000000},
-              {"title": "Patch 1.3", "url": "https://store.steampowered.com/news/2", "author": "Valve", "feedlabel": "Updates", "date": 1729000000},
-              {"title": "Patch 1.2", "url": "https://store.steampowered.com/news/3", "author": "Valve", "feedlabel": "Updates", "date": 1728000000},
-              {"title": "Patch 1.1", "url": "https://store.steampowered.com/news/4", "author": "Valve", "feedlabel": "Updates", "date": 1727000000}
-            ]
-          }
-        }
-        """;
-
-        var news = SteamLiveStatsResolver.ParseNews(newsJson, maxItems: 3);
-        Assert.Equal(3, news.Count);
-        Assert.Equal("Patch 1.4", news[0].Title);
-        Assert.Equal("https://store.steampowered.com/news/1", news[0].Url);
-        Assert.Equal("Patch 1.3", news[1].Title);
-        Assert.Equal("Patch 1.2", news[2].Title);
-    }
-
-    [Fact]
     public void FormattedPlaytimeAndDiskSizeReflectExactUnits()
     {
         LibraryGame GameWith(long playMinutes, long? bytes) => new(

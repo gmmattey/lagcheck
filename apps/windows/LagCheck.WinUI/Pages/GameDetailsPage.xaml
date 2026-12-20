@@ -8,10 +8,9 @@
     SizeChanged="GameDetailsPage_SizeChanged">
 
     <Grid Background="Transparent">
-        <!-- Camada de arte e escurecimento FIXA (não rola com o ScrollViewer) -->
+        <!-- Camada de arte e escurecimento FIXA -->
         <Grid x:Name="BackgroundLayer" Visibility="Collapsed">
             <Image x:Name="BackgroundImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-            <!-- (a) Camada de escurecimento vertical apenas na transição inferior para leitura sem lavar a arte -->
             <Rectangle>
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -22,7 +21,6 @@
                     </LinearGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
-            <!-- (b) Camada de escurecimento direcionada ao canto inferior esquerdo onde fica o título e pílulas -->
             <Rectangle>
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0.85" EndPoint="0.55,0.28">
@@ -34,12 +32,10 @@
             </Rectangle>
         </Grid>
 
-        <!-- ScrollViewer rola por cima da arte fixa -->
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="0">
-                <!-- Primeira seção com altura ~ 58% da janela (MinHeight 420) -->
                 <Grid x:Name="HeroSection" MinHeight="420">
-                    <Button x:Name="BackBtn" Click="GoBack_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="40,72,0,0"
+                    <Button x:Name="BackBtn" Click="GoBack_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="40,80,0,0"
                             Height="36" CornerRadius="10" Padding="10,0,16,0" Background="{StaticResource SurfaceElevatedBrush}" BorderBrush="{StaticResource SurfaceDepthBorderBrush}" BorderThickness="1" automation:AutomationProperties.Name="Voltar">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ctl:SvgIcon Data="M15 6l-6 6 6 6" Size="16" StrokeWidth="2.5" Foreground="{StaticResource TextPrimaryBrush}"/>
@@ -61,7 +57,6 @@
                         <Image x:Name="GameLogoImage" MaxHeight="104" MaxWidth="380" Stretch="Uniform" HorizontalAlignment="Left" Visibility="Collapsed"/>
                         <TextBlock x:Name="GameTitleText" Style="{StaticResource DisplayTitleStyle}" FontSize="64" LineHeight="64" LineStackingStrategy="BlockLineHeight"
                                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                        <!-- Pílulas de gênero/modo (Tarefa 3) -->
                         <Border x:Name="GamePillsHost" HorizontalAlignment="Left"/>
                         <StackPanel x:Name="CtaRow" Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
                             <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -82,56 +77,18 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Conteúdo em duas colunas direto sobre o fundo, sem cards -->
-                <Grid Padding="48,16,48,56" ColumnSpacing="48">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="320"/>
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Spacing="28">
-                        <Border x:Name="DescriptionCard" Padding="0,4,0,20" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="0,0,0,1" Visibility="Collapsed">
-                            <TextBlock x:Name="DescriptionText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="15" LineHeight="24" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"/>
-                        </Border>
-
-                        <Border x:Name="ShotsCard" Padding="0" Visibility="Collapsed">
-                            <StackPanel Spacing="12">
-                                <TextBlock x:Name="ShotsEyebrow" Text="CAPTURAS" Style="{StaticResource TechLabelStyle}"/>
-                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto">
-                                    <StackPanel x:Name="ShotsPanel" Orientation="Horizontal" Spacing="12" Padding="0,0,0,8"/>
-                                </ScrollViewer>
-                                <TextBlock x:Name="ShotsNote" FontSize="13" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border x:Name="NewsCard" Padding="0" Visibility="Collapsed">
-                            <StackPanel Spacing="12">
-                                <TextBlock x:Name="NewsEyebrow" Text="ATUALIZAÇÕES E NOTÍCIAS" Style="{StaticResource TechLabelStyle}"/>
-                                <StackPanel x:Name="NewsPanel" Spacing="10"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel x:Name="SideColumn" Grid.Column="1" Spacing="24">
-                        <Border Padding="0">
-                            <StackPanel x:Name="FactsPanel"/>
-                        </Border>
-
-                        <Border Padding="0,20,0,0" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="0,1,0,0">
-                            <StackPanel Spacing="6">
-                                <TextBlock x:Name="HistEyebrow" Text="HISTÓRICO DE MEDIÇÕES" Style="{StaticResource TechLabelStyle}"/>
-                                <StackPanel x:Name="StabilityBlock" Spacing="10" Visibility="Collapsed" Margin="0,4,0,6"/>
-                                <StackPanel x:Name="HistoryPanel"/>
-                                <TextBlock x:Name="HistStatusText" Text="Sem medições" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" LineHeight="19.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                <Button x:Name="MeasureNowBtn" Content="Testar agora" Style="{StaticResource SecondaryCompactButtonStyle}"
-                                        Margin="0,8,0,0" Click="CheckConnection_Click" HorizontalAlignment="Left"/>
-                                <Button x:Name="StabilityDetailsBtn" Content="Ver detalhes da estabilidade" Style="{StaticResource TextLinkButtonStyle}"
-                                        Visibility="Collapsed" Padding="0" MinHeight="36" Margin="0,2,0,0" HorizontalAlignment="Left"
-                                        Click="StabilityDetails_Click"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
+                <!-- Histórico de testes no jogo (notícias, capturas da loja, requisitos e ficha técnica removidos pela Decisão 191) -->
+                <StackPanel x:Name="SideColumn" Padding="48,16,48,56" Spacing="10" MaxWidth="760" HorizontalAlignment="Left">
+                    <TextBlock x:Name="HistEyebrow" Text="HISTÓRICO DE MEDIÇÕES" Style="{StaticResource TechLabelStyle}"/>
+                    <StackPanel x:Name="StabilityBlock" Spacing="10" Visibility="Collapsed" Margin="0,4,0,6"/>
+                    <StackPanel x:Name="HistoryPanel"/>
+                    <TextBlock x:Name="HistStatusText" Text="Sem medições" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" LineHeight="19.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <Button x:Name="MeasureNowBtn" Content="Testar agora" Style="{StaticResource SecondaryCompactButtonStyle}"
+                            Margin="0,8,0,0" Click="CheckConnection_Click" HorizontalAlignment="Left"/>
+                    <Button x:Name="StabilityDetailsBtn" Content="Ver detalhes da estabilidade" Style="{StaticResource TextLinkButtonStyle}"
+                            Visibility="Collapsed" Padding="0" MinHeight="36" Margin="0,2,0,0" HorizontalAlignment="Left"
+                            Click="StabilityDetails_Click"/>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

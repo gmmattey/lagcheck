@@ -68,7 +68,10 @@ internal static class EngineLibraryParser
         UpdateState(String(game, "updateState")),
         Long(game, "downloadBytesCompleted"),
         Long(game, "downloadBytesTotal"),
-        LocalPath(game, "logoArtworkPath"));
+        LocalPath(game, "logoArtworkPath"),
+        String(game, "supportCase"),
+        Bool(game, "isEstimate"),
+        String(game, "coverCredit"));
 
     private static GameUpdateState UpdateState(string? value) => value switch
     {

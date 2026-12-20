@@ -51,7 +51,7 @@ public static class ShellNavigation
         return Navigate(NavigationRoute.History);
     }
 
-    /// <summary>Abre a tela de Detalhes; <paramref name="backRoute"/> define o destino do botão Voltar e o item ativo da sidebar.</summary>
+    /// <summary>Abre a tela de Detalhes; <paramref name="backRoute"/> define o destino do botão Voltar.</summary>
     public static bool OpenGameDetails(LibraryGame game, NavigationRoute backRoute)
     {
         if (_openGame is null) return false;

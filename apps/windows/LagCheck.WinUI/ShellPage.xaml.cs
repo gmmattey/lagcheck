@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -36,7 +38,7 @@ public static class ShellChrome
 public sealed partial class ShellPage : Page
 {
     private bool _navigationLocked;
-    private double _stageTop = 56;
+    private double _stageTop = 64;
     private DispatcherTimer? _toastTimer;
     private NavigationRoute _currentRoute = NavigationRoute.Home;
     private NavigationRoute _returnRoute = NavigationRoute.Home;
@@ -49,10 +51,15 @@ public sealed partial class ShellPage : Page
     private int _backdropTransitionRevision;
     private Storyboard? _backdropTransitionStoryboard;
     private Storyboard? _wallpaperTransitionStoryboard;
+    private readonly Button[] _navButtons;
 
     public ShellPage()
     {
         InitializeComponent();
+        _navButtons = [NavHomeBtn, NavGamesBtn, NavXRayBtn, NavSettingsBtn];
+        GlowEffect.AttachShadow(TopNavShadow, Windows.UI.Color.FromArgb(0x73, 0, 0, 0), blur: 24f, offsetY: 8f);
+        AutomationProperties.SetLandmarkType(TopNavPanel, AutomationLandmarkType.Navigation);
+
         WallpaperImage.Source = new BitmapImage
         {
             UriSource = new Uri("ms-appx:///Assets/wallpaper-network.jpg")
@@ -68,32 +75,48 @@ public sealed partial class ShellPage : Page
         };
         RootGrid.SizeChanged += (_, _) => LayoutBackdrop();
         Navigate(NavigationRoute.Home);
+
+        WinUiEngineComposition.Client.EnvironmentMonitor.Start();
+        UpdateNetworkPill(WinUiEngineComposition.Client.EnvironmentMonitor.Current);
+        WinUiEngineComposition.Client.EnvironmentMonitor.NetworkChanged += OnNetworkEnvironmentChanged;
         WinUiEngineComposition.Client.SessionActivityChanged += OnSessionActivityChanged;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         Unloaded += (_, _) =>
         {
+            WinUiEngineComposition.Client.EnvironmentMonitor.NetworkChanged -= OnNetworkEnvironmentChanged;
             WinUiEngineComposition.Client.SessionActivityChanged -= OnSessionActivityChanged;
             LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
         };
 
-        // Atalhos globais: Ctrl+F busca, Esc e Alt+← voltam (Esc não rouba o foco de campos de texto), botão "voltar" do mouse também.
-        var search = new KeyboardAccelerator { Key = VirtualKey.F, Modifiers = VirtualKeyModifiers.Control };
-        search.Invoked += (_, e) => { if (!_navigationLocked) { OpenQuickSearch(); e.Handled = true; } };
-        KeyboardAccelerators.Add(search);
+        // Atalhos globais de navegação e acessibilidade por teclado.
+        AddAccelerator(VirtualKey.F, VirtualKeyModifiers.Control, OpenQuickSearch);
+        AddAccelerator(VirtualKey.H, VirtualKeyModifiers.Control, () => Navigate(NavigationRoute.History));
+        AddAccelerator(VirtualKey.Number1, VirtualKeyModifiers.Control, () => Navigate(NavigationRoute.Home));
+        AddAccelerator(VirtualKey.Number2, VirtualKeyModifiers.Control, () => Navigate(NavigationRoute.Library));
+        AddAccelerator(VirtualKey.Number3, VirtualKeyModifiers.Control, () => Navigate(NavigationRoute.XRay));
+        AddAccelerator(VirtualKey.Number4, VirtualKeyModifiers.Control, () => Navigate(NavigationRoute.Settings));
+
         var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
         escape.Invoked += (_, e) =>
         {
             if (_currentRoute == NavigationRoute.Home || _navigationLocked) return;
-            if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
+            if (FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
             NavigateBackFromOverlay();
             e.Handled = true;
         };
         KeyboardAccelerators.Add(escape);
+
         var altLeft = new KeyboardAccelerator { Key = VirtualKey.Left, Modifiers = VirtualKeyModifiers.Menu };
-        altLeft.Invoked += (_, e) => { if (_currentRoute != NavigationRoute.Home && !_navigationLocked) { NavigateBackFromOverlay(); e.Handled = true; } };
+        altLeft.Invoked += (_, e) =>
+        {
+            if (_currentRoute != NavigationRoute.Home && !_navigationLocked)
+            {
+                NavigateBackFromOverlay();
+                e.Handled = true;
+            }
+        };
         KeyboardAccelerators.Add(altLeft);
 
-        // Atalho F11 global: alterna tela cheia / janela com toast
         var f11 = new KeyboardAccelerator { Key = VirtualKey.F11, Modifiers = VirtualKeyModifiers.None };
         f11.Invoked += (_, e) =>
         {
@@ -115,6 +138,17 @@ public sealed partial class ShellPage : Page
         _ = LoadMotionPreferenceAsync();
     }
 
+    private void AddAccelerator(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
+    {
+        var acc = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+        acc.Invoked += (_, e) =>
+        {
+            if (_navigationLocked) return;
+            action();
+            e.Handled = true;
+        };
+        KeyboardAccelerators.Add(acc);
+    }
 
     /// <summary>Elemento que a janela registra como região arrastável da barra de título.</summary>
     public UIElement TitleBarDragRegion => DragRegion;
@@ -132,11 +166,54 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(LocalizeUI);
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        LocalizeUI();
+        UpdateNetworkPill(WinUiEngineComposition.Client.EnvironmentMonitor.Current);
+    });
+
+    private void OnNetworkEnvironmentChanged(object? sender, NetworkEnvironmentSnapshot snapshot) =>
+        DispatcherQueue.TryEnqueue(() => UpdateNetworkPill(snapshot));
 
     private void LocalizeUI()
     {
+        AutomationProperties.SetName(TopNavPanel, Strings.Tr("Navegação principal"));
+        AutomationProperties.SetName(TopBrandButton, "Lagcheck");
+        ToolTipService.SetToolTip(TopBrandButton, Strings.Tr("Início"));
+
+        NavHomeLabel.Text = Strings.Tr("Início");
+        NavGamesLabel.Text = Strings.Tr("Jogos");
+        NavXRayLabel.Text = Strings.Tr("Raio-X");
+        NavSettingsLabel.Text = Strings.Tr("Ajustes");
+
+        AutomationProperties.SetName(NavHomeBtn, Strings.Tr("Início"));
+        AutomationProperties.SetName(NavGamesBtn, Strings.Tr("Jogos"));
+        AutomationProperties.SetName(NavXRayBtn, Strings.Tr("Raio-X"));
+        AutomationProperties.SetName(NavSettingsBtn, Strings.Tr("Ajustes"));
+
+        ToolTipService.SetToolTip(NavHomeBtn, $"{Strings.Tr("Início")} (Ctrl+1)");
+        ToolTipService.SetToolTip(NavGamesBtn, $"{Strings.Tr("Jogos")} (Ctrl+2)");
+        ToolTipService.SetToolTip(NavXRayBtn, $"{Strings.Tr("Raio-X")} (Ctrl+3)");
+        ToolTipService.SetToolTip(NavSettingsBtn, $"{Strings.Tr("Ajustes")} (Ctrl+4)");
+
         UpdateTopNavigation();
+    }
+
+    private void UpdateNetworkPill(NetworkEnvironmentSnapshot snapshot)
+    {
+        var (label, brushKey) = snapshot.TransportType switch
+        {
+            "ethernet" => (Strings.Tr("Cabo"), "ReadyBrush"),
+            "wifi" => (Strings.Tr("Wi-Fi"), "ReadyBrush"),
+            "cellular" => (Strings.Tr("Rede móvel"), "CautionBrush"),
+            _ => (Strings.Tr("Sem rede"), "TextSecondaryBrush"),
+        };
+        NetworkStatusText.Text = label;
+        if (Application.Current.Resources.TryGetValue(brushKey, out var brushObj) && brushObj is Brush brush)
+        {
+            NetworkStatusDot.Fill = brush;
+        }
+        AutomationProperties.SetName(NetworkStatusPill, Strings.Format("Conexão: {0}", label));
     }
 
     // ------------------------------------------------------------------ navegação
@@ -158,13 +235,12 @@ public sealed partial class ShellPage : Page
         {
             NavigationRoute.Home => typeof(HomePage),
             NavigationRoute.Library => typeof(LibraryPage),
+            NavigationRoute.XRay => typeof(XRayPage),
             NavigationRoute.History => typeof(HistoryPage),
             NavigationRoute.Settings => typeof(SettingsPage),
-            NavigationRoute.Gallery => typeof(GalleryPage),
             _ => typeof(HomePage),
         };
 
-        // Fora do Início e do resultado de um jogo não há arte atrás da janela.
         if (route != NavigationRoute.Home) ClearBackdrop();
         NavigateFrame(pageType, null);
         UpdateTopNavigation();
@@ -213,10 +289,6 @@ public sealed partial class ShellPage : Page
 
     private int _swapTicket;
 
-    /// <summary>
-    /// Troca o conteúdo do Frame com coreografia: a tela atual some rápido (Exit) e a nova sobe suave (Base),
-    /// sobre o papel de parede que não se mexe. Cliques rápidos: só a última troca vale.
-    /// </summary>
     private void SwapContent(Action swap)
     {
         var ticket = ++_swapTicket;
@@ -232,7 +304,6 @@ public sealed partial class ShellPage : Page
 
     private void NavigateFrame(Type pageType, object? parameter)
     {
-        // Nova página nunca herda a arte da anterior; cada tela pede a sua.
         SwapContent(() =>
         {
             try
@@ -251,12 +322,11 @@ public sealed partial class ShellPage : Page
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         ApplyStageMargins(e.SourcePageType);
-        // Voltar pelo Frame (Detalhes -> Início/Biblioteca) precisa refletir o item ativo da sidebar.
         NavigationRoute? route = e.SourcePageType == typeof(HomePage) ? NavigationRoute.Home
             : e.SourcePageType == typeof(LibraryPage) ? NavigationRoute.Library
+            : e.SourcePageType == typeof(XRayPage) ? NavigationRoute.XRay
             : e.SourcePageType == typeof(HistoryPage) ? NavigationRoute.History
             : e.SourcePageType == typeof(SettingsPage) ? NavigationRoute.Settings
-            : e.SourcePageType == typeof(GalleryPage) ? NavigationRoute.Gallery
             : null;
         if (route is { } active)
         {
@@ -265,10 +335,10 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    /// <summary>Faixa de 56px da barra de título; só o banner de Detalhes sobe por baixo dela.</summary>
+    /// <summary>Faixa de 64 px da barra de topo; só o banner de Detalhes sobe por baixo dela.</summary>
     private void ApplyStageMargins(Type? pageType)
     {
-        _stageTop = pageType == typeof(GameDetailsPage) ? 0 : 56;
+        _stageTop = pageType == typeof(GameDetailsPage) ? 0 : 64;
         ContentFrame.Margin = new Thickness(0, _stageTop, 0, 0);
     }
 
@@ -370,7 +440,6 @@ public sealed partial class ShellPage : Page
         sb.Begin();
     }
 
-    /// <summary>Define a arte atrás da janela inteira (inclusive sob a sidebar). Lista vazia ou falha volta ao papel de parede.</summary>
     public void SetBackdrop(IReadOnlyList<string> imagePaths, BackdropKind kind, int selectedIndex = 0)
     {
         if (imagePaths == null || imagePaths.Count == 0 || imagePaths.All(string.IsNullOrWhiteSpace))
@@ -391,7 +460,6 @@ public sealed partial class ShellPage : Page
         ApplyBackdrop(imagePaths, kind, selectedIndex);
     }
 
-    /// <summary>SetBackdrop troca o conjunto de artes; a arte anterior fica visível até a nova dissolver.</summary>
     private void ApplyBackdrop(IReadOnlyList<string> imagePaths, BackdropKind kind, int selectedIndex)
     {
         if (imagePaths == null || imagePaths.Count == 0)
@@ -455,8 +523,6 @@ public sealed partial class ShellPage : Page
         BeginBackdropTransition(image, revision, () =>
         {
             ApplyBackdrop(imagePaths, kind, selectedIndex);
-            // A faixa definitiva usa o MESMO BitmapImage já decodificado (cache); mesmo assim só descobrimos a
-            // camada de transição depois de ela ter sido pintada, para não haver nenhum quadro sem arte (piscada).
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
                 if (revision != _backdropTransitionRevision) return;
@@ -479,7 +545,6 @@ public sealed partial class ShellPage : Page
             LayoutBackdrop(animate: false);
             return;
         }
-        // A faixa continua a fonte de verdade; a transição sobreposta impede que a arte saia de uma vez.
         var source = BackdropSlides.Children.ElementAtOrDefault(_backdropIndex) as Grid;
         if (source is null) { LayoutBackdrop(animate: true); return; }
         BackdropTransition.Children.Clear();
@@ -495,7 +560,6 @@ public sealed partial class ShellPage : Page
         BeginBackdropTransition(image, revision, () => { LayoutBackdrop(animate: false); BackdropTransition.Children.Clear(); BackdropTransition.Opacity = 0; });
     }
 
-    /// <summary>Só cobre a arte atual depois de ImageOpened; falha volta ao papel de parede.</summary>
     private void BeginBackdropTransition(Image? image, int revision, Action completed)
     {
         var started = false;
@@ -574,7 +638,7 @@ public sealed partial class ShellPage : Page
         {
             if (_imageCache.TryGetValue(path, out var cached)) return cached;
             var image = new BitmapImage { UriSource = new Uri(path) };
-            if (_imageCache.Count >= 10) _imageCache.Clear(); // poucos fundos recentes bastam; evita crescer sem limite
+            if (_imageCache.Count >= 10) _imageCache.Clear();
             _imageCache[path] = image;
             return image;
         }
@@ -614,11 +678,6 @@ public sealed partial class ShellPage : Page
         });
     }
 
-    public void NavigateToGallery()
-    {
-        if (!_navigationLocked) Navigate(NavigationRoute.Gallery);
-    }
-
     /// <summary>Fecha uma tela auxiliar voltando ao contexto que a abriu.</summary>
     public void NavigateBackFromOverlay()
     {
@@ -626,7 +685,6 @@ public sealed partial class ShellPage : Page
         var destination = _currentRoute switch
         {
             NavigationRoute.Settings => _returnRoute,
-            NavigationRoute.Gallery => NavigationRoute.Home,
             NavigationRoute.GameDetails => _detailsBackRoute,
             _ => NavigationRoute.Home,
         };
@@ -639,23 +697,80 @@ public sealed partial class ShellPage : Page
     {
         if (locked == _navigationLocked) return;
         _navigationLocked = locked;
-        TopHomeButton.IsEnabled = !locked;
+        TopBrandButton.IsEnabled = !locked;
+        foreach (var btn in _navButtons) btn.IsEnabled = !locked;
     }
 
     private void UpdateTopNavigation()
     {
-        var showsBack = _currentRoute is NavigationRoute.Gallery or NavigationRoute.Library or NavigationRoute.History or NavigationRoute.GeneralCheck or NavigationRoute.Settings;
-        TopHomeButton.Visibility = showsBack ? Visibility.Visible : Visibility.Collapsed;
-        TopBrandIcon.Visibility = Visibility.Collapsed;
-        TopBackIcon.Visibility = showsBack ? Visibility.Visible : Visibility.Collapsed;
-        var label = Strings.Tr("Voltar");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopHomeButton, label);
-        ToolTipService.SetToolTip(TopHomeButton, label);
+        var activeNav = _currentRoute switch
+        {
+            NavigationRoute.Library or NavigationRoute.GameDetails => NavigationRoute.Library,
+            NavigationRoute.XRay => NavigationRoute.XRay,
+            NavigationRoute.Settings => NavigationRoute.Settings,
+            _ => NavigationRoute.Home,
+        };
+
+        var panelBrush = (Brush)Application.Current.Resources["PanelBrush"];
+        var transparentBrush = new SolidColorBrush(Colors.Transparent);
+        var activeFg = (Brush)Application.Current.Resources["PurpleLightBrush"];
+        var normalFg = (Brush)Application.Current.Resources["TextPrimaryBrush"];
+
+        var items = new (Button Btn, SvgIcon Icon, TextBlock Label, NavigationRoute Route)[]
+        {
+            (NavHomeBtn, NavHomeIcon, NavHomeLabel, NavigationRoute.Home),
+            (NavGamesBtn, NavGamesIcon, NavGamesLabel, NavigationRoute.Library),
+            (NavXRayBtn, NavXRayIcon, NavXRayLabel, NavigationRoute.XRay),
+            (NavSettingsBtn, NavSettingsIcon, NavSettingsLabel, NavigationRoute.Settings),
+        };
+
+        foreach (var (btn, icon, label, route) in items)
+        {
+            var isActive = route == activeNav;
+            btn.Background = isActive ? panelBrush : transparentBrush;
+            var fg = isActive ? activeFg : normalFg;
+            btn.Foreground = fg;
+            icon.Foreground = fg;
+            label.Foreground = fg;
+            AutomationProperties.SetItemStatus(btn, isActive ? Strings.Tr("Selecionado") : string.Empty);
+        }
     }
 
-    private void TopNavigation_Click(object sender, RoutedEventArgs e)
+    private void TopBrand_Click(object sender, RoutedEventArgs e)
     {
-        NavigateBackFromOverlay();
+        if (_navigationLocked) return;
+        Navigate(NavigationRoute.Home);
+    }
+
+    private void TopNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_navigationLocked || sender is not Button { Tag: string tag }) return;
+        if (Enum.TryParse<NavigationRoute>(tag, out var route))
+        {
+            Navigate(route);
+        }
+    }
+
+    private void TopNavButton_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (sender is not Button current) return;
+        var index = Array.IndexOf(_navButtons, current);
+        if (index < 0) return;
+
+        int? nextIndex = e.Key switch
+        {
+            VirtualKey.Right => (index + 1) % _navButtons.Length,
+            VirtualKey.Left => (index - 1 + _navButtons.Length) % _navButtons.Length,
+            VirtualKey.Home => 0,
+            VirtualKey.End => _navButtons.Length - 1,
+            _ => null,
+        };
+
+        if (nextIndex is { } target)
+        {
+            _navButtons[target].Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
     }
 
     private void ReturnToRoute(NavigationRoute destination)

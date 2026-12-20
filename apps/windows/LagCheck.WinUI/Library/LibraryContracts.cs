@@ -107,7 +107,10 @@ public sealed record LibraryGame(
     GameUpdateState UpdateState = GameUpdateState.Ready,
     long? DownloadBytesCompleted = null,
     long? DownloadBytesTotal = null,
-    string? LogoArtworkPath = null)
+    string? LogoArtworkPath = null,
+    string? SupportCase = null,
+    bool IsEstimate = false,
+    string? CoverCredit = null)
 {
     /// <summary>Prints do próprio usuário (hoje só Steam); vazio quando o launcher não os expõe.</summary>
     public IReadOnlyList<GameScreenshot> UserScreenshots => Screenshots ?? Array.Empty<GameScreenshot>();

@@ -111,12 +111,15 @@ public sealed class SessionHistoryStore
                 result.JitterMs,
                 result.PacketLossPercentage,
                 result.RegionId,
-                DateTimeOffset.Now,
+                result.CapturedAtEpochMs is { } ms && ms > 0
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(ms)
+                    : DateTimeOffset.Now,
                 gameId,
                 result.GameTitle,
                 HasCapturedAt: true,
                 LoadDeltaMs: result.LoadDeltaMs,
-                WorstSpikeMs: result.WorstSpikeMs));
+                WorstSpikeMs: result.WorstSpikeMs,
+                NetworkType: result.ObservedTransport));
             var revision = ++_historyRevision;
             _ = PersistObservedEntriesAsync(revision);
         });
@@ -150,9 +153,11 @@ public sealed class SessionHistoryStore
         foreach (var entry in snapshot.Reverse())
         {
             if (Entries.Any(existing => existing.SessionId == entry.SessionId)) continue;
-            // The engine protocol does not provide a capture time for old entries. Keep them visible,
-            // but do not fabricate one or feed an unknown-age result into the stability graph.
             var gameId = IsGeneralId(entry.GameId) ? null : entry.GameId;
+            var hasCapturedAt = entry.CapturedAtEpochMs is { } ms && ms > 0;
+            var capturedAt = hasCapturedAt
+                ? DateTimeOffset.FromUnixTimeMilliseconds(entry.CapturedAtEpochMs!.Value)
+                : DateTimeOffset.MinValue;
             Entries.Add(new SessionHistoryEntry(
                 entry.SessionId,
                 entry.Verdict ?? Strings.Tr("— INCONCLUSIVO"),
@@ -160,9 +165,13 @@ public sealed class SessionHistoryStore
                 entry.JitterMs,
                 entry.PacketLossPercentage,
                 entry.RegionId,
-                DateTimeOffset.MinValue,
+                capturedAt,
                 gameId,
-                HasCapturedAt: false));
+                entry.GameTitle,
+                HasCapturedAt: hasCapturedAt,
+                LoadDeltaMs: entry.LoadDeltaMs,
+                WorstSpikeMs: entry.WorstSpikeMs,
+                NetworkType: entry.ObservedTransport));
         }
         ReorderObservedEntries();
     }

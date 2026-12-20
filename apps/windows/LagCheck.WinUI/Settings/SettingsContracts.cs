@@ -6,7 +6,16 @@ public sealed record WindowsPreferences(
     bool ArtworkDownloadEnabled,
     bool ApproximateLocationEnabled,
     bool AnalyticsEnabled,
-    bool AutomaticUpdates);
+    bool AutomaticUpdates,
+    string Language = "pt-BR",
+    string DefaultCheckMode = "complete",
+    string? ManualRegionId = null,
+    bool OnboardingCompleted = false,
+    string GamerNick = "",
+    bool ReminderEnabled = false,
+    int ReminderHour = 20,
+    int ReminderMinute = 0,
+    string? ReminderGameId = null);
 
 public interface ISettingsBridge
 {

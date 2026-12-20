@@ -10,6 +10,6 @@ public sealed class LocalEngineCatalogBridge : ICatalogBridge
 
     public async Task<IReadOnlyList<CatalogGame>> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
         (await _engine.GetCatalogSnapshotAsync(cancellationToken).ConfigureAwait(false))
-            .Select(game => new CatalogGame(game.Id, game.Name, game.ArtworkResource, game.RegionId, game.RegionLabel))
+            .Select(game => new CatalogGame(game.Id, game.Name, game.CoverPath, game.RegionId, game.RegionLabel))
             .ToArray();
 }

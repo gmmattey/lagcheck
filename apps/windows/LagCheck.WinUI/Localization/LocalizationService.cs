@@ -682,6 +682,25 @@ public sealed class LocalizationService
         Add("REQUISITOS MÍNIMOS", "MINIMUM REQUIREMENTS", "REQUISITOS MÍNIMOS");
         Add("Jogo solo, sem servidor para medir", "Solo game, no server to measure", "Juego individual, sin servidor para medir");
         Add("Download ativo detectado no launcher ({0}). Isso pode elevar ping e jitter durante o teste.", "Active launcher download detected ({0}). This may increase ping and jitter during the test.", "Descarga activa detectada en el launcher ({0}). Esto puede elevar el ping y el jitter durante la prueba.");
+
+        // -------------------------------------------------------------
+        // Navegação no topo (Etapa 4A) e Raio-X
+        // -------------------------------------------------------------
+        Add("Jogos", "Games", "Juegos");
+        Add("Raio-X", "X-ray", "Rayos X");
+        Add("Cabo", "Cable", "Cable");
+        Add("Sem rede", "No network", "Sin red");
+        Add("Navegação principal", "Main navigation", "Navegación principal");
+        Add("Selecionado", "Selected", "Seleccionado");
+        Add("Conexão: {0}", "Connection: {0}", "Conexión: {0}");
+        Add("Tela cheia", "Full screen", "Pantalla completa");
+        Add("Modo janela", "Windowed mode", "Modo ventana");
+        Add("RAIO-X DA CONEXÃO", "CONNECTION X-RAY", "RAYOS X DE LA CONEXIÓN");
+        Add("REDE OBSERVADA NESTE PC", "NETWORK OBSERVED ON THIS PC", "RED OBSERVADA EN ESTA PC");
+        Add("CONEXÃO", "CONNECTION", "CONEXIÓN");
+        Add("IP LOCAL", "LOCAL IP", "IP LOCAL");
+        Add("ROTEADOR", "ROUTER", "ROUTER");
+        Add("As abas de Internet, Servidor e Minha rede entram na etapa do Raio-X.", "Internet, Server, and My network tabs arrive in the X-ray stage.", "Las pestañas Internet, Servidor y Mi red llegan en la etapa de Rayos X.");
     }
 
     private static string GetConfigFilePath()

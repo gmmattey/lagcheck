@@ -1,0 +1,41 @@
+<Page x:Class="LagCheck.WinUI.Pages.XRayPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:automation="using:Microsoft.UI.Xaml.Automation"
+      Background="Transparent"
+      Loaded="XRayPage_Loaded"
+      Unloaded="XRayPage_Unloaded">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Padding="{StaticResource PagePadding}" Spacing="20" MaxWidth="920" HorizontalAlignment="Left">
+      <TextBlock x:Name="TitleText" Text="RAIO-X DA CONEXÃO" Style="{StaticResource PageHeaderStyle}"/>
+
+      <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20">
+        <StackPanel Spacing="14">
+          <TextBlock x:Name="EnvEyebrow" Text="REDE OBSERVADA NESTE PC" Style="{StaticResource TechLabelStyle}"/>
+          <Grid ColumnSpacing="32">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="TransportLabel" Text="CONEXÃO" Style="{StaticResource TechLabelStyle}"/>
+              <TextBlock x:Name="TransportValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock x:Name="LocalIpLabel" Text="IP LOCAL" Style="{StaticResource TechLabelStyle}"/>
+              <TextBlock x:Name="LocalIpValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="4">
+              <TextBlock x:Name="GatewayLabel" Text="ROTEADOR" Style="{StaticResource TechLabelStyle}"/>
+              <TextBlock x:Name="GatewayValue" Text="—" Style="{StaticResource MetricTextStyle}" FontSize="22"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="NoticeText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="14" TextWrapping="Wrap"/>
+          <Button x:Name="GeneralCheckBtn" Style="{StaticResource PillPrimaryButtonStyle}" Content="Testar conexão geral"
+                  HorizontalAlignment="Left" Click="GeneralCheck_Click" automation:AutomationProperties.Name="Testar conexão geral"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

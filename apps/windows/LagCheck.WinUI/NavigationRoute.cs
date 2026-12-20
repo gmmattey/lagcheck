@@ -4,9 +4,9 @@ public enum NavigationRoute
 {
     Home,
     Library,
+    XRay,
     GameDetails,
     GeneralCheck,
     History,
     Settings,
-    Gallery,
 }

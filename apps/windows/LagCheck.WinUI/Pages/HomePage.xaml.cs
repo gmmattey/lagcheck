@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
@@ -15,17 +13,12 @@ using Windows.UI;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
-using LagCheck.WinUI.PlatformStatus;
-using LagCheck.WinUI.Widgets;
 
 namespace LagCheck.WinUI.Pages;
 
-/// <summary>Início (v2): hero em tela cheia do jogo em foco + faixa de recentes. A arte fica no shell, atrás da janela.</summary>
+/// <summary>Início: hero do jogo em foco e faixa de recentes. Será redesenhado na etapa 4B.</summary>
 public sealed partial class HomePage : Page
 {
-    /// <summary>Y: tamanho máximo da fila (faixa de recentes e rotação automática do hero).</summary>
-    private const int MaxRecents = 8;
-
     public LibraryViewModel ViewModel { get; }
 
     private readonly NotifyCollectionChangedEventHandler _historyChangedHandler;
@@ -38,12 +31,9 @@ public sealed partial class HomePage : Page
     private Storyboard? _selectionTransition;
     private bool _canLaunch;
     private bool _launchHovered;
-    private readonly PlatformStatusClient _platformStatus = new();
-    private PlatformStatusSnapshot? _lastPlatformStatus;
     private bool _pcSelected;
     private bool _dataReady;
     private string _recentsKey = string.Empty;
-    private bool _platformsLoading;
     private RecentTile? _pcTile;
     private CancellationTokenSource? _heroInfoCts;
 
@@ -70,7 +60,7 @@ public sealed partial class HomePage : Page
         LaunchBtn.PointerEntered += (_, _) => { _launchHovered = true; UpdateLaunchChrome(); };
         LaunchBtn.PointerExited += (_, _) => { _launchHovered = false; UpdateLaunchChrome(); };
         LocalizeUI();
-        foreach (var button in new[] { LaunchBtn, CheckConnBtn, FavBtn, DetailsBtn, TopLibraryBtn, TopHistoryBtn, TopSearchBtn, TopGalleryBtn, TopSettingsBtn, PcCheckBtn, GeneralCheckBtn, ScanGamesBtn })
+        foreach (var button in new[] { LaunchBtn, CheckConnBtn, FavBtn, DetailsBtn, PcCheckBtn, GeneralCheckBtn, ScanGamesBtn })
             Fluid.Feedback(button);
 
         _historyChangedHandler = (_, _) => QueueRefresh();
@@ -110,18 +100,8 @@ public sealed partial class HomePage : Page
     private void LocalizeUI()
     {
         LaunchBtnText.Text = Strings.Tr("JOGAR AGORA");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopSearchBtn, Strings.Tr("Buscar jogo..."));
-        ToolTipService.SetToolTip(TopSearchBtn, Strings.Tr("Buscar jogo (Ctrl+F)"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopLibraryBtn, Strings.Tr("Biblioteca"));
-        ToolTipService.SetToolTip(TopLibraryBtn, Strings.Tr("Biblioteca"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopHistoryBtn, Strings.Tr("Histórico"));
-        ToolTipService.SetToolTip(TopHistoryBtn, Strings.Tr("Histórico"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DetailsBtn, Strings.Tr("Detalhes do jogo"));
         ToolTipService.SetToolTip(DetailsBtn, Strings.Tr("Detalhes do jogo"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopGalleryBtn, Strings.Tr("Galeria local"));
-        ToolTipService.SetToolTip(TopGalleryBtn, Strings.Tr("Galeria local"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopSettingsBtn, Strings.Tr("Ajustes"));
-        ToolTipService.SetToolTip(TopSettingsBtn, Strings.Tr("Ajustes"));
         PcPlatformText.Text = Strings.Tr("ESTE PC");
         PcHeroTitle.Text = Strings.Tr("SEU PC");
         PcHeroDescription.Text = Strings.Tr("Leituras da sua conexão e da atividade conhecida na biblioteca local.");
@@ -140,12 +120,10 @@ public sealed partial class HomePage : Page
 
     private async void HomePage_Loaded(object sender, RoutedEventArgs e)
     {
-        // A página fica em cache de navegação; reaplica o idioma ao voltar de Ajustes.
         var generation = ++_loadGeneration;
         LocalizeUI();
         Wire();
         Refresh();
-        _ = LoadPlatformStatusAsync(generation);
         await ViewModel.LoadAsync();
         if (!IsCurrentLoad(generation)) return;
         _dataReady = true;
@@ -163,7 +141,7 @@ public sealed partial class HomePage : Page
     {
         ++_loadGeneration;
         _selectionTransition?.Stop();
-        GameHeroPanel.Opacity = PcHeroPanel.Opacity = InsightsScroll.Opacity = 1;
+        GameHeroPanel.Opacity = PcHeroPanel.Opacity = 1;
         _backdropApplied = false;
         Unwire();
     }
@@ -183,12 +161,8 @@ public sealed partial class HomePage : Page
         });
     }
 
-    // ------------------------------------------------------------------ dados
-
-    /// <summary>Data que coloca o jogo na fila: último uso e, na falta dele, a instalação. Nunca estimada.</summary>
     private static long? RecencyOf(LibraryGame game) => game.RecentActivityEpochMs ?? game.InstalledAtEpochMs;
 
-    /// <summary>Fila do carrossel: jogos instalados com data real de uso ou de instalação, do mais recente ao mais antigo, até Y.</summary>
     private IReadOnlyList<LibraryGame> Recents() => ViewModel.VisibleGames
         .Where(game => game.IsInstalled)
         .OrderByDescending(game => RecencyOf(game) ?? long.MinValue)
@@ -203,9 +177,7 @@ public sealed partial class HomePage : Page
             ?? Recents().FirstOrDefault();
     }
 
-    // ------------------------------------------------------------------ apresentação
-
-    private double ViewportHeight => Math.Max((ShellChrome.Shell?.ActualHeight ?? 0) is > 0 ? ShellChrome.Shell!.ActualHeight : ActualHeight + 56, 320);
+    private double ViewportHeight => Math.Max((ShellChrome.Shell?.ActualHeight ?? 0) is > 0 ? ShellChrome.Shell!.ActualHeight : ActualHeight + 64, 320);
 
     private void ApplyHeroSizing()
     {
@@ -237,8 +209,6 @@ public sealed partial class HomePage : Page
 
     private void ApplyViewportSizing()
     {
-        // ScrollViewer measures its content without a vertical limit. Reserve at least the
-        // visible height so bottom alignment refers to the window, not just the content.
         Stage.MinHeight = Math.Max(0, ActualHeight);
         ApplyHeroSizing();
         EnsureRecents();
@@ -246,25 +216,12 @@ public sealed partial class HomePage : Page
 
     private void ApplyResponsiveLayout()
     {
-        // O hero (620) pede ao menos 4 colunas de widgets ao lado; abaixo disso a grade desce para baixo do hero.
-        var needed = 620 + 14 + 48 + 4 * 112 + 3 * 12;
-        var compact = ActualWidth < needed;
-        HeroActions.Orientation = ActualWidth < 680 ? Orientation.Vertical : Orientation.Horizontal;
-        HomeContentGrid.ColumnDefinitions[0].Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(620);
-        HomeContentGrid.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        HomeContentGrid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
-        Grid.SetColumn(InsightsScroll, compact ? 0 : 1);
-        Grid.SetRow(InsightsScroll, compact ? 1 : 0);
-        InsightsScroll.Margin = compact ? new Thickness(0, 14, 0, 0) : new Thickness(0, 0, 0, 24);
-        InsightsScroll.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
-        InsightsScroll.VerticalAlignment = compact ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        InsightsScroll.MaxWidth = compact ? double.PositiveInfinity : 760;
-        Widgets.SetGridAlignment(compact ? HorizontalAlignment.Left : HorizontalAlignment.Right);
+        var compact = ActualWidth < 680;
+        HeroActions.Orientation = compact ? Orientation.Vertical : Orientation.Horizontal;
         HeroSurface.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         HeroSurface.MaxWidth = compact ? double.PositiveInfinity : 620;
     }
 
-    /// <summary>Troca o jogo em destaque sem refazer a faixa: o hero some e volta rápido, os cards animam o tamanho.</summary>
     private void SelectRecent(string id)
     {
         if (!_pcSelected && _selectedId == id) return;
@@ -278,9 +235,7 @@ public sealed partial class HomePage : Page
     private void FadeHero()
     {
         _selectionTransition?.Stop();
-        // Texto do herói sobe com suavidade; os widgets só "respiram" (a arte do fundo já faz o próprio crossfade).
         Choreo.FadeSlideIn(_pcSelected ? PcHeroPanel : GameHeroPanel, Choreo.Base, 12);
-        Choreo.Refresh(InsightsScroll, 0.55f, Choreo.Base);
     }
 
     private void SelectPc()
@@ -304,7 +259,6 @@ public sealed partial class HomePage : Page
             _slides.Clear();
             _backdropApplied = false;
             ShellChrome.Shell?.ClearBackdrop();
-            UpdateWidgets();
             if (rebuildRecents) ApplyViewportSizing();
             else ApplyHeroSizing();
             return;
@@ -313,7 +267,6 @@ public sealed partial class HomePage : Page
         var hero = CurrentHero();
         if (hero is null && !_dataReady)
         {
-            // Biblioteca ainda carregando: sem "nenhum jogo encontrado" piscando antes da hora.
             GameHeroPanel.Visibility = PcHeroPanel.Visibility = EmptyHeroPanel.Visibility = Visibility.Collapsed;
             return;
         }
@@ -326,7 +279,6 @@ public sealed partial class HomePage : Page
             _slides.Clear();
             _backdropApplied = false;
             ShellChrome.Shell?.ClearBackdrop();
-            UpdateWidgets();
             if (rebuildRecents) EnsureRecents();
             return;
         }
@@ -370,7 +322,6 @@ public sealed partial class HomePage : Page
         DetailsBtn.Visibility = Visibility.Visible;
 
         SetSlides(ArtsOf(hero));
-        UpdateWidgets();
         if (rebuildRecents) ApplyViewportSizing();
         else ApplyHeroSizing();
     }
@@ -410,7 +361,6 @@ public sealed partial class HomePage : Page
 
     private void ApplyVerdict(LibraryGame hero)
     {
-        // Veredito e métricas reais: filtrados estritamente pelo jogo em destaque.
         var match = LagCheck.WinUI.History.SessionHistoryServices.Store.Entries.FirstOrDefault(entry =>
             entry.PingMs.HasValue
             && LagCheck.WinUI.History.SessionHistoryStore.MatchesGame(entry, hero.DiagnosticGameId, hero.Title));
@@ -432,7 +382,6 @@ public sealed partial class HomePage : Page
         var clean = v.TrimStart('●', '▲', '—', ' ').Trim();
         string text;
         Color color;
-        // not_ready deve ser avaliado antes de ready para evitar falso positivo de substring.
         if (clean.StartsWith("not_ready") || clean.Contains("evitaria") || clean == "ruim")
         {
             text = Strings.Tr("▲ EU EVITARIA RANKED AGORA");
@@ -459,9 +408,6 @@ public sealed partial class HomePage : Page
         VerdictBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x4D, color.R, color.G, color.B));
     }
 
-    // ------------------------------------------------------------------ slides
-
-    /// <summary>Arte horizontal existente do jogo (uma só: o fundo não gira sozinho).</summary>
     private static List<string> ArtsOf(LibraryGame game) => Artwork.FirstExisting(game.HeroArtworkPath) is { } path ? new List<string> { path } : new List<string>();
 
     private void SetSlides(IReadOnlyList<string> images)
@@ -485,14 +431,10 @@ public sealed partial class HomePage : Page
 
     private bool _backdropApplied;
 
-    // ------------------------------------------------------------------ recentes
-
-    // Slot fixo de 96x138; o tile em repouso é desenhado a 0,875 (84x121) por escala de composição.
     private const double SlotW = 96, SlotH = 138, RestScale = 0.875;
 
     private string ComputeRecentsKey() => string.Join("|", Recents().Select(game => game.Id + ":" + (Artwork.FirstExisting(game.CoverArtworkPath) ?? "-")));
 
-    /// <summary>Só reconstrói os tiles quando a fila ou as capas mudam; redimensionar a janela ou chegar histórico não os recria.</summary>
     private void EnsureRecents()
     {
         var key = ComputeRecentsKey();
@@ -507,7 +449,6 @@ public sealed partial class HomePage : Page
     private (float Scale, float Y) PoseOf(RecentTile item, bool selected)
     {
         var scale = (float)((selected ? 1.0 : RestScale) * (item.Hovered ? 1.03 : 1.0));
-        // Ancora a base do tile: escalar pelo centro moveria a borda inferior.
         var y = (float)(SlotH * (1 - scale) / 2) + (item.Hovered ? -4f : 0f);
         return (scale, y);
     }
@@ -611,7 +552,6 @@ public sealed partial class HomePage : Page
         }
     }
 
-    /// <summary>Atualiza só o anel e a pose (escala) dos tiles existentes; nenhum layout muda.</summary>
     private void UpdateRecentSelection(bool animate)
     {
         foreach (var item in _tiles.Prepend(_pcTile).OfType<RecentTile>())
@@ -628,56 +568,7 @@ public sealed partial class HomePage : Page
         ShellNavigation.OpenGameDetails(game, NavigationRoute.Home);
     }
 
-    // ------------------------------------------------------------------ ações
-
-    private async System.Threading.Tasks.Task LoadPlatformStatusAsync(int generation, bool force = false)
-    {
-        _platformsLoading = true;
-        UpdateWidgets();
-        PlatformStatusSnapshot snapshot;
-        try { snapshot = await _platformStatus.GetSnapshotAsync(force); }
-        catch { return; }
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            _platformsLoading = false;
-            if (!IsCurrentLoad(generation)) return;
-            _lastPlatformStatus = snapshot;
-            UpdateWidgets();
-        });
-    }
-
-    // ------------------------------------------------------------------ widgets
-
-    /// <summary>Entrega ao módulo de widgets o contexto atual (jogo ou Este PC, biblioteca, histórico, plataformas).</summary>
-    private void UpdateWidgets()
-    {
-        if (!IsLoaded && !_dataReady) return;
-        var game = _pcSelected ? null : CurrentHero();
-        var actions = new WidgetActions(
-            OpenDetails: OpenDetails,
-            SelectGame: selected => SelectRecent(selected.Id),
-            OpenHistory: () => ShellChrome.Shell?.Navigate(NavigationRoute.History),
-            OpenGallery: () => ShellChrome.Shell?.NavigateToGallery(),
-            TestConnection: (id, title) => ShellNavigation.NavigateToDiagnostic(id, title),
-            RefreshPlatforms: () => _ = LoadPlatformStatusAsync(_loadGeneration, force: true),
-            OpenHistoryFiltered: (id, title) => ShellNavigation.OpenHistory(id, title));
-        Widgets.Update(new WidgetContext(
-            game,
-            game is null,
-            ViewModel.AllGames.ToList(),
-            LagCheck.WinUI.History.SessionHistoryServices.Store.Entries.ToList(),
-            _lastPlatformStatus,
-            _platformsLoading,
-            actions));
-    }
-
-    private void OpenSearch_Click(object sender, RoutedEventArgs e) => ShellChrome.Shell?.OpenQuickSearch();
-    private void OpenGallery_Click(object sender, RoutedEventArgs e) => ShellChrome.Shell?.NavigateToGallery();
-    private void OpenLibrary_Click(object sender, RoutedEventArgs e) => ShellChrome.Shell?.Navigate(NavigationRoute.Library);
-    private void OpenHistory_Click(object sender, RoutedEventArgs e) => ShellChrome.Shell?.Navigate(NavigationRoute.History);
     private void OpenDetails_Click(object sender, RoutedEventArgs e) { if (CurrentHero() is { } game) OpenDetails(game); }
-
-    private void OpenSettings_Click(object sender, RoutedEventArgs e) => ShellChrome.Shell?.Navigate(NavigationRoute.Settings);
 
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
@@ -695,17 +586,6 @@ public sealed partial class HomePage : Page
     private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
     {
         if (CurrentHero() is { } game && ViewModel.ToggleFavoriteCommand.CanExecute(game)) ViewModel.ToggleFavoriteCommand.Execute(game);
-    }
-
-    private async void RefreshArtwork_Click(object sender, RoutedEventArgs e)
-    {
-        if (CurrentHero() is not { } game) return;
-        await ViewModel.RefreshArtworkAsync(game);
-        ShellChrome.Shell?.ShowToast(ViewModel.LastOperationSucceeded
-            ? Strings.Tr("Imagem oficial atualizada a partir do cache local.")
-            : ViewModel.Notice ?? Strings.Tr("Não foi possível atualizar a imagem agora."));
-        _backdropApplied = false;
-        Refresh();
     }
 
     private async void Rescan_Click(object sender, RoutedEventArgs e)

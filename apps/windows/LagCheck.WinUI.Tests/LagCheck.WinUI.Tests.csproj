@@ -20,6 +20,7 @@
     <Compile Include="..\LagCheck.WinUI\Localization\LocalizationService.cs" Link="Localization\LocalizationService.cs" />
     <Compile Include="..\LagCheck.WinUI\Localization\Strings.cs" Link="Localization\Strings.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\EngineProtocol.cs" Link="Diagnostic\EngineProtocol.cs" />
+    <Compile Include="..\LagCheck.WinUI\Diagnostic\SystemEnvironmentMonitor.cs" Link="Diagnostic\SystemEnvironmentMonitor.cs" />
     <Compile Include="..\LagCheck.WinUI\History\SessionHistoryPersistence.cs" Link="History\SessionHistoryPersistence.cs" />
     <Compile Include="..\LagCheck.WinUI\PlatformStatus\PlatformStatusClient.cs" Link="PlatformStatus\PlatformStatusClient.cs" />
     <Compile Include="..\LagCheck.WinUI\ShellNavigation.cs" Link="ShellNavigation.cs" />
@@ -29,8 +30,6 @@
     <Compile Include="..\LagCheck.WinUI\Library\LibraryViewModel.cs" Link="Library\LibraryViewModel.cs" />
     <Compile Include="..\LagCheck.WinUI\Library\LibraryWireParser.cs" Link="Library\LibraryWireParser.cs" />
     <Compile Include="..\LagCheck.WinUI\Library\LocalizedGameInfoResolver.cs" Link="Library\LocalizedGameInfoResolver.cs" />
-    <Compile Include="..\LagCheck.WinUI\Library\SteamLiveStatsResolver.cs" Link="Library\SteamLiveStatsResolver.cs" />
-    <Compile Include="..\LagCheck.WinUI\Widgets\WidgetLayout.cs" Link="Widgets\WidgetLayout.cs" />
     <Compile Include="..\LagCheck.WinUI\Controls\GamePills.cs" Link="Controls\GamePills.cs" />
     <Compile Include="..\LagCheck.WinUI\Controls\Verdicts.cs" Link="Controls\Verdicts.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticEngineClient.cs" Link="Diagnostic\DiagnosticEngineClient.cs" />

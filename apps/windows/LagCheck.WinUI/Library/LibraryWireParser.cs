@@ -57,7 +57,10 @@ public static class LibraryWireParser
             UpdateState: ParseUpdateState(ReadString(game, "updateState")),
             DownloadBytesCompleted: ReadInt64(game, "downloadBytesCompleted"),
             DownloadBytesTotal: ReadInt64(game, "downloadBytesTotal"),
-            LogoArtworkPath: ReadLocalPath(game, "logoArtworkPath"));
+            LogoArtworkPath: ReadLocalPath(game, "logoArtworkPath"),
+            SupportCase: ReadString(game, "supportCase"),
+            IsEstimate: ReadBoolean(game, "isEstimate"),
+            CoverCredit: ReadString(game, "coverCredit"));
     }
 
     private static GameUpdateState ParseUpdateState(string? value) => value switch
