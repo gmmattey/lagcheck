@@ -1,63 +1,120 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Diagnostic;
 using LagCheck.WinUI.History;
 using LagCheck.WinUI.Localization;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
+using Windows.UI;
 
 namespace LagCheck.WinUI.Pages;
 
 /// <summary>Linha já formatada do histórico: jogo medido, região, resultado e as três medições.</summary>
-public sealed record HistoryRow(string Game, string Verdict, Microsoft.UI.Xaml.Media.Brush ToneBrush, string Region, string Ping, string Jitter, string Loss, string Time);
+public sealed record HistoryRow(
+    EngineHistoryEntry Entry,
+    string Game,
+    string Verdict,
+    VerdictTone Tone,
+    Brush ToneBrush,
+    string Region,
+    string Ping,
+    string Jitter,
+    string Loss,
+    string Time,
+    string AccessibleSummary);
 
 public sealed partial class HistoryPage : Page
 {
-    private readonly SessionHistoryStore _history = SessionHistoryServices.Store;
-    private Dictionary<string, string> _gameNames = new(StringComparer.OrdinalIgnoreCase);
-    private int _historyStateTicket;
-    private UIElement? _activeStateView;
-    private bool _isPageLoaded;
+    private enum HistorySubView
+    {
+        Main,
+        Details,
+        Compare,
+        Share,
+    }
+
+    private static readonly Brush RowHoverBrush = new SolidColorBrush(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush RowNormalBrush = new SolidColorBrush(Colors.Transparent);
+
+    private readonly Dictionary<string, EngineCatalogGame> _catalogById = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _gameNames = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<EngineHistoryEntry> _allEntries = Array.Empty<EngineHistoryEntry>();
+    private IReadOnlyList<HistoryRow> _visibleRows = Array.Empty<HistoryRow>();
+    private EngineStabilitySummary _stabilitySummary = EngineStabilitySummary.Empty;
+    private EngineHistoryEntry? _selectedEntry;
+    private HistorySubView _subView = HistorySubView.Main;
+    private HistorySubView _shareBackTarget = HistorySubView.Details;
+    private Control? _lastFocusedBeforeMainSubView;
+    private Control? _lastFocusedBeforeShare;
+
     private string? _selectedGameId;
     private string? _selectedGameTitle;
     private int _selectedWindowDays = 14;
     private string? _selectedNetworkFilter;
     private string? _lastChipsSignature;
+    private bool _loading;
+    private bool _hasError;
+    private string _errorDescription = string.Empty;
+    private bool _isPageLoaded;
+    private int _loadTicket;
 
     public HistoryPage()
     {
         InitializeComponent();
+        WireSubViews();
         LocalizeUI();
-        _history.Entries.CollectionChanged += Entries_CollectionChanged;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
-        UpdateVisibleEntries();
-        Loaded += async (_, _) =>
+        Loaded += HistoryPage_Loaded;
+        Unloaded += HistoryPage_Unloaded;
+    }
+
+    private void WireSubViews()
+    {
+        DetailsView.BackRequested += () => SetSubView(HistorySubView.Main, restoreMainFocus: true);
+        DetailsView.CopyRequested += text => CopyTextToClipboard(text, Strings.Tr("Detalhes copiados."));
+        DetailsView.ShareRequested += async () =>
         {
-            _isPageLoaded = true;
-            Choreo.FadeSlideIn(TitleText, dy: 14, delayMs: 0);
-            Choreo.FadeSlideIn(ScopeChipsScroll, dy: 12, delayMs: 20);
-            if (StabilityCard.Visibility == Visibility.Visible)
+            if (_selectedEntry is not null)
             {
-                Choreo.FadeSlideIn(StabilityCard, dy: 14, delayMs: 35);
+                await OpenShareAsync(_selectedEntry, HistorySubView.Details);
             }
-            Choreo.FadeSlideIn(SearchBox, dy: 14, delayMs: 50);
-            if (_activeStateView is not null)
-            {
-                Choreo.FadeSlideIn(_activeStateView, dy: 14, delayMs: 80);
-            }
-            await LoadGameNamesAsync();
         };
-        Unloaded += (_, _) =>
+
+        CompareView.BackRequested += () => SetSubView(HistorySubView.Main, restoreMainFocus: true);
+
+        ShareView.BackRequested += () => SetSubView(_shareBackTarget, restoreShareFocus: true);
+        ShareView.CopyRequested += (text, channel) =>
         {
-            _history.Entries.CollectionChanged -= Entries_CollectionChanged;
-            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+            CopyTextToClipboard(text, toast: null);
+            _ = TryTrackShareAnalyticsAsync(_selectedEntry?.GameId, _selectedEntry?.Verdict, channel);
         };
+    }
+
+    private async void HistoryPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        _isPageLoaded = true;
+        UpdateResponsiveLayout(ActualWidth);
+        Choreo.FadeSlideIn(TitleText, dy: 14, delayMs: 0);
+        Choreo.FadeSlideIn(ScopeChipsScroll, dy: 12, delayMs: 20);
+        Choreo.FadeSlideIn(SearchBox, dy: 14, delayMs: 40);
+        await LoadCatalogMetadataAsync();
+        await RefreshFromEngineAsync();
+    }
+
+    private void HistoryPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
     }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -75,198 +132,303 @@ public sealed partial class HistoryPage : Page
             _selectedGameId = null;
             _selectedGameTitle = null;
         }
+
         _lastChipsSignature = null;
-        UpdateVisibleEntries();
+        SetSubView(HistorySubView.Main);
+        if (_isPageLoaded)
+        {
+            _ = RefreshFromEngineAsync();
+        }
     }
 
     private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
     {
         _lastChipsSignature = null;
         LocalizeUI();
-        UpdateVisibleEntries();
+        RenderViewState();
     });
-
-    private static readonly Brush RowHoverBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush RowNormalBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
     private void LocalizeUI()
     {
         TitleText.Text = Strings.Tr("HISTÓRICO").ToUpper(CultureInfo.CurrentCulture);
+        DuelBtn.Content = Strings.Tr("Duelo de host");
+        CompareBtn.Content = Strings.Tr("Comparar testes");
+        ClearHistoryBtn.Content = Strings.Tr("Apagar");
         SearchBox.PlaceholderText = Strings.Tr("Buscar por jogo, região ou resultado");
+        LoadingText.Text = Strings.Tr("Carregando histórico…");
+        ErrorTitle.Text = Strings.Tr("Não deu pra carregar o histórico");
+        RetryBtn.Content = Strings.Tr("Tentar de novo");
         HGame.Text = Strings.Tr("JOGO");
         HRegion.Text = Strings.Tr("REGIÃO");
         HResult.Text = Strings.Tr("RESULTADO");
         HLoss.Text = Strings.Tr("PERDA");
         HTime.Text = Strings.Tr("HORA");
-        EmptyTitle.Text = Strings.Tr("Sem testes ainda");
-        EmptyDescription.Text = Strings.Tr("Teste sua conexão para ver aqui o histórico das medições.");
-        StartCheckButton.Content = Strings.Tr("Testar conexão");
-        NoResults.Text = Strings.Tr("Nenhuma medição corresponde à busca.");
+        EmptyTitle.Text = Strings.Tr("Seus testes aparecerão aqui");
+        EmptyDescription.Text = Strings.Tr("O primeiro teste completo já aparece na lista.");
+        StartCheckButton.Content = Strings.Tr("FAZER PRIMEIRO TESTE");
+        NoResultsText.Text = Strings.Tr("Nenhuma medição corresponde à busca.");
+        ClearFiltersBtn.Content = Strings.Tr("Limpar filtros");
+
+        AutomationProperties.SetName(DuelBtn, Strings.Tr("Duelo de host"));
+        AutomationProperties.SetName(CompareBtn, Strings.Tr("Comparar testes"));
+        AutomationProperties.SetName(ClearHistoryBtn, Strings.Tr("Apagar histórico"));
+        AutomationProperties.SetName(SearchBox, Strings.Tr("Buscar no histórico"));
     }
 
-    private void StartCheck_Click(object sender, RoutedEventArgs e) => ShellNavigation.Navigate(NavigationRoute.GeneralCheck);
-
-    private void HistoryList_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
-    {
-        if (args.Element is Grid rowGrid)
-        {
-            rowGrid.Background = RowNormalBrush;
-            rowGrid.PointerEntered -= Row_PointerEntered;
-            rowGrid.PointerEntered += Row_PointerEntered;
-            rowGrid.PointerExited -= Row_PointerExited;
-            rowGrid.PointerExited += Row_PointerExited;
-
-            var delay = Math.Min(args.Index, 8) * 35;
-            Choreo.FadeSlideIn(rowGrid, dy: 8, delayMs: delay);
-        }
-    }
-
-    private void HistoryList_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
-    {
-        if (args.Element is Grid rowGrid)
-        {
-            rowGrid.PointerEntered -= Row_PointerEntered;
-            rowGrid.PointerExited -= Row_PointerExited;
-            rowGrid.Background = RowNormalBrush;
-            Choreo.Reset(rowGrid);
-        }
-    }
-
-    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Grid rowGrid)
-        {
-            rowGrid.Background = RowHoverBrush;
-        }
-    }
-
-    private void Row_PointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Grid rowGrid)
-        {
-            rowGrid.Background = RowNormalBrush;
-        }
-    }
-
-    /// <summary>Nomes dos jogos do catálogo do motor, para dar contexto às medições (sem inventar nada).</summary>
-    private async System.Threading.Tasks.Task LoadGameNamesAsync()
+    private async Task LoadCatalogMetadataAsync()
     {
         try
         {
-            var catalog = await WinUiEngineComposition.Client.GetCatalogSnapshotAsync();
-            _gameNames = catalog.ToDictionary(game => game.Id, game => game.Name, StringComparer.OrdinalIgnoreCase);
-            UpdateVisibleEntries();
+            var cat = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
+            foreach (var g in cat.Games)
+            {
+                _catalogById[g.Id] = g;
+                _gameNames[g.Id] = g.Name;
+            }
         }
         catch
         {
-            // Sem catálogo, as linhas continuam corretas, só sem o nome do jogo.
+            // Usa títulos já registrados nas próprias entradas do histórico.
         }
     }
 
-    private void Entries_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => DispatcherQueue.TryEnqueue(UpdateVisibleEntries);
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateVisibleEntries();
-
-    private string? ResolveGameName(string? gameId, string? recordedTitle)
+    private async Task RefreshFromEngineAsync()
     {
-        if (!string.IsNullOrWhiteSpace(recordedTitle)) return recordedTitle;
-        if (SessionHistoryStore.IsGeneralId(gameId)) return null;
-        if (gameId is { Length: > 0 } && _gameNames.TryGetValue(gameId, out var catalogName) && !string.IsNullOrWhiteSpace(catalogName))
-            return catalogName;
+        var ticket = ++_loadTicket;
+        _loading = true;
+        _hasError = false;
+        _errorDescription = string.Empty;
+        RenderViewState();
+
+        try
+        {
+            var entriesTask = WinUiEngineComposition.Client.GetHistorySnapshotAsync();
+            var normalizedNetwork = HistoryFilterLogic.NormalizeTransportFilterForEngine(_selectedNetworkFilter);
+            var stabilityTask = WinUiEngineComposition.Client.GetStabilitySummaryAsync(
+                windowDays: _selectedWindowDays,
+                gameIdFilter: _selectedGameId,
+                networkFilter: normalizedNetwork,
+                maxPoints: 30);
+
+            await Task.WhenAll(entriesTask, stabilityTask);
+            if (ticket != _loadTicket) return;
+
+            _allEntries = await entriesTask;
+            _stabilitySummary = EngineStabilityParser.Parse(await stabilityTask);
+            SessionHistoryServices.Store.ReplaceWithEngineSnapshot(_allEntries);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (ticket != _loadTicket) return;
+            _hasError = true;
+            _errorDescription = EngineErrorFormatter.Format(
+                ex,
+                "O serviço local de medição não respondeu. Tente de novo.");
+        }
+        finally
+        {
+            if (ticket == _loadTicket)
+            {
+                _loading = false;
+                RenderViewState();
+            }
+        }
+    }
+
+    private void RenderViewState()
+    {
+        var comparable = HistoryFilterLogic.HasComparablePair(_allEntries);
+        CompareBtn.IsEnabled = !_loading && !_hasError && comparable;
+        ClearHistoryBtn.IsEnabled = !_loading && !_hasError && _allEntries.Count > 0;
+
+        BuildScopeChips(_allEntries);
+
+        if (_loading)
+        {
+            LoadingPanel.Visibility = Visibility.Visible;
+            ErrorCard.Visibility = Visibility.Collapsed;
+            StabilityCard.Visibility = Visibility.Collapsed;
+            TableCard.Visibility = Visibility.Collapsed;
+            EmptyState.Visibility = Visibility.Collapsed;
+            NoResultsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        LoadingPanel.Visibility = Visibility.Collapsed;
+
+        if (_hasError)
+        {
+            ErrorDesc.Text = _errorDescription;
+            ErrorCard.Visibility = Visibility.Visible;
+            StabilityCard.Visibility = Visibility.Collapsed;
+            TableCard.Visibility = Visibility.Collapsed;
+            EmptyState.Visibility = Visibility.Collapsed;
+            NoResultsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ErrorCard.Visibility = Visibility.Collapsed;
+
+        if (_allEntries.Count == 0)
+        {
+            StabilityCard.Visibility = Visibility.Collapsed;
+            TableCard.Visibility = Visibility.Collapsed;
+            NoResultsPanel.Visibility = Visibility.Collapsed;
+            EmptyState.Visibility = Visibility.Visible;
+            return;
+        }
+
+        EmptyState.Visibility = Visibility.Collapsed;
+        UpdateStabilitySection();
+
+        var filtered = HistoryFilterLogic.FilterEntries(
+            _allEntries,
+            _selectedGameId,
+            _selectedGameTitle,
+            _selectedNetworkFilter,
+            SearchBox.Text,
+            ResolveGameName);
+
+        if (filtered.Count == 0)
+        {
+            TableCard.Visibility = Visibility.Collapsed;
+            NoResultsPanel.Visibility = Visibility.Visible;
+            _visibleRows = Array.Empty<HistoryRow>();
+            HistoryList.ItemsSource = null;
+            return;
+        }
+
+        NoResultsPanel.Visibility = Visibility.Collapsed;
+        TableCard.Visibility = Visibility.Visible;
+
+        var culture = LocalizationService.Instance.EffectiveCulture;
+        _visibleRows = filtered.Select(entry => BuildRow(entry, culture)).ToArray();
+        HistoryList.ItemsSource = _visibleRows;
+    }
+
+    private HistoryRow BuildRow(EngineHistoryEntry entry, CultureInfo culture)
+    {
+        var game = SessionHistoryStore.IsGeneralId(entry.GameId)
+            ? Strings.Tr("Conexão geral")
+            : (ResolveGameName(entry.GameId, entry.GameTitle) ?? Strings.Tr("Conexão geral"));
+        var region = !string.IsNullOrWhiteSpace(entry.RegionLabel)
+            ? entry.RegionLabel!
+            : RegionCatalog.Label(entry.RegionId);
+        if (string.IsNullOrWhiteSpace(region)) region = "—";
+
+        var tone = Verdicts.ToneOf(entry.Verdict);
+        var verdictText = Verdicts.Headline(entry.Verdict, entry.Headline);
+        var toneBrush = new SolidColorBrush(Verdicts.ColorOf(tone));
+        var ping = entry.PingMs is { } p ? $"{p.ToString("0", culture)} ms" : "—";
+        var jitter = entry.JitterMs is { } j ? $"{j.ToString("0.#", culture)} ms" : "—";
+        var loss = entry.PacketLossPercentage is { } l ? $"{l.ToString("0", culture)}%" : "—";
+        var time = entry.CapturedAtEpochMs is { } ms && ms > 0
+            ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("dd/MM HH:mm", culture)
+            : "—";
+
+        var summary = $"{game}. {verdictText}. {ping}, {Strings.Tr("REGIÃO")}: {region}, {time}";
+        return new HistoryRow(entry, game, verdictText, tone, toneBrush, region, ping, jitter, loss, time, summary);
+    }
+
+    private string? ResolveGameName(string? gameId, string? gameTitle)
+    {
+        if (!string.IsNullOrWhiteSpace(gameId) && _gameNames.TryGetValue(gameId.Trim(), out var mapped))
+            return mapped;
+        if (!string.IsNullOrWhiteSpace(gameTitle))
+            return gameTitle.Trim();
+        if (!SessionHistoryStore.IsGeneralId(gameId))
+            return gameId?.Trim();
         return null;
     }
 
-    private void RebuildScopeChips()
+    private void BuildScopeChips(IReadOnlyList<EngineHistoryEntry> entries)
     {
-        var games = new List<(string Id, string Title)>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in _history.Entries)
-        {
-            var id = entry.EffectiveGameKey;
-            if (string.IsNullOrWhiteSpace(id)) continue;
-            if (!seen.Add(id)) continue;
-            var label = ResolveGameName(entry.GameId, entry.GameTitle) ?? id;
-            games.Add((id, label));
-        }
-
-        if (!string.IsNullOrWhiteSpace(_selectedGameId) && seen.Add(_selectedGameId))
-        {
-            var label = ResolveGameName(_selectedGameId, _selectedGameTitle) ?? _selectedGameId;
-            games.Add((_selectedGameId, label));
-        }
-
-        var networks = NetworkStabilitySummary.Build(
-            _history.Entries,
-            _selectedGameId,
-            maxPoints: 30,
-            windowDays: _selectedWindowDays).Networks;
-
-        if (_selectedNetworkFilter is not null && !networks.Contains(_selectedNetworkFilter, StringComparer.Ordinal))
-        {
-            _selectedNetworkFilter = null;
-        }
-
-        var sig = string.Join("|",
-            LocalizationService.Instance.SelectedLanguage,
-            _selectedGameId ?? "",
-            _selectedWindowDays,
-            _selectedNetworkFilter ?? "",
-            _history.Entries.Count > 0,
-            string.Join(",", networks),
-            string.Join(";", games.Select(g => $"{g.Id}={g.Title}")));
-        if (string.Equals(sig, _lastChipsSignature, StringComparison.Ordinal)) return;
+        var scopes = HistoryFilterLogic.ExtractScopeOptions(entries, _selectedGameId, _selectedGameTitle, ResolveGameName);
+        var networks = _stabilitySummary.AvailableNetworks;
+        var sig = string.Join("|", scopes.Select(s => $"{s.Id}:{s.Title}"))
+            + "::" + (_selectedGameId ?? "")
+            + "::" + _selectedWindowDays
+            + "::" + string.Join("|", networks)
+            + "::" + (_selectedNetworkFilter ?? "")
+            + "::" + LocalizationService.Instance.EffectiveLanguage;
+        if (sig == _lastChipsSignature) return;
         _lastChipsSignature = sig;
 
         ScopeChips.Children.Clear();
-        ScopeChips.Children.Add(BuildFilterChip(Strings.Tr("Visão geral"), _selectedGameId is null, () =>
-        {
-            _selectedGameId = null;
-            _selectedGameTitle = null;
-            _selectedNetworkFilter = null;
-            UpdateVisibleEntries();
-        }));
-        foreach (var (id, title) in games)
-        {
-            var selected = string.Equals(_selectedGameId, id, StringComparison.OrdinalIgnoreCase);
-            ScopeChips.Children.Add(BuildFilterChip(title, selected, () =>
+        ScopeChips.Children.Add(MakeChip(
+            Strings.Tr("Todos"),
+            selected: string.IsNullOrWhiteSpace(_selectedGameId),
+            onClick: async () =>
             {
-                _selectedGameId = id;
-                _selectedGameTitle = title;
-                _selectedNetworkFilter = null;
-                UpdateVisibleEntries();
+                _selectedGameId = null;
+                _selectedGameTitle = null;
+                _lastChipsSignature = null;
+                await RefreshFromEngineAsync();
             }));
+
+        foreach (var scope in scopes)
+        {
+            var captured = scope;
+            ScopeChips.Children.Add(MakeChip(
+                SessionHistoryStore.IsGeneralId(captured.Id) || string.Equals(captured.Title, "Conexão Geral", StringComparison.OrdinalIgnoreCase)
+                    ? Strings.Tr("Conexão geral")
+                    : captured.Title,
+                selected: string.Equals(_selectedGameId, captured.Id, StringComparison.OrdinalIgnoreCase),
+                onClick: async () =>
+                {
+                    _selectedGameId = captured.Id;
+                    _selectedGameTitle = captured.Title;
+                    _lastChipsSignature = null;
+                    await RefreshFromEngineAsync();
+                }));
         }
-        ScopeChipsScroll.Visibility = ScopeChips.Children.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
         WindowChips.Children.Clear();
         foreach (var days in new[] { 7, 14, 30 })
         {
-            var label = Strings.Tr($"{days} dias");
-            WindowChips.Children.Add(BuildFilterChip(label, _selectedWindowDays == days, () =>
-            {
-                _selectedWindowDays = days;
-                UpdateVisibleEntries();
-            }));
+            var capturedDays = days;
+            WindowChips.Children.Add(MakeChip(
+                Strings.Format("{0} dias", capturedDays),
+                selected: _selectedWindowDays == capturedDays,
+                onClick: async () =>
+                {
+                    _selectedWindowDays = capturedDays;
+                    _lastChipsSignature = null;
+                    await RefreshFromEngineAsync();
+                }));
         }
-        WindowChipsScroll.Visibility = _history.Entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         NetworkChips.Children.Clear();
-        if (networks.Count > 1)
+        if (networks.Count > 1 || !string.IsNullOrWhiteSpace(_selectedNetworkFilter))
         {
-            NetworkChips.Children.Add(BuildFilterChip(Strings.Tr("Todas as redes"), _selectedNetworkFilter is null, () =>
-            {
-                _selectedNetworkFilter = null;
-                UpdateVisibleEntries();
-            }));
+            NetworkChipsScroll.Visibility = Visibility.Visible;
+            NetworkChips.Children.Add(MakeChip(
+                Strings.Tr("Todas as redes"),
+                selected: string.IsNullOrWhiteSpace(_selectedNetworkFilter),
+                onClick: async () =>
+                {
+                    _selectedNetworkFilter = null;
+                    _lastChipsSignature = null;
+                    await RefreshFromEngineAsync();
+                }));
+
             foreach (var net in networks)
             {
-                var label = NetworkStabilitySummary.LocalizedNetworkLabel(net);
-                NetworkChips.Children.Add(BuildFilterChip(label, string.Equals(_selectedNetworkFilter, net, StringComparison.Ordinal), () =>
-                {
-                    _selectedNetworkFilter = net;
-                    UpdateVisibleEntries();
-                }));
+                var capturedNet = net;
+                NetworkChips.Children.Add(MakeChip(
+                    EngineStabilityParser.LocalizedNetworkLabel(capturedNet),
+                    selected: string.Equals(_selectedNetworkFilter, capturedNet, StringComparison.OrdinalIgnoreCase),
+                    onClick: async () =>
+                    {
+                        _selectedNetworkFilter = capturedNet;
+                        _lastChipsSignature = null;
+                        await RefreshFromEngineAsync();
+                    }));
             }
-            NetworkChipsScroll.Visibility = Visibility.Visible;
         }
         else
         {
@@ -274,34 +436,23 @@ public sealed partial class HistoryPage : Page
         }
     }
 
-    private Button BuildFilterChip(string label, bool selected, Action onClick)
+    private Button MakeChip(string label, bool selected, Action onClick)
     {
-        var btn = new Button
+        var btn = new Button { Content = label, Tag = selected };
+        if (TryGetStyle(selected ? "FilterChipSelectedStyle" : "FilterChipStyle", out var style))
         {
-            Content = label,
-            Style = (Style)Application.Current.Resources["PillChipButtonStyle"],
-            FontSize = 13,
-            Padding = new Thickness(14, 7, 14, 7),
-            MinHeight = 36,
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(0),
-            Background = (Brush)Application.Current.Resources[selected ? "PanelBrush" : "SurfaceBrush"],
-            Foreground = (Brush)Application.Current.Resources[selected ? "TextPrimaryBrush" : "TextSecondaryBrush"],
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, label);
+            btn.Style = style;
+        }
+        btn.UseSystemFocusVisuals = true;
+        AutomationProperties.SetName(btn, label);
         btn.Click += (_, _) => onClick();
         return btn;
     }
 
-    private void UpdateStabilityCard()
+    private void UpdateStabilitySection()
     {
-        var summary = NetworkStabilitySummary.Build(
-            _history.Entries,
-            _selectedGameId,
-            maxPoints: 30,
-            windowDays: _selectedWindowDays,
-            networkFilter: _selectedNetworkFilter);
-        if (!summary.HasData && summary.InconclusiveCount == 0)
+        var summary = _stabilitySummary;
+        if (!summary.HasData)
         {
             StabilityCard.Visibility = Visibility.Collapsed;
             return;
@@ -309,208 +460,365 @@ public sealed partial class HistoryPage : Page
 
         StabilityCard.Visibility = Visibility.Visible;
         var culture = LocalizationService.Instance.EffectiveCulture;
+        var scopeTitle = (string.IsNullOrWhiteSpace(_selectedGameId)
+            ? Strings.Tr("Todos os testes")
+            : SessionHistoryStore.IsGeneralId(_selectedGameId) || string.IsNullOrWhiteSpace(_selectedGameTitle)
+                ? Strings.Tr("Conexão geral")
+                : _selectedGameTitle!).ToUpper(culture);
+        StabilityTitle.Text = $"{scopeTitle} · {Strings.Format("{0} DIAS", summary.WindowDays).ToUpper(culture)}";
+
         var toneColor = Verdicts.ColorOf(summary.StabilityTone);
-        StabilityDot.Fill = new SolidColorBrush(toneColor);
-
-        var title = Strings.Tr(string.IsNullOrWhiteSpace(_selectedGameId) ? "ESTABILIDADE DA REDE" : "ESTABILIDADE NO JOGO");
-        if (!string.IsNullOrWhiteSpace(_selectedGameId))
-        {
-            var resolvedGame = ResolveGameName(_selectedGameId, _selectedGameTitle) ?? _selectedGameId;
-            title = $"{title} · {resolvedGame.ToUpper(CultureInfo.CurrentCulture)}";
-        }
-        StabilityTitle.Text = title;
-
-        if (!summary.HasSummary)
-        {
-            StabilityHeadline.Text = Strings.Tr("Poucas medições ainda");
-            StabilityPercent.Visibility = Visibility.Collapsed;
-            StabilitySubtitle.Text = summary.HasData
-                ? string.Format(culture, "{0:0.#} ms", summary.AvgPing)
-                : string.Empty;
-            StabilityDivider.Visibility = Visibility.Collapsed;
-            StabilityGaugesHost.Visibility = Visibility.Collapsed;
-            StabilityGaugesHost.Children.Clear();
-            StabilityChartHost.Visibility = summary.Points.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            StabilityChartHost.Child = summary.Points.Count > 0
-                ? LagCheck.WinUI.Widgets.WidgetParts.StabilityChart(summary.Points, Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0))
-                : null;
-
-            var hints = new List<string> { Strings.Tr("Faça pelo menos 3 checks na mesma rede para ver a evolução.") };
-            if (summary.InconclusiveCount > 0)
-            {
-                hints.Add(summary.InconclusiveCount == 1
-                    ? Strings.Tr("1 inconclusivo")
-                    : Strings.Format("{0} inconclusivos", summary.InconclusiveCount));
-            }
-            StabilityHint.Text = string.Join(" · ", hints);
-            StabilityHint.Visibility = Visibility.Visible;
-            return;
-        }
-
-        StabilityPercent.Visibility = Visibility.Visible;
-        StabilityDivider.Visibility = Visibility.Visible;
-        StabilityGaugesHost.Visibility = Visibility.Visible;
-        StabilityChartHost.Visibility = Visibility.Visible;
-
-        var headline = Strings.Tr(NetworkStabilitySummary.HeadlineKey(summary));
-        StabilityHeadline.Text = headline;
-        StabilityPercent.Text = Math.Abs(summary.MaxPing - summary.MinPing) < 0.5
-            ? string.Format(culture, "{0:0.#} ms", summary.AvgPing)
-            : string.Format(culture, "{0:0}–{1:0} ms", summary.MinPing, summary.MaxPing);
+        StabilityDotHost.Child = Verdicts.Marker(summary.StabilityTone, 9);
+        StabilityHeadline.Text = summary.Headline;
         StabilityPercent.Foreground = new SolidColorBrush(toneColor);
-        StabilitySubtitle.Text = string.Format(
-            culture,
-            Strings.Tr(summary.TotalCount == 1 ? "{0}% estável em {1} medição" : "{0}% estável em {1} medições"),
-            summary.StabilityPercentage,
-            summary.TotalCount);
+        StabilityPercent.Text = summary.StabilityPercentage is { } pct
+            ? $"{pct}%"
+            : "—";
 
-        var chartColor = summary.HasMixedContexts
-            ? Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0)
-            : toneColor;
-        StabilityChartHost.Child = LagCheck.WinUI.Widgets.WidgetParts.StabilityChart(summary.Points, chartColor);
+        var subtitleParts = new List<string>();
+        if (summary.MinPingMs is { } min && summary.MaxPingMs is { } max)
+        {
+            subtitleParts.Add($"{min:0}–{max:0} ms");
+        }
+        if (summary.TotalComparableCount > 0)
+        {
+            subtitleParts.Add(Strings.Format("{0} de {1} prontos", summary.ReadyCount, summary.TotalComparableCount));
+        }
+        StabilitySubtitle.Text = string.Join(" · ", subtitleParts);
 
-        var activeHints = new List<string>();
-        if (!summary.CanDrawCurve)
+        if (summary.CanDrawCurve && summary.Points.Count > 0)
         {
-            activeHints.Add(Strings.Tr("Faça pelo menos 3 checks na mesma rede para ver a evolução."));
-        }
-        if (summary.InconclusiveCount > 0)
-        {
-            activeHints.Add(summary.InconclusiveCount == 1
-                ? Strings.Tr("1 inconclusivo")
-                : Strings.Format("{0} inconclusivos", summary.InconclusiveCount));
-        }
-        if (activeHints.Count > 0)
-        {
-            StabilityHint.Text = string.Join(" · ", activeHints);
-            StabilityHint.Visibility = Visibility.Visible;
+            StabilityChartHost.Child = TelemetryCharts.StabilityChart(summary.Points, toneColor);
+            StabilityChartHost.Visibility = Visibility.Visible;
+            StabilityHint.Visibility = Visibility.Collapsed;
         }
         else
         {
-            StabilityHint.Visibility = Visibility.Collapsed;
+            StabilityChartHost.Child = null;
+            StabilityChartHost.Visibility = Visibility.Collapsed;
+            StabilityHint.Text = summary.HasMixedContexts
+                ? Strings.Tr("Filtre por uma rede para ver o gráfico completo da rota.")
+                : Strings.Tr("Poucas medições ainda para desenhar a curva.");
+            StabilityHint.Visibility = Visibility.Visible;
         }
 
         StabilityGaugesHost.Children.Clear();
-        var pingTone = LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(summary.AvgPing, 45, 90);
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-            Strings.Tr("PING MÉD"),
-            string.Format(culture, "{0:0.#}", summary.AvgPing),
-            "ms",
-            Verdicts.ColorOf(pingTone),
-            pingTone,
-            LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(summary.AvgPing, 45, 90, 160),
-            ringSize: 54));
-
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
-
-        var jitterTone = summary.AvgJitter is { } j ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(j, 12, 25) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-            Strings.Tr("JITTER"),
-            summary.AvgJitter is { } jv ? string.Format(culture, "{0:0.#}", jv) : "—",
-            summary.AvgJitter.HasValue ? "ms" : null,
-            Verdicts.ColorOf(jitterTone),
-            jitterTone,
-            summary.AvgJitter is { } jr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(jr, 12, 25, 40) : 0,
-            ringSize: 54));
-
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
-
-        var avgLoss = summary.AvgLoss ?? summary.MaxLoss;
-        var lossTone = avgLoss is { } l ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(l, 1, 3) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-            Strings.Tr("PERDA"),
-            avgLoss is { } lv ? string.Format(culture, "{0:0.#}", lv) : "—",
-            avgLoss.HasValue ? "%" : null,
-            Verdicts.ColorOf(lossTone),
-            lossTone,
-            avgLoss is { } lr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(lr, 1, 3, 10) : 0,
-            ringSize: 54));
-
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(10));
-
-        var loadTone = summary.AvgLoadDelta is { } ld ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(ld, 15, 40) : VerdictTone.Unknown;
-        StabilityGaugesHost.Children.Add(LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-            Strings.Tr("SOB CARGA"),
-            summary.AvgLoadDelta is { } ldv ? string.Format(culture, ldv >= 0 ? "+{0:0.#}" : "{0:0.#}", ldv) : "—",
-            summary.AvgLoadDelta.HasValue ? "ms" : null,
-            Verdicts.ColorOf(loadTone),
-            loadTone,
-            summary.AvgLoadDelta is { } ldr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(ldr, 15, 40, 80) : 0,
-            ringSize: 54));
-
-        if (summary.Latest?.PingMs is { } latestPing)
+        if (summary.Rings is { } rings)
         {
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-                StabilityCard,
-                string.Format(culture, Strings.Tr("Estabilidade: {0} ({1}%), último ping {2:0.#} ms."), headline, summary.StabilityPercentage, latestPing));
+            StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
+                Strings.Tr("Ping"),
+                rings.Ping.Value is { } p ? p.ToString("0", culture) : "—",
+                rings.Ping.Value.HasValue ? "ms" : null,
+                Verdicts.ColorOf(rings.Ping.Tone),
+                rings.Ping.Tone,
+                rings.Ping.FillRatio,
+                ringSize: 56));
+
+            StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
+                Strings.Tr("Jitter"),
+                rings.Jitter.Value is { } j ? j.ToString("0.#", culture) : "—",
+                rings.Jitter.Value.HasValue ? "ms" : null,
+                Verdicts.ColorOf(rings.Jitter.Tone),
+                rings.Jitter.Tone,
+                rings.Jitter.FillRatio,
+                ringSize: 56));
+
+            StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
+                Strings.Tr("Perda"),
+                rings.Loss.Value is { } l ? l.ToString("0.#", culture) : "—",
+                rings.Loss.Value.HasValue ? "%" : null,
+                Verdicts.ColorOf(rings.Loss.Tone),
+                rings.Loss.Tone,
+                rings.Loss.FillRatio,
+                ringSize: 56));
+
+            StabilityGaugesHost.Children.Add(TelemetryCharts.RingMetricGauge(
+                Strings.Tr("Ocupada"),
+                rings.Load.Value is { } ld ? $"{(ld >= 0 ? "+" : "")}{ld.ToString("0.#", culture)}" : "—",
+                rings.Load.Value.HasValue ? "ms" : null,
+                Verdicts.ColorOf(rings.Load.Tone),
+                rings.Load.Tone,
+                rings.Load.FillRatio,
+                ringSize: 56));
+        }
+
+        if (_isPageLoaded)
+        {
+            Choreo.FadeSlideIn(StabilityCard, dy: 12, delayMs: 20);
         }
     }
 
-    private HistoryRow ToRow(SessionHistoryEntry entry)
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        var tone = Verdicts.ToneOf(entry.Verdict);
-        // Nome do jogo testado: o título guardado na medição; senão o catálogo do motor. Nunca a categoria/perfil.
-        string? game = ResolveGameName(entry.GameId, entry.GameTitle);
-        var verdict = Verdicts.Headline(tone, game is not null);
-        var region = RegionCatalog.Label(entry.RegionId);
-        if (string.IsNullOrEmpty(region)) region = Strings.Tr("REGIÃO NÃO INFORMADA");
-        var time = !entry.HasCapturedAt
-            ? string.Empty
-            : entry.CapturedAt.ToLocalTime().Date == DateTime.Today ? entry.TimeLabel : entry.CapturedAt.ToLocalTime().ToString("d MMM", LocalizationService.Instance.EffectiveCulture);
-        var brush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Verdicts.ColorOf(tone));
-        return new HistoryRow(game ?? Strings.Tr("Conexão geral"), verdict, brush, region, entry.PingLabel, entry.JitterLabel, entry.LossLabel, time);
+        if (_loading || _hasError || _allEntries.Count == 0) return;
+        RenderViewState();
     }
 
-    private void UpdateVisibleEntries()
+    private void ClearFiltersBtn_Click(object sender, RoutedEventArgs e)
     {
-        RebuildScopeChips();
-        UpdateStabilityCard();
+        SearchBox.Text = string.Empty;
+        _selectedGameId = null;
+        _selectedGameTitle = null;
+        _selectedNetworkFilter = null;
+        _lastChipsSignature = null;
+        _ = RefreshFromEngineAsync();
+    }
 
-        var query = SearchBox?.Text?.Trim() ?? string.Empty;
-        var filteredEntries = string.IsNullOrWhiteSpace(_selectedGameId)
-            ? _history.Entries
-            : _history.Entries.Where(entry => SessionHistoryStore.MatchesGame(entry, _selectedGameId, _selectedGameTitle));
-        var rows = filteredEntries.Select(ToRow)
-            .Where(row => string.IsNullOrEmpty(query) || row.Region.Contains(query, StringComparison.OrdinalIgnoreCase) || row.Game.Contains(query, StringComparison.OrdinalIgnoreCase) || row.Verdict.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        HistoryList.ItemsSource = rows;
+    private async void RetryBtn_Click(object sender, RoutedEventArgs e) => await RefreshFromEngineAsync();
 
-        var hasRows = rows.Count > 0;
-        UIElement targetView = hasRows ? TableCard
-            : (_history.Entries.Count == 0 ? EmptyState : NoResults);
+    private void StartCheck_Click(object sender, RoutedEventArgs e) => ShellNavigation.ConfirmDiagnostic(null, null);
 
-        HeaderRow.Visibility = Visibility.Visible;
-        HistoryScroll.Visibility = Visibility.Visible;
+    private void DuelBtn_Click(object sender, RoutedEventArgs e) => ShellNavigation.OpenDuel();
 
-        if (_activeStateView == targetView)
+    private async void CompareBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _lastFocusedBeforeMainSubView = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
+        SetSubView(HistorySubView.Compare);
+        await CompareView.LoadAsync(_allEntries, _selectedGameId, ResolveGameName);
+    }
+
+    private async void ClearHistoryBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null) return;
+
+        var dialog = new ContentDialog
         {
-            targetView.Visibility = Visibility.Visible;
+            XamlRoot = XamlRoot,
+            Title = Strings.Tr("Apagar histórico?"),
+            Content = Strings.Tr("Todas as medições salvas neste PC serão removidas."),
+            PrimaryButtonText = Strings.Tr("Apagar"),
+            CloseButtonText = Strings.Tr("Cancelar"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
             return;
         }
 
-        var prevView = _activeStateView;
-        _activeStateView = targetView;
-
-        if (prevView is not null && _isPageLoaded)
+        try
         {
-            var ticket = ++_historyStateTicket;
-            Choreo.FadeOut(prevView, ms: Choreo.Exit, done: () =>
+            await SessionHistoryServices.Store.ClearAsync(WinUiEngineComposition.Client);
+            _selectedGameId = null;
+            _selectedGameTitle = null;
+            _selectedNetworkFilter = null;
+            _lastChipsSignature = null;
+            await RefreshFromEngineAsync();
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Histórico apagado."));
+        }
+        catch (Exception ex)
+        {
+            ShellChrome.Shell?.ShowToast(EngineErrorFormatter.Format(
+                ex,
+                "Não foi possível apagar o histórico agora."));
+        }
+    }
+
+    private void HistoryList_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+    {
+        if (args.Element is not Button rowBtn) return;
+        rowBtn.Background = RowNormalBrush;
+        if (args.Index < 0 || args.Index >= _visibleRows.Count) return;
+
+        var row = _visibleRows[args.Index];
+        rowBtn.Tag = row;
+        rowBtn.IsTabStop = true;
+        rowBtn.UseSystemFocusVisuals = true;
+        AutomationProperties.SetName(rowBtn, row.AccessibleSummary);
+
+        if (rowBtn.FindName("MarkerSlot") is Border slot)
+        {
+            slot.Child = Verdicts.Marker(row.Tone, 9);
+        }
+
+        rowBtn.Click += RowButton_Click;
+    }
+
+    private void HistoryList_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
+    {
+        if (args.Element is not Button rowBtn) return;
+        rowBtn.Background = RowNormalBrush;
+        rowBtn.Tag = null;
+        if (rowBtn.FindName("MarkerSlot") is Border slot)
+        {
+            slot.Child = null;
+        }
+
+        rowBtn.Click -= RowButton_Click;
+    }
+
+    private void RowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: HistoryRow row } btn)
+        {
+            _lastFocusedBeforeMainSubView = btn;
+            OpenEntryDetails(row.Entry);
+        }
+    }
+
+    private void OpenEntryDetails(EngineHistoryEntry entry)
+    {
+        _selectedEntry = entry;
+        var model = DiagnosticFlowLogic.BuildDetails(entry);
+        var catalogGames = _catalogById.Count > 0 ? _catalogById.Values.ToArray() : null;
+        var canShare = ShareSquadLogic.IsShareEligible(entry.GameId, entry.Verdict, catalogGames);
+        DetailsView.Show(model, canShare);
+        SetSubView(HistorySubView.Details);
+    }
+
+    private async Task OpenShareAsync(EngineHistoryEntry entry, HistorySubView backTarget)
+    {
+        _lastFocusedBeforeShare = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
+        _shareBackTarget = backTarget;
+        SetSubView(HistorySubView.Share);
+
+        string? widePath = null;
+        var hasCredit = false;
+        if (!SessionHistoryStore.IsGeneralId(entry.GameId)
+            && _catalogById.TryGetValue(entry.GameId!.Trim(), out var catalogGame))
+        {
+            widePath = Artwork.FirstExisting(catalogGame.WidePath);
+            hasCredit = !string.IsNullOrWhiteSpace(widePath)
+                && !string.IsNullOrWhiteSpace(catalogGame.CoverCredit);
+        }
+
+        await ShareView.ShowAsync(entry, widePath, hasCredit);
+    }
+
+    private void SetSubView(HistorySubView view, bool restoreMainFocus = false, bool restoreShareFocus = false)
+    {
+        _subView = view;
+        MainScroll.Visibility = view == HistorySubView.Main ? Visibility.Visible : Visibility.Collapsed;
+        DetailsScrollHost.Visibility = view == HistorySubView.Details ? Visibility.Visible : Visibility.Collapsed;
+        CompareHost.Visibility = view == HistorySubView.Compare ? Visibility.Visible : Visibility.Collapsed;
+        ShareScrollHost.Visibility = view == HistorySubView.Share ? Visibility.Visible : Visibility.Collapsed;
+
+        Control? restoreTarget = null;
+        if (restoreMainFocus && view == HistorySubView.Main)
+        {
+            restoreTarget = _lastFocusedBeforeMainSubView;
+            _lastFocusedBeforeMainSubView = null;
+        }
+        else if (restoreShareFocus)
+        {
+            restoreTarget = _lastFocusedBeforeShare;
+            _lastFocusedBeforeShare = null;
+        }
+
+        if (restoreTarget is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
             {
-                if (ticket != _historyStateTicket) return;
-                prevView.Visibility = Visibility.Collapsed;
-                targetView.Visibility = Visibility.Visible;
-                Choreo.FadeSlideIn(targetView, dy: 10);
+                if (_isPageLoaded && restoreTarget.IsLoaded && restoreTarget.IsEnabled)
+                {
+                    restoreTarget.Focus(FocusState.Keyboard);
+                }
             });
+        }
+    }
+
+    private void HistoryPage_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Escape) return;
+        if (_subView == HistorySubView.Share)
+        {
+            e.Handled = true;
+            SetSubView(_shareBackTarget, restoreShareFocus: true);
+        }
+        else if (_subView is HistorySubView.Details or HistorySubView.Compare)
+        {
+            e.Handled = true;
+            SetSubView(HistorySubView.Main, restoreMainFocus: true);
+        }
+    }
+
+    private void HistoryPage_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateResponsiveLayout(e.NewSize.Width);
+
+    private void UpdateResponsiveLayout(double width)
+    {
+        if (width <= 0) return;
+
+        var compactHeader = width < 760;
+        if (compactHeader)
+        {
+            HeaderGrid.ColumnDefinitions[1].Width = new GridLength(0);
+            HeaderGrid.ColumnSpacing = 0;
+            Grid.SetColumn(HeaderActions, 0);
+            Grid.SetRow(HeaderActions, 1);
         }
         else
         {
-            TableCard.Visibility = (targetView == TableCard) ? Visibility.Visible : Visibility.Collapsed;
-            EmptyState.Visibility = (targetView == EmptyState) ? Visibility.Visible : Visibility.Collapsed;
-            NoResults.Visibility = (targetView == NoResults) ? Visibility.Visible : Visibility.Collapsed;
-            if (_isPageLoaded)
+            HeaderGrid.ColumnDefinitions[1].Width = GridLength.Auto;
+            HeaderGrid.ColumnSpacing = 16;
+            Grid.SetColumn(HeaderActions, 1);
+            Grid.SetRow(HeaderActions, 0);
+        }
+
+        var stackStability = width < 1040;
+        if (stackStability)
+        {
+            StabilityLayoutGrid.ColumnDefinitions[1].Width = new GridLength(0);
+            StabilityLayoutGrid.ColumnDefinitions[2].Width = new GridLength(0);
+            StabilityLayoutGrid.ColumnSpacing = 0;
+            StabilityLayoutGrid.RowSpacing = 14;
+            StabilityDivider.Visibility = Visibility.Collapsed;
+            Grid.SetColumn(StabilityGaugesHost, 0);
+            Grid.SetRow(StabilityGaugesHost, 1);
+            StabilityGaugesHost.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+        else
+        {
+            StabilityLayoutGrid.ColumnDefinitions[1].Width = GridLength.Auto;
+            StabilityLayoutGrid.ColumnDefinitions[2].Width = GridLength.Auto;
+            StabilityLayoutGrid.ColumnSpacing = 20;
+            StabilityLayoutGrid.RowSpacing = 0;
+            StabilityDivider.Visibility = Visibility.Visible;
+            Grid.SetColumn(StabilityGaugesHost, 2);
+            Grid.SetRow(StabilityGaugesHost, 0);
+            StabilityGaugesHost.HorizontalAlignment = HorizontalAlignment.Right;
+        }
+    }
+
+    private void CopyTextToClipboard(string text, string? toast)
+    {
+        try
+        {
+            var pkg = new DataPackage();
+            pkg.SetText(text);
+            Clipboard.SetContent(pkg);
+            Clipboard.Flush();
+            if (!string.IsNullOrWhiteSpace(toast))
             {
-                Choreo.FadeSlideIn(targetView, dy: 10);
+                ShellChrome.Shell?.ShowToast(toast);
             }
         }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível copiar para a área de transferência."));
+        }
+    }
+
+    private static async Task TryTrackShareAnalyticsAsync(string? gameId, string? verdict, string channel)
+    {
+        try
+        {
+            await WinUiEngineComposition.Client.TrackAnalyticsAsync("result_shared", gameId, verdict, channel);
+        }
+        catch
+        {
+            // Telemetria nunca bloqueia a interface.
+        }
+    }
+
+    private static bool TryGetStyle(string key, out Style style)
+    {
+        if (Application.Current?.Resources.TryGetValue(key, out var val) == true && val is Style s)
+        {
+            style = s;
+            return true;
+        }
+        style = null!;
+        return false;
     }
 }

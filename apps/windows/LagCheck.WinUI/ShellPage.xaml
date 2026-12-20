@@ -5,68 +5,117 @@
       xmlns:automation="using:Microsoft.UI.Xaml.Automation">
   <Grid x:Name="RootGrid" Background="{StaticResource DeepBrush}">
 
-    <!-- Papel de parede persistente (estilo PlayStation 5, sem véu escuro para manter o brilho original) -->
-    <Grid x:Name="WallpaperHost" IsHitTestVisible="False">
-      <Image x:Name="WallpaperImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-    </Grid>
-
-    <!-- Camada de arte atrás de toda a janela (Início e resultado de um jogo): cobre também a sidebar, como no v2 -->
-    <Grid x:Name="BackdropHost" Visibility="Collapsed" Opacity="0" Background="{StaticResource DeepBrush}" IsHitTestVisible="False">
-      <Grid x:Name="BackdropSlides" HorizontalAlignment="Left">
-        <Grid.RenderTransform>
-          <CompositeTransform x:Name="BackdropShift"/>
-        </Grid.RenderTransform>
-      </Grid>
-      <Grid x:Name="BackdropTransition" Opacity="0" IsHitTestVisible="False"/>
-      <!-- Gradientes fixos apenas na base e no canto do texto para deixar a arte viva -->
-      <Rectangle Canvas.ZIndex="3" IsHitTestVisible="False">
+    <!-- Arte do jogo: faixa no topo que se funde no fundo liso (Início e página do jogo) -->
+    <Grid x:Name="BackdropHost" VerticalAlignment="Top" Visibility="Collapsed" Opacity="0" IsHitTestVisible="False">
+      <Grid.RenderTransform>
+        <TranslateTransform x:Name="BackdropScroll"/>
+      </Grid.RenderTransform>
+      <Grid x:Name="BackdropArt"/>
+      <Rectangle>
         <Rectangle.Fill>
-          <LinearGradientBrush StartPoint="0,0.48" EndPoint="0,1">
-            <GradientStop Color="#00060709" Offset="0"/>
-            <GradientStop Color="#59060709" Offset="0.5"/>
-            <GradientStop Color="#BD060709" Offset="0.8"/>
-            <GradientStop Color="#E6060709" Offset="1"/>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#E00B0D10" Offset="0"/>
+            <GradientStop Color="#8C0B0D10" Offset="0.34"/>
+            <GradientStop Color="#000B0D10" Offset="0.62"/>
           </LinearGradientBrush>
         </Rectangle.Fill>
       </Rectangle>
-      <Rectangle Canvas.ZIndex="3" IsHitTestVisible="False">
-        <Rectangle.Fill>
-          <LinearGradientBrush StartPoint="0,0.9" EndPoint="0.52,0.35">
-            <GradientStop Color="#CC060709" Offset="0"/>
-            <GradientStop Color="#59060709" Offset="0.45"/>
-            <GradientStop Color="#00060709" Offset="1"/>
-          </LinearGradientBrush>
-        </Rectangle.Fill>
-      </Rectangle>
-      <Rectangle x:Name="BackdropVeil" Canvas.ZIndex="4" Visibility="Collapsed">
+      <Rectangle>
         <Rectangle.Fill>
           <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#E60B0D10" Offset="0"/>
-            <GradientStop Color="#F50B0D10" Offset="1"/>
+            <GradientStop Color="#990B0D10" Offset="0"/>
+            <GradientStop Color="#1A0B0D10" Offset="0.3"/>
+            <GradientStop Color="#990B0D10" Offset="0.72"/>
+            <GradientStop Color="#FF0B0D10" Offset="1"/>
           </LinearGradientBrush>
         </Rectangle.Fill>
       </Rectangle>
     </Grid>
 
-    <!-- O conteúdo ocupa toda a largura; sem barra lateral. A seta de voltar e os atalhos do topo da Início cuidam da navegação. -->
-    <Frame x:Name="ContentFrame" Background="Transparent" Margin="0,56,0,0"/>
+    <!-- O conteúdo ocupa toda a largura; sem barra lateral -->
+    <Frame x:Name="ContentFrame" Background="Transparent" Margin="0,64,0,0"/>
 
-    <!-- Região arrastável da barra de título (os botões nativos ficam por cima, à direita) -->
-    <Border x:Name="DragRegion" VerticalAlignment="Top" Height="32" Background="Transparent" Margin="100,0,0,0"/>
+    <!-- Barra de navegação no topo (altura 64 px), conforme especificação visual -->
+    <Grid x:Name="TopBar" VerticalAlignment="Top" Height="64" Canvas.ZIndex="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
 
-    <Button x:Name="TopHomeButton" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="48,6,0,0"
-            Width="44" Height="44" Padding="0" CornerRadius="10"
-            Style="{StaticResource CircleIconButtonStyle}" Click="TopNavigation_Click" automation:AutomationProperties.Name="Voltar">
-      <Grid>
-        <Image x:Name="TopBrandIcon" Source="ms-appx:///Assets/lagcheck-mark.svg" Width="24" Height="24"/>
-        <ctl:SvgIcon x:Name="TopBackIcon" Data="M15 6l-6 6 6 6" Size="18" StrokeWidth="2.5" Foreground="{StaticResource TextPrimaryBrush}" Visibility="Collapsed"/>
+      <!-- Esquerda: wordmark clicável + região arrastável livre até a pílula central -->
+      <Grid Grid.Column="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Button x:Name="TopBrandButton" Margin="32,0,0,0" Padding="4" Background="Transparent" BorderThickness="0"
+                CornerRadius="8" VerticalAlignment="Center" IsTabStop="True" UseSystemFocusVisuals="True"
+                Click="TopBrand_Click" automation:AutomationProperties.Name="Lagcheck">
+          <Image Source="ms-appx:///Assets/wordmark-primary.svg" Height="20" Stretch="Uniform"/>
+        </Button>
+        <Border x:Name="DragRegion" Grid.Column="1" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,0,8,0"/>
       </Grid>
-    </Button>
+
+      <!-- Centro: pílula de navegação com os 4 destinos (Início, Jogos, Raio-X, Ajustes) -->
+      <Grid Grid.Column="1" VerticalAlignment="Center">
+        <Rectangle x:Name="TopNavShadow" RadiusX="24" RadiusY="24" Fill="#FF0B0D10" IsHitTestVisible="False"/>
+        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="24" Padding="4">
+          <StackPanel x:Name="TopNavPanel" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="NavHomeBtn" Tag="Home" Height="40" Padding="18,0" CornerRadius="20" BorderThickness="0"
+                    Background="Transparent" IsTabStop="True" UseSystemFocusVisuals="True"
+                    Click="TopNavButton_Click" KeyDown="TopNavButton_KeyDown">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ctl:SvgIcon x:Name="NavHomeIcon" Data="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" Size="18"/>
+                <TextBlock x:Name="NavHomeLabel" Text="Início" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavGamesBtn" Tag="Library" Height="40" Padding="18,0" CornerRadius="20" BorderThickness="0"
+                    Background="Transparent" IsTabStop="True" UseSystemFocusVisuals="True"
+                    Click="TopNavButton_Click" KeyDown="TopNavButton_KeyDown">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ctl:SvgIcon x:Name="NavGamesIcon" Data="M7 7h10a5 5 0 0 1 5 5v1a3.5 3.5 0 0 1-6 2.5H8A3.5 3.5 0 0 1 2 13v-1a5 5 0 0 1 5-5zM8 10v4M6 12h4M16 11h 0.01M18 13h 0.01" Size="18"/>
+                <TextBlock x:Name="NavGamesLabel" Text="Jogos" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavXRayBtn" Tag="XRay" Height="40" Padding="18,0" CornerRadius="20" BorderThickness="0"
+                    Background="Transparent" IsTabStop="True" UseSystemFocusVisuals="True"
+                    Click="TopNavButton_Click" KeyDown="TopNavButton_KeyDown">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ctl:SvgIcon x:Name="NavXRayIcon" Data="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z" Size="18"/>
+                <TextBlock x:Name="NavXRayLabel" Text="Raio-X" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavSettingsBtn" Tag="Settings" Height="40" Padding="18,0" CornerRadius="20" BorderThickness="0"
+                    Background="Transparent" IsTabStop="True" UseSystemFocusVisuals="True"
+                    Click="TopNavButton_Click" KeyDown="TopNavButton_KeyDown">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ctl:SvgIcon x:Name="NavSettingsIcon" Data="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" Size="18"/>
+                <TextBlock x:Name="NavSettingsLabel" Text="Ajustes" FontFamily="{StaticResource BodySemiBoldFont}" FontWeight="Normal" FontSize="14" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Direita: indicador da conexão observada (margem reserva espaço para os botões nativos da janela) -->
+      <Border x:Name="NetworkStatusPill" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Margin="0,0,152,0" Height="30" Padding="12,0" CornerRadius="15" Background="{StaticResource SurfaceBrush}">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Ellipse x:Name="NetworkStatusDot" Width="7" Height="7" Fill="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+          <TextBlock x:Name="NetworkStatusText" Text="Sem rede" FontFamily="{StaticResource TechnicalFont}" FontWeight="Normal" FontSize="12"
+                     Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Diálogo modal sobre a tela atual (Confirmar teste / Consentimento) -->
+    <Grid x:Name="ModalOverlayHost" Visibility="Collapsed" Canvas.ZIndex="15"/>
 
     <!-- Toast flutuante -->
     <Border x:Name="ToastBorder" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28"
-            Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineStrongBrush}"
-            BorderThickness="1" CornerRadius="12" Padding="18,12" Visibility="Collapsed" Opacity="0">
+            Background="{StaticResource PanelBrush}"
+            BorderThickness="0" CornerRadius="12" Padding="18,12" Visibility="Collapsed" Opacity="0" Canvas.ZIndex="20">
       <TextBlock x:Name="ToastText" Foreground="{StaticResource TextPrimaryBrush}" FontSize="14"/>
     </Border>
 

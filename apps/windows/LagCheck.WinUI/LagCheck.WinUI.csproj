@@ -5,7 +5,7 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>LagCheck.WinUI</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
@@ -13,18 +13,20 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Platforms>x64</Platforms>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Wordmark e marca do protótipo v2: o par que a barra lateral usa expandida e recolhida -->
-    <Content Include="..\..\..\shared\design-system\prototypes\windows-premium\assets\wordmark-primary.svg" Link="Assets\wordmark-primary.svg" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Wordmark e ícone oficiais compartilhados da marca Lagcheck -->
+    <Content Include="..\..\..\shared\design-system\assets\brand\wordmark-primary.svg" Link="Assets\wordmark-primary.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\lagcheck.ico" Link="Assets\lagcheck.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\wallpaper-network.jpg" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\..\shared\design-system\prototypes\windows-premium\assets\lagcheck-mark.svg" Link="Assets\lagcheck-mark.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\shared\design-system\assets\brand\lagcheck-mark.svg" Link="Assets\lagcheck-mark.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\apps\android\desktop\src\main\resources\map\map-grid.json" Link="Assets\map-grid.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\apps\android\desktop\src\main\resources\fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\apps\android\desktop\src\main\resources\fonts\licenses\*.txt" Link="Assets\Fonts\licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
 </Project>

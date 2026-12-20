@@ -18,7 +18,16 @@ public sealed class LocalEngineSettingsBridge : ISettingsBridge
             preferences.ArtworkDownloadEnabled,
             preferences.ApproximateLocationEnabled,
             preferences.AnalyticsEnabled,
-            preferences.AutomaticUpdates), cancellationToken).ConfigureAwait(false);
+            preferences.AutomaticUpdates,
+            preferences.Language,
+            preferences.DefaultCheckMode,
+            preferences.ManualRegionId,
+            preferences.OnboardingCompleted,
+            preferences.GamerNick,
+            preferences.ReminderEnabled,
+            preferences.ReminderHour,
+            preferences.ReminderMinute,
+            preferences.ReminderGameId), cancellationToken).ConfigureAwait(false);
         return ToPreferences(saved);
     }
 
@@ -27,5 +36,14 @@ public sealed class LocalEngineSettingsBridge : ISettingsBridge
         settings.ArtworkDownloadEnabled,
         settings.ApproximateLocationEnabled,
         settings.AnalyticsEnabled,
-        settings.AutomaticUpdates);
+        settings.AutomaticUpdates,
+        settings.Language,
+        settings.DefaultCheckMode,
+        settings.ManualRegionId,
+        settings.OnboardingCompleted,
+        settings.GamerNick,
+        settings.ReminderEnabled,
+        settings.ReminderHour,
+        settings.ReminderMinute,
+        settings.ReminderGameId);
 }

@@ -1,9 +1,11 @@
 package com.lagcheck.desktop.library.artwork
 
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.FileTime
+import java.util.UUID
 
 /**
  * Imagens baixadas, guardadas neste PC. Tem teto de tamanho (remove as menos usadas) e lembra
@@ -29,9 +31,22 @@ class ArtworkDiskCache(
     fun put(gameId: String, type: ArtworkType, bytes: ByteArray): Path {
         Files.createDirectories(dir)
         val target = imageFile(gameId, type)
-        val tmp = target.resolveSibling(target.fileName.toString() + ".tmp")
-        Files.write(tmp, bytes)
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+        val tmp = target.resolveSibling("${target.fileName}.${UUID.randomUUID()}.tmp")
+        try {
+            Files.write(tmp, bytes)
+            try {
+                Files.move(
+                    tmp,
+                    target,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            runCatching { Files.deleteIfExists(tmp) }
+        }
         Files.deleteIfExists(missFile(gameId, type))
         runCatching { Files.setLastModifiedTime(target, FileTime.fromMillis(clock())) }
         evict(keep = target)

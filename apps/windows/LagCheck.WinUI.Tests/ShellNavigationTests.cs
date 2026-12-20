@@ -41,5 +41,17 @@ public sealed class ShellNavigationTests
         var navigated = ShellNavigation.Navigate(NavigationRoute.Library);
         Assert.True(navigated);
         Assert.Equal(NavigationRoute.Library, passedRoute);
+
+        var navigatedXRay = ShellNavigation.Navigate(NavigationRoute.XRay);
+        Assert.True(navigatedXRay);
+        Assert.Equal(NavigationRoute.XRay, passedRoute);
+    }
+
+    [Fact]
+    public void NavigationRoute_includes_XRay_and_excludes_Gallery()
+    {
+        var names = Enum.GetNames<NavigationRoute>();
+        Assert.Contains("XRay", names);
+        Assert.DoesNotContain("Gallery", names);
     }
 }

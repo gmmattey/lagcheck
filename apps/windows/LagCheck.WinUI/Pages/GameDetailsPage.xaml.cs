@@ -2,756 +2,740 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.System;
 using Windows.UI;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
+using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.GameDetails;
 using LagCheck.WinUI.History;
+using LagCheck.WinUI.Home;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
 
 namespace LagCheck.WinUI.Pages;
 
+/// <summary>
+/// Tela do jogo (etapa 5): capa/arte IGDB com crédito, TESTAR AGORA, abrir jogo se instalado,
+/// Acesso Rápido (3 vagas), testes do jogo (`history.snapshot`) e evolução do ping (`history.stability`).
+/// </summary>
 public sealed partial class GameDetailsPage : Page
 {
-    private static readonly HashSet<string> SessionResolvedArtworkIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _requestedCatalogArtworkIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _requestedLibraryArtworkIds = new(StringComparer.OrdinalIgnoreCase);
 
-    private LibraryGame? _game;
-    private SteamLiveStats? _liveStats;
-    private readonly ILibraryBridge _bridge;
-    private bool _isPageLoaded;
-    private CancellationTokenSource? _infoCts;
-    private CancellationTokenSource? _liveStatsCts;
+    private GameDetailsTarget? _target;
+    private EngineCatalogGame? _catalogGame;
+    private LibraryGame? _installedGame;
+    private QuickAccessList _quickAccess = new(3, Array.Empty<QuickAccessItem>());
+    private IReadOnlyList<EngineHistoryEntry> _history = Array.Empty<EngineHistoryEntry>();
+    private EngineStabilitySummary _stability = EngineStabilitySummary.Empty;
+    private GameDetailsState? _state;
 
-    private static readonly CultureInfo[] ReleaseParseCultures =
-    {
-        CultureInfo.InvariantCulture,
-        CultureInfo.GetCultureInfo("pt-PT"),
-        CultureInfo.GetCultureInfo("pt-BR"),
-        CultureInfo.GetCultureInfo("en-US"),
-        CultureInfo.GetCultureInfo("es-ES"),
-    };
-
-    private static readonly string[] ReleaseDateFormats =
-    {
-        "yyyy-MM-dd",
-        "d/MMM./yyyy",
-        "d/MMM/yyyy",
-        "d 'de' MMM. 'de' yyyy",
-        "d 'de' MMM 'de' yyyy",
-        "d 'de' MMMM 'de' yyyy",
-        "d MMM, yyyy",
-        "d MMM yyyy",
-        "MMM d, yyyy",
-        "MMMM d, yyyy",
-    };
+    private bool _historyLoading = true;
+    private Exception? _historyError;
+    private bool _wired;
+    private int _loadGeneration;
+    private Control? _lastFocusedBeforeInlineDetails;
 
     public GameDetailsPage()
     {
         InitializeComponent();
-        _bridge = LibraryPageServices.Bridge;
-        GlowEffect.Attach(LaunchGlow, Color.FromArgb(0x8C, 0x7C, 0x3A, 0xED), 36);
-        GlowEffect.AttachShadow(PlatformPillShadow, Color.FromArgb(0x90, 0, 0, 0), blur: 12f, offsetY: 4f);
-        GlowEffect.AttachShadow(CheckConnShadow, Color.FromArgb(0xA0, 0, 0, 0), blur: 14f, offsetY: 5f);
-        GlowEffect.AttachShadow(FavBtnShadow, Color.FromArgb(0xA0, 0, 0, 0), blur: 14f, offsetY: 5f);
-        LocalizeUI();
-        foreach (var button in new[] { LaunchBtn, CheckConnBtn, FavBtn, MeasureNowBtn, BackBtn }) Fluid.Feedback(button);
-        LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
-        SessionHistoryServices.Store.Entries.CollectionChanged += OnHistoryChanged;
-        Loaded += (_, _) => { _isPageLoaded = true; AnimateEntrance(); };
-        Unloaded += (_, _) =>
+        Fluid.Feedback(BackBtn);
+        Fluid.Feedback(TestNowBtn);
+        Fluid.Feedback(LaunchBtn);
+        Fluid.Feedback(QuickAccessBtn);
+
+        InlineDetailsView.BackRequested += CloseInlineDetails;
+        InlineDetailsView.CopyRequested += CopyDetailsToClipboard;
+
+        var esc = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        esc.Invoked += (_, e) =>
         {
-            _infoCts?.Cancel();
-            _infoCts?.Dispose();
-            _infoCts = null;
-            _liveStatsCts?.Cancel();
-            _liveStatsCts?.Dispose();
-            _liveStatsCts = null;
-            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
-            SessionHistoryServices.Store.Entries.CollectionChanged -= OnHistoryChanged;
+            if (DetailsScroll.Visibility == Visibility.Visible)
+            {
+                CloseInlineDetails();
+                e.Handled = true;
+            }
         };
-    }
+        KeyboardAccelerators.Add(esc);
+        // Sem isso o WinUI mostra um balão "Esc" solto sobre a tela.
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
-    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
-    {
-        LocalizeUI();
-        BindGame();
-        if (_game is { } game) _ = EnsureLocalizedGameInfoAsync(game);
-    });
-    private void OnHistoryChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => DispatcherQueue.TryEnqueue(BindHistory);
-
-    private void LocalizeUI()
-    {
-        BackBtnText.Text = Strings.Tr("Voltar");
-        ToolTipService.SetToolTip(BackBtn, Strings.Tr("Voltar à tela anterior"));
-        LaunchBtn.Content = Strings.Tr("JOGAR AGORA");
-        CheckConnBtn.Content = Strings.Tr("Testar conexão");
-        HistEyebrow.Text = Strings.Tr("HISTÓRICO DE MEDIÇÕES");
-        HistStatusText.Text = Strings.Tr("Sem medições");
-        MeasureNowBtn.Content = Strings.Tr("Testar agora");
-        StabilityDetailsBtn.Content = Strings.Tr("Ver detalhes da estabilidade");
-        ShotsEyebrow.Text = Strings.Tr("CAPTURAS");
-        NewsEyebrow.Text = Strings.Tr("ATUALIZAÇÕES E NOTÍCIAS");
+        Loaded += GameDetailsPage_Loaded;
+        Unloaded += GameDetailsPage_Unloaded;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (e.Parameter is LibraryGame game)
+        _target = e.Parameter switch
         {
-            _game = game;
-            _liveStats = null;
-            ApplyHeroSizing();
-            BindGame();
-            _ = EnsureLocalizedGameInfoAsync(game);
-            _ = ResolveArtworkAsync(game);
-            _ = FetchSteamLiveStatsAsync(game);
-            if (_isPageLoaded) AnimateEntrance();
-        }
+            GameDetailsTarget target => target,
+            LibraryGame libGame => GameDetailsTarget.FromLibraryGame(libGame),
+            _ => null,
+        };
+        _installedGame = _target?.LibraryGame;
+        _catalogGame = null;
+        _history = Array.Empty<EngineHistoryEntry>();
+        _stability = EngineStabilitySummary.Empty;
+        _historyLoading = true;
+        _historyError = null;
+
+        LocalizeUI();
+        ApplyResponsiveLayout();
+        RebuildAndRender();
     }
 
-    private void AnimateEntrance()
+    private void Wire()
     {
-        if (BackgroundLayer.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeSlideIn(BackgroundImage, ms: Choreo.Slow, dy: 0);
-        }
-        Choreo.FadeSlideIn(PlatformPillContainer, dy: 16, delayMs: 0);
-        Choreo.FadeSlideIn(GameLogoImage.Visibility == Visibility.Visible ? (UIElement)GameLogoImage : GameTitleText, dy: 16, delayMs: 60);
-        Choreo.FadeSlideIn(GamePillsHost, dy: 16, delayMs: 120);
-        Choreo.FadeSlideIn(CtaRow, dy: 16, delayMs: 180);
-        if (DescriptionCard.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeSlideIn(DescriptionCard, dy: 16, delayMs: 240);
-        }
-        if (ShotsCard.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeSlideIn(ShotsCard, dy: 16, delayMs: 300);
-        }
-        if (NewsCard.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeSlideIn(NewsCard, dy: 16, delayMs: 300);
-        }
-        Choreo.FadeSlideIn(SideColumn, dy: 16, delayMs: 300);
+        if (_wired) return;
+        _wired = true;
+        var client = WinUiEngineComposition.Client;
+        client.CatalogArtworkReceived += OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived += OnLibraryArtworkReceived;
+        client.LibrarySnapshotUpdated += OnLibrarySnapshotUpdated;
+        client.ResultReceived += OnDiagnosticResultReceived;
+        LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
     }
 
-    private void GameDetailsPage_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyHeroSizing();
-
-    private void ApplyHeroSizing()
+    private void Unwire()
     {
-        var height = Math.Max((ShellChrome.Shell?.ActualHeight ?? 0) is > 0 ? ShellChrome.Shell!.ActualHeight : ActualHeight, 420);
-        HeroSection.Height = Math.Max(420, height * 0.58);
+        if (!_wired) return;
+        _wired = false;
+        var client = WinUiEngineComposition.Client;
+        client.CatalogArtworkReceived -= OnCatalogArtworkReceived;
+        client.LibraryArtworkReceived -= OnLibraryArtworkReceived;
+        client.LibrarySnapshotUpdated -= OnLibrarySnapshotUpdated;
+        client.ResultReceived -= OnDiagnosticResultReceived;
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
     }
 
-    private async System.Threading.Tasks.Task ResolveArtworkAsync(LibraryGame game)
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(async () =>
     {
-        var hasLogoOrTried = Artwork.FirstExisting(game.LogoArtworkPath) is not null || SessionResolvedArtworkIds.Contains(game.Id);
-        var hasArt = Artwork.FirstExisting(game.HeroArtworkPath) is not null && Artwork.FirstExisting(game.CoverArtworkPath) is not null && hasLogoOrTried;
-        // As informações de catálogo vêm na mesma chamada da arte: pede também quando só elas faltam.
-        if (!game.IsInstalled || (hasArt && game.Info is not null)) return;
-        SessionResolvedArtworkIds.Add(game.Id);
+        if (!IsLoaded) return;
+        var generation = _loadGeneration;
         try
         {
-            var result = await _bridge.ResolveArtworkAsync(new[] { game.Id });
-            if (result.Snapshot?.Games.FirstOrDefault(item => item.Id == game.Id) is { } updated)
-            {
-                _game = updated;
-                BindGame(isArtworkRefresh: true);
-                _ = EnsureLocalizedGameInfoAsync(updated);
-            }
+            LocalizeUI();
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
         }
         catch
         {
-            // A arte é complementar: o banner neutro continua correto.
+            // Atualização de idioma nunca derruba a interface.
         }
-    }
+    });
 
-    private async System.Threading.Tasks.Task FetchSteamLiveStatsAsync(LibraryGame game)
+    private void OnCatalogArtworkReceived(object? sender, EngineCatalogArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
     {
-        _liveStatsCts?.Cancel();
-        _liveStatsCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _liveStatsCts = cts;
+        if (!IsLoaded || _catalogGame is null) return;
+        if (string.Equals(_catalogGame.Id, item.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            _catalogGame = _catalogGame with
+            {
+                ArtworkResource = item.CoverPath ?? _catalogGame.ArtworkResource,
+                WidePath = item.WidePath ?? _catalogGame.WidePath,
+            };
+            RebuildAndRender();
+        }
+    });
+
+    private void OnLibraryArtworkReceived(object? sender, EngineLibraryArtworkItem item) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded || _installedGame is null || !LibraryArtworkMerger.Matches(_installedGame, item.Id)) return;
+        var updated = LibraryArtworkMerger.Apply(_installedGame, item);
+        if (updated == _installedGame) return;
+        _installedGame = updated;
+        RebuildAndRender();
+    });
+
+    private void OnLibrarySnapshotUpdated(object? sender, LibrarySnapshot snapshot) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!IsLoaded) return;
+        MatchInstalledGame(snapshot.Games);
+        RebuildAndRender();
+    });
+
+    private void OnDiagnosticResultReceived(object? sender, DiagnosticResult result) => DispatcherQueue.TryEnqueue(async () =>
+    {
+        if (!IsLoaded) return;
+        var generation = _loadGeneration;
         try
         {
-            var stats = await SteamLiveStatsResolver.ResolveAsync(game, cts.Token);
-            if (cts.IsCancellationRequested || stats is null) return;
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (cts.IsCancellationRequested || _game?.Id != game.Id) return;
-                _liveStats = stats;
-                BindPills(_game);
-                BindNews();
-            });
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
         }
         catch
         {
-            // Dados ao vivo são opcionais; falha de rede nunca bloqueia a página.
+            // Recarga de histórico nunca derruba a interface.
         }
+    });
+
+    private async void GameDetailsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        var generation = ++_loadGeneration;
+        Wire();
+        LocalizeUI();
+        ApplyResponsiveLayout();
+        RebuildAndRender();
+
+        await Task.WhenAll(
+            LoadCatalogMatchAsync(generation),
+            LoadLibraryMatchAsync(generation),
+            LoadQuickAccessAsync(generation));
+
+        if (!IsCurrentLoad(generation)) return;
+        await RefreshHistoryAndStabilityAsync(generation);
+        if (!IsCurrentLoad(generation)) return;
+        RebuildAndRender();
+        _ = ResolveArtworkAsync(generation);
     }
 
-    private async System.Threading.Tasks.Task EnsureLocalizedGameInfoAsync(LibraryGame game)
+    private void GameDetailsPage_Unloaded(object sender, RoutedEventArgs e)
     {
-        _infoCts?.Cancel();
-        _infoCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _infoCts = cts;
-        var language = LocalizationService.Instance.EffectiveLanguage;
-        try
-        {
-            var localized = await LocalizedGameInfoResolver.ResolveAsync(game, language, cts.Token);
-            if (cts.IsCancellationRequested || ReferenceEquals(localized, game)) return;
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (cts.IsCancellationRequested || _game?.Id != game.Id) return;
-                _game = localized;
-                BindGame();
-            });
-        }
-        catch
-        {
-            // Falha ao traduzir dados da loja mantém o conteúdo já carregado.
-        }
+        ++_loadGeneration;
+        Unwire();
     }
 
-    // ------------------------------------------------------------------ apresentação
+    private void GameDetailsPage_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyResponsiveLayout();
 
-    private void BindGame(bool isArtworkRefresh = false)
+    private bool IsCurrentLoad(int generation) => IsLoaded && generation == _loadGeneration;
+
+    private void LocalizeUI()
     {
-        if (_game is not { } game) return;
+        AutomationProperties.SetName(BackBtn, Strings.Tr("Voltar"));
+        ToolTipService.SetToolTip(BackBtn, Strings.Tr("Voltar à tela anterior"));
+        TestNowBtn.Content = Strings.Tr("TESTAR AGORA");
+        LaunchBtnText.Text = Strings.Tr("Abrir jogo");
+        TestsEyebrow.Text = Strings.Tr("SEUS TESTES NESTE JOGO").ToUpper(CultureInfo.CurrentCulture);
+        EvolutionEyebrow.Text = Strings.Tr("EVOLUÇÃO DO PING").ToUpper(CultureInfo.CurrentCulture);
+        TestsLoadingText.Text = Strings.Tr("Carregando testes…");
+        TestsErrorTitle.Text = Strings.Tr("Não foi possível carregar os testes");
+        TestsRetryBtn.Content = Strings.Tr("Tentar de novo");
+        TestsEmptyText.Text = Strings.Tr("Sem testes neste jogo ainda.");
+        OpenHistoryBtn.Content = Strings.Tr("Ver no Histórico");
+        AutomationProperties.SetName(LaunchBtn, Strings.Tr("Abrir jogo"));
+    }
 
-        var logoArt = Artwork.FirstExisting(game.LogoArtworkPath);
-        if (logoArt is not null)
+    private void ApplyResponsiveLayout()
+    {
+        var width = ActualWidth > 0 ? ActualWidth : (ShellChrome.Shell?.ActualWidth ?? 1280);
+        var height = ActualHeight > 0 ? ActualHeight : (ShellChrome.Shell?.ActualHeight ?? 800);
+
+        HeroSection.Height = Math.Clamp(height * 0.50, 300, 440);
+        GameTitleText.FontSize = height < 680 || width < 1040 ? 46 : 62;
+        GameTitleText.LineHeight = height < 680 || width < 1040 ? 44 : 59;
+
+        var stacked = width < 960;
+        BodyGrid.ColumnSpacing = stacked ? 0 : 28;
+        if (stacked)
         {
-            GameLogoImage.Source = Artwork.Load(logoArt);
-            GameLogoImage.Visibility = Visibility.Visible;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(GameLogoImage, game.Title);
-            GameTitleText.Visibility = Visibility.Collapsed;
+            TestsColDef.Width = new GridLength(1, GridUnitType.Star);
+            EvolutionColDef.Width = new GridLength(0);
+            Grid.SetColumn(TestsColumn, 0);
+            Grid.SetRow(TestsColumn, 0);
+            Grid.SetColumn(EvolutionColumn, 0);
+            Grid.SetRow(EvolutionColumn, 1);
         }
         else
         {
-            GameLogoImage.Source = null;
-            GameLogoImage.Visibility = Visibility.Collapsed;
-            GameTitleText.Visibility = Visibility.Visible;
+            TestsColDef.Width = new GridLength(1, GridUnitType.Star);
+            EvolutionColDef.Width = new GridLength(Math.Clamp(width * 0.39, 360, 520));
+            Grid.SetColumn(TestsColumn, 0);
+            Grid.SetRow(TestsColumn, 0);
+            Grid.SetColumn(EvolutionColumn, 1);
+            Grid.SetRow(EvolutionColumn, 0);
         }
-        GameTitleText.Text = game.Title.ToUpperInvariant();
-        var logo = Glyphs.PlatformLogo(game.Platform);
-        PlatformLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
-        PlatformMonitor.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
-        PlatformText.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
-        if (logo is not null) PlatformLogo.Data = logo;
-        ToolTipService.SetToolTip(PlatformPill, game.PlatformLabel);
+    }
 
-        var heroArt = Artwork.FirstExisting(game.HeroArtworkPath);
-        if (heroArt is not null)
+    private async Task LoadCatalogMatchAsync(int generation)
+    {
+        if (_target is null) return;
+        var searchKey = !string.IsNullOrWhiteSpace(_target.CatalogGameId) ? _target.Title : _target.Title;
+        try
         {
-            BackgroundImage.Source = Artwork.Load(heroArt);
-            BackgroundLayer.Visibility = Visibility.Visible;
-            if (isArtworkRefresh)
+            var res = await CatalogPageServices.Bridge.SearchAsync(searchKey, offset: 0, limit: 25);
+            if (!IsCurrentLoad(generation)) return;
+            _catalogGame = res.Games.FirstOrDefault(g =>
+                (!string.IsNullOrWhiteSpace(_target.CatalogGameId) && string.Equals(g.Id, _target.CatalogGameId, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(g.Name, _target.Title, StringComparison.OrdinalIgnoreCase));
+
+            if (_catalogGame is null && !string.IsNullOrWhiteSpace(_target.CatalogGameId))
             {
-                Choreo.Refresh(BackgroundImage);
+                var snap = await CatalogPageServices.Bridge.LoadAllSnapshotV2Async();
+                if (!IsCurrentLoad(generation)) return;
+                _catalogGame = snap.Games.FirstOrDefault(g => string.Equals(g.Id, _target.CatalogGameId, StringComparison.OrdinalIgnoreCase));
             }
+        }
+        catch
+        {
+            // Mantém dados já conhecidos sem inventar jogo.
+        }
+    }
+
+    private async Task LoadLibraryMatchAsync(int generation)
+    {
+        try
+        {
+            var snap = await LibraryPageServices.Bridge.GetSnapshotAsync();
+            if (!IsCurrentLoad(generation)) return;
+            MatchInstalledGame(snap.Games);
+        }
+        catch
+        {
+            // Biblioteca opcional caso ainda não tenha escaneado.
+        }
+    }
+
+    private void MatchInstalledGame(IReadOnlyList<LibraryGame> games)
+    {
+        if (_target is null) return;
+        _installedGame = games.FirstOrDefault(g =>
+            (!string.IsNullOrWhiteSpace(_target.LibraryGameId) && string.Equals(g.Id, _target.LibraryGameId, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(_target.CatalogGameId) && string.Equals(g.DiagnosticGameId, _target.CatalogGameId, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(g.Title, _target.Title, StringComparison.OrdinalIgnoreCase))
+            ?? _installedGame;
+    }
+
+    private async Task LoadQuickAccessAsync(int generation)
+    {
+        try
+        {
+            var list = await WinUiEngineComposition.Client.GetQuickAccessAsync();
+            if (!IsCurrentLoad(generation)) return;
+            _quickAccess = list;
+        }
+        catch
+        {
+            // Sem quick access agora, mantém estado vazio sem travar a tela.
+        }
+    }
+
+    private async Task RefreshHistoryAndStabilityAsync(int generation)
+    {
+        _historyLoading = true;
+        _historyError = null;
+        if (IsCurrentLoad(generation)) RenderHistoryAndStability();
+
+        try
+        {
+            var gameFilter = _catalogGame?.Id ?? _target?.CatalogGameId ?? _target?.Title;
+            var client = WinUiEngineComposition.Client;
+            var historyTask = client.GetHistorySnapshotAsync();
+            var stabilityTask = !string.IsNullOrWhiteSpace(gameFilter)
+                ? client.GetStabilitySummaryAsync(windowDays: 30, gameIdFilter: gameFilter, maxPoints: 16)
+                : Task.FromResult<System.Text.Json.JsonElement?>(null);
+
+            await Task.WhenAll(historyTask, stabilityTask);
+            if (!IsCurrentLoad(generation)) return;
+
+            _history = historyTask.Result;
+            _stability = EngineStabilityParser.Parse(stabilityTask.Result);
+            _historyLoading = false;
+            _historyError = null;
+        }
+        catch (Exception ex)
+        {
+            if (!IsCurrentLoad(generation)) return;
+            _historyLoading = false;
+            _historyError = ex;
+        }
+    }
+
+    private async Task ResolveArtworkAsync(int generation)
+    {
+        if (_catalogGame is { } catGame
+            && Artwork.FirstExisting(catGame.WidePath) is null
+            && _requestedCatalogArtworkIds.Add(catGame.Id))
+        {
+            try
+            {
+                await CatalogPageServices.Bridge.ResolveArtworkAsync(new[] { catGame.Id });
+                if (!IsCurrentLoad(generation)) return;
+                await LoadCatalogMatchAsync(generation);
+                if (IsCurrentLoad(generation)) RebuildAndRender();
+            }
+            catch
+            {
+                // Sem rede/cache, mantém miniatura ou fundo neutro.
+            }
+        }
+
+        if (_installedGame is { IsInstalled: true } libGame
+            && (Artwork.FirstExisting(libGame.HeroArtworkPath) is null || Artwork.FirstExisting(libGame.CoverArtworkPath) is null)
+            && _requestedLibraryArtworkIds.Add(libGame.Id))
+        {
+            try
+            {
+                var res = await LibraryPageServices.Bridge.ResolveArtworkAsync(new[] { libGame.Id });
+                if (!IsCurrentLoad(generation)) return;
+                if (res.Snapshot is not null) MatchInstalledGame(res.Snapshot.Games);
+                RebuildAndRender();
+            }
+            catch
+            {
+                // Arte complementar.
+            }
+        }
+    }
+
+    private void RebuildAndRender()
+    {
+        if (_target is null) return;
+        _state = GameDetailsLogic.BuildState(
+            _target,
+            _catalogGame,
+            _installedGame,
+            _quickAccess,
+            _history,
+            _stability,
+            path => Artwork.FirstExisting(path) is not null);
+
+        RenderHero(_state);
+        RenderHistoryAndStability();
+    }
+
+    private void MainScroll_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (IsLoaded) ShellChrome.Shell?.ScrollBackdrop(MainScroll.VerticalOffset);
+    }
+
+    private void RenderHero(GameDetailsState state)
+    {
+        ContextLabelText.Text = state.ContextLabel.ToUpper(CultureInfo.CurrentCulture);
+        GameTitleText.Text = state.Title;
+
+        // Só a arte horizontal: capa esticada vira borrão atrás do título.
+        var artPath = Artwork.FirstExisting(state.WidePath);
+        ShellChrome.Shell?.SetBackdrop(artPath);
+        ShellChrome.Shell?.ScrollBackdrop(MainScroll.VerticalOffset);
+
+        IgdbCreditText.Visibility = state.HasIgdbCredit && artPath is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        LatestMarkerHost.Children.Clear();
+        if (state.LatestTest is { } latest)
+        {
+            var tone = Verdicts.ToneOf(latest.Verdict);
+            var headline = Verdicts.Headline(latest.Verdict, latest.Headline);
+            LatestMarkerHost.Children.Add(Verdicts.Marker(tone, 10));
+
+            var parts = new List<string> { headline };
+            if (latest.CapturedAtEpochMs is { } ms && ms > 0)
+            {
+                parts.Add(HomeStateResolver.FormatRelativeAge(ms, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            }
+            if (tone != VerdictTone.Unknown && latest.PingMs is { } ping)
+            {
+                parts.Add(string.Format(LocalizationService.Instance.EffectiveCulture, "{0:0} ms", ping));
+            }
+            LatestStatusText.Text = string.Join(" · ", parts);
         }
         else
         {
-            BackgroundImage.Source = null;
-            BackgroundLayer.Visibility = Visibility.Collapsed;
+            LatestMarkerHost.Children.Add(Verdicts.Marker(VerdictTone.Unknown, 10));
+            LatestStatusText.Text = state.IsSolo
+                ? Strings.Tr("Jogo solo · sem servidor para medir")
+                : Strings.Tr("Sem testes neste jogo ainda");
         }
 
-        var canTest = game.CanTestConnection ? Visibility.Visible : Visibility.Collapsed;
-        CheckConnContainer.Visibility = canTest;
-        CheckConnShadow.Visibility = canTest;
-        CheckConnBtn.Visibility = canTest;
-        MeasureNowBtn.Visibility = game.CanTestConnection ? Visibility.Visible : Visibility.Collapsed;
-        var canLaunch = game.IsInstalled && game.IsLaunchable;
-        LaunchBtn.IsEnabled = canLaunch;
-        LaunchGlow.Visibility = canLaunch ? Visibility.Visible : Visibility.Collapsed;
-        FavIcon.IsFilled = game.IsFavorite;
-        FavIcon.Foreground = game.IsFavorite ? (Brush)Application.Current.Resources["CoralBrush"] : (Brush)Application.Current.Resources["TextPrimaryBrush"];
-        ToolTipService.SetToolTip(FavBtn, game.FavoriteActionLabel);
+        TestNowBtn.Visibility = state.CanTest ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(TestNowBtn, Strings.Format("Testar {0} agora", state.Title));
 
-        BindPills(game);
+        LaunchBtn.Visibility = state.IsInstalled && state.IsLaunchable ? Visibility.Visible : Visibility.Collapsed;
+        QuickAccessBtn.Visibility = state.CanAddToQuickAccess ? Visibility.Visible : Visibility.Collapsed;
 
-        var description = !string.IsNullOrWhiteSpace(game.Info?.Description) ? game.Info!.Description : game.Description;
-        DescriptionText.Text = description ?? string.Empty;
-        DescriptionCard.Visibility = string.IsNullOrWhiteSpace(description) ? Visibility.Collapsed : Visibility.Visible;
-        BindFacts(game);
-        BindScreenshots(game);
-        BindNews();
-        BindHistory();
-    }
-
-    private void BindPills(LibraryGame game)
-    {
-        var liveChip = _liveStats?.CurrentPlayers is { } players && players > 0
-            ? Strings.Format("{0:N0} jogando agora", players)
-            : null;
-        GamePillsHost.Child = GamePills.Create(game, extraStatusChip: liveChip);
-    }
-
-    // ------------------------------------------------------------------ capturas
-
-    private void BindScreenshots(LibraryGame game)
-    {
-        ShotsPanel.Children.Clear();
-        // Só arquivos que ainda existem: print movido ou apagado some da lista em vez de virar quadro vazio.
-        var shots = game.UserScreenshots.Where(shot => Artwork.FirstExisting(shot.Path) is not null).ToList();
-        if (shots.Count > 0)
+        if (state.CanAddToQuickAccess)
         {
-            ShotsCard.Visibility = Visibility.Visible;
-            ShotsEyebrow.Text = $"{Strings.Tr("CAPTURAS")} · {shots.Count}";
-            ShotsNote.Text = Strings.Tr("Prints que você tirou neste jogo na Steam.");
-            foreach (var shot in shots)
-            {
-                var image = new Image
-                {
-                    Stretch = Stretch.UniformToFill,
-                    Source = Artwork.Load(Artwork.FirstExisting(shot.ThumbnailPath, shot.Path), 960),
-                };
-                var button = new Button
-                {
-                    Width = 240,
-                    Height = 135,
-                    Padding = new Thickness(0),
-                    CornerRadius = new CornerRadius(10),
-                    Content = image,
-                    Tag = shot,
-                };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, shot.CreatedEpochMs is { } at ? $"{Strings.Tr("CAPTURAS")} {FormatDate(at)}" : Strings.Tr("CAPTURAS"));
-                if (shot.CreatedEpochMs is { } created) ToolTipService.SetToolTip(button, FormatDate(created));
-                button.Click += Screenshot_Click;
-                ShotsPanel.Children.Add(button);
-            }
-            return;
-        }
-
-        var storeShots = game.Info?.StoreScreenshots?
-            .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
-            .Take(6)
-            .ToList() ?? new List<string>();
-        ShotsCard.Visibility = storeShots.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (storeShots.Count == 0) return;
-
-        ShotsEyebrow.Text = $"{Strings.Tr("CAPTURAS DA LOJA")} · {storeShots.Count}";
-        ShotsNote.Text = Strings.Tr("Imagens divulgadas pela loja oficial.");
-        foreach (var url in storeShots)
-        {
-            var image = new Image
-            {
-                Stretch = Stretch.UniformToFill,
-                Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(url)) { DecodePixelWidth = 960 },
-            };
-            var button = new Button
-            {
-                Width = 240,
-                Height = 135,
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(10),
-                Content = image,
-                Tag = url,
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, Strings.Tr("CAPTURAS DA LOJA"));
-            button.Click += Screenshot_Click;
-            ShotsPanel.Children.Add(button);
+            QuickAccessIcon.Data = state.IsInQuickAccess ? GameCoverFactory.CheckIconPath : GameCoverFactory.PlusIconPath;
+            QuickAccessBtnText.Text = state.IsInQuickAccess
+                ? Strings.Tr("No Acesso Rápido")
+                : Strings.Tr("Acesso Rápido");
+            var qaLabel = state.IsInQuickAccess
+                ? Strings.Format("Remover {0} do Acesso Rápido", state.Title)
+                : Strings.Format("Adicionar {0} ao Acesso Rápido", state.Title);
+            AutomationProperties.SetName(QuickAccessBtn, qaLabel);
         }
     }
 
-    private async void Screenshot_Click(object sender, RoutedEventArgs e)
+    private void RenderHistoryAndStability()
     {
-        if (sender is Button { Tag: GameScreenshot shot })
+        TestsListPanel.Children.Clear();
+        StabilityMarkerHost.Children.Clear();
+        StabilityRingsHost.Children.Clear();
+
+        TestsLoadingPanel.Visibility = _historyLoading ? Visibility.Visible : Visibility.Collapsed;
+        if (_historyError is not null && !_historyLoading)
         {
-            var viewer = new Image { Stretch = Stretch.Uniform, MaxHeight = 760, Source = Artwork.Load(shot.Path) };
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Content = viewer,
-                PrimaryButtonText = Strings.Tr("Abrir no visualizador"),
-                CloseButtonText = Strings.Tr("Fechar"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-            try
-            {
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                    await Windows.System.Launcher.LaunchFileAsync(await Windows.Storage.StorageFile.GetFileFromPathAsync(shot.Path));
-            }
-            catch
-            {
-                // Visualizar é complementar: falha ao abrir o arquivo não afeta a página.
-            }
+            TestsErrorDesc.Text = EngineErrorFormatter.Format(_historyError, "Não foi possível consultar o histórico agora.");
+            TestsErrorCard.Visibility = Visibility.Visible;
+            TestsEmptyCard.Visibility = Visibility.Collapsed;
         }
-        else if (sender is Button { Tag: string remoteUrl } && Uri.TryCreate(remoteUrl, UriKind.Absolute, out var remoteUri))
+        else
         {
-            var viewer = new Image
-            {
-                Stretch = Stretch.Uniform,
-                MaxHeight = 760,
-                Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(remoteUri),
-            };
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Content = viewer,
-                PrimaryButtonText = Strings.Tr("Abrir no navegador"),
-                CloseButtonText = Strings.Tr("Fechar"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-            try
-            {
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                    await Windows.System.Launcher.LaunchUriAsync(remoteUri);
-            }
-            catch
-            {
-                // Visualizar é complementar: falha ao abrir o link não afeta a página.
-            }
+            TestsErrorCard.Visibility = Visibility.Collapsed;
         }
-    }
 
-    private void BindNews()
-    {
-        NewsPanel.Children.Clear();
-        var news = _liveStats?.News;
-        NewsCard.Visibility = news is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        if (news is null || news.Count == 0) return;
+        var tests = _state?.GameTests ?? Array.Empty<EngineHistoryEntry>();
+        TestsEmptyCard.Visibility = !_historyLoading && _historyError is null && tests.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
-        NewsEyebrow.Text = Strings.Tr("ATUALIZAÇÕES E NOTÍCIAS");
-        var surface = new SolidColorBrush(Color.FromArgb(0x99, 0x15, 0x18, 0x1E));
-        var border = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255));
-        var headingFont = (FontFamily)Application.Current.Resources["BodySemiBoldFont"];
-        var tertiary = (Brush)Application.Current.Resources["TextTertiaryBrush"];
+        var culture = LocalizationService.Instance.EffectiveCulture;
+        var surface = (Brush)Application.Current.Resources["SurfaceBrush"];
+        var pri = (Brush)Application.Current.Resources["TextPrimaryBrush"];
+        var sec = (Brush)Application.Current.Resources["TextSecondaryBrush"];
+        var techFont = (FontFamily)Application.Current.Resources["TechnicalFont"];
+        var bodySemi = (FontFamily)Application.Current.Resources["BodySemiBoldFont"];
 
-        foreach (var item in news.Take(3))
+        foreach (var entry in tests.Take(8))
         {
-            var stack = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
-            stack.Children.Add(new TextBlock
-            {
-                Text = item.Title,
-                FontFamily = headingFont,
-                FontSize = 14,
-                FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-                TextWrapping = TextWrapping.Wrap,
-            });
+            var tone = Verdicts.ToneOf(entry.Verdict);
+            var headline = Verdicts.Headline(entry.Verdict, entry.Headline);
+            var timeLabel = entry.CapturedAtEpochMs is { } ms && ms > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("dd/MM, HH:mm", culture)
+                : "—";
+
             var metaParts = new List<string>();
-            if (!string.IsNullOrWhiteSpace(item.FeedLabel)) metaParts.Add(item.FeedLabel);
-            if (item.PublishedAt > DateTimeOffset.MinValue) metaParts.Add(FormatDate(item.PublishedAt.ToUnixTimeMilliseconds()));
-            if (metaParts.Count > 0)
+            if (tone != VerdictTone.Unknown && entry.PingMs is { } ping)
             {
-                stack.Children.Add(new TextBlock
-                {
-                    Text = string.Join(" · ", metaParts),
-                    FontSize = 12,
-                    Foreground = tertiary,
-                });
+                metaParts.Add($"{ping.ToString("0.#", culture)} ms");
+                if (entry.JitterMs is { } jitter) metaParts.Add($"{jitter.ToString("0.#", culture)} ms {Strings.Tr("jitter")}");
+                if (entry.PacketLossPercentage is { } loss) metaParts.Add($"{loss.ToString("0.#", culture)}%");
+            }
+            else
+            {
+                metaParts.Add(Strings.Tr("Sem base suficiente"));
             }
 
-            var btn = new Button
+            var rowGrid = new Grid { ColumnSpacing = 12 };
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            rowGrid.Children.Add(Verdicts.Marker(tone, 10));
+
+            var textStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            textStack.Children.Add(new TextBlock
             {
+                Text = timeLabel,
+                FontFamily = bodySemi,
+                FontSize = 14,
+                Foreground = pri,
+            });
+            textStack.Children.Add(new TextBlock
+            {
+                Text = headline.ToUpper(culture),
+                FontFamily = techFont,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Verdicts.ColorOf(tone)),
+            });
+            textStack.Children.Add(new TextBlock
+            {
+                Text = string.Join(" · ", metaParts),
+                FontFamily = techFont,
+                FontSize = 11,
+                Foreground = sec,
+            });
+            Grid.SetColumn(textStack, 1);
+            rowGrid.Children.Add(textStack);
+
+            var chev = new SvgIcon { Data = Glyphs.ChevronRight, Size = 16, Foreground = sec, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(chev, 2);
+            rowGrid.Children.Add(chev);
+
+            var rowBtn = new Button
+            {
+                Content = rowGrid,
+                Background = surface,
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(16, 12, 16, 12),
+                MinHeight = 56,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(16, 12, 16, 12),
-                CornerRadius = new CornerRadius(10),
-                Background = surface,
-                BorderBrush = border,
-                BorderThickness = new Thickness(1),
-                Content = stack,
-                Tag = item.Url,
+                UseSystemFocusVisuals = true,
             };
-            Fluid.Feedback(btn);
-            btn.Click += NewsItem_Click;
-            NewsPanel.Children.Add(btn);
-        }
-    }
-
-    private async void NewsItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string url } || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
-        try
-        {
-            await Windows.System.Launcher.LaunchUriAsync(uri);
-        }
-        catch
-        {
-            // Link complementar; falha silenciosa.
-        }
-    }
-
-    private void BindFacts(LibraryGame game)
-    {
-        FactsPanel.Children.Clear();
-        var rows = new List<(string Key, string Value)>
-        {
-            (Strings.Tr("PLATAFORMA"), game.PlatformLabel),
-            (Strings.Tr("REDE E DIAGNÓSTICO"), game.DiagnosticLabel),
-        };
-        if (game.UpdateState != GameUpdateState.Ready)
-        {
-            var stateText = Strings.Tr(game.UpdateState == GameUpdateState.Downloading ? "Baixando atualização" : "Atualização pendente");
-            if (game.DownloadBytesTotal is > 0 && game.DownloadBytesCompleted is >= 0)
-            {
-                var pct = (int)Math.Clamp(game.DownloadBytesCompleted.Value * 100.0 / game.DownloadBytesTotal.Value, 0, 99);
-                stateText = $"{stateText} ({pct}%)";
-            }
-            rows.Add((Strings.Tr("ESTADO NO LAUNCHER"), stateText));
-        }
-        if (game.FormattedPlayTime is { } playTime) rows.Add((Strings.Tr("TEMPO JOGADO"), playTime));
-        if (game.FormattedSizeOnDisk is { } diskSize) rows.Add((Strings.Tr("TAMANHO NO DISCO"), diskSize));
-        if (game.Info is { } info)
-        {
-            if (!string.IsNullOrWhiteSpace(info.Developer)) rows.Add((Strings.Tr("DESENVOLVEDORA"), info.Developer!));
-            if (!string.IsNullOrWhiteSpace(info.Publisher) && !string.Equals(info.Publisher, info.Developer, StringComparison.OrdinalIgnoreCase)) rows.Add((Strings.Tr("PUBLICADORA"), info.Publisher!));
-            if (FormatRelease(info.ReleaseDate) is { } release) rows.Add((Strings.Tr("LANÇAMENTO"), release));
-            var controller = info.ControllerSupport switch
-            {
-                "full" => Strings.Tr("Completo"),
-                "partial" => Strings.Tr("Parcial"),
-                _ => null,
-            };
-            if (controller is not null) rows.Add((Strings.Tr("CONTROLE"), controller));
-
-            var ratingParts = new List<string>();
-            if (info.MetacriticScore is { } mc) ratingParts.Add($"Metacritic {mc}");
-            if (info.RecommendationsTotal is { } rec) ratingParts.Add(Strings.Format("{0:N0} análises", rec));
-            if (ratingParts.Count > 0) rows.Add((Strings.Tr("AVALIAÇÃO"), string.Join(" · ", ratingParts)));
-
-            var featureParts = new List<string>();
-            if (info.HasCloudSaves) featureParts.Add(Strings.Tr("Nuvem"));
-            if (!string.IsNullOrWhiteSpace(info.AntiCheat)) featureParts.Add(info.AntiCheat!);
-            if (featureParts.Count > 0) rows.Add((Strings.Tr("RECURSOS"), string.Join(" · ", featureParts)));
-
-            if (info.HasPtBr == true) rows.Add((Strings.Tr("IDIOMA PT-BR"), Strings.Tr("Disponível")));
-            if (!string.IsNullOrWhiteSpace(info.PcMinimumRequirements)) rows.Add((Strings.Tr("REQUISITOS MÍNIMOS"), info.PcMinimumRequirements!));
-        }
-        if (game.RecentActivityEpochMs is { } recent) rows.Add((Strings.Tr("ÚLTIMA ATIVIDADE"), FormatDate(recent)));
-        if (game.InstalledAtEpochMs is { } installed) rows.Add((Strings.Tr("INSTALADO EM"), FormatDate(installed)));
-
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var row = new StackPanel
-            {
-                Spacing = 4,
-                Padding = new Thickness(0, 12, 0, 12),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)),
-                BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0),
-            };
-            row.Children.Add(new TextBlock { Text = rows[i].Key, FontFamily = (FontFamily)Application.Current.Resources["TechnicalFont"], FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.Normal, CharacterSpacing = 70, Foreground = (Brush)Application.Current.Resources["TextTertiaryBrush"] });
-            row.Children.Add(new TextBlock { Text = rows[i].Value, FontFamily = (FontFamily)Application.Current.Resources["BodySemiBoldFont"], FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, LineHeight = 19.6, TextWrapping = TextWrapping.Wrap });
-            FactsPanel.Children.Add(row);
-        }
-    }
-
-    /// <summary>Normaliza datas da Microsoft (ISO) e da Steam para a cultura selecionada no app.</summary>
-    private static string? FormatRelease(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        var trimmed = raw.Trim();
-        var targetCulture = LocalizationService.Instance.EffectiveCulture;
-
-        foreach (var culture in ReleaseParseCultures)
-        {
-            if (DateTime.TryParseExact(trimmed, ReleaseDateFormats, culture, DateTimeStyles.AllowWhiteSpaces, out var exact))
-                return exact.ToString("d MMM yyyy", targetCulture);
+            AutomationProperties.SetName(rowBtn, $"{timeLabel}, {headline}, {string.Join(", ", metaParts)}");
+            var captured = entry;
+            rowBtn.Click += (_, _) => OpenInlineDetails(captured);
+            Fluid.Feedback(rowBtn, scale: 1.008f, lift: -1f);
+            TestsListPanel.Children.Add(rowBtn);
         }
 
-        foreach (var culture in ReleaseParseCultures)
+        // Evolução do ping (estritamente a partir de history.stability)
+        var stability = _state?.Stability ?? EngineStabilitySummary.Empty;
+        StabilityMarkerHost.Children.Add(Verdicts.Marker(stability.StabilityTone, 10));
+        StabilityHeadlineText.Text = stability.Headline;
+
+        if (stability.HasSummary && stability.StabilityPercentage is { } pct)
         {
-            if (DateTime.TryParse(trimmed, culture, DateTimeStyles.AllowWhiteSpaces, out var parsed))
-                return parsed.ToString("d MMM yyyy", targetCulture);
-        }
-
-        return trimmed;
-    }
-
-    private static string FormatDate(long epochMs) => DateTimeOffset.FromUnixTimeMilliseconds(epochMs).ToLocalTime().ToString("d MMM yyyy", LocalizationService.Instance.EffectiveCulture);
-
-    private void StabilityDetails_Click(object sender, RoutedEventArgs e)
-    {
-        if (_game is not null)
-        {
-            LagCheck.WinUI.ShellNavigation.OpenHistory(_game.HistoryGameKey, _game.Title);
-        }
-    }
-
-    private void BindHistory()
-    {
-        StabilityBlock.Children.Clear();
-        HistoryPanel.Children.Clear();
-        var gameKey = _game?.HistoryGameKey;
-        var summary = string.IsNullOrWhiteSpace(gameKey)
-            ? NetworkStabilitySummary.Empty
-            : NetworkStabilitySummary.Build(SessionHistoryServices.Store.Entries, gameKey, maxPoints: 16);
-
-        if (summary.HasData && summary.Latest is not null)
-        {
-            StabilityBlock.Visibility = Visibility.Visible;
-            StabilityDetailsBtn.Visibility = Visibility.Visible;
-
-            var culture = LocalizationService.Instance.EffectiveCulture;
-            var toneColor = Verdicts.ColorOf(summary.StabilityTone);
-
-            var headerRow = new Grid { ColumnSpacing = 8 };
-            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var statusBadge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            statusBadge.Children.Add(Verdicts.Marker(summary.StabilityTone));
-            statusBadge.Children.Add(new TextBlock
-            {
-                Text = Strings.Tr(NetworkStabilitySummary.HeadlineKey(summary)),
-                FontFamily = (FontFamily)Application.Current.Resources["HeadingBoldFont"],
-                FontSize = 14,
-                FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-                Foreground = (Brush)Application.Current.Resources["TextPrimaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            headerRow.Children.Add(statusBadge);
-
-            var pctText = new TextBlock
-            {
-                Text = string.Format(culture, Strings.Tr("{0}% estável"), summary.StabilityPercentage),
-                FontFamily = (FontFamily)Application.Current.Resources["MetricFont"],
-                FontSize = 12,
-                Foreground = new SolidColorBrush(toneColor),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(pctText, 1);
-            headerRow.Children.Add(pctText);
-            StabilityBlock.Children.Add(headerRow);
-
-            var chartColor = summary.HasMixedContexts
-                ? Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0)
-                : toneColor;
-            var chartHost = new Border
-            {
-                Height = 72,
-                Padding = new Thickness(4, 4, 4, 4),
-                Child = LagCheck.WinUI.Widgets.WidgetParts.StabilityChart(summary.Points, chartColor),
-            };
-            StabilityBlock.Children.Add(chartHost);
-
-            var gaugesGrid = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 2, 0, 0) };
-            gaugesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            gaugesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            gaugesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            gaugesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            gaugesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var jitterTone = summary.AvgJitter is { } j ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(j, 12, 25) : VerdictTone.Unknown;
-            var jitterGauge = LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-                Strings.Tr("JITTER"),
-                summary.AvgJitter is { } jv ? string.Format(culture, "{0:0.#}", jv) : "—",
-                summary.AvgJitter.HasValue ? "ms" : null,
-                Verdicts.ColorOf(jitterTone),
-                jitterTone,
-                summary.AvgJitter is { } jr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(jr, 12, 25, 40) : 0,
-                ringSize: 42);
-            jitterGauge.HorizontalAlignment = HorizontalAlignment.Center;
-            gaugesGrid.Children.Add(jitterGauge);
-
-            var div1 = LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(6);
-            Grid.SetColumn(div1, 1);
-            gaugesGrid.Children.Add(div1);
-
-            var avgLoss = summary.AvgLoss ?? summary.MaxLoss;
-            var lossTone = avgLoss is { } l ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(l, 1, 3) : VerdictTone.Unknown;
-            var lossGauge = LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-                Strings.Tr("PERDA"),
-                avgLoss is { } lv ? string.Format(culture, "{0:0.#}", lv) : "—",
-                avgLoss.HasValue ? "%" : null,
-                Verdicts.ColorOf(lossTone),
-                lossTone,
-                avgLoss is { } lr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(lr, 1, 3, 10) : 0,
-                ringSize: 42);
-            lossGauge.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetColumn(lossGauge, 2);
-            gaugesGrid.Children.Add(lossGauge);
-
-            var div2 = LagCheck.WinUI.Widgets.WidgetParts.VerticalDivider(6);
-            Grid.SetColumn(div2, 3);
-            gaugesGrid.Children.Add(div2);
-
-            var loadTone = summary.AvgLoadDelta is { } ld ? LagCheck.WinUI.Widgets.WidgetParts.MetricVerdictTone(ld, 15, 40) : VerdictTone.Unknown;
-            var loadGauge = LagCheck.WinUI.Widgets.WidgetParts.RingMetricGauge(
-                Strings.Tr("SOB CARGA"),
-                summary.AvgLoadDelta is { } ldv ? string.Format(culture, ldv >= 0 ? "+{0:0.#}" : "{0:0.#}", ldv) : "—",
-                summary.AvgLoadDelta.HasValue ? "ms" : null,
-                Verdicts.ColorOf(loadTone),
-                loadTone,
-                summary.AvgLoadDelta is { } ldr ? LagCheck.WinUI.Widgets.WidgetParts.MetricRatio(ldr, 15, 40, 80) : 0,
-                ringSize: 42);
-            loadGauge.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetColumn(loadGauge, 4);
-            gaugesGrid.Children.Add(loadGauge);
-
-            StabilityBlock.Children.Add(gaugesGrid);
+            StabilityPctText.Text = string.Format(culture, "{0}%", pct);
+            StabilityPctText.Foreground = new SolidColorBrush(Verdicts.ColorOf(stability.StabilityTone));
+            StabilityPctText.Visibility = Visibility.Visible;
         }
         else
         {
-            StabilityBlock.Visibility = Visibility.Collapsed;
-            StabilityDetailsBtn.Visibility = Visibility.Collapsed;
+            StabilityPctText.Visibility = Visibility.Collapsed;
         }
 
-        var entries = _game is null
-            ? new List<SessionHistoryEntry>()
-            : SessionHistoryServices.Store.Entries
-                .Where(entry => entry.PingMs.HasValue && SessionHistoryStore.MatchesGame(entry, _game.DiagnosticGameId, _game.Title))
-                .Take(6)
-                .ToList();
-
-        HistStatusText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        for (var i = 0; i < entries.Count; i++)
+        if (stability.Points.Count > 0)
         {
-            var entry = entries[i];
-            var tone = Verdicts.ToneOf(entry.Verdict);
-            var row = new Grid
+            var chartColor = stability.HasMixedContexts
+                ? Color.FromArgb(0xFF, 0x8A, 0x93, 0xA0)
+                : Verdicts.ColorOf(stability.StabilityTone);
+            StabilityChartHost.Child = TelemetryCharts.StabilityChart(stability.Points, chartColor);
+            StabilityChartHost.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StabilityChartHost.Child = null;
+            StabilityChartHost.Visibility = Visibility.Collapsed;
+        }
+
+        var hints = new List<string>();
+        if (!stability.CanDrawCurve)
+        {
+            hints.Add(Strings.Tr("Faça pelo menos 3 testes na mesma rede para ver a evolução."));
+        }
+        if (stability.InconclusiveCount > 0)
+        {
+            hints.Add(stability.InconclusiveCount == 1
+                ? Strings.Tr("1 inconclusivo")
+                : Strings.Format("{0} inconclusivos", stability.InconclusiveCount));
+        }
+        if (hints.Count > 0)
+        {
+            StabilityHintText.Text = string.Join(" · ", hints);
+            StabilityHintText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StabilityHintText.Visibility = Visibility.Collapsed;
+        }
+
+        if (stability.HasSummary && stability.Rings is { } rings)
+        {
+            StabilityRingsHost.Visibility = Visibility.Visible;
+            AddStabilityRing(Strings.Tr("PING MÉD"), rings.Ping, "ms", showPlus: false, culture);
+            AddStabilityRing(Strings.Tr("JITTER"), rings.Jitter, "ms", showPlus: false, culture);
+            AddStabilityRing(Strings.Tr("PERDA"), rings.Loss, "%", showPlus: false, culture);
+            AddStabilityRing(Strings.Tr("SOB CARGA"), rings.Load, "ms", showPlus: true, culture);
+        }
+        else
+        {
+            StabilityRingsHost.Visibility = Visibility.Collapsed;
+        }
+
+        OpenHistoryBtn.Visibility = tests.Count > 0 || stability.HasData ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AddStabilityRing(string label, EngineStabilityRingMetric metric, string unit, bool showPlus, CultureInfo culture)
+    {
+        var valueText = metric.Value is { } val
+            ? (showPlus && val >= 0 ? $"+{val.ToString("0.#", culture)}" : val.ToString("0.#", culture))
+            : "—";
+        var gauge = TelemetryCharts.RingMetricGauge(
+            label,
+            valueText,
+            metric.Value.HasValue ? unit : null,
+            Verdicts.ColorOf(metric.Tone),
+            metric.Tone,
+            metric.FillRatio,
+            ringSize: 48);
+        StabilityRingsHost.Children.Add(gauge);
+    }
+
+    private void OpenInlineDetails(EngineHistoryEntry entry)
+    {
+        _lastFocusedBeforeInlineDetails = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
+        InlineDetailsView.Show(DiagnosticFlowLogic.BuildDetails(entry));
+        MainScroll.Visibility = Visibility.Collapsed;
+        DetailsScroll.Visibility = Visibility.Visible;
+    }
+
+    private void CloseInlineDetails()
+    {
+        DetailsScroll.Visibility = Visibility.Collapsed;
+        MainScroll.Visibility = Visibility.Visible;
+        var restore = _lastFocusedBeforeInlineDetails;
+        _lastFocusedBeforeInlineDetails = null;
+        if (restore is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
             {
-                ColumnSpacing = 12,
-                Padding = new Thickness(0, 12, 0, 12),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255)),
-                BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0),
-            };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var marker = Verdicts.Marker(tone);
-            row.Children.Add(marker);
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = Verdicts.Headline(tone, true), FontFamily = (FontFamily)Application.Current.Resources["HeadingBoldFont"], FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock
-            {
-                Text = $"{entry.PingLabel} · {Strings.Tr("JITTER").ToLower(CultureInfo.CurrentCulture)} {entry.JitterLabel}",
-                FontFamily = (FontFamily)Application.Current.Resources["MetricFont"],
-                FontSize = 12,
-                Margin = new Thickness(0, 2, 0, 0),
-                Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+                if (IsLoaded && restore.IsLoaded && restore.IsEnabled)
+                {
+                    restore.Focus(FocusState.Keyboard);
+                }
             });
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-            var time = new TextBlock { Text = entry.TimeLabel, FontSize = 12, Foreground = (Brush)Application.Current.Resources["TextTertiaryBrush"], VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(time, 2);
-            row.Children.Add(time);
-            HistoryPanel.Children.Add(row);
         }
     }
 
-    // ------------------------------------------------------------------ ações
+    private void CopyDetailsToClipboard(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            pkg.SetText(text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Resultado copiado."));
+        }
+        catch
+        {
+            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível copiar agora."));
+        }
+    }
 
     private void GoBack_Click(object sender, RoutedEventArgs e)
     {
-        if (Frame.CanGoBack) Frame.GoBack();
-        else ShellNavigation.Navigate(NavigationRoute.Library);
+        if (DetailsScroll.Visibility == Visibility.Visible)
+        {
+            CloseInlineDetails();
+            return;
+        }
+        if (ShellChrome.Shell is { } shell)
+        {
+            shell.NavigateBackFromOverlay();
+        }
+        else if (Frame.CanGoBack)
+        {
+            Frame.GoBack();
+        }
+        else
+        {
+            ShellNavigation.Navigate(NavigationRoute.Library);
+        }
+    }
+
+    private void TestNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_state is null || !_state.CanTest) return;
+        ShellNavigation.ConfirmDiagnostic(_state.DiagnosticGameId, _state.Title);
     }
 
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is not { IsInstalled: true, IsLaunchable: true } game) return;
-        ShellChrome.Shell?.ShowToast(Strings.Format("Abrindo {0}…", game.Title));
+        if (_state is null || !_state.IsInstalled || !_state.IsLaunchable || string.IsNullOrWhiteSpace(_state.LibraryGameId)) return;
+        ShellChrome.Shell?.ShowToast(Strings.Format("Abrindo {0}…", _state.Title));
         try
         {
-            var result = await _bridge.LaunchAsync(game.Id);
-            if (!result.Succeeded && !string.IsNullOrWhiteSpace(result.Message)) ShellChrome.Shell?.ShowToast(result.Message!);
+            var result = await LibraryPageServices.Bridge.LaunchAsync(_state.LibraryGameId);
+            if (!result.Succeeded && !string.IsNullOrWhiteSpace(result.Message))
+            {
+                ShellChrome.Shell?.ShowToast(result.Message!);
+            }
         }
         catch
         {
@@ -759,24 +743,63 @@ public sealed partial class GameDetailsPage : Page
         }
     }
 
-    private void CheckConnection_Click(object sender, RoutedEventArgs e)
+    private async void QuickAccess_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is { } game) ShellNavigation.NavigateToDiagnostic(game.DiagnosticGameId, game.Title);
+        if (_state is null || !_state.CanAddToQuickAccess || string.IsNullOrWhiteSpace(_state.DiagnosticGameId)) return;
+
+        var gateway = new EngineQuickAccessGateway(WinUiEngineComposition.Client);
+        var outcome = await QuickAccessCoordinator.ToggleAsync(gateway, _state.DiagnosticGameId, _state.Title, _quickAccess.Items);
+
+        if (outcome.Kind == QuickAccessOutcomeKind.Updated && outcome.List is not null)
+        {
+            _quickAccess = outcome.List;
+            RebuildAndRender();
+            return;
+        }
+
+        if (outcome.Kind == QuickAccessOutcomeKind.Full && XamlRoot is not null)
+        {
+            var removeId = await QuickAccessReplaceDialog.PickGameToReplaceAsync(XamlRoot, _state.Title, outcome.CurrentItems);
+            if (string.IsNullOrWhiteSpace(removeId)) return;
+
+            var replaced = await QuickAccessCoordinator.ReplaceAsync(gateway, removeId, _state.DiagnosticGameId);
+            if (replaced.Kind == QuickAccessOutcomeKind.Updated && replaced.List is not null)
+            {
+                _quickAccess = replaced.List;
+                RebuildAndRender();
+            }
+            else if (!string.IsNullOrWhiteSpace(replaced.ErrorMessage))
+            {
+                ShellChrome.Shell?.ShowToast(replaced.ErrorMessage);
+            }
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(outcome.ErrorMessage))
+        {
+            ShellChrome.Shell?.ShowToast(outcome.ErrorMessage);
+        }
     }
 
-    private async void ToggleFavorite_Click(object sender, RoutedEventArgs e)
+    private void OpenHistory_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is not { } game) return;
+        if (_state is not null)
+        {
+            ShellNavigation.OpenHistory(_state.DiagnosticGameId ?? _state.Title, _state.Title);
+        }
+    }
+
+    private async void RetryHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var generation = _loadGeneration;
         try
         {
-            var result = await _bridge.SetFavoriteAsync(game.Id, !game.IsFavorite);
-            if (result.Snapshot?.Games.FirstOrDefault(item => item.Id == game.Id) is { } updated) _game = updated;
-            else if (result.Succeeded) _game = game with { IsFavorite = !game.IsFavorite };
-            BindGame();
+            await RefreshHistoryAndStabilityAsync(generation);
+            if (IsCurrentLoad(generation)) RebuildAndRender();
         }
         catch
         {
-            ShellChrome.Shell?.ShowToast(Strings.Tr("Não foi possível atualizar os favoritos."));
+            // Erro já tratado por RefreshHistoryAndStabilityAsync.
         }
     }
 }

@@ -35,6 +35,7 @@ public sealed class SettingsRow : UserControl
     private ToggleSwitch? _currentToggle;
     private bool _isPointerOver;
     private bool _isFocused;
+    private bool _languageWired;
 
     private static readonly SolidColorBrush TextPrimaryBrush = new(Color.FromArgb(255, 0xF5, 0xF7, 0xFC)); // #F5F7FC
     private static readonly SolidColorBrush TextSecondaryBrush = new(Color.FromArgb(255, 0x9A, 0xA3, 0xB5)); // #9AA3B5
@@ -141,8 +142,40 @@ public sealed class SettingsRow : UserControl
         PointerPressed += OnPointerPressed;
         KeyDown += OnKeyDown;
         IsEnabledChanged += (_, _) => OnIsEnabledChanged();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
 
         UpdateVisualState();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_languageWired)
+        {
+            _languageWired = true;
+            LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
+        }
+        RefreshLocalization();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_languageWired)
+        {
+            _languageWired = false;
+            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        }
+    }
+
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(RefreshLocalization);
+
+    public void RefreshLocalization()
+    {
+        if (_currentToggle != null && string.IsNullOrWhiteSpace(ValueText))
+        {
+            UpdateToggleValueText(_currentToggle.IsOn);
+        }
+        UpdateAutomationProperties();
     }
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
@@ -195,6 +228,7 @@ public sealed class SettingsRow : UserControl
     {
         _descriptionLabel.Text = newDesc;
         _descriptionLabel.Visibility = string.IsNullOrWhiteSpace(newDesc) ? Visibility.Collapsed : Visibility.Visible;
+        UpdateAutomationProperties();
     }
 
     private void OnValueTextChanged(string newValue)
@@ -218,6 +252,12 @@ public sealed class SettingsRow : UserControl
 
     private void OnControlChanged(UIElement? oldElement, UIElement? newElement)
     {
+        if (oldElement != null)
+        {
+            oldElement.GotFocus -= OnInnerControlGotFocus;
+            oldElement.LostFocus -= OnInnerControlLostFocus;
+        }
+
         if (_currentToggle != null)
         {
             _currentToggle.Toggled -= OnToggleToggled;
@@ -225,6 +265,13 @@ public sealed class SettingsRow : UserControl
         }
 
         _controlPresenter.Content = newElement;
+        IsTabStop = newElement is null;
+
+        if (newElement != null)
+        {
+            newElement.GotFocus += OnInnerControlGotFocus;
+            newElement.LostFocus += OnInnerControlLostFocus;
+        }
 
         if (newElement is ToggleSwitch toggle)
         {
@@ -241,6 +288,18 @@ public sealed class SettingsRow : UserControl
         }
 
         UpdateAutomationProperties();
+    }
+
+    private void OnInnerControlGotFocus(object sender, RoutedEventArgs e)
+    {
+        _isFocused = true;
+        UpdateVisualState();
+    }
+
+    private void OnInnerControlLostFocus(object sender, RoutedEventArgs e)
+    {
+        _isFocused = false;
+        UpdateVisualState();
     }
 
     private void OnToggleToggled(object sender, RoutedEventArgs e)
@@ -271,11 +330,16 @@ public sealed class SettingsRow : UserControl
             ? _valueLabel.Text
             : null;
 
+        var summary = string.IsNullOrWhiteSpace(Description) ? Title : $"{Title}. {Description}";
         var automationName = string.IsNullOrWhiteSpace(val)
-            ? Title
-            : $"{Title} - {val}";
+            ? summary
+            : $"{summary} — {val}";
 
         AutomationProperties.SetName(this, automationName);
+        if (Control is FrameworkElement inner)
+        {
+            AutomationProperties.SetName(inner, automationName);
+        }
     }
 
     private void OnIsEnabledChanged()

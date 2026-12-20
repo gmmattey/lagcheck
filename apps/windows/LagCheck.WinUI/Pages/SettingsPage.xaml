@@ -5,168 +5,296 @@
       Background="Transparent"
       KeyDown="SettingsPage_KeyDown"
       SizeChanged="SettingsPage_SizeChanged">
-  <Grid>
-    <Grid Margin="{StaticResource PagePadding}">
+  <ScrollViewer x:Name="MainScroll"
+                VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="20">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Título grande no topo à esquerda sem moldura -->
       <TextBlock x:Name="HeaderTitle"
                  Text="AJUSTES"
-                 Style="{StaticResource PageHeaderStyle}"
-                 Margin="0,0,0,24"/>
+                 Style="{StaticResource PageHeaderStyle}"/>
 
-      <!-- Grade principal: categorias à esquerda e linhas à direita -->
-      <Grid x:Name="LayoutGrid" Grid.Row="1">
+      <Border x:Name="ErrorBanner"
+              Grid.Row="1"
+              Background="{StaticResource SurfaceBrush}"
+              CornerRadius="12"
+              Padding="20,16"
+              Visibility="Collapsed">
+        <Grid ColumnSpacing="16" RowSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="ErrorBannerTitle"
+                       FontFamily="{StaticResource HeadingBoldFont}"
+                       FontSize="18"
+                       FontWeight="Normal"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       TextWrapping="Wrap"/>
+            <TextBlock x:Name="ErrorBannerDesc"
+                       FontSize="13"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button x:Name="RetrySettingsButton"
+                  Grid.Column="1"
+                  Style="{StaticResource SecondaryButtonStyle}"
+                  MinHeight="40"
+                  VerticalAlignment="Center"
+                  Click="RetrySettings_Click"/>
+        </Grid>
+      </Border>
+
+      <Grid x:Name="ColumnsGrid" Grid.Row="2" ColumnSpacing="24" RowSpacing="18">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition x:Name="CategoriesColDef" Width="300"/>
-          <ColumnDefinition x:Name="SpacingColDef" Width="40"/>
-          <ColumnDefinition x:Name="ContentColDef" Width="*"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-          <RowDefinition x:Name="TopCategoriesRowDef" Height="Auto"/>
-          <RowDefinition x:Name="MainContentRowDef" Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Coluna de Categorias -->
-        <ScrollViewer x:Name="CategoriesScrollViewer"
-                      Grid.Column="0" Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-          <StackPanel x:Name="CategoriesPanel" Spacing="6">
-            <ctl:SettingsCategoryButton x:Name="CatScreen" Title="Tela e janela" Selected="Category_Selected"/>
-            <ctl:SettingsCategoryButton x:Name="CatAppearance" Title="Aparência e idioma" Selected="Category_Selected"/>
-            <ctl:SettingsCategoryButton x:Name="CatGames" Title="Jogos e imagens" Selected="Category_Selected"/>
-            <ctl:SettingsCategoryButton x:Name="CatPrivacy" Title="Privacidade e rede" Selected="Category_Selected"/>
-            <ctl:SettingsCategoryButton x:Name="CatUpdates" Title="Atualizações" Selected="Category_Selected"/>
-            <ctl:SettingsCategoryButton x:Name="CatAbout" Title="Sobre o LagCheck" Selected="Category_Selected"/>
+        <StackPanel x:Name="LeftColumn" Grid.Column="0" Grid.Row="0" Spacing="18">
+          <!-- Grupo: Teste -->
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="LabelGroupTest" Text="TESTE" Style="{StaticResource TechLabelStyle}"/>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="6,4">
+              <StackPanel Spacing="0">
+                <ctl:SettingsRow x:Name="RowCheckMode"
+                                 Title="Modo padrão"
+                                 Description="Usado no Início e no Acesso Rápido.">
+                  <ComboBox x:Name="CheckModeComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="CheckModeComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="40" CornerRadius="8">
+                    <ComboBoxItem x:Name="ModeItemComplete" Content="Completo (até 35 s)" Tag="complete"/>
+                    <ComboBoxItem x:Name="ModeItemQuick" Content="Rápido (20 s)" Tag="quick"/>
+                  </ComboBox>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowManualRegion"
+                                 Title="Servidor"
+                                 Description="Automático escolhe pela sua rede.">
+                  <ComboBox x:Name="RegionComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="RegionComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="40" CornerRadius="8"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderEnabled"
+                                 Title="Lembrete pré-partida"
+                                 Description="Aviso do Windows no horário escolhido. Não inicia medição sozinho.">
+                  <ToggleSwitch x:Name="ReminderSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="reminderEnabled"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderTime"
+                                 Title="Horário do lembrete"
+                                 Description="Horário local para receber o aviso.">
+                  <ComboBox x:Name="ReminderTimeComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="ReminderTimeComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="40" CornerRadius="8"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReminderGame"
+                                 Title="Jogo do lembrete"
+                                 Description="Qual jogo ou teste abrir ao tocar no aviso.">
+                  <ComboBox x:Name="ReminderGameComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="ReminderGameComboBox_SelectionChanged"
+                            IsEnabled="False"
+                            MinHeight="40" CornerRadius="8"/>
+                </ctl:SettingsRow>
+              </StackPanel>
+            </Border>
           </StackPanel>
-        </ScrollViewer>
 
-        <!-- Coluna de Linhas (Conteúdo da Categoria Ativa) -->
-        <ScrollViewer x:Name="ContentScrollViewer"
-                      Grid.Column="2" Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Padding="0,0,16,0">
-          <Grid x:Name="PanelsContainer" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+          <!-- Grupo: Este PC e janela -->
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="LabelGroupPc" Text="ESTE PC E JANELA" Style="{StaticResource TechLabelStyle}"/>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="6,4">
+              <StackPanel Spacing="0">
+                <ctl:SettingsRow x:Name="RowScanGames"
+                                 Title="Procurar jogos instalados"
+                                 Description="Steam, Epic e Xbox.">
+                  <Button x:Name="ScanGamesButton"
+                          Content="Procurar"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          MinHeight="44"
+                          Click="ScanGames_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowArtwork"
+                                 Title="Baixar imagens dos jogos"
+                                 Description="Baixa capas dos jogos. Desligado, só usa o que já está no PC.">
+                  <ToggleSwitch x:Name="ArtworkSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="artworkDownload"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowMinimizeToTray"
+                                 Title="Manter na bandeja ao fechar"
+                                 Description="Ao fechar a janela, o app continua na bandeja do sistema.">
+                  <ToggleSwitch x:Name="MinimizeToTraySwitch" Toggled="MinimizeToTraySwitch_Toggled"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowFullScreenMode"
+                                 Title="Modo tela cheia"
+                                 Description="Alterna entre janela e tela cheia. Atalho: F11.">
+                  <ToggleSwitch x:Name="FullScreenModeSwitch" Toggled="FullScreenModeSwitch_Toggled"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowStartFullScreen"
+                                 Title="Abrir em tela cheia"
+                                 Description="Inicia o Lagcheck já em tela cheia.">
+                  <ToggleSwitch x:Name="StartFullScreenSwitch" Toggled="StartFullScreenSwitch_Toggled"/>
+                </ctl:SettingsRow>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
-            <!-- Painel: Tela e janela -->
-            <StackPanel x:Name="PanelScreen" Spacing="0">
-              <ctl:SettingsRow x:Name="RowFullScreenMode"
-                               Title="Modo tela cheia"
-                               Description="Alterna entre janela e tela cheia. Atalho: F11.">
-                <ToggleSwitch x:Name="FullScreenModeSwitch" Toggled="FullScreenModeSwitch_Toggled"/>
-              </ctl:SettingsRow>
-              <ctl:SettingsRow x:Name="RowStartFullScreen"
-                               Title="Abrir em tela cheia"
-                               Description="Inicia o LagCheck já em tela cheia.">
-                <ToggleSwitch x:Name="StartFullScreenSwitch" Toggled="StartFullScreenSwitch_Toggled"/>
-              </ctl:SettingsRow>
-            </StackPanel>
+          <!-- Grupo: Aparência e idioma -->
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="LabelGroupAppearance" Text="APARÊNCIA E IDIOMA" Style="{StaticResource TechLabelStyle}"/>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="6,4">
+              <StackPanel Spacing="0">
+                <ctl:SettingsRow x:Name="RowLanguage"
+                                 Title="Idioma"
+                                 Description="Segue o Windows por padrão.">
+                  <ComboBox x:Name="LanguageComboBox"
+                            MinWidth="154" MaxWidth="200"
+                            SelectionChanged="LanguageComboBox_SelectionChanged"
+                            MinHeight="40" CornerRadius="8">
+                    <ComboBoxItem x:Name="LangItemSystem" Content="Sistema" Tag="system"/>
+                    <ComboBoxItem Content="Português (Brasil)" Tag="pt-BR"/>
+                    <ComboBoxItem Content="English" Tag="en"/>
+                    <ComboBoxItem Content="Español" Tag="es"/>
+                  </ComboBox>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowReduceMotion"
+                                 Title="Reduzir movimento"
+                                 Description="Tira transições e animações.">
+                  <ToggleSwitch x:Name="ReduceMotionSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="reduceMotion"/>
+                </ctl:SettingsRow>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
 
-            <!-- Painel: Aparência e idioma -->
-            <StackPanel x:Name="PanelAppearance" Spacing="0" Visibility="Collapsed">
-              <ctl:SettingsRow x:Name="RowReduceMotion"
-                               Title="Reduzir movimento"
-                               Description="Remove transições e a rotação automática de arte.">
-                <ToggleSwitch x:Name="ReduceMotionSwitch"
-                              IsEnabled="False"
-                              Toggled="Preference_Toggled"
-                              Tag="reduceMotion"/>
-              </ctl:SettingsRow>
-              <ctl:SettingsRow x:Name="RowLanguage"
-                               Title="Idioma do aplicativo"
-                               Description="Escolha o idioma da interface. Por padrão, segue as configurações do Windows.">
-                <ComboBox x:Name="LanguageComboBox"
-                          MinWidth="160" MaxWidth="220"
-                          SelectionChanged="LanguageComboBox_SelectionChanged"
-                          MinHeight="38" CornerRadius="6">
-                  <ComboBoxItem x:Name="LangItemSystem" Content="Sistema (Padrão)" Tag="system"/>
-                  <ComboBoxItem Content="Português (Brasil)" Tag="pt-BR"/>
-                  <ComboBoxItem Content="English" Tag="en"/>
-                  <ComboBoxItem Content="Español" Tag="es"/>
-                </ComboBox>
-              </ctl:SettingsRow>
-            </StackPanel>
+        <StackPanel x:Name="RightColumn" Grid.Column="1" Grid.Row="0" Spacing="18">
+          <!-- Grupo: Privacidade -->
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="LabelGroupPrivacy" Text="PRIVACIDADE" Style="{StaticResource TechLabelStyle}"/>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="6,4">
+              <StackPanel Spacing="0">
+                <ctl:SettingsRow x:Name="RowAnalytics"
+                                 Title="Estatísticas anônimas"
+                                 Description="Ligada por padrão. Sem IP, nome do PC ou rede.">
+                  <ToggleSwitch x:Name="AnalyticsSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="analytics"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowApproximateLocation"
+                                 Title="Localização aproximada"
+                                 Description="Só para o mapa e para sugerir a região.">
+                  <ToggleSwitch x:Name="ApproximateLocationSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="approximateLocation"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowRenewAnalyticsId"
+                                 Title="Gerar novo ID local"
+                                 Description="">
+                  <Button x:Name="RenewAnalyticsIdButton"
+                          Content="Gerar novo ID local"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          IsEnabled="False"
+                          MinHeight="44"
+                          Click="RenewAnalyticsId_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowClearHistory"
+                                 Title="Apagar histórico"
+                                 Description="Remove os testes deste PC.">
+                  <Button x:Name="ClearHistoryButton"
+                          Content="Apagar"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          Foreground="#FFFF5A36"
+                          MinHeight="44"
+                          Click="ClearHistory_Click"/>
+                </ctl:SettingsRow>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
-            <!-- Painel: Jogos e imagens -->
-            <StackPanel x:Name="PanelGames" Spacing="0" Visibility="Collapsed">
-              <ctl:SettingsRow x:Name="RowArtwork"
-                               Title="Baixar imagens dos jogos"
-                               Description="Baixa capas e banners das lojas. Desligado, só usa o que já existe no PC.">
-                <ToggleSwitch x:Name="ArtworkSwitch"
-                              IsEnabled="False"
-                              Toggled="Preference_Toggled"
-                              Tag="artworkDownload"/>
-              </ctl:SettingsRow>
-            </StackPanel>
-
-            <!-- Painel: Privacidade e rede -->
-            <StackPanel x:Name="PanelPrivacy" Spacing="0" Visibility="Collapsed">
-              <ctl:SettingsRow x:Name="RowApproximateLocation"
-                               Title="Localização aproximada"
-                               Description="Usada só para centralizar o mapa da rota. Fica neste PC.">
-                <ToggleSwitch x:Name="ApproximateLocationSwitch"
-                              IsEnabled="False"
-                              Toggled="Preference_Toggled"
-                              Tag="approximateLocation"/>
-              </ctl:SettingsRow>
-              <ctl:SettingsRow x:Name="RowAnalytics"
-                               Title="Enviar estatísticas anônimas"
-                               Description="Dados anônimos de uso. Você pode desligar quando quiser.">
-                <ToggleSwitch x:Name="AnalyticsSwitch"
-                              IsEnabled="False"
-                              Toggled="Preference_Toggled"
-                              Tag="analytics"/>
-              </ctl:SettingsRow>
-              <ctl:SettingsRow x:Name="RowRenewAnalyticsId"
-                               Title="Gerar novo ID local"
-                               Description="">
-                <Button x:Name="RenewAnalyticsIdButton"
-                        Content="Gerar novo ID local"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        IsEnabled="False"
-                        MinHeight="36"
-                        Click="RenewAnalyticsId_Click"/>
-              </ctl:SettingsRow>
-            </StackPanel>
-
-            <!-- Painel: Atualizações -->
-            <StackPanel x:Name="PanelUpdates" Spacing="0" Visibility="Collapsed">
-              <ctl:SettingsRow x:Name="RowAutoUpdates"
-                               Title="Verificar automaticamente"
-                               Description="Procura novas versões ao abrir o app.">
-                <ToggleSwitch x:Name="AutomaticUpdatesSwitch"
-                              IsEnabled="False"
-                              Toggled="Preference_Toggled"
-                              Tag="automaticUpdates"/>
-              </ctl:SettingsRow>
-              <ctl:SettingsRow x:Name="RowCheckUpdates"
-                               Title="Verificar agora"
-                               Description="">
-                <Button x:Name="CheckUpdatesButton"
-                        Content="Verificar agora"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        IsEnabled="False"
-                        MinHeight="36"
-                        Click="CheckUpdates_Click"/>
-              </ctl:SettingsRow>
-            </StackPanel>
-
-            <!-- Painel: Sobre o LagCheck -->
-            <StackPanel x:Name="PanelAbout" Spacing="0" Visibility="Collapsed">
-              <ctl:SettingsRow x:Name="RowAbout"
-                               Title="Sobre o LagCheck"
-                               Description="LagCheck para Windows — Launcher gamer com pre-flight check de rede integrado. Sem conta obrigatória e sem anúncios."
-                               ValueText="v0.1.0 · WinUI 3 (x64) · Repositório Oficial"/>
-            </StackPanel>
-
-          </Grid>
-        </ScrollViewer>
+          <!-- Grupo: Atualizações e sobre -->
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="LabelGroupAbout" Text="ATUALIZAÇÕES E SOBRE" Style="{StaticResource TechLabelStyle}"/>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="6,4">
+              <StackPanel Spacing="0">
+                <ctl:SettingsRow x:Name="RowAutoUpdates"
+                                 Title="Verificar automaticamente"
+                                 Description="Procura novas versões ao abrir o app.">
+                  <ToggleSwitch x:Name="AutomaticUpdatesSwitch"
+                                IsEnabled="False"
+                                Toggled="Preference_Toggled"
+                                Tag="automaticUpdates"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowCheckUpdates"
+                                 Title="Atualizações"
+                                 Description="">
+                  <Button x:Name="CheckUpdatesButton"
+                          Content="Verificar agora"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          IsEnabled="False"
+                          MinHeight="44"
+                          Click="CheckUpdates_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowPrivacyPolicy"
+                                 Title="Política de privacidade"
+                                 Description="Abre no navegador.">
+                  <Button x:Name="PrivacyPolicyButton"
+                          Content="Abrir"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          MinHeight="44"
+                          Click="PrivacyPolicy_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowSupport"
+                                 Title="Suporte"
+                                 Description="Abre no navegador.">
+                  <Button x:Name="SupportButton"
+                          Content="Abrir"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          MinHeight="44"
+                          Click="Support_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowMobileQr"
+                                 Title="Lagcheck no celular"
+                                 Description="iPhone e Android · mesmas regras de teste">
+                  <Button x:Name="MobileQrButton"
+                          Content="Ver QR"
+                          Style="{StaticResource SecondaryButtonStyle}"
+                          MinHeight="44"
+                          Click="MobileQr_Click"/>
+                </ctl:SettingsRow>
+                <ctl:SettingsRow x:Name="RowAbout"
+                                 Title="Sobre o Lagcheck"
+                                 Description="Medições UDP até servidores de referência. Sem conta e sem anúncios."
+                                 ValueText="WinUI 3 (x64)"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
       </Grid>
     </Grid>
-  </Grid>
+  </ScrollViewer>
 </Page>

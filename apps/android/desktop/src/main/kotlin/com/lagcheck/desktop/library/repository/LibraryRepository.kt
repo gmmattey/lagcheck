@@ -1,10 +1,5 @@
 package com.lagcheck.desktop.library.repository
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import com.lagcheck.desktop.DesktopStoreCatalog
 import com.lagcheck.desktop.library.launcher.GameLaunchResult
 import com.lagcheck.desktop.library.launcher.GameRunner
@@ -55,15 +50,23 @@ class LibraryRepository(
     private val clock: () -> Long = { System.currentTimeMillis() },
     autoScan: Boolean = true,
 ) {
-    val games = mutableStateListOf<PcGame>()
-    var filter by mutableStateOf(LibraryFilter.INSTALLED)
-    var searchQuery by mutableStateOf("")
-    var isScanning by mutableStateOf(false)
-    var hasScanned by mutableStateOf(false)
-    var launchMessage by mutableStateOf<String?>(null)
+    @Volatile
+    var games: List<PcGame> = emptyList()
+        private set
+    @Volatile
+    var filter: LibraryFilter = LibraryFilter.INSTALLED
+    @Volatile
+    var searchQuery: String = ""
+    @Volatile
+    var isScanning: Boolean = false
+    @Volatile
+    var hasScanned: Boolean = false
+    @Volatile
+    var launchMessage: String? = null
 
     private val publishLock = Any()
-    private var selectedId by mutableStateOf<String?>(null)
+    @Volatile
+    private var selectedId: String? = null
     private var prefs: LibraryStore.Snapshot = store.load()
     private var known: List<PcGame> = prefs.knownGames
 
@@ -117,11 +120,7 @@ class LibraryRepository(
 
     /** Recalcula a lista visível: sem software, rede, preferências, depois deduplicação entre plataformas. */
     private fun publish() = synchronized(publishLock) {
-        val view = LibraryReconciler.dedupe(known.filter { kindSource.cached(it) != false }.map(::withPrefsAndNetwork))
-        Snapshot.withMutableSnapshot {
-            games.clear()
-            games.addAll(view)
-        }
+        games = LibraryReconciler.dedupe(known.filter { kindSource.cached(it) != false }.map(::withPrefsAndNetwork))
     }
 
     /** Reaplica suporte de rede com base no cache recém-atualizado da loja (ex.: jogos solo detectados). */

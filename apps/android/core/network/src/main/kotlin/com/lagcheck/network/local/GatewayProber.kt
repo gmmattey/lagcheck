@@ -4,6 +4,7 @@ import com.lagcheck.domain.model.WiFiLocalTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -45,9 +46,10 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         gatewayAddress: String?,
         isWiFi: Boolean,
         sampleCount: Int = 5,
-        timeoutPerSampleMillis: Long = 500
+        timeoutPerSampleMillis: Long = 500,
+        allowEthernet: Boolean = false
     ): GatewayProbeCapture {
-        if (!isWiFi) {
+        if (!isWiFi && !allowEthernet) {
             return GatewayProbeCapture(
                 telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = 0, isWiFi = false),
                 samplesMs = emptyList()
@@ -55,7 +57,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         }
         if (gatewayAddress == null) {
             return GatewayProbeCapture(
-                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = isWiFi),
                 samplesMs = emptyList()
             )
         }
@@ -64,7 +66,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         repeat(sampleCount) { exchange.roundTripMillis(gatewayAddress, timeoutPerSampleMillis)?.let(rtts::add) }
         if (rtts.isEmpty()) {
             return GatewayProbeCapture(
-                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = isWiFi),
                 samplesMs = emptyList()
             )
         }
@@ -82,7 +84,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
             tailRatioP95P50 = tail,
             validSampleCount = rtts.size,
             plannedSampleCount = sampleCount,
-            isWiFi = true
+            isWiFi = isWiFi
         )
         return GatewayProbeCapture(telemetry = telemetry, samplesMs = rtts.toList())
     }
@@ -92,14 +94,15 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
 class UdpDnsGatewayExchange(
     private val nanoTime: () -> Long = System::nanoTime,
     private val random: SecureRandom = SecureRandom(),
-    private val port: Int = DNS_PORT
+    private val port: Int = DNS_PORT,
+    private val socketFactory: () -> DatagramSocket = { DatagramSocket() }
 ) : GatewayExchange {
 
     override suspend fun roundTripMillis(address: String, timeoutMillis: Long): Double? = withContext(Dispatchers.IO) {
         val txId = 1 + random.nextInt(0xFFFE) // 1..0xFFFE
         val query = dnsQuery(txId)
         try {
-            DatagramSocket().use { socket ->
+            socketFactory().use { socket ->
                 socket.soTimeout = timeoutMillis.toInt().coerceAtLeast(1)
                 socket.connect(InetAddress.getByName(address), port)
                 val start = nanoTime()
@@ -113,6 +116,8 @@ class UdpDnsGatewayExchange(
         } catch (_: SocketTimeoutException) {
             null
         } catch (_: IOException) {
+            null
+        } catch (_: UncheckedIOException) {
             null
         }
     }

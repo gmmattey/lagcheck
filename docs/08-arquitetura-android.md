@@ -34,7 +34,7 @@ apps/android/
 │   └── designsystem/    Jetpack Compose: tokens Dark Competitive UI, Barlow/Chakra Petch e RouteMeasurementMap.
 ├── app/                 Composição (Compose). ViewModel fino sobre :core:session, AdMob/UMP e Glance Widget.
 ├── engine-host/         Host JVM NDJSON consumido pelo cliente Windows WinUI 3 (Decisão 119).
-└── desktop/             Protótipo histórico Compose Desktop (Decisões 114–116).
+└── desktop/             Biblioteca do motor do Windows (o protótipo Compose Desktop foi aposentado, Decisão 194).
 ```
 Dependência: `domain ← catalog ← network ← session ← app`.
 

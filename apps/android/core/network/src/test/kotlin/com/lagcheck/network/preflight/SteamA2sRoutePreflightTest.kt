@@ -14,6 +14,11 @@ import com.lagcheck.network.codec.SteamQueryA2sCodec
 import com.lagcheck.network.transport.LoopbackUdpServer
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.io.UncheckedIOException
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.net.SocketAddress
 
 /** Transporte real em loopback; a decisão de identidade já é coberta pelos vetores compartilhados da máquina. */
 class SteamA2sRoutePreflightTest {
@@ -72,5 +77,22 @@ class SteamA2sRoutePreflightTest {
         val gamelift = candidate(9).copy(destination = ProbeDestination("127.0.0.1", 9, ProbeProtocolKind.GAMELIFT_PING))
         assertThat(runBlocking { SteamA2sRoutePreflight(300).validates(gamelift, identity) }).isFalse()
         assertThat(SteamQueryA2sCodec.encodeInitialRequest().size).isEqualTo(25)
+    }
+
+    @Test fun uncheckedIoExceptionOnSocketConnectReturnsFalseAndClosesSocket() = runBlocking {
+        val created = mutableListOf<DatagramSocket>()
+        val preflight = SteamA2sRoutePreflight(
+            timeoutMillis = 300,
+            socketFactory = {
+                object : DatagramSocket(null as SocketAddress?) {
+                    override fun connect(address: InetAddress, port: Int) {
+                        throw UncheckedIOException(NoRouteToHostException("No route to host"))
+                    }
+                }.also { created += it }
+            }
+        )
+        assertThat(preflight.validates(candidate(27015), identity)).isFalse()
+        assertThat(created).hasSize(1)
+        assertThat(created.single().isClosed).isTrue()
     }
 }

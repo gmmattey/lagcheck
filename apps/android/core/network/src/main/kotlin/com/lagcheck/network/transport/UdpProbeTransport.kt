@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -60,7 +61,8 @@ class ProbeCollection(val samples: List<ProbeSample>, val abortReason: Inconclus
  */
 class UdpProbeTransport(
     private val nanoTime: () -> Long = System::nanoTime,
-    private val random: SecureRandom = SecureRandom()
+    private val random: SecureRandom = SecureRandom(),
+    private val socketFactory: () -> DatagramSocket = { DatagramSocket() }
 ) {
     suspend fun collect(
         destination: ProbeDestination,
@@ -91,9 +93,14 @@ class UdpProbeTransport(
         try {
             try {
                 repeat(ports) {
-                    sockets += DatagramSocket().apply { soTimeout = RECEIVE_POLL_MILLIS; connect(address, destination.port) }
+                    val socket = socketFactory()
+                    sockets += socket
+                    socket.soTimeout = RECEIVE_POLL_MILLIS
+                    socket.connect(address, destination.port)
                 }
-            } catch (e: IOException) {
+            } catch (_: IOException) {
+                return@withContext allTransportErrors(plan.count)
+            } catch (_: UncheckedIOException) {
                 return@withContext allTransportErrors(plan.count)
             }
 
@@ -165,6 +172,9 @@ class UdpProbeTransport(
                     try {
                         sockets[sequence % ports].send(DatagramPacket(payload, payload.size))
                     } catch (_: IOException) {
+                        ledger.markTransportError(sequence)
+                        signalIfResolved()
+                    } catch (_: UncheckedIOException) {
                         ledger.markTransportError(sequence)
                         signalIfResolved()
                     }

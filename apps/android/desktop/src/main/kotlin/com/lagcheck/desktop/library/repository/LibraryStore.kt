@@ -3,10 +3,12 @@ package com.lagcheck.desktop.library.repository
 import com.lagcheck.desktop.LocalData
 import com.lagcheck.desktop.library.model.GamePlatform
 import com.lagcheck.desktop.library.model.PcGame
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Properties
+import java.util.UUID
 
 /**
  * Preferências do usuário sobre a biblioteca: favoritos e último início pelo LagCheck.
@@ -55,9 +57,22 @@ class LibraryStore(private val file: Path, private val legacyFile: Path? = null)
             g.sizeOnDiskBytes?.let { props.setProperty("$GAME$n.sizeBytes", it.toString()) }
         }
         file.parent?.let { Files.createDirectories(it) }
-        val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
-        Files.newOutputStream(tmp).use { props.store(it, null) }
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+        val tmp = file.resolveSibling("${file.fileName}.${UUID.randomUUID()}.tmp")
+        try {
+            Files.newOutputStream(tmp).use { props.store(it, null) }
+            try {
+                Files.move(
+                    tmp,
+                    file,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            runCatching { Files.deleteIfExists(tmp) }
+        }
         true
     }.getOrDefault(false)
 

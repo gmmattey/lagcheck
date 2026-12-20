@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
@@ -9,7 +9,7 @@ param(
 
     [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\artifacts\winui"),
 
-    [string]$ExpectedEngineProtocol = "lagcheck-engine-v1"
+    [string]$ExpectedEngineProtocol = "lagcheck-engine-v2"
 )
 
 $ErrorActionPreference = "Stop"
@@ -76,7 +76,7 @@ function Test-EngineHandshake([string]$Java, [string]$EngineRoot, [string]$Expec
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $start
     if (-not $process.Start()) { throw "Não foi possível iniciar a verificação do motor empacotado." }
-    $process.StandardInput.WriteLine('{"type":"hello","requestId":"package-check"}')
+    $process.StandardInput.WriteLine('{"type":"hello","requestId":"package-check","clientVersion":"0.4.0"}')
     $process.StandardInput.Close()
     $stdout = $process.StandardOutput.ReadToEnd()
     $stderr = $process.StandardError.ReadToEnd()
@@ -132,6 +132,10 @@ if (-not $stagePrefix.StartsWith($outputPrefix, [System.StringComparison]::Ordin
 if (Test-Path -LiteralPath $stage) { throw "A pasta de saída já existe: $stage" }
 New-Item -ItemType Directory -Path $stage | Out-Null
 
+# Telemetria nasce ligada (Decisão 195): sem ID e segredo no ambiente, o pacote não envia nada.
+if (-not $env:LAGCHECK_GA4_MEASUREMENT_ID -or -not $env:LAGCHECK_GA4_API_SECRET) {
+    Write-Warning "LAGCHECK_GA4_MEASUREMENT_ID ou LAGCHECK_GA4_API_SECRET ausente: este pacote sairá sem telemetria."
+}
 Write-Host "[1/5] Gerando a distribuição local do engine-host"
 $previousJavaHome = $env:JAVA_HOME
 Push-Location (Join-Path $repoRoot "apps\android")
@@ -167,6 +171,25 @@ if (-not (Test-Path -LiteralPath $publishedPri)) {
     Copy-Item -LiteralPath $buildPri -Destination $publishedPri -ErrorAction Stop
 }
 Assert-Exists $publishedPri "PRI da interface WinUI publicada"
+
+# O SDK autocontido não copia esta DLL, e sem ela o registro de notificação falha (o lembrete
+# pré-partida nunca chega). Ela vem do MSIX do runtime, na mesma versão restaurada pelo projeto.
+$insightsName = "Microsoft.WindowsAppRuntime.Insights.Resource.dll"
+$assets = Join-Path (Split-Path -Parent $winuiProject) "obj\project.assets.json"
+Assert-Exists $assets "Lista de pacotes restaurados"
+$runtimeMatch = [regex]::Match((Get-Content -LiteralPath $assets -Raw), '"Microsoft\.WindowsAppSDK\.Runtime/(?<v>[^"]+)"')
+if (-not $runtimeMatch.Success) { throw "Versão do Microsoft.WindowsAppSDK.Runtime não encontrada." }
+$nugetRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
+$runtimeMsix = @(Get-ChildItem -Path (Join-Path $nugetRoot "microsoft.windowsappsdk.runtime\$($runtimeMatch.Groups['v'].Value)\tools\MSIX\win10-x64") -Filter "Microsoft.WindowsAppRuntime.?.msix" -File)
+if ($runtimeMsix.Count -ne 1) { throw "MSIX do runtime do Windows App SDK não encontrado." }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$msix = [System.IO.Compression.ZipFile]::OpenRead($runtimeMsix[0].FullName)
+try {
+    $entry = $msix.GetEntry($insightsName)
+    if ($null -eq $entry) { throw "$insightsName não está no MSIX do runtime." }
+    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $appOutput $insightsName), $true)
+}
+finally { $msix.Dispose() }
 
 Write-Host "[3/5] Copiando o motor Kotlin ao lado do executável"
 $engineOutput = Join-Path $appOutput "engine"

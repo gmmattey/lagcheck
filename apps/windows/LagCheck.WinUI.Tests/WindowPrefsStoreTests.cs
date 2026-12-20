@@ -34,21 +34,24 @@ public sealed class WindowPrefsStoreTests : IDisposable
 
         Assert.NotNull(prefs);
         Assert.False(prefs.StartFullScreen);
+        Assert.False(prefs.MinimizeToTrayOnClose);
     }
 
     [Fact]
-    public void Save_and_Load_roundtrips_start_full_screen_preference()
+    public void Save_and_Load_roundtrips_start_full_screen_and_minimize_to_tray_preferences()
     {
         var path = Path.Combine(_directory, "window_settings.json");
         var store = new WindowPrefsStore(path);
 
-        store.Save(new WindowPrefs { StartFullScreen = true });
+        store.Save(new WindowPrefs { StartFullScreen = true, MinimizeToTrayOnClose = true });
         var loadedTrue = store.Load();
         Assert.True(loadedTrue.StartFullScreen);
+        Assert.True(loadedTrue.MinimizeToTrayOnClose);
 
-        store.Save(new WindowPrefs { StartFullScreen = false });
+        store.Save(new WindowPrefs { StartFullScreen = false, MinimizeToTrayOnClose = false });
         var loadedFalse = store.Load();
         Assert.False(loadedFalse.StartFullScreen);
+        Assert.False(loadedFalse.MinimizeToTrayOnClose);
     }
 
     [Fact]

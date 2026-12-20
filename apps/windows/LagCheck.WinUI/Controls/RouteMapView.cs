@@ -5,12 +5,16 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
+using Windows.System;
 using Windows.UI;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.Localization;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 using Ellipse = Microsoft.UI.Xaml.Shapes.Ellipse;
 
@@ -51,10 +55,13 @@ public sealed class RouteMapView : Grid
     private readonly Border _destLabel = new();
     private readonly Dictionary<string, Sample> _regions = new();
     private readonly List<Packet> _packets = new();
+    private readonly Dictionary<string, (string Label, double Lat, double Lon, string? Area)> _regionEntries = new(StringComparer.OrdinalIgnoreCase);
 
     private (double Lat, double Lon, string? City)? _user;
     private string? _selId;
     private double? _selMs;
+    private IReadOnlyList<string>? _focusedRegionIds;
+    private bool _interactive;
     private bool _discovering;
     private double _discoveryT0;
     private double _routeT0 = -2; // -2: rota completa/sem animação; >=0: rota sendo desenhada
@@ -64,6 +71,7 @@ public sealed class RouteMapView : Grid
     private double _lastFrame;
     private Cam _cam = new(0, 12, 1);
     private readonly bool _animate;
+    private bool ShouldAnimate => _animate && !Motion.Reduced;
 
     public RouteMapView(bool animate)
     {
@@ -81,6 +89,7 @@ public sealed class RouteMapView : Grid
 
         foreach (var region in RegionCatalog.All)
         {
+            _regionEntries[region.Id] = (region.Name, region.Latitude, region.Longitude, null);
             _sweepArcs[region.Id] = new Path { Stroke = new SolidColorBrush(Color.FromArgb(0x38, 0xA7, 0x8B, 0xFA)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
             _canvas.Children.Add(_sweepArcs[region.Id]);
         }
@@ -100,19 +109,78 @@ public sealed class RouteMapView : Grid
         _canvas.Children.Add(_userLabel);
         _canvas.Children.Add(_destLabel);
 
+        PointerPressed += OnMapPointerPressed;
+        KeyDown += OnMapKeyDown;
         SizeChanged += (_, e) =>
         {
             Clip = new RectangleGeometry { Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
             _canvas.Width = e.NewSize.Width;
             _canvas.Height = e.NewSize.Height;
-            if (!_animate) _cam = Target();
+            if (!ShouldAnimate) _cam = Target();
             Redraw();
         };
         Unloaded += (_, _) => StopRendering();
         _cam = Target();
+        UpdateAccessibleDescription();
     }
 
+    public event EventHandler<string>? RegionClicked;
+    public event EventHandler<string>? AreaClicked;
+
     // ------------------------------------------------------------------ API
+
+    public void SetInteractive(bool interactive)
+    {
+        _interactive = interactive;
+        IsTabStop = interactive;
+        UseSystemFocusVisuals = interactive;
+        UpdateAccessibleDescription();
+    }
+
+    public void SetAvailableRegions(IEnumerable<RegionGroup> groups)
+    {
+        foreach (var group in groups)
+        {
+            foreach (var region in group.Regions)
+            {
+                var fallback = RegionCatalog.Find(region.Id);
+                var lat = region.Latitude ?? fallback?.Latitude;
+                var lon = region.Longitude ?? fallback?.Longitude;
+                if (lat is not { } validLat || lon is not { } validLon) continue;
+                _regionEntries[region.Id] = (region.Label, validLat, validLon, group.Area);
+
+                if (!_sweepArcs.ContainsKey(region.Id))
+                {
+                    var arc = new Path { Stroke = new SolidColorBrush(Color.FromArgb(0x38, 0xA7, 0x8B, 0xFA)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
+                    _sweepArcs[region.Id] = arc;
+                    var routeIdx = _canvas.Children.IndexOf(_routeArc);
+                    if (routeIdx >= 0) _canvas.Children.Insert(routeIdx, arc);
+                    else _canvas.Children.Add(arc);
+                }
+
+                if (!_regionDots.ContainsKey(region.Id))
+                {
+                    var dot = new Ellipse { Width = 5.6, Height = 5.6 };
+                    _regionDots[region.Id] = dot;
+                    var selIdx = _canvas.Children.IndexOf(_selDot);
+                    if (selIdx >= 0) _canvas.Children.Insert(selIdx, dot);
+                    else _canvas.Children.Add(dot);
+                }
+            }
+        }
+        Retarget();
+    }
+
+    public void FocusRegions(IReadOnlyList<string>? regionIds)
+    {
+        _focusedRegionIds = regionIds is { Count: > 0 } ? regionIds : null;
+        _selId = null;
+        _selMs = null;
+        _discovering = false;
+        _packets.Clear();
+        _routeT0 = -2;
+        Retarget();
+    }
 
     public void SetUser(double? latitude, double? longitude, string? city)
     {
@@ -124,6 +192,7 @@ public sealed class RouteMapView : Grid
     {
         _selId = null;
         _selMs = null;
+        _focusedRegionIds = null;
         _regions.Clear();
         _packets.Clear();
         _discovering = false;
@@ -134,7 +203,7 @@ public sealed class RouteMapView : Grid
     /// <summary>Fase 1: sondas saem do usuário para todos os servidores, em ondas, até a rota ser escolhida.</summary>
     public void BeginDiscovery()
     {
-        if (!_animate) return;
+        if (!ShouldAnimate) return;
         _selId = null;
         _selMs = null;
         _packets.Clear();
@@ -143,37 +212,185 @@ public sealed class RouteMapView : Grid
         _discoveryT0 = Now();
         Retarget();
         EnsureRendering();
+        UpdateAccessibleDescription();
     }
 
     /// <summary>Fase 2: o servidor escolhido ganha a rota, a câmera aproxima e a medição passa a pulsar nela.</summary>
     public void Converge(string id)
     {
-        if (!_animate || RegionCatalog.Find(id) is null) return;
+        if (!TryGetRegionEntry(id, out _)) return;
         _discovering = false;
         _selId = id;
         _packets.Clear();
-        _routeT0 = Now();
+        _routeT0 = ShouldAnimate ? Now() : -2;
         Retarget();
         EnsureRendering();
+        UpdateAccessibleDescription();
     }
 
     public void SelectRegion(string id, double? ms)
     {
-        if (RegionCatalog.Find(id) is null) return;
+        if (!TryGetRegionEntry(id, out _)) return;
         _selId = id;
         _discovering = false;
         _packets.RemoveAll(packet => packet.Sweep);
         _selMs = ms ?? (_regions.TryGetValue(id, out var sample) ? sample.Ms : null) ?? _selMs;
         Retarget();
+        UpdateAccessibleDescription();
+    }
+
+    private bool TryGetRegionEntry(string? id, out (string Label, double Lat, double Lon, string? Area) info)
+    {
+        if (!string.IsNullOrWhiteSpace(id) && _regionEntries.TryGetValue(id, out info)) return true;
+        if (RegionCatalog.Find(id) is { } fallback)
+        {
+            info = (fallback.Name, fallback.Latitude, fallback.Longitude, null);
+            return true;
+        }
+        info = default;
+        return false;
+    }
+
+    private void OnMapPointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (!_interactive || ActualWidth <= 0 || ActualHeight <= 0) return;
+        var pt = e.GetCurrentPoint(this).Position;
+        var cam = _cam;
+
+        string? hitRegionId = null;
+        var bestScreenDist = 24.0;
+        foreach (var (id, entry) in _regionEntries)
+        {
+            var p = Project(entry.Lat, entry.Lon, cam);
+            var dx = p.X - pt.X;
+            var dy = p.Y - pt.Y;
+            var dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist < bestScreenDist)
+            {
+                bestScreenDist = dist;
+                hitRegionId = id;
+            }
+        }
+
+        if (hitRegionId is not null)
+        {
+            RegionClicked?.Invoke(this, hitRegionId);
+            e.Handled = true;
+            return;
+        }
+
+        var k = ActualWidth / 360.0 * cam.Zoom;
+        if (k <= 0) return;
+        var clickLon = cam.Lon + (pt.X - ActualWidth / 2.0) / k;
+        var clickLat = cam.Lat - (pt.Y - ActualHeight / 2.0) / k;
+
+        string? nearestArea = null;
+        var bestGeoDist = double.PositiveInfinity;
+        foreach (var (_, entry) in _regionEntries)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Area)) continue;
+            var dLat = entry.Lat - clickLat;
+            var dLon = entry.Lon - clickLon;
+            var d = dLat * dLat + dLon * dLon;
+            if (d < bestGeoDist)
+            {
+                bestGeoDist = d;
+                nearestArea = entry.Area;
+            }
+        }
+
+        if (nearestArea is not null)
+        {
+            AreaClicked?.Invoke(this, nearestArea);
+            e.Handled = true;
+        }
     }
 
     public void Probe(double rtt)
     {
-        if (!_animate || _selId is null) return;
+        if (_selId is null) return;
         _selMs = rtt;
-        if (_user is null || _packets.Count >= 6) return;
+        UpdateAccessibleDescription();
+        if (!ShouldAnimate || _user is null || _packets.Count >= 6)
+        {
+            Redraw();
+            return;
+        }
         _packets.Add(new Packet { Id = _selId, Sweep = false, Out = true, Start = Now(), Dur = 420, Rtt = rtt });
         EnsureRendering();
+    }
+
+    private void OnMapKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_interactive) return;
+        var ordered = (_focusedRegionIds is { Count: > 0 }
+                ? _focusedRegionIds.Where(id => TryGetRegionEntry(id, out _))
+                : _regionEntries.OrderBy(kv => kv.Value.Lon).Select(kv => kv.Key))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (ordered.Count == 0) return;
+
+        switch (e.Key)
+        {
+            case VirtualKey.Left:
+            case VirtualKey.Up:
+            {
+                var idx = _selId is not null ? ordered.FindIndex(id => string.Equals(id, _selId, StringComparison.OrdinalIgnoreCase)) : 0;
+                var prev = idx <= 0 ? ordered.Count - 1 : idx - 1;
+                RegionClicked?.Invoke(this, ordered[prev]);
+                e.Handled = true;
+                break;
+            }
+            case VirtualKey.Right:
+            case VirtualKey.Down:
+            {
+                var idx = _selId is not null ? ordered.FindIndex(id => string.Equals(id, _selId, StringComparison.OrdinalIgnoreCase)) : -1;
+                var next = (idx + 1) % ordered.Count;
+                RegionClicked?.Invoke(this, ordered[next]);
+                e.Handled = true;
+                break;
+            }
+            case VirtualKey.Enter:
+            case VirtualKey.Space:
+            {
+                var targetId = _selId ?? ordered[0];
+                RegionClicked?.Invoke(this, targetId);
+                e.Handled = true;
+                break;
+            }
+        }
+    }
+
+    private void UpdateAccessibleDescription()
+    {
+        var parts = new List<string>();
+        if (_user is { } userInfo && !string.IsNullOrWhiteSpace(userInfo.City))
+        {
+            parts.Add(Strings.Format("Mapa de rota a partir de {0}", userInfo.City));
+        }
+        else
+        {
+            parts.Add(Strings.Tr("Mapa de rota"));
+        }
+
+        if (_selId is not null && TryGetRegionEntry(_selId, out var region))
+        {
+            var regionText = _selMs is { } ms
+                ? $"{region.Label} ({Math.Round(ms).ToString(CultureInfo.InvariantCulture)} ms)"
+                : region.Label;
+            parts.Add(Strings.Format("Servidor selecionado: {0}", regionText));
+        }
+        else if (_regionEntries.Count > 0)
+        {
+            parts.Add(Strings.Format("{0} servidores disponíveis", _regionEntries.Count));
+        }
+
+        if (_interactive)
+        {
+            parts.Add(Strings.Tr("Use as setas para alternar o servidor"));
+        }
+
+        AutomationProperties.SetName(this, string.Join(". ", parts));
     }
 
     // ------------------------------------------------------------------ câmera
@@ -204,29 +421,39 @@ public sealed class RouteMapView : Grid
     {
         var w = ActualWidth;
         var h = ActualHeight;
-        if (_selId is not null && RegionCatalog.Find(_selId) is { } sel)
+        if (_selId is not null && TryGetRegionEntry(_selId, out var sel))
         {
-            var pts = new List<(double, double)> { (sel.Latitude, sel.Longitude) };
+            var pts = new List<(double, double)> { (sel.Lat, sel.Lon) };
             if (_user is { } user) pts.Add((user.Lat, user.Lon));
             return Fit(pts, w, h, Math.Min(110, w * 0.2), 52, 3.4);
         }
-        var all = RegionCatalog.All.Select(region => (region.Latitude, region.Longitude)).ToList();
+        if (_focusedRegionIds is { Count: > 0 })
+        {
+            var focusedPts = new List<(double, double)>();
+            foreach (var id in _focusedRegionIds)
+            {
+                if (TryGetRegionEntry(id, out var reg)) focusedPts.Add((reg.Lat, reg.Lon));
+            }
+            if (focusedPts.Count > 0) return Fit(focusedPts, w, h, 48, 48, 3.4);
+        }
+        var all = _regionEntries.Values.Select(region => (region.Lat, region.Lon)).ToList();
         if (_user is { } u) all.Add((u.Lat, u.Lon));
         return Fit(all, w, h, 28, 28, 7);
     }
 
     private void Retarget()
     {
-        if (!_animate) _cam = Target();
+        if (!ShouldAnimate) _cam = Target();
         Redraw();
         EnsureRendering();
+        UpdateAccessibleDescription();
     }
 
     // ------------------------------------------------------------------ loop
 
     private void EnsureRendering()
     {
-        if (!_animate || _rendering) return;
+        if (!ShouldAnimate || _rendering) return;
         _rendering = true;
         _lastFrame = 0;
         CompositionTarget.Rendering += OnRendering;
@@ -241,6 +468,16 @@ public sealed class RouteMapView : Grid
 
     private void OnRendering(object? sender, object e)
     {
+        if (!ShouldAnimate)
+        {
+            _packets.Clear();
+            _discovering = false;
+            _routeT0 = -2;
+            _cam = Target();
+            StopRendering();
+            Redraw();
+            return;
+        }
         var now = Now();
         var dt = _lastFrame == 0 ? (1.0 / 144.0) : Math.Min((now - _lastFrame) / 1000.0, 0.05);
         _lastFrame = now;
@@ -340,8 +577,9 @@ public sealed class RouteMapView : Grid
         _landTransform.Matrix = new Matrix(k, 0, 0, k, w / 2 - cam.Lon * k, h / 2 + cam.Lat * k);
 
         (double X, double Y)? up = _user is { } user ? Project(user.Lat, user.Lon, cam) : null;
-        var sel = _selId is not null ? RegionCatalog.Find(_selId) : null;
-        (double X, double Y)? sp = sel is not null ? Project(sel.Latitude, sel.Longitude, cam) : null;
+        (string Label, double Lat, double Lon, string? Area) sel = default;
+        var hasSel = _selId is not null && TryGetRegionEntry(_selId, out sel);
+        (double X, double Y)? sp = hasSel ? Project(sel.Lat, sel.Lon, cam) : null;
 
         string? leader = null;
         if (_selId is null && !_discovering)
@@ -355,15 +593,18 @@ public sealed class RouteMapView : Grid
         var ringIndex = 0;
         foreach (var arc in _sweepArcs.Values) arc.Visibility = Visibility.Collapsed;
 
+        var focusedSet = _focusedRegionIds is { Count: > 0 }
+            ? new HashSet<string>(_focusedRegionIds, StringComparer.OrdinalIgnoreCase)
+            : null;
         var regionIndex = 0;
-        foreach (var region in RegionCatalog.All)
+        foreach (var (regionId, region) in _regionEntries)
         {
             var index = regionIndex++;
-            var dot = _regionDots[region.Id];
-            if (region.Id == _selId) { dot.Visibility = Visibility.Collapsed; continue; }
+            if (!_regionDots.TryGetValue(regionId, out var dot)) continue;
+            if (string.Equals(regionId, _selId, StringComparison.OrdinalIgnoreCase)) { dot.Visibility = Visibility.Collapsed; continue; }
             dot.Visibility = Visibility.Visible;
-            var p = Project(region.Latitude, region.Longitude, cam);
-            _regions.TryGetValue(region.Id, out var sample);
+            var p = Project(region.Lat, region.Lon, cam);
+            _regions.TryGetValue(regionId, out var sample);
 
             // Descoberta: cada servidor recebe uma sonda em onda; ao chegar, o ponto acende e solta um anel.
             double? discoveryPhase = null;
@@ -373,23 +614,23 @@ public sealed class RouteMapView : Grid
                 if (local >= 0) discoveryPhase = local % DiscoveryCycle / DiscoveryCycle;
             }
             var reached = discoveryPhase is >= 0.62;
+            var inFocus = focusedSet is not null && focusedSet.Contains(regionId);
 
             double size;
-            if (region.Id == leader) { size = 8.4; dot.Fill = new SolidColorBrush(PurpleLight); dot.Stroke = null; }
-            else if (reached) { size = 7; dot.Fill = new SolidColorBrush(PurpleLight); dot.Stroke = null; }
+            if (string.Equals(regionId, leader, StringComparison.OrdinalIgnoreCase)) { size = 8.4; dot.Fill = new SolidColorBrush(PurpleLight); dot.Stroke = null; }
+            else if (reached || inFocus) { size = 7; dot.Fill = new SolidColorBrush(PurpleLight); dot.Stroke = null; }
             else if (sample is { Ok: true }) { size = 5.6; dot.Fill = new SolidColorBrush(RegionColor); dot.Stroke = null; }
-            else { size = 5.6; dot.Fill = null; dot.Stroke = new SolidColorBrush(_selId is not null ? Color.FromArgb(0x70, 0x60, 0x68, 0x73) : Muted); dot.StrokeThickness = 1.2; }
+            else { size = 5.6; dot.Fill = null; dot.Stroke = new SolidColorBrush((_selId is not null || focusedSet is not null) ? Color.FromArgb(0x70, 0x60, 0x68, 0x73) : Muted); dot.StrokeThickness = 1.2; }
             dot.Width = size;
             dot.Height = size;
             Place(dot, p.X - size / 2, p.Y - size / 2);
 
-            if (discoveryPhase is { } phase)
+            if (discoveryPhase is { } phase && _sweepArcs.TryGetValue(regionId, out var path))
             {
                 if (up is { } origin)
                 {
                     var arc = ArcOf(origin, p, h * 0.38);
                     var travel = Ease(Math.Min(phase / 0.62, 1));
-                    var path = _sweepArcs[region.Id];
                     path.Data = PartialArcGeometry(arc, Math.Max(travel, 0.02));
                     path.Opacity = phase < 0.62 ? 1 : Math.Max(0, 1 - (phase - 0.62) / 0.38);
                     path.Visibility = Visibility.Visible;
@@ -491,11 +732,11 @@ public sealed class RouteMapView : Grid
             placed.Add(Label(_userLabel, uPoint, true, new[] { (text, false) }, placed));
         }
         var labelId = _selId ?? leader;
-        if (labelId is not null && routeProgress > 0.85 && RegionCatalog.Find(labelId) is { } labelRegion)
+        if (labelId is not null && routeProgress > 0.85 && TryGetRegionEntry(labelId, out var labelRegion))
         {
-            var anchor = sp ?? Project(labelRegion.Latitude, labelRegion.Longitude, cam);
+            var anchor = sp ?? Project(labelRegion.Lat, labelRegion.Lon, cam);
             double? ms = _selId is not null ? _selMs : (_regions.TryGetValue(labelId, out var sample) ? sample.Ms : null);
-            var runs = new List<(string, bool)> { (labelRegion.Name, false) };
+            var runs = new List<(string, bool)> { (labelRegion.Label, false) };
             if (ms is { } value) runs.Add((" · " + Math.Round(value).ToString(CultureInfo.InvariantCulture) + " ms", true));
             placed.Add(Label(_destLabel, anchor, false, runs, placed));
         }
@@ -514,9 +755,8 @@ public sealed class RouteMapView : Grid
 
     private static void InitLabel(Border label)
     {
-        label.Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x0B, 0x0D, 0x10));
-        label.BorderBrush = new SolidColorBrush(Color.FromArgb(0x29, 0xF4, 0xF5, 0xF7));
-        label.BorderThickness = new Thickness(1);
+        label.Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1E, 0x23, 0x2B));
+        label.BorderThickness = new Thickness(0);
         label.CornerRadius = new CornerRadius(6);
         label.Padding = new Thickness(8, 0, 8, 0);
         label.Height = 24;

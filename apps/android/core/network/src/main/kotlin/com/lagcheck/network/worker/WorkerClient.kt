@@ -32,16 +32,16 @@ class HttpLoadTransport(
     private val wifiMaximumBytes: Long = ProbeAcceptancePolicy.LOAD_WIFI_MAX_BYTES,
     private val cellularMaximumBytes: Long = ProbeAcceptancePolicy.LOAD_CELLULAR_MAX_BYTES
 ) {
-    suspend fun transfer(): LoadOutcome = transfer(isWiFi = true)
+    suspend fun transfer(): LoadOutcome = transfer(unmetered = true)
 
     /** [onFraction] vai de 0 a 1 pelo que estiver mais adiantado, prazo ou teto de dados: é a barra da fase. */
     suspend fun transfer(
-        isWiFi: Boolean,
+        unmetered: Boolean,
         onFirstByte: () -> Unit = {},
         onFraction: (Float) -> Unit = {}
     ): LoadOutcome = withContext(Dispatchers.IO) {
-        val concurrency = if (isWiFi) 2 else 1
-        val totalMaxBytes = if (isWiFi) wifiMaximumBytes else cellularMaximumBytes
+        val concurrency = if (unmetered) 2 else 1
+        val totalMaxBytes = if (unmetered) wifiMaximumBytes else cellularMaximumBytes
         val maxRequests = ((totalMaxBytes + maximumBytes - 1) / maximumBytes).toInt()
 
         val totalBytes = AtomicLong(0L)

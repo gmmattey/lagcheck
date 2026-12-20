@@ -21,7 +21,7 @@ O app ajuda a decidir se a conexão observada está adequada para jogar agora. M
 | Distribuição iOS | [Release](06-fluxo-de-release.md) |
 | Copy e localização | [Voz do produto](07-voz-do-produto.md) |
 | Arquitetura Android e motor KMP | [Arquitetura Android](08-arquitetura-android.md) |
-| Protótipo Windows (Compose Desktop histórico) | [Design system Windows (histórico)](09-design-system-windows.md), [empacotamento](../apps/android/desktop/PACKAGING.md) e [protótipo visual](../shared/design-system/prototypes/windows-premium/README.md) |
+| Protótipo Windows (Compose Desktop histórico) | [Design system Windows (histórico)](09-design-system-windows.md), [protótipo visual](../shared/design-system/prototypes/windows-premium/README.md) |
 | Aprovações e histórico | [Documento único de decisões](DECISOES.md) |
 | Fichas das lojas, ASO e checklist de lançamento | [`lojas/`](lojas/) |
 | Monitoramento e operação | [`operacao/`](operacao/) |

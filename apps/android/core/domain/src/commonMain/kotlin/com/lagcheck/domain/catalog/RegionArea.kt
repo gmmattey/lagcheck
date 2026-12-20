@@ -66,6 +66,9 @@ object RegionArea {
     /** Continente do ponto de medição mais próximo da posição aproximada. */
     fun near(lat: Double, lon: Double): String = of(coordinates.minBy { (_, point) -> distance(lat, lon, point) }.key)
 
+    /** Coordenadas (latitude, longitude) do ponto de medição homologado. */
+    fun coordinatesOf(regionId: String): Pair<Double, Double>? = coordinates[regionId]
+
     private fun distance(lat: Double, lon: Double, point: Pair<Double, Double>): Double {
         fun rad(degrees: Double) = degrees * PI / 180
         val a = sin(rad(point.first - lat) / 2).pow(2) +

@@ -3,8 +3,16 @@ package com.lagcheck.network.local
 import com.google.common.truth.Truth.assertThat
 import com.lagcheck.domain.model.GatewayProbeOutcome
 import com.lagcheck.domain.model.NatType
+import com.lagcheck.domain.model.WiFiBandDiagnostic
+import com.lagcheck.domain.model.WiFiBandInconclusiveReason
+import com.lagcheck.domain.rules.WiFiBandEvaluator
 import com.lagcheck.network.stun.StunPacketCodec
 import com.lagcheck.network.transport.LoopbackUdpServer
+import java.io.UncheckedIOException
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.net.SocketAddress
 import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -67,6 +75,27 @@ class LocalProbesTest {
         val cellular = GatewayProber(sequence(2.0, 3.0)).probeWithSamples("192.168.0.1", isWiFi = false)
         assertThat(cellular.samplesMs).isEmpty()
     }
+
+    @Test fun ethernetIsOnlyProbedWithOptInAndNeverInfersWifiOrBlamesRouter() = runBlocking {
+        var calls = 0
+        val countingExchange = GatewayExchange { _, _ ->
+            calls++
+            45.0
+        }
+        val defaultRejected = GatewayProber(countingExchange).probeWithSamples("192.168.0.1", isWiFi = false)
+        assertThat(calls).isEqualTo(0)
+        assertThat(defaultRejected.samplesMs).isEmpty()
+        assertThat(defaultRejected.telemetry.plannedSampleCount).isEqualTo(0)
+
+        val optedIn = GatewayProber(countingExchange).probeWithSamples("192.168.0.1", isWiFi = false, allowEthernet = true)
+        assertThat(calls).isEqualTo(5)
+        assertThat(optedIn.samplesMs).hasSize(5)
+        assertThat(optedIn.telemetry.isWiFi).isFalse()
+        assertThat(optedIn.telemetry.gatewayRttMedianMs).isEqualTo(45.0)
+        assertThat(optedIn.telemetry.gatewayOutcome).isEqualTo(GatewayProbeOutcome.Unobservable)
+        val band = WiFiBandEvaluator.evaluate(optedIn.telemetry)
+        assertThat(band.diagnostic).isEqualTo(WiFiBandDiagnostic.Inconclusive(WiFiBandInconclusiveReason.NON_WIFI_INTERFACE))
+    }
     // endregion
 
     // region UDP/53 real em loopback
@@ -104,6 +133,22 @@ class LocalProbesTest {
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, dnsReply(q), q.size)).isTrue()
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1235, dnsReply(q), q.size)).isFalse()
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, byteArrayOf(0x12, 0x34), 2)).isFalse()
+    }
+
+    @Test fun uncheckedIoExceptionOnGatewayConnectReturnsNullAndClosesSocket() = runBlocking {
+        val created = mutableListOf<DatagramSocket>()
+        val exchange = UdpDnsGatewayExchange(
+            socketFactory = {
+                object : DatagramSocket(null as SocketAddress?) {
+                    override fun connect(address: InetAddress, port: Int) {
+                        throw UncheckedIOException(NoRouteToHostException("No route to host"))
+                    }
+                }.also { created += it }
+            }
+        )
+        assertThat(exchange.roundTripMillis("127.0.0.1", 300)).isNull()
+        assertThat(created).hasSize(1)
+        assertThat(created.single().isClosed).isTrue()
     }
     // endregion
 

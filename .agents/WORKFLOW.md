@@ -45,5 +45,5 @@ O Luiz pode pedir que Lucas delegue partes da missão a agentes externos. O orqu
 2. **Regras fixas:** sem `commit`, `branch`, `push`, deploy, instalação ou segredo; trabalho alheio no working tree é preservado.
 3. **Compilar e testar é do orquestrador:** o Codex não roda Gradle/`dotnet` no sandbox. Quem orquestra roda a build e os testes por fora, corrige erros pequenos e devolve os maiores. Só depois disso a entrega vai ao Renan.
 4. **Outro repositório = `git worktree`** em branch própria saindo da `main` (o deploy do site é manual e só da `main`).
-5. **Conferência:** `git status`, diff de cada agente e capturas (`:desktop:shots`) contra a especificação visual. Entrega que não compila ou que escreveu fora da pasta dele volta para o agente.
+5. **Conferência:** `git status`, diff de cada agente e, nas telas, capturas do WinUI contra a especificação visual. Entrega que não compila ou que escreveu fora da pasta dele volta para o agente.
 6. **Ações externas** (deploy, release, repositório público, console de terceiros, aceite de termos) só com pedido explícito do Luiz, uma a uma.

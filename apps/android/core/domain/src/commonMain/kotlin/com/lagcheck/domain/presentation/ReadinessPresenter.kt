@@ -95,6 +95,80 @@ object ReadinessPresenter {
     /** Texto localizado de uma chave `network.band.*` do iOS. */
     fun bandText(key: String, language: ReadinessLanguage): String = table(language)[key] ?: key
 
+    /** O que o Teste Completo comprovou nesta medição (textos prontos no idioma ativo). */
+    fun whatItProves(
+        language: ReadinessLanguage,
+        loadMeasured: Boolean,
+        isInconclusive: Boolean = false
+    ): List<String> = if (isInconclusive) {
+        listOf(
+            when (language) {
+                ReadinessLanguage.PT_BR -> "Quantas respostas UDP válidas chegaram até a região medida antes do encerramento."
+                ReadinessLanguage.EN -> "How many valid UDP replies arrived from the measured region before the test ended."
+                ReadinessLanguage.ES -> "Cuántas respuestas UDP válidas llegaron desde la región medida antes de finalizar."
+            }
+        )
+    } else {
+        buildList {
+            add(
+                when (language) {
+                    ReadinessLanguage.PT_BR -> "Latência, variação (jitter) e perda de pacotes em repouso até a região medida via UDP."
+                    ReadinessLanguage.EN -> "Latency, jitter, and packet loss at rest to the measured region over UDP."
+                    ReadinessLanguage.ES -> "Latencia, variación (jitter) y pérdida de paquetes en reposo hasta la región medida por UDP."
+                }
+            )
+            if (loadMeasured) {
+                add(
+                    when (language) {
+                        ReadinessLanguage.PT_BR -> "Como a conexão responde quando a rede fica ocupada por download simultâneo."
+                        ReadinessLanguage.EN -> "How the connection responds while the network is busy with a simultaneous download."
+                        ReadinessLanguage.ES -> "Cómo responde la conexión cuando la red está ocupada por una descarga simultánea."
+                    }
+                )
+            }
+        }
+    }
+
+    /** Limites honestos do que o Teste Completo não comprova (textos prontos no idioma ativo). */
+    fun whatItDoesNotProve(
+        language: ReadinessLanguage,
+        isEstimate: Boolean = false,
+        loadMeasured: Boolean = true
+    ): List<String> = buildList {
+        add(
+            when (language) {
+                ReadinessLanguage.PT_BR -> "Não é o ping real do servidor da sua partida nem garante desempenho futuro."
+                ReadinessLanguage.EN -> "It is not the real ping of your match server and does not guarantee future performance."
+                ReadinessLanguage.ES -> "No es el ping real del servidor de tu partida ni garantiza el rendimiento futuro."
+            }
+        )
+        add(
+            when (language) {
+                ReadinessLanguage.PT_BR -> "Não identifica se uma falha veio do roteador local ou da operadora sem medição local separada."
+                ReadinessLanguage.EN -> "It does not identify whether an issue came from your local router or ISP without a separate local check."
+                ReadinessLanguage.ES -> "No identifica si una falla vino del router local o del proveedor sin una medición local aparte."
+            }
+        )
+        if (isEstimate) {
+            add(
+                when (language) {
+                    ReadinessLanguage.PT_BR -> "Para este jogo sem versão nativa de PC, o resultado é uma estimativa regional medida pelo computador."
+                    ReadinessLanguage.EN -> "For this game without a native PC version, the result is a regional estimate measured from your computer."
+                    ReadinessLanguage.ES -> "Para este juego sin versión nativa de PC, el resultado es una estimación regional medida desde tu computadora."
+                }
+            )
+        }
+        if (!loadMeasured) {
+            add(
+                when (language) {
+                    ReadinessLanguage.PT_BR -> "Não avaliou o comportamento da conexão sob carga simultânea."
+                    ReadinessLanguage.EN -> "It did not evaluate how the connection behaves under simultaneous load."
+                    ReadinessLanguage.ES -> "No evaluó cómo se comporta la conexión bajo carga simultánea."
+                }
+            )
+        }
+    }
+
     private fun table(language: ReadinessLanguage) = when (language) {
         ReadinessLanguage.PT_BR -> ReadinessCopyTable.pt_br
         ReadinessLanguage.EN -> ReadinessCopyTable.en

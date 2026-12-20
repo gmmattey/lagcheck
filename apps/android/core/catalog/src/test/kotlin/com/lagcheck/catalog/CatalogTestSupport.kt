@@ -1,6 +1,5 @@
 package com.lagcheck.catalog
 
-import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -11,14 +10,62 @@ internal object CatalogTestSupport {
     /** Instante dentro da janela de validade do catálogo local v3. */
     val NOW: Instant = Instant.parse("2026-10-17T12:00:00Z")
 
+    /**
+     * Payload schema 3 sintético de teste (substitui a antiga cópia embarcada no desktop após a Decisão 193)
+     * para validar o decodificador legado e a resolução de rotas sem depender de arquivo do Windows.
+     */
     fun realEnvelopeBytes(): ByteArray {
-        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-        while (dir != null) {
-            val f = File(dir, "android/engine-host/src/main/resources/catalog-base.json")
-            if (f.exists()) return f.readBytes()
-            dir = dir.parentFile
+        val regionOrder = listOf(
+            "sa-east-1", "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1",
+            "eu-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-north-1", "eu-south-1",
+            "ap-northeast-1", "ap-northeast-2", "ap-northeast-3", "ap-southeast-1", "ap-southeast-2",
+            "ap-south-1", "ap-east-1", "me-south-1", "af-south-1"
+        )
+        val regionsJson = regionOrder.joinToString(",") { defaultRegion(id = it) }
+
+        fun bundledGame(id: String, name: String, platforms: String, profile: String): String {
+            val owned = route(
+                id = "$id-owned", kind = "gameOwned", status = "pending", region = "$id-br",
+                strategy = "dedicatedServer", confidence = "high", precision = "dedicatedServer"
+            )
+            val aws = route(id = "$id-aws")
+            return defaultGame(
+                id = id,
+                name = name,
+                contexts = context(platforms = platforms, profile = profile, routes = "$owned,$aws")
+            )
         }
-        error("catalog-base.json local não encontrado")
+
+        val mobileAndAll = """"iphone","android","playstation","xbox","pc","nintendo""""
+        val mobileOnly = """"iphone","android""""
+        val pcAndConsole = """"playstation","xbox","pc""""
+
+        val namedGames = listOf(
+            bundledGame("fortnite", "Fortnite", mobileAndAll, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("valorant", "VALORANT", pcAndConsole, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("roblox", "Roblox", """"iphone","android","pc"""", "CASUAL_REALTIME"),
+            bundledGame("brawl-stars", "Brawl Stars", mobileOnly, "MOBILE_REALTIME"),
+            bundledGame("call-of-duty-mobile", "COD Mobile", mobileOnly, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("free-fire", "Free Fire", mobileOnly, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("pubg-mobile", "PUBG Mobile", mobileOnly, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("wild-rift", "Wild Rift", mobileOnly, "MOBILE_REALTIME"),
+            bundledGame("minecraft", "Minecraft", mobileAndAll, "CASUAL_REALTIME"),
+            bundledGame("blood-strike", "Blood Strike", """"iphone","android","pc"""", "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("rainbow-six-mobile", "Rainbow Six Mobile", mobileOnly, "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("rocket-league-sideswipe", "Rocket League Sideswipe", mobileOnly, "CASUAL_REALTIME"),
+            bundledGame("clash-royale", "Clash Royale", mobileOnly, "MOBILE_REALTIME"),
+            bundledGame("delta-force", "Delta Force", """"iphone","android","pc"""", "BATTLE_ROYALE_COMPETITIVE"),
+            bundledGame("standoff-2", "Standoff 2", mobileOnly, "BATTLE_ROYALE_COMPETITIVE"),
+        )
+        val extraGames = (1..109).map { index ->
+            bundledGame("sample-game-$index", "Sample Game $index", mobileOnly, "CASUAL_REALTIME")
+        }
+        return payload(
+            games = (namedGames + extraGames).joinToString(","),
+            regions = regionsJson,
+            assetBase = "https://lagcheck.signallq.com/",
+            catalogVersion = "v1-test-schema3"
+        ).toByteArray(Charsets.UTF_8)
     }
 
     fun newKeyPair(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()

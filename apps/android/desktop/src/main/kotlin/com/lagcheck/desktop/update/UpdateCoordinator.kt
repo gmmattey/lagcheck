@@ -1,12 +1,13 @@
 package com.lagcheck.desktop.update
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
 import java.util.Properties
+import java.util.UUID
 
 sealed interface UpdateState {
     data object Nenhuma : UpdateState
@@ -21,9 +22,11 @@ class UpdateCoordinator(
     private val store: UpdateStore = UpdateStore(),
     private val transport: HttpTransport = CachedTransport(JdkTransport(source.allowedHosts, UpdateSource.installedVersion), store)
 ) {
-    var state: UpdateState by mutableStateOf(UpdateState.Nenhuma)
+    @Volatile
+    var state: UpdateState = UpdateState.Nenhuma
         private set
-    var automatic: Boolean by mutableStateOf(store.automatic)
+    @Volatile
+    var automatic: Boolean = store.automatic
         private set
     val lastChecked: Instant? get() = store.lastChecked
 
@@ -79,15 +82,59 @@ data class UpdateSourceConfig(val manifestUrl: String, val githubRepository: Str
 }
 
 class UpdateStore(private val file: File = File(System.getProperty("user.home"), ".lagcheck-desktop/update.properties")) {
-    private val properties = Properties().apply { if (file.isFile) file.inputStream().use(::load) }
+    private val lock = Any()
+    private val properties = Properties().apply {
+        if (file.isFile) {
+            val loaded = Properties()
+            val ok = runCatching { file.inputStream().use { loaded.load(it) } }.isSuccess
+            if (ok) putAll(loaded)
+        }
+    }
+
     var automatic: Boolean
-        get() = properties.getProperty("automatic", "false").toBoolean()
-        set(value) { properties.setProperty("automatic", value.toString()); save() }
+        get() = synchronized(lock) { properties.getProperty("automatic", "false").toBoolean() }
+        set(value) = synchronized(lock) { properties.setProperty("automatic", value.toString()); save() }
+
     var etag: String?
-        get() = properties.getProperty("etag")
-        set(value) { if (value == null) properties.remove("etag") else properties.setProperty("etag", value); save() }
-    val lastChecked: Instant? get() = properties.getProperty("lastChecked")?.let { runCatching { Instant.ofEpochMilli(it.toLong()) }.getOrNull() }
-    fun canCheck(now: Instant = Instant.now()): Boolean = lastChecked?.let { Duration.between(it, now) >= Duration.ofHours(6) } ?: true
-    fun markChecked(now: Instant = Instant.now()) { properties.setProperty("lastChecked", now.toEpochMilli().toString()); save() }
-    private fun save() { file.parentFile?.mkdirs(); file.outputStream().use { properties.store(it, "LagCheck desktop update") } }
+        get() = synchronized(lock) { properties.getProperty("etag") }
+        set(value) = synchronized(lock) {
+            if (value == null) properties.remove("etag") else properties.setProperty("etag", value)
+            save()
+        }
+
+    val lastChecked: Instant?
+        get() = synchronized(lock) {
+            properties.getProperty("lastChecked")?.let { runCatching { Instant.ofEpochMilli(it.toLong()) }.getOrNull() }
+        }
+
+    fun canCheck(now: Instant = Instant.now()): Boolean =
+        lastChecked?.let { Duration.between(it, now) >= Duration.ofHours(6) } ?: true
+
+    fun markChecked(now: Instant = Instant.now()) = synchronized(lock) {
+        properties.setProperty("lastChecked", now.toEpochMilli().toString())
+        save()
+    }
+
+    private fun save() {
+        runCatching {
+            val parent = file.absoluteFile.parentFile
+            parent?.mkdirs()
+            val tmp = File(parent ?: File("."), "${file.name}.${UUID.randomUUID()}.tmp")
+            try {
+                tmp.outputStream().use { properties.store(it, "LagCheck desktop update") }
+                try {
+                    Files.move(
+                        tmp.toPath(),
+                        file.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                runCatching { tmp.delete() }
+            }
+        }
+    }
 }

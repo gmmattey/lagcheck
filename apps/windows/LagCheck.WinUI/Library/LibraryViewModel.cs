@@ -10,10 +10,11 @@ using LagCheck.WinUI.Localization;
 
 namespace LagCheck.WinUI.Library;
 
-public sealed class LibraryViewModel : INotifyPropertyChanged
+public sealed class LibraryViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly ILibraryBridge _bridge;
     private readonly ILibraryDiagnosticNavigator _diagnosticNavigator;
+    private bool _disposed;
     private IReadOnlyList<LibraryGame> _games = Array.Empty<LibraryGame>();
     private string _searchText = string.Empty;
     private LibraryFilter _selectedFilter = LibraryFilter.Installed;
@@ -30,11 +31,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         _diagnosticNavigator = diagnosticNavigator ?? UnavailableLibraryDiagnosticNavigator.Instance;
         VisibleGames = new ObservableCollection<LibraryGame>();
 
-        LocalizationService.Instance.LanguageChanged += () =>
-        {
-            OnPropertyChanged(nameof(SelectedFilterLabel));
-            OnPropertyChanged(nameof(GameCountLabel));
-        };
+        LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         RefreshCommand = new AsyncCommand(_ => RefreshAsync());
         SelectFilterCommand = new AsyncCommand(SetFilterAsync);
         SelectGameCommand = new AsyncCommand(SelectGameAsync);
@@ -145,7 +142,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             ApplyResult(await _bridge.RescanAsync());
             if (IsScanning) await WaitForScanCompletionAsync();
         }
-        catch (Exception) { LastOperationSucceeded = false; Notice = "Não foi possível procurar os jogos agora."; }
+        catch (Exception) { LastOperationSucceeded = false; Notice = Strings.Tr("Não foi possível procurar os jogos agora."); }
     }
 
     private async Task WaitForScanCompletionAsync()
@@ -161,7 +158,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             if (!snapshot.IsScanning) return;
         }
 
-        Notice = "A busca continua em segundo plano. Atualize a biblioteca em instantes.";
+        Notice = Strings.Tr("A busca continua em segundo plano. Atualize a biblioteca em instantes.");
     }
 
     private Task SetFilterAsync(object? parameter)
@@ -174,21 +171,21 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     {
         if (parameter is not LibraryGame game) return;
         try { ApplyResult(await _bridge.SelectAsync(game.Id)); }
-        catch (Exception) { LastOperationSucceeded = false; Notice = "Não foi possível selecionar esse jogo."; }
+        catch (Exception) { LastOperationSucceeded = false; Notice = Strings.Tr("Não foi possível selecionar esse jogo."); }
     }
 
     private async Task ToggleFavoriteAsync(object? parameter)
     {
         if (parameter is not LibraryGame game) return;
         try { ApplyResult(await _bridge.SetFavoriteAsync(game.Id, !game.IsFavorite)); }
-        catch (Exception) { LastOperationSucceeded = false; Notice = "Não foi possível atualizar os favoritos."; }
+        catch (Exception) { LastOperationSucceeded = false; Notice = Strings.Tr("Não foi possível atualizar os favoritos."); }
     }
 
     public async Task LaunchAsync(object? parameter)
     {
         if (parameter is not LibraryGame game || !game.IsInstalled || !game.IsLaunchable) return;
         try { ApplyResult(await _bridge.LaunchAsync(game.Id)); }
-        catch (Exception) { LastOperationSucceeded = false; Notice = "Não foi possível pedir a abertura do jogo."; }
+        catch (Exception) { LastOperationSucceeded = false; Notice = Strings.Tr("Não foi possível pedir a abertura do jogo."); }
     }
 
     private Task TestConnectionAsync(object? parameter)
@@ -196,7 +193,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (parameter is not LibraryGame game || !game.IsInstalled || game.NetworkKind == GameNetworkKind.Offline) return Task.CompletedTask;
         if (game.NetworkKind == GameNetworkKind.Supported && string.IsNullOrWhiteSpace(game.DiagnosticGameId))
         {
-            Notice = "Este jogo não tem um mapeamento de diagnóstico homologado.";
+            Notice = Strings.Tr("Este jogo não tem um mapeamento de diagnóstico homologado.");
             return Task.CompletedTask;
         }
 
@@ -205,7 +202,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var request = new ManualDiagnosticRequest(game.DiagnosticGameId, game.Title, game.NetworkKind);
         if (!_diagnosticNavigator.NavigateToManualDiagnostic(request))
         {
-            Notice = "O Check manual não está disponível neste momento.";
+            Notice = Strings.Tr("O teste manual não está disponível neste momento.");
         }
         return Task.CompletedTask;
     }
@@ -214,7 +211,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     {
         if (parameter is not LibraryGame game || !game.IsInstalled) return;
         try { ApplyResult(await _bridge.RefreshArtworkAsync(game.Id)); }
-        catch (Exception) { LastOperationSucceeded = false; Notice = "Não foi possível atualizar a imagem agora."; }
+        catch (Exception) { LastOperationSucceeded = false; Notice = Strings.Tr("Não foi possível atualizar a imagem agora."); }
     }
 
     /// <summary>Chamado pela viewport da Page, nunca por todos os jogos conhecidos.</summary>
@@ -223,7 +220,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var ids = gameIds.Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .Where(id => _games.Any(game => game.Id == id))
-            .Take(8)
+            .Take(LibraryArtworkMerger.MaxArtworkBatchSize)
             .ToArray();
         if (ids.Length == 0) return;
 
@@ -299,6 +296,19 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         field = value;
         OnPropertyChanged(propertyName);
         return true;
+    }
+
+    private void OnLanguageChanged()
+    {
+        OnPropertyChanged(nameof(SelectedFilterLabel));
+        OnPropertyChanged(nameof(GameCountLabel));
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

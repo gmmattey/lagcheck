@@ -13,14 +13,12 @@ import com.lagcheck.desktop.library.network.CatalogGame
 import com.lagcheck.desktop.library.network.NetworkSupportResolver
 import com.lagcheck.desktop.library.scanner.SteamScanner
 
-/** Liga a biblioteca ao catálogo local embarcado, a mesma fonte que decide o que o Check consegue medir. */
+/** Liga a biblioteca ao catálogo remoto fornecido pelo host, sem nenhuma lista local embutida (Decisão 193). */
 object DesktopNetworkSupport {
-    private val catalogGames: List<CatalogGame> by lazy { Measurement.games.map { CatalogGame(it.id, it.name) } }
-
-    val resolver = NetworkSupportResolver(
-        catalog = { catalogGames },
-        regionLabel = { Measurement.measuredRegion(it)?.label },
-    )
+    fun resolver(
+        catalog: () -> List<CatalogGame>,
+        regionLabel: (String) -> String? = { null },
+    ): NetworkSupportResolver = NetworkSupportResolver(catalog = catalog, regionLabel = regionLabel)
 }
 
 /** Catálogo da Microsoft Store: só consulta a rede com o download de imagens ligado e guarda as respostas em disco. */

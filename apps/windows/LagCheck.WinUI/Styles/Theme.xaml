@@ -188,14 +188,12 @@
   </LinearGradientBrush>
   <Style x:Key="PremiumCardStyle" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource PremiumCardBrush}"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="CornerRadius" Value="12"/>
   </Style>
   <Style x:Key="GlassCardStyle" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource GlassBrush}"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="CornerRadius" Value="12"/>
     <Setter Property="Padding" Value="20"/>
   </Style>
@@ -225,7 +223,6 @@
       <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
       <Border x:Name="Veil" Background="White" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}"/>
       <Border x:Name="PressedVeil" Background="Black" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}"/>
-      <Border x:Name="HoverRing" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" BorderBrush="{StaticResource PurpleLightBrush}" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
       <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                         Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
@@ -234,7 +231,7 @@
         <VisualStateGroup x:Name="CommonStates">
           <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.18"/></VisualStateGroup.Transitions>
           <VisualState x:Name="Normal"/>
-          <VisualState x:Name="PointerOver"><Storyboard><DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0"/><DoubleAnimation Storyboard.TargetName="HoverRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/></Storyboard></VisualState>
+          <VisualState x:Name="PointerOver"><Storyboard><DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0"/></Storyboard></VisualState>
           <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity" To="0.02" Duration="0"/><DoubleAnimation Storyboard.TargetName="PressedVeil" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0"/></Storyboard></VisualState>
           <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0"/></Storyboard></VisualState>
         </VisualStateGroup>
@@ -250,8 +247,8 @@
 
   <ControlTemplate x:Key="HeroPrimaryButtonTemplate" TargetType="Button">
     <Grid x:Name="RootGrid" UseLayoutRounding="True">
-      <Border x:Name="OuterRing" BorderBrush="{StaticResource HomeHeroCtaRingBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
-      <Border x:Name="Fill" Margin="4" Background="{TemplateBinding Background}" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12"/>
+      <Border x:Name="OuterRing" Background="{StaticResource SurfaceElevatedBrush}" BorderThickness="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+      <Border x:Name="Fill" Margin="4" Background="{TemplateBinding Background}" BorderThickness="0" CornerRadius="12"/>
       <Border x:Name="Veil" Margin="4" Background="White" Opacity="0" IsHitTestVisible="False" CornerRadius="12"/>
       <Border x:Name="PressedVeil" Margin="4" Background="Black" Opacity="0" IsHitTestVisible="False" CornerRadius="12"/>
       <Border x:Name="FocusRing" BorderBrush="{StaticResource PurpleLightBrush}" BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
@@ -273,7 +270,7 @@
         <VisualStateGroup x:Name="CommonStates">
           <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.18"/></VisualStateGroup.Transitions>
           <VisualState x:Name="Normal"/>
-          <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="OuterRing.BorderBrush" Value="#8CA78BFA"/></VisualState.Setters><Storyboard><DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0"/></Storyboard></VisualState>
+          <VisualState x:Name="PointerOver"><Storyboard><DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0"/></Storyboard></VisualState>
           <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="PressedVeil" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0"/></Storyboard></VisualState>
           <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0"/><DoubleAnimation Storyboard.TargetName="OuterRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/></Storyboard></VisualState>
         </VisualStateGroup>
@@ -289,6 +286,7 @@
 
   <Style TargetType="Button">
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
     <Setter Property="Background" Value="{StaticResource PillSurfaceBrush}"/>
@@ -300,9 +298,9 @@
   </Style>
 
   <Style x:Key="PillPrimaryButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="FontFamily" Value="{StaticResource BodySemiBoldFont}"/>
     <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="Height" Value="56"/>
@@ -316,8 +314,7 @@
 
   <!-- CTA exclusivo do Hero da Home: o anel externo separa a ação principal dos demais botões. -->
   <Style x:Key="HomeHeroCtaButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource HomeHeroCtaButtonTemplate}"/>
     <Setter Property="FontFamily" Value="{StaticResource BodySemiBoldFont}"/>
     <Setter Property="FontWeight" Value="Normal"/>
@@ -347,9 +344,9 @@
   </Style>
 
   <Style x:Key="GhostPillButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="FontFamily" Value="{StaticResource BodySemiBoldFont}"/>
     <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="Height" Value="52"/>
@@ -360,9 +357,9 @@
   </Style>
 
   <Style x:Key="CircleIconButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="Width" Value="46"/>
     <Setter Property="Height" Value="46"/>
     <Setter Property="Padding" Value="0"/>
@@ -371,9 +368,9 @@
   </Style>
 
   <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="FontFamily" Value="{StaticResource BodySemiBoldFont}"/>
     <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="MinHeight" Value="44"/>
@@ -392,17 +389,27 @@
   </Style>
 
   <Style x:Key="PillChipButtonStyle" TargetType="Button">
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{StaticResource SurfaceDepthBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
     <Setter Property="FontFamily" Value="{StaticResource BodyMediumFont}"/>
     <Setter Property="FontWeight" Value="Normal"/>
-    <Setter Property="Height" Value="36"/>
+    <Setter Property="MinHeight" Value="40"/>
+    <Setter Property="Height" Value="40"/>
     <Setter Property="Padding" Value="16,0"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Background" Value="{StaticResource ChipElevatedBrush}"/>
     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
     <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+
+  <!-- Filtros do Histórico: o ativo é claro, como no desenho -->
+  <Style x:Key="FilterChipStyle" TargetType="Button" BasedOn="{StaticResource PillChipButtonStyle}">
+    <Setter Property="CornerRadius" Value="20"/>
+  </Style>
+  <Style x:Key="FilterChipSelectedStyle" TargetType="Button" BasedOn="{StaticResource FilterChipStyle}">
+    <Setter Property="Background" Value="{StaticResource TextPrimaryBrush}"/>
+    <Setter Property="Foreground" Value="#0B0D10"/>
   </Style>
 
   <!-- Link roxo sem fundo (Cancelar, Escolher outro jogo) -->

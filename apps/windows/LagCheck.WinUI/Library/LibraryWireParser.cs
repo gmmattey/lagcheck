@@ -50,14 +50,15 @@ public static class LibraryWireParser
             ReadArray(game, "tags").Select(item => item.GetString()).Where(item => !string.IsNullOrWhiteSpace(item)).Cast<string>().ToArray(),
             ReadString(game, "description"),
             ReadArray(game, "alsoIds").Select(item => item.GetString()).Where(item => !string.IsNullOrWhiteSpace(item)).Cast<string>().ToArray(),
-            ParseInfo(game),
-            ParseScreenshots(game),
             PlayTimeMinutes: Math.Max(0, ReadInt64(game, "playTimeMinutes") ?? 0),
             SizeOnDiskBytes: ReadInt64(game, "sizeOnDiskBytes"),
             UpdateState: ParseUpdateState(ReadString(game, "updateState")),
             DownloadBytesCompleted: ReadInt64(game, "downloadBytesCompleted"),
             DownloadBytesTotal: ReadInt64(game, "downloadBytesTotal"),
-            LogoArtworkPath: ReadLocalPath(game, "logoArtworkPath"));
+            LogoArtworkPath: ReadLocalPath(game, "logoArtworkPath"),
+            SupportCase: ReadString(game, "supportCase"),
+            IsEstimate: ReadBoolean(game, "isEstimate"),
+            CoverCredit: ReadString(game, "coverCredit"));
     }
 
     private static GameUpdateState ParseUpdateState(string? value) => value switch
@@ -66,43 +67,6 @@ public static class LibraryWireParser
         "updateRequired" => GameUpdateState.UpdateRequired,
         _ => GameUpdateState.Ready,
     };
-
-    private static GameScreenshot[] ParseScreenshots(JsonElement game) =>
-        ReadArray(game, "screenshots")
-            .Where(item => item.ValueKind == JsonValueKind.Object)
-            .Select(item => (Path: ReadLocalPath(item, "path"), Item: item))
-            .Where(entry => entry.Path is not null)
-            .Select(entry => new GameScreenshot(
-                entry.Path!, ReadLocalPath(entry.Item, "thumbnailPath"), ReadInt64(entry.Item, "createdEpochMs"),
-                (int?)ReadInt64(entry.Item, "width"), (int?)ReadInt64(entry.Item, "height")))
-            .ToArray();
-
-    private static GameInfo? ParseInfo(JsonElement game)
-    {
-        if (!game.TryGetProperty("info", out var info) || info.ValueKind != JsonValueKind.Object) return null;
-        string[] Strs(string name) => ReadArray(info, name).Select(item => item.GetString()).Where(item => !string.IsNullOrWhiteSpace(item)).Cast<string>().ToArray();
-        var parsed = new GameInfo(
-            ReadString(info, "description"),
-            ReadString(info, "developer"),
-            ReadString(info, "publisher"),
-            ReadString(info, "releaseDate"),
-            Strs("genres"),
-            Strs("modes"),
-            ControllerSupport: ReadString(info, "controllerSupport"),
-            MetacriticScore: (int?)ReadInt64(info, "metacriticScore"),
-            RecommendationsTotal: (int?)ReadInt64(info, "recommendationsTotal"),
-            HasCloudSaves: ReadBoolean(info, "hasCloudSaves"),
-            AntiCheat: ReadString(info, "antiCheat"),
-            HasPtBr: ReadNullableBoolean(info, "hasPtBr"),
-            PcMinimumRequirements: ReadString(info, "pcMinimumRequirements"),
-            StoreScreenshots: Strs("storeScreenshots"));
-        return parsed.IsEmpty ? null : parsed;
-    }
-
-    private static bool? ReadNullableBoolean(JsonElement source, string name) =>
-        source.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean()
-            : null;
 
     private static string? ReadLocalPath(JsonElement source, string name)
     {

@@ -7,75 +7,12 @@ using LagCheck.WinUI.Localization;
 
 namespace LagCheck.WinUI.Library;
 
-/// <summary>
-/// O que as lojas publicam sobre o jogo (descrição, estúdio, lançamento, gêneros, modos). Só o que a fonte devolveu:
-/// campo ausente fica nulo ou vazio e a interface o omite. Modos usam chaves estáveis do host.
-/// </summary>
-public sealed record GameInfo(
-    string? Description,
-    string? Developer,
-    string? Publisher,
-    string? ReleaseDate,
-    IReadOnlyList<string> Genres,
-    IReadOnlyList<string> Modes,
-    string? ControllerSupport = null,
-    int? MetacriticScore = null,
-    int? RecommendationsTotal = null,
-    bool HasCloudSaves = false,
-    string? AntiCheat = null,
-    bool? HasPtBr = null,
-    string? PcMinimumRequirements = null,
-    IReadOnlyList<string>? StoreScreenshots = null)
-{
-    private static readonly HashSet<string> OnlineModes = new(StringComparer.Ordinal) { "online_multiplayer", "online_coop", "mmo", "crossplay" };
-
-    public bool IsEmpty =>
-        Description is null &&
-        Developer is null &&
-        Publisher is null &&
-        ReleaseDate is null &&
-        Genres.Count == 0 &&
-        Modes.Count == 0 &&
-        ControllerSupport is null &&
-        MetacriticScore is null &&
-        RecommendationsTotal is null &&
-        !HasCloudSaves &&
-        AntiCheat is null &&
-        HasPtBr is null &&
-        PcMinimumRequirements is null &&
-        (StoreScreenshots is null || StoreScreenshots.Count == 0);
-    public bool IsOnline => Modes.Any(OnlineModes.Contains);
-
-    /// <summary>Indica jogo exclusivamente solo de acordo com os modos declarados pela loja.</summary>
-    public bool IsStrictlyOffline =>
-        Modes.Contains("singleplayer", StringComparer.Ordinal) &&
-        !IsOnline &&
-        !Modes.Contains("multiplayer", StringComparer.Ordinal) &&
-        !Modes.Contains("coop", StringComparer.Ordinal);
-
-    /// <summary>Rótulo traduzido de um modo; null para chave desconhecida (não inventa texto).</summary>
-    public static string? ModeLabel(string mode) => mode switch
-    {
-        "singleplayer" => Strings.Tr("Um jogador"),
-        "multiplayer" => Strings.Tr("Multijogador"),
-        "online_multiplayer" => Strings.Tr("Multijogador online"),
-        "coop" => Strings.Tr("Co-op"),
-        "online_coop" => Strings.Tr("Co-op online"),
-        "mmo" => Strings.Tr("MMO"),
-        "crossplay" => Strings.Tr("Jogo entre plataformas"),
-        _ => null,
-    };
-}
-
 public enum GameUpdateState
 {
     Ready,
     UpdateRequired,
     Downloading,
 }
-
-/// <summary>Print que o usuário tirou no jogo. Caminhos locais; a miniatura é opcional.</summary>
-public sealed record GameScreenshot(string Path, string? ThumbnailPath, long? CreatedEpochMs, int? Width, int? Height);
 
 /// <summary>
 /// Projeção da biblioteca emitida pelo host Kotlin. Esta camada não lê launchers,
@@ -100,17 +37,16 @@ public sealed record LibraryGame(
     IReadOnlyList<string> Tags,
     string? Description,
     IReadOnlyList<string> AlsoIds,
-    GameInfo? Info = null,
-    IReadOnlyList<GameScreenshot>? Screenshots = null,
     long PlayTimeMinutes = 0,
     long? SizeOnDiskBytes = null,
     GameUpdateState UpdateState = GameUpdateState.Ready,
     long? DownloadBytesCompleted = null,
     long? DownloadBytesTotal = null,
-    string? LogoArtworkPath = null)
+    string? LogoArtworkPath = null,
+    string? SupportCase = null,
+    bool IsEstimate = false,
+    string? CoverCredit = null)
 {
-    /// <summary>Prints do próprio usuário (hoje só Steam); vazio quando o launcher não os expõe.</summary>
-    public IReadOnlyList<GameScreenshot> UserScreenshots => Screenshots ?? Array.Empty<GameScreenshot>();
 
     public string? FormattedPlayTime
     {

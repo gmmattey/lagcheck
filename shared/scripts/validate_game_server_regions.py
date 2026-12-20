@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Valida shared/catalog/game-server-regions.json e confere as cópias byte-idênticas (Decisão 177).
+"""Valida shared/catalog/game-server-regions.json e, se informado, a cópia do site (Decisão 177).
 
 Uso: python3 shared/scripts/validate_game_server_regions.py [--sync] [--site-dir DIR]
-  --sync      copia a fonte única para o engine-host (desktop) e, se informado, o site.
+  --sync      copia a fonte única para o site, quando --site-dir for informado.
   --site-dir  raiz de pages/lagcheck do site (opcional).
 """
 import json, re, shutil, sys, filecmp
@@ -10,11 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "shared/catalog/game-server-regions.json"
-COPIES = [
-    ROOT / "apps/android/engine-host/src/main/resources/game-server-regions.json",
-]
 CATALOG_V3 = ROOT / "apps/worker/catalog/catalog-v3.candidate.json"
-BASE = ROOT / "apps/android/engine-host/src/main/resources/catalog-base.json"
 
 
 def fail(msg):
@@ -25,7 +21,7 @@ def fail(msg):
 def main():
     args = sys.argv[1:]
     site_dir = Path(args[args.index("--site-dir") + 1]) if "--site-dir" in args else None
-    copies = list(COPIES) + ([site_dir / "src/data/game-server-regions.json"] if site_dir else [])
+    copies = [site_dir / "src/data/game-server-regions.json"] if site_dir else []
     if "--sync" in args:
         for c in copies:
             c.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +52,6 @@ def main():
         if target not in seen:
             fail(f"alias {al} aponta para gameId inexistente {target}")
     need = {g["id"] for g in json.loads(CATALOG_V3.read_text())["games"]}
-    need |= {g["id"] for g in json.loads(BASE.read_text())["games"]}
     missing = sorted(need - seen)
     if missing:
         fail(f"jogos sem entrada: {missing}")

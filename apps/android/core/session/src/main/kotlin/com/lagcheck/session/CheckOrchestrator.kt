@@ -17,10 +17,17 @@ import com.lagcheck.network.local.GatewayProber
 import com.lagcheck.network.local.StunTopologyProbe
 import com.lagcheck.domain.model.InconclusiveReason
 import com.lagcheck.domain.model.MeasurementConfidence
+import com.lagcheck.domain.model.MeasurementEvaluation
 import com.lagcheck.domain.model.ProbeAcceptancePolicy
 import com.lagcheck.domain.model.ProbeSample
+import com.lagcheck.domain.model.QualityMetrics
+import com.lagcheck.domain.model.QualityProfileId
 import com.lagcheck.domain.model.thinnedForDisplay
+import com.lagcheck.domain.rules.DeepCheckEvaluation
+import com.lagcheck.domain.rules.DeepCheckEvaluator
+import com.lagcheck.domain.rules.DeepCheckLoadImpact
 import com.lagcheck.domain.rules.GameReadinessEvaluator
+import com.lagcheck.domain.rules.QualityEvaluator
 import com.lagcheck.network.transport.LoadActivity
 import com.lagcheck.network.transport.ProbeCollection
 import com.lagcheck.network.transport.ProbePlan
@@ -38,7 +45,7 @@ fun interface ProbeCollector {
 
 fun interface LoadTransfer {
     /** [onFirstByte] marca o início da rede ocupada (Decisão 185); [onFraction] move a barra da fase (Decisão 186). */
-    suspend fun transfer(isWiFi: Boolean, onFirstByte: () -> Unit, onFraction: (Float) -> Unit): LoadOutcome
+    suspend fun transfer(unmetered: Boolean, onFirstByte: () -> Unit, onFraction: (Float) -> Unit): LoadOutcome
 }
 
 fun LoadTransfer(block: suspend () -> LoadOutcome) = LoadTransfer { _, onFirstByte, _ -> onFirstByte(); block() }
@@ -55,14 +62,23 @@ fun interface LoadProbeCollector {
 
 enum class CheckPhase { REST, LOAD }
 
+/** Estado factual da fase de download sob carga. */
+enum class LoadTransferStatus {
+    MEASURED,
+    INSUFFICIENT_TRANSFER,
+    FAILED_NO_BYTES,
+    NOT_RUN
+}
+
 /** O que o aparelho sabe do ambiente local antes de medir. Tudo vem do sistema operacional, nada é suposto. */
 data class CheckEnvironment(
     val isWiFi: Boolean = false,
     val gatewayAddress: String? = null,
     val localIp: String? = null,
     val wifiRadio: RadioTelemetrySnapshot.WifiDetails? = null,
-    /** Wi-Fi que gasta franquia (roteado do celular, por exemplo): a carga usa o teto de dados móveis. */
-    val isMetered: Boolean = false
+    /** Wi-Fi ou cabo que gasta franquia (roteado do celular, por exemplo): a carga usa o teto de dados móveis. */
+    val isMetered: Boolean = false,
+    val isEthernet: Boolean = false
 ) {
     companion object { val NONE = CheckEnvironment() }
 }
@@ -97,7 +113,10 @@ data class CheckResult(
     val localTelemetry: WiFiLocalTelemetry? = null,
     val wifiBand: WiFiBandDiagnosticResult? = null,
     val nat: NatTopologySnapshot? = null,
-    val wifiReading: CheckReadingResult? = null
+    val wifiReading: CheckReadingResult? = null,
+    val loadTransfer: LoadTransferStatus = if (loadSamples != null) LoadTransferStatus.MEASURED else LoadTransferStatus.NOT_RUN,
+    val restMetrics: QualityMetrics? = null,
+    val loadImpact: DeepCheckLoadImpact? = null
 ) {
     val loadMeasured: Boolean get() = loadSamples != null
 
@@ -132,7 +151,7 @@ class CheckOrchestrator(
 
     constructor(transport: UdpProbeTransport, loadTransport: HttpLoadTransport, local: LocalDiagnostics? = null) : this(
         { d, p, cb -> transport.collect(d, p, onProgress = cb) },
-        { isWiFi, onFirstByte, onFraction -> loadTransport.transfer(isWiFi, onFirstByte, onFraction) },
+        { unmetered, onFirstByte, onFraction -> loadTransport.transfer(unmetered, onFirstByte, onFraction) },
         local = local,
         loadProbes = { d, p, activity, cb -> transport.collect(d, p, activity, cb) }
     )
@@ -153,7 +172,19 @@ class CheckOrchestrator(
         } else null
 
         val rest = probes.collect(context.destination, restPlan) { event -> onProgress(progress(CheckPhase.REST, event, restPlan.count)) }
-        if (rest.aborted) return inconclusive(context, rest.samples, null, rest.abortReason, gatewayTelemetry, wifiBand, wifiReading)
+        if (rest.aborted) {
+            return inconclusive(
+                context = context,
+                rest = rest.samples,
+                load = null,
+                reason = rest.abortReason,
+                gateway = gatewayTelemetry,
+                wifiBand = wifiBand,
+                wifiReading = wifiReading,
+                loadTransfer = LoadTransferStatus.NOT_RUN,
+                restMetrics = diagnosticsOf(rest.samples, context.profileId)
+            )
+        }
 
         val (loadCollection, loadOutcome) = coroutineScope {
             val activity = LoadActivity()
@@ -161,7 +192,7 @@ class CheckOrchestrator(
             val loadFraction = AtomicReference(0f)
             val transfer = async {
                 try {
-                    load.transfer(env.isWiFi && !env.isMetered, activity::markStarted) { fraction ->
+                    load.transfer(!env.isMetered && (env.isWiFi || env.isEthernet), activity::markStarted) { fraction ->
                         loadFraction.set(fraction)
                         onProgress(CheckProgress(CheckPhase.LOAD, loadRatio(fraction), null))
                     }
@@ -177,16 +208,45 @@ class CheckOrchestrator(
             collected to (if (collected.aborted) LoadOutcome.Unavailable else transfer.await())
         }
         // Conexão que morre sob carga cancela a sessão inteira, como no iOS: nada de "pronto" sobre uma rota que caiu.
-        if (loadCollection.aborted) return inconclusive(context, rest.samples, loadCollection.samples, InconclusiveReason.POOR_SAMPLE_QUALITY, gatewayTelemetry, wifiBand, wifiReading)
+        if (loadCollection.aborted) {
+            return inconclusive(
+                context = context,
+                rest = rest.samples,
+                load = loadCollection.samples,
+                reason = InconclusiveReason.POOR_SAMPLE_QUALITY,
+                gateway = gatewayTelemetry,
+                wifiBand = wifiBand,
+                wifiReading = wifiReading,
+                loadTransfer = LoadTransferStatus.FAILED_NO_BYTES,
+                restMetrics = diagnosticsOf(rest.samples, context.profileId)
+            )
+        }
 
         // Repouso bom não é um Check Completo. Sem bytes de carga não houve estresse para sustentar
         // qualquer conclusão de Ranked, mesmo que o contrato legado do motor ainda aceite o repouso.
         if (loadOutcome !is LoadOutcome.Completed || loadOutcome.bytesTransferred <= 0L) {
-            return incompleteLoad(context, rest.samples, gatewayTelemetry, wifiBand, wifiReading)
+            return incompleteLoad(
+                context = context,
+                rest = rest.samples,
+                gateway = gatewayTelemetry,
+                wifiBand = wifiBand,
+                wifiReading = wifiReading,
+                restMetrics = diagnosticsOf(rest.samples, context.profileId)
+            )
         }
 
         if (loadCollection.samples.count { it.isValidResponse } < ProbeAcceptancePolicy.MINIMUM_VALID_RESPONSES) {
-            return inconclusive(context, rest.samples, loadCollection.samples, InconclusiveReason.POOR_SAMPLE_QUALITY, gatewayTelemetry, wifiBand, wifiReading)
+            return inconclusive(
+                context = context,
+                rest = rest.samples,
+                load = loadCollection.samples,
+                reason = InconclusiveReason.POOR_SAMPLE_QUALITY,
+                gateway = gatewayTelemetry,
+                wifiBand = wifiBand,
+                wifiReading = wifiReading,
+                loadTransfer = LoadTransferStatus.INSUFFICIENT_TRANSFER,
+                restMetrics = diagnosticsOf(rest.samples, context.profileId)
+            )
         }
 
         // A barra fecha antes de o resultado entrar.
@@ -205,8 +265,11 @@ class CheckOrchestrator(
         // catálogo curado ou Check Geral (`candidateProfileIds == null`) continua no
         // caminho de sempre, perfil único.
         val candidateProfileIds = context.candidateProfileIds
-        val assessment = if (candidateProfileIds != null) {
-            GameReadinessEvaluator.evaluateConservative(
+        val assessment: GameReadinessAssessment
+        val restMetrics: QualityMetrics
+        val loadImpact: DeepCheckLoadImpact?
+        if (candidateProfileIds != null) {
+            assessment = GameReadinessEvaluator.evaluateConservative(
                 restSamples = rest.samples,
                 loadSamples = usableLoad,
                 candidateProfiles = candidateProfileIds,
@@ -216,20 +279,67 @@ class CheckOrchestrator(
                 natSnapshot = null,
                 wifiBand = wifiBand
             )
+            val matchingDeep = candidateProfileIds.firstNotNullOfOrNull { profile ->
+                val deep = (DeepCheckEvaluator.evaluate(rest.samples, usableLoad, profile) as? DeepCheckEvaluation.Completed)?.result
+                    ?: return@firstNotNullOfOrNull null
+                val candidateAssessment = GameReadinessEvaluator.evaluate(
+                    qualityResult = deep.restResult,
+                    loadImpact = deep.metrics.loadImpact,
+                    profile = profile,
+                    confidence = MeasurementConfidence.HIGH,
+                    gatewayOutcome = GatewayProbeOutcome.Unobservable,
+                    serverArchitecture = architecture,
+                    natSnapshot = null,
+                    wifiBand = wifiBand
+                )
+                deep.takeIf { candidateAssessment.verdict == assessment.verdict }
+            } ?: (DeepCheckEvaluator.evaluate(rest.samples, usableLoad, context.profileId) as? DeepCheckEvaluation.Completed)?.result
+            restMetrics = matchingDeep?.restResult?.metrics ?: diagnosticsOf(rest.samples, context.profileId)
+            loadImpact = matchingDeep?.metrics?.loadImpact
         } else {
-            GameReadinessEvaluator.evaluate(
-                restSamples = rest.samples,
-                loadSamples = usableLoad,
-                profile = context.profileId,
-                confidence = MeasurementConfidence.HIGH,
-                gatewayOutcome = GatewayProbeOutcome.Unobservable,
-                serverArchitecture = architecture,
-                natSnapshot = null,
-                wifiBand = wifiBand
-            )
+            when (val deep = DeepCheckEvaluator.evaluate(rest.samples, usableLoad, context.profileId)) {
+                is DeepCheckEvaluation.Inconclusive -> {
+                    assessment = GameReadinessAssessment.INCONCLUSIVE
+                    restMetrics = deep.diagnostics
+                    loadImpact = null
+                }
+                is DeepCheckEvaluation.Completed -> {
+                    assessment = GameReadinessEvaluator.evaluate(
+                        qualityResult = deep.result.restResult,
+                        loadImpact = deep.result.metrics.loadImpact,
+                        profile = context.profileId,
+                        confidence = MeasurementConfidence.HIGH,
+                        gatewayOutcome = GatewayProbeOutcome.Unobservable,
+                        serverArchitecture = architecture,
+                        natSnapshot = null,
+                        wifiBand = wifiBand
+                    )
+                    restMetrics = deep.result.restResult.metrics
+                    loadImpact = deep.result.metrics.loadImpact
+                }
+            }
         }
-        return CheckResult(context, assessment, rest.samples, usableLoad, null, gatewayTelemetry, wifiBand, null, wifiReading)
+        return CheckResult(
+            context = context,
+            assessment = assessment,
+            restSamples = rest.samples,
+            loadSamples = usableLoad,
+            abortReason = null,
+            localTelemetry = gatewayTelemetry,
+            wifiBand = wifiBand,
+            nat = null,
+            wifiReading = wifiReading,
+            loadTransfer = LoadTransferStatus.MEASURED,
+            restMetrics = restMetrics,
+            loadImpact = loadImpact
+        )
     }
+
+    private fun diagnosticsOf(samples: List<ProbeSample>, profile: QualityProfileId): QualityMetrics =
+        when (val evaluation = QualityEvaluator.evaluate(samples, profile)) {
+            is MeasurementEvaluation.Completed -> evaluation.result.metrics
+            is MeasurementEvaluation.Inconclusive -> evaluation.diagnostics
+        }
 
     private fun inconclusive(
         context: ResolvedMeasurementContext,
@@ -238,8 +348,23 @@ class CheckOrchestrator(
         reason: InconclusiveReason?,
         gateway: WiFiLocalTelemetry?,
         wifiBand: WiFiBandDiagnosticResult?,
-        wifiReading: CheckReadingResult?
-    ) = CheckResult(context, GameReadinessAssessment.INCONCLUSIVE, rest, load, reason, gateway, wifiBand, null, wifiReading)
+        wifiReading: CheckReadingResult?,
+        loadTransfer: LoadTransferStatus,
+        restMetrics: QualityMetrics
+    ) = CheckResult(
+        context = context,
+        assessment = GameReadinessAssessment.INCONCLUSIVE,
+        restSamples = rest,
+        loadSamples = load,
+        abortReason = reason,
+        localTelemetry = gateway,
+        wifiBand = wifiBand,
+        nat = null,
+        wifiReading = wifiReading,
+        loadTransfer = loadTransfer,
+        restMetrics = restMetrics,
+        loadImpact = null
+    )
 
     /** A carga não transferiu dados: guarda o repouso como observação, mas não produz Check Completo. */
     private fun incompleteLoad(
@@ -247,8 +372,22 @@ class CheckOrchestrator(
         rest: List<ProbeSample>,
         gateway: WiFiLocalTelemetry?,
         wifiBand: WiFiBandDiagnosticResult?,
-        wifiReading: CheckReadingResult?
-    ) = CheckResult(context, GameReadinessAssessment.INCONCLUSIVE, rest, null, null, gateway, wifiBand, null, wifiReading)
+        wifiReading: CheckReadingResult?,
+        restMetrics: QualityMetrics
+    ) = CheckResult(
+        context = context,
+        assessment = GameReadinessAssessment.INCONCLUSIVE,
+        restSamples = rest,
+        loadSamples = null,
+        abortReason = null,
+        localTelemetry = gateway,
+        wifiBand = wifiBand,
+        nat = null,
+        wifiReading = wifiReading,
+        loadTransfer = LoadTransferStatus.FAILED_NO_BYTES,
+        restMetrics = restMetrics,
+        loadImpact = null
+    )
 
     /** Para em 98%: os 100% são o resultado na tela. */
     private fun loadRatio(fraction: Float) = 0.5f + 0.48f * fraction
