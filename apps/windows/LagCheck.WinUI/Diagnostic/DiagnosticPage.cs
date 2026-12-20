@@ -586,7 +586,6 @@ public sealed class DiagnosticPage : Page
         _running = true;
         _switchingRegion = false;
         _cancellingByUser = false;
-        ShellChrome.Shell?.ClearBackdrop();
         _measuringRegionId = null;
         _activePresetRegionLabel = DiagnosticFlowLogic.FindRegionLabel(_controller.Decision, regionChoice);
 
@@ -689,7 +688,6 @@ public sealed class DiagnosticPage : Page
 
         if (!presentation.IsInconclusive)
         {
-            _ = ApplyBackdropArtworkAsync(runGeneration);
         }
         _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, presentation.IsInconclusive ? "inconclusive" : result.Verdict);
     }
@@ -885,29 +883,6 @@ public sealed class DiagnosticPage : Page
         catch
         {
             return null;
-        }
-    }
-
-    private async Task ApplyBackdropArtworkAsync(int runGeneration)
-    {
-        try
-        {
-            string? artPath = Artwork.FirstExisting(_installedGame?.HeroArtworkPath);
-            if (artPath is null && !DiagnosticFlowLogic.IsGenericGameId(_controller.GameId))
-            {
-                var cat = await CatalogPageServices.Bridge.SearchAsync(_controller.GameTitle ?? string.Empty, offset: 0, limit: 10);
-                if (_unloaded || runGeneration != _runGeneration) return;
-                var match = cat.Games.FirstOrDefault(g => string.Equals(g.Id, _controller.GameId, StringComparison.OrdinalIgnoreCase));
-                artPath = Artwork.FirstExisting(match?.WidePath);
-            }
-            if (!_unloaded && runGeneration == _runGeneration && artPath is not null && _activeStep == DiagnosticFlowStep.ResultComplete)
-            {
-                ShellChrome.Shell?.SetBackdrop(new[] { artPath }, BackdropKind.Veil);
-            }
-        }
-        catch
-        {
-            // Mantém fundo sólido.
         }
     }
 

@@ -41,13 +41,13 @@ internal class CatalogArtworkCache(
         resolve(gameId, coverUrl, ArtworkType.COVER)
 
     suspend fun resolveWide(gameId: String, wideUrl: String?): String? =
-        resolve(gameId, wideUrl, ArtworkType.HERO)
+        resolve(gameId, sharpest(wideUrl), ArtworkType.HERO)
 
     fun cachedCoverPath(gameId: String, coverUrl: String?): String? =
         cachedPath(gameId, coverUrl, ArtworkType.COVER)
 
     fun cachedWidePath(gameId: String, wideUrl: String?): String? =
-        cachedPath(gameId, wideUrl, ArtworkType.HERO)
+        cachedPath(gameId, sharpest(wideUrl), ArtworkType.HERO)
 
     private fun cachedPath(gameId: String, url: String?, type: ArtworkType): String? {
         val validUrl = url?.takeIf(IGDB_URL_PATTERN::matches) ?: return null
@@ -106,6 +106,9 @@ internal class CatalogArtworkCache(
             .digest(value.toByteArray(Charsets.UTF_8))
             .take(8)
             .joinToString("") { "%02x".format(it) }
+
+    /** O catálogo entrega a arte horizontal em 1080p; a janela maximizada pede a versão 2x do IGDB. */
+    private fun sharpest(url: String?): String? = url?.replace("/t_1080p/", "/t_1080p_2x/")
 
     companion object {
         const val IGDB_HOST = "images.igdb.com"

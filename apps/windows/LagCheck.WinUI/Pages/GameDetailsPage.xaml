@@ -9,32 +9,8 @@
     SizeChanged="GameDetailsPage_SizeChanged">
 
     <Grid Background="Transparent">
-        <!-- Camada de arte e escurecimento -->
-        <Grid x:Name="BackgroundLayer" Visibility="Collapsed" IsHitTestVisible="False">
-            <Image x:Name="BackgroundImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#4D0B0D10" Offset="0"/>
-                        <GradientStop Color="#660B0D10" Offset="0.4"/>
-                        <GradientStop Color="#CC0B0D10" Offset="0.74"/>
-                        <GradientStop Color="#FF0B0D10" Offset="1"/>
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0.85" EndPoint="0.58,0.25">
-                        <GradientStop Color="#DE0B0D10" Offset="0"/>
-                        <GradientStop Color="#730B0D10" Offset="0.45"/>
-                        <GradientStop Color="#000B0D10" Offset="1"/>
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-        </Grid>
-
         <!-- Visão principal do jogo -->
-        <ScrollViewer x:Name="MainScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="MainScroll" ViewChanged="MainScroll_ViewChanged" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="0">
                 <Grid x:Name="HeroSection" MinHeight="340">
                     <Button x:Name="BackBtn" Click="GoBack_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="32,76,0,0"

@@ -38,7 +38,6 @@ public sealed partial class HomePage : Page
     private Exception? _catalogError;
     private bool _wired;
     private int _loadGeneration;
-    private string? _lastBackdropPath;
     private HomeHeroModel _currentHero = HomeStateResolver.ResolveHero(null, null, null);
 
     public HomePage()
@@ -172,8 +171,6 @@ public sealed partial class HomePage : Page
     private void HomePage_Unloaded(object sender, RoutedEventArgs e)
     {
         ++_loadGeneration;
-        _lastBackdropPath = null;
-        ShellChrome.Shell?.ClearBackdrop();
         Unwire();
     }
 
@@ -181,6 +178,11 @@ public sealed partial class HomePage : Page
     {
         ApplyResponsiveSizing();
         RenderAll();
+    }
+
+    private void PageScroll_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (IsLoaded) ShellChrome.Shell?.ScrollBackdrop(PageScroll.VerticalOffset);
     }
 
     private bool IsCurrentLoad(int generation) => IsLoaded && generation == _loadGeneration;
@@ -311,7 +313,8 @@ public sealed partial class HomePage : Page
     {
         var compact = IsCompactLayout;
         Stage.MinHeight = Math.Max(0, ActualHeight);
-        HeroContainer.MinHeight = compact ? 185 : 275;
+        var art = Math.Clamp((ActualHeight + 64) * 0.545, 320, 640);
+        HeroContainer.MinHeight = Math.Max(compact ? 185 : 250, Math.Min(art - 72, ActualHeight - 372));
         HeroTitleText.FontSize = compact ? 44 : 62;
         HeroTitleText.LineHeight = compact ? 42 : 59;
         HeroActionsRow.Orientation = ActualWidth > 0 && ActualWidth < 680 ? Orientation.Vertical : Orientation.Horizontal;
@@ -364,15 +367,14 @@ public sealed partial class HomePage : Page
         if (widePath is not null)
         {
             hasIgdbArt = true;
-            if (!string.Equals(_lastBackdropPath, widePath, StringComparison.OrdinalIgnoreCase))
+            if (IsLoaded)
             {
-                _lastBackdropPath = widePath;
-                ShellChrome.Shell?.SetBackdrop(new[] { widePath }, BackdropKind.Hero, 0);
+                ShellChrome.Shell?.SetBackdrop(widePath);
+                ShellChrome.Shell?.ScrollBackdrop(PageScroll.VerticalOffset);
             }
         }
-        else if (_lastBackdropPath is not null)
+        else if (IsLoaded)
         {
-            _lastBackdropPath = null;
             ShellChrome.Shell?.ClearBackdrop();
         }
 

@@ -10,7 +10,7 @@
       SizeChanged="HomePage_SizeChanged">
 
   <Grid x:Name="RootStage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="PageScroll" ViewChanged="PageScroll_ViewChanged" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <Grid x:Name="Stage" Padding="32,0,32,24" RowSpacing="18">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>

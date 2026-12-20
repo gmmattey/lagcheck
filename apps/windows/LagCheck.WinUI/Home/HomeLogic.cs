@@ -260,6 +260,8 @@ public static class HomeStateResolver
         return ids;
     }
 
+    private static readonly string[] PlatformOrder = ["steam", "epicgames", "xbox", "playstation", "nintendo"];
+
     public static IReadOnlyList<HomePlatformItem> BuildPlatformItems(PlatformStatusSnapshot? snapshot)
     {
         if (snapshot is null || snapshot.Platforms.Count == 0)
@@ -292,7 +294,10 @@ public static class HomeStateResolver
             var accessible = $"{platform.Name}: {stateWord}. {Strings.Tr("Consulta do site; não cobre todos os serviços da plataforma.")}";
             items.Add(new HomePlatformItem(platform.Id, shortName, platform.State, statusText, accessible));
         }
-        return items;
+        // Ordem do desenho aprovado; o que não estiver na lista fica no fim, na ordem do site.
+        return items
+            .OrderBy(item => Array.IndexOf(PlatformOrder, item.Id) is var index && index >= 0 ? index : PlatformOrder.Length)
+            .ToList();
     }
 
     public static string FormatHeroStatusLine(HomeHeroModel hero, long nowEpochMs)
@@ -308,7 +313,7 @@ public static class HomeStateResolver
 
         if (hero.PingMs is { } ping && tone != VerdictTone.Unknown)
         {
-            parts.Add(string.Format(CultureInfo.InvariantCulture, "{0:0.#} ms", ping));
+            parts.Add(string.Format(LocalizationService.Instance.EffectiveCulture, "{0:0} ms", ping));
         }
 
         return string.Join(" · ", parts);

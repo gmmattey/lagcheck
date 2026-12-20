@@ -404,22 +404,20 @@ public sealed partial class GameDetailsPage : Page
         RenderHistoryAndStability();
     }
 
+    private void MainScroll_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (IsLoaded) ShellChrome.Shell?.ScrollBackdrop(MainScroll.VerticalOffset);
+    }
+
     private void RenderHero(GameDetailsState state)
     {
         ContextLabelText.Text = state.ContextLabel.ToUpper(CultureInfo.CurrentCulture);
         GameTitleText.Text = state.Title;
 
-        var artPath = Artwork.FirstExisting(state.WidePath, state.CoverPath);
-        if (artPath is not null)
-        {
-            BackgroundImage.Source = Artwork.Load(artPath);
-            BackgroundLayer.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            BackgroundImage.Source = null;
-            BackgroundLayer.Visibility = Visibility.Collapsed;
-        }
+        // Só a arte horizontal: capa esticada vira borrão atrás do título.
+        var artPath = Artwork.FirstExisting(state.WidePath);
+        ShellChrome.Shell?.SetBackdrop(artPath);
+        ShellChrome.Shell?.ScrollBackdrop(MainScroll.VerticalOffset);
 
         IgdbCreditText.Visibility = state.HasIgdbCredit && artPath is not null
             ? Visibility.Visible
@@ -439,7 +437,7 @@ public sealed partial class GameDetailsPage : Page
             }
             if (tone != VerdictTone.Unknown && latest.PingMs is { } ping)
             {
-                parts.Add(string.Format(LocalizationService.Instance.EffectiveCulture, "{0:0.#} ms", ping));
+                parts.Add(string.Format(LocalizationService.Instance.EffectiveCulture, "{0:0} ms", ping));
             }
             LatestStatusText.Text = string.Join(" · ", parts);
         }

@@ -113,10 +113,10 @@ public sealed class HomeAndQuickAccessTests
             var items = HomeStateResolver.BuildPlatformItems(snapshot);
 
             Assert.Equal("Steam", items[0].StatusText);
-            Assert.Contains("PSN", items[1].StatusText);
-            Assert.Contains("·", items[1].StatusText);
-            Assert.Contains("Xbox", items[2].StatusText);
-            Assert.Contains("não cobre todos os serviços", items[1].AccessibleLabel);
+            Assert.Contains("Xbox", items[1].StatusText);
+            Assert.Contains("PSN", items[2].StatusText);
+            Assert.Contains("·", items[2].StatusText);
+            Assert.Contains("não cobre todos os serviços", items[2].AccessibleLabel);
         }
         finally
         {
