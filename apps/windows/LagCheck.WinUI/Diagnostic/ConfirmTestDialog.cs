@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
@@ -122,15 +123,20 @@ public sealed class ConfirmTestDialog : Grid
             }
         };
 
-        _card.Width = 480;
-        _card.MaxWidth = 520;
-        _card.Margin = new Thickness(20);
         _card.CornerRadius = new CornerRadius(26);
         _card.Padding = new Thickness(26);
         _card.Background = ResBrush("SurfaceBrush", Color.FromArgb(255, 0x15, 0x18, 0x1E));
-        _card.HorizontalAlignment = HorizontalAlignment.Center;
-        _card.VerticalAlignment = VerticalAlignment.Center;
-        GlowEffect.AttachShadow(_card, Color.FromArgb(0x99, 0, 0, 0), blur: 32f, offsetY: 12f);
+        // A sombra só se anexa a um Rectangle: ele fica atrás do cartão e acompanha o tamanho dele.
+        var shadow = new Microsoft.UI.Xaml.Shapes.Rectangle { RadiusX = 26, RadiusY = 26, Fill = _card.Background };
+        var frame = new Grid
+        {
+            Width = 480,
+            MaxWidth = 520,
+            Margin = new Thickness(20),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        GlowEffect.AttachShadow(shadow, Color.FromArgb(0x99, 0, 0, 0), blur: 32f, offsetY: 12f);
 
         BuildConfirmBody();
         BuildConsentBody();
@@ -139,7 +145,9 @@ public sealed class ConfirmTestDialog : Grid
         container.Children.Add(_confirmBody);
         container.Children.Add(_consentBody);
         _card.Child = container;
-        Children.Add(_card);
+        frame.Children.Add(shadow);
+        frame.Children.Add(_card);
+        Children.Add(frame);
 
         if (_consentModeOnly)
         {

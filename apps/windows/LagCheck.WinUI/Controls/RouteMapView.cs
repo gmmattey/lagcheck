@@ -472,7 +472,8 @@ public sealed class RouteMapView : Grid
         _landTransform.Matrix = new Matrix(k, 0, 0, k, w / 2 - cam.Lon * k, h / 2 + cam.Lat * k);
 
         (double X, double Y)? up = _user is { } user ? Project(user.Lat, user.Lon, cam) : null;
-        var hasSel = _selId is not null && TryGetRegionEntry(_selId, out var sel);
+        (string Label, double Lat, double Lon, string? Area) sel = default;
+        var hasSel = _selId is not null && TryGetRegionEntry(_selId, out sel);
         (double X, double Y)? sp = hasSel ? Project(sel.Lat, sel.Lon, cam) : null;
 
         string? leader = null;
