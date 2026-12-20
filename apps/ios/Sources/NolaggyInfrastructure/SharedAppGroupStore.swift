@@ -10,16 +10,33 @@ public final class SharedAppGroupStore: @unchecked Sendable {
     public static let appGroupIdentifier = "group.com.lagcheck.app"
     public static let snapshotKey = "lagcheck.shared.telemetry.snapshot"
     public static let artworkKey = "lagcheck.shared.telemetry.artwork"
-    public static let maximumArtworkBytes = 1_000_000
+    public static let artworkFilename = "widget-artwork.jpg"
+    public static let maximumArtworkBytes = 200_000
+    private static let legacyMaximumArtworkBytes = 1_000_000
 
     private let userDefaults: UserDefaults
+    private let containerURL: URL?
 
-    public init(suiteName: String? = SharedAppGroupStore.appGroupIdentifier) {
+    public init(
+        suiteName: String? = SharedAppGroupStore.appGroupIdentifier,
+        containerURL: URL? = nil
+    ) {
         if let suite = suiteName, let defaults = UserDefaults(suiteName: suite) {
             self.userDefaults = defaults
         } else {
             self.userDefaults = .standard
         }
+        if let containerURL {
+            self.containerURL = containerURL
+        } else if suiteName == Self.appGroupIdentifier {
+            self.containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier)
+        } else {
+            self.containerURL = nil
+        }
+    }
+
+    private var artworkFileURL: URL? {
+        containerURL?.appendingPathComponent(Self.artworkFilename)
     }
 
     /// Salva o snapshot imutável da última medição real.
@@ -44,23 +61,44 @@ public final class SharedAppGroupStore: @unchecked Sendable {
     /// O widget nunca baixa arte nem consulta o catálogo por conta própria.
     @discardableResult
     public func saveLatestArtwork(_ data: Data?) -> Bool {
+        // Remove eventual blob legado no UserDefaults ao atualizar a miniatura.
+        userDefaults.removeObject(forKey: Self.artworkKey)
         guard let data, !data.isEmpty, data.count <= Self.maximumArtworkBytes else {
-            userDefaults.removeObject(forKey: Self.artworkKey)
+            if let fileURL = artworkFileURL {
+                try? FileManager.default.removeItem(at: fileURL)
+            }
             return false
+        }
+        if let fileURL = artworkFileURL {
+            do {
+                try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: fileURL, options: .atomic)
+                return true
+            } catch {
+                return false
+            }
         }
         userDefaults.set(data, forKey: Self.artworkKey)
         return true
     }
 
     public func loadLatestArtwork() -> Data? {
-        guard let data = userDefaults.data(forKey: Self.artworkKey),
-              !data.isEmpty, data.count <= Self.maximumArtworkBytes else { return nil }
-        return data
+        if let fileURL = artworkFileURL,
+           let data = try? Data(contentsOf: fileURL),
+           !data.isEmpty, data.count <= Self.maximumArtworkBytes {
+            return data
+        }
+        guard let legacyData = userDefaults.data(forKey: Self.artworkKey),
+              !legacyData.isEmpty, legacyData.count <= Self.legacyMaximumArtworkBytes else { return nil }
+        return legacyData
     }
 
     /// Limpa o snapshot compartilhado (usado em testes ou reset de diagnóstico).
     public func clearSnapshot() {
         userDefaults.removeObject(forKey: SharedAppGroupStore.snapshotKey)
         userDefaults.removeObject(forKey: SharedAppGroupStore.artworkKey)
+        if let fileURL = artworkFileURL {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
     }
 }

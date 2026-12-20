@@ -153,6 +153,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.glance.appwidget)
     implementation(libs.play.review)
     implementation(libs.play.app.update)
     // AdMob + UMP (Decisão 82). Dormente enquanto ADS_ENABLED for falso.

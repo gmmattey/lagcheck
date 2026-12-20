@@ -38,6 +38,39 @@ public enum NLTypography {
         return Font.custom(name, size: size, relativeTo: textStyle)
     }
 
+    // MARK: - Helpers públicos para Widgets (garantem FontRegistrar no processo .appex)
+
+    public static func widgetDisplay(
+        size: CGFloat,
+        extraBold: Bool = true,
+        relativeTo textStyle: Font.TextStyle = .headline
+    ) -> Font {
+        custom(
+            extraBold ? "BarlowSemiCondensed-ExtraBold" : "BarlowSemiCondensed-Bold",
+            size: size,
+            relativeTo: textStyle
+        )
+    }
+
+    public static func widgetBody(
+        size: CGFloat,
+        semiBold: Bool = false,
+        relativeTo textStyle: Font.TextStyle = .caption
+    ) -> Font {
+        custom(
+            semiBold ? "Barlow-SemiBold" : "Barlow-Regular",
+            size: size,
+            relativeTo: textStyle
+        )
+    }
+
+    public static func widgetTelemetry(
+        size: CGFloat,
+        relativeTo textStyle: Font.TextStyle = .caption2
+    ) -> Font {
+        custom("ChakraPetch-SemiBold", size: size, relativeTo: textStyle).monospacedDigit()
+    }
+
     // MARK: - Display (Barlow Semi Condensed)
 
     /// Headline imersiva da Home ("PRONTO PRA JOGAR?")

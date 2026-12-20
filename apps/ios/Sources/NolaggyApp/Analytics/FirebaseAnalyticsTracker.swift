@@ -114,6 +114,12 @@ private struct FirebaseAnalyticsPayload {
         case .reviewPromptLaunched:
             name = "review_prompt_launched"
             parameters = [:]
+        case .widgetOpened:
+            name = "widget_opened"
+            parameters = [:]
+        case let .widgetCheckStarted(gameID, platform):
+            name = "widget_check_started"
+            parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform)]
         case let .mobileDataConsentShown(gameID, platform):
             name = "mobile_data_consent_shown"
             parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform)]

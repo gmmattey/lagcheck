@@ -152,18 +152,19 @@ extension QuickCheckFeatureView {
                             regionLabel: region,
                             verdict: verdict,
                             rttMedianMs: p50,
-                            jitterMs: metrics.jitterMilliseconds ?? 0.0,
+                            jitterMs: metrics.jitterMilliseconds,
                             packetLossPercentage: metrics.packetLossPercentage,
                             bufferbloatGrade: entry.deepCheck?.metrics.loadImpact?.bufferbloatGrade.rawValue,
                             platform: entry.resolvedContext.context.platform,
                             declaredExternalLink: entry.resolvedContext.context.declaredExternalLink,
                             capturedAt: Date()
                         )
-                        if WidgetArtworkSnapshotWriter.saveArtwork(forGameID: entry.resolvedContext.context.gameID) {
-                            SharedAppGroupStore.shared.saveLatestSnapshot(widgetSnapshot)
-                        } else {
-                            SharedAppGroupStore.shared.clearSnapshot()
-                        }
+                        let candidates = availableGames.first(where: { $0.id == entry.resolvedContext.context.gameID })?.igdbArtworkCandidates ?? []
+                        await WidgetArtworkSnapshotWriter.saveArtwork(
+                            forGameID: entry.resolvedContext.context.gameID,
+                            candidates: candidates
+                        )
+                        SharedAppGroupStore.shared.saveLatestSnapshot(widgetSnapshot)
                         WidgetArtworkSnapshotWriter.refreshWidget()
                     } else {
                         // Um novo resultado inconclusivo nunca reutiliza telemetria anterior como se fosse atual.

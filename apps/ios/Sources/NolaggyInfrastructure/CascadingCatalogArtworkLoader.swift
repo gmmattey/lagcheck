@@ -35,6 +35,20 @@ public actor CascadingCatalogArtworkLoader {
         return nil
     }
 
+    /// Lê apenas o cache local em disco (sem disparar rede e ignorando TTL de 24 h)
+    /// para gerar a miniatura do widget sem depender de conexão.
+    public func cachedImageData(candidates: [RemoteCatalogArtworkCandidate]) -> Data? {
+        for candidate in candidates {
+            guard let url = URL(string: candidate.url), url.scheme == "https" else { continue }
+            let file = cacheFile(for: url)
+            if let cached = try? Data(contentsOf: file),
+               !cached.isEmpty, cached.count <= Self.maximumArtworkBytes {
+                return cached
+            }
+        }
+        return nil
+    }
+
     private func fetchValidated(url: URL) async -> Data? {
         let file = cacheFile(for: url)
         let cached = (try? Data(contentsOf: file))

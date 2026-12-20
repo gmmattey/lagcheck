@@ -40,6 +40,27 @@ final class CascadingCatalogArtworkLoaderTests: XCTestCase {
         XCTAssertNil(allInvalidResult)
     }
 
+    func testCachedImageDataReadsDiskWithoutNetworkCallsEvenAfterTTL() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let loader = makeLoader(directory: directory)
+        let url = "https://valid.example.com/cached.png"
+        _ = await loader.loadFirstValidImage(candidates: [RemoteCatalogArtworkCandidate(source: "igdb", url: url)])
+
+        // Retrodata o arquivo para além do TTL de 24h e garante leitura sem nenhuma chamada de rede
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 1)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-48 * 3600)],
+            ofItemAtPath: files[0].path
+        )
+
+        CascadingArtworkProtocol.requestedHosts = []
+        let cached = await loader.cachedImageData(candidates: [RemoteCatalogArtworkCandidate(source: "igdb", url: url)])
+        XCTAssertEqual(cached, CascadingArtworkProtocol.png)
+        XCTAssertTrue(CascadingArtworkProtocol.requestedHosts.isEmpty)
+    }
+
     private func temporaryDirectory() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     }

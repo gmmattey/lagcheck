@@ -1,31 +1,85 @@
+import ImageIO
 import UIKit
 import WidgetKit
+import NolaggyDomain
 import NolaggyInfrastructure
 
-/// Materializa uma miniatura pequena a partir da mesma arte local aprovada que o app iOS exibe.
-/// Não inicia transferência remota: o widget é só apresentação do último Check concluído.
+/// Materializa uma miniatura pequena a partir da arte já em cache local ou do bundle iOS.
+/// Não inicia transferência remota: o widget é só apresentação do último Teste Completo concluído.
 enum WidgetArtworkSnapshotWriter {
+    private static let maxDimension: CGFloat = 480
+    private static let jpegQualities: [CGFloat] = [0.72, 0.56, 0.40, 0.28]
+
     @discardableResult
-    static func saveArtwork(forGameID gameID: String) -> Bool {
-        guard let assetName = GameArtworkAssetResolver.assetName(for: gameID),
-              let image = UIImage(named: assetName),
-              let data = thumbnailData(from: image) else {
-            SharedAppGroupStore.shared.saveLatestArtwork(nil)
-            return false
+    static func saveArtwork(
+        forGameID gameID: String,
+        candidates: [RemoteCatalogArtworkCandidate] = []
+    ) async -> Bool {
+        let data: Data?
+        if !candidates.isEmpty,
+           let cachedRemote = await CascadingCatalogArtworkLoader.shared.cachedImageData(candidates: candidates),
+           let thumb = thumbnailData(fromRawData: cachedRemote) {
+            data = thumb
+        } else if let assetName = GameArtworkAssetResolver.assetName(for: gameID),
+                  let image = UIImage(named: assetName),
+                  let thumb = thumbnailData(from: image) {
+            data = thumb
+        } else {
+            data = nil
         }
         return SharedAppGroupStore.shared.saveLatestArtwork(data)
     }
 
     static func refreshWidget() { WidgetCenter.shared.reloadTimelines(ofKind: "LagCheckWidget") }
 
+    private static func thumbnailData(fromRawData rawData: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(rawData as CFData, nil) else { return nil }
+        let maxPixelSize = sufficientMaxPixelSize(for: source)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: false,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            return thumbnailData(from: UIImage(cgImage: cgImage))
+        }
+        guard let image = UIImage(data: rawData) else { return nil }
+        return thumbnailData(from: image)
+    }
+
+    /// Calcula `maxPixelSize` preservando o aspect ratio original com teto de `480 px` no maior lado, sem upscale.
+    private static func sufficientMaxPixelSize(for source: CGImageSource) -> Int {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else {
+            return Int(maxDimension)
+        }
+        return min(max(width, height), Int(maxDimension))
+    }
+
     private static func thumbnailData(from image: UIImage) -> Data? {
-        let target = CGSize(width: 480, height: 300)
-        let ratio = max(target.width / image.size.width, target.height / image.size.height)
-        let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
-        let origin = CGPoint(x: (target.width - size.width) / 2, y: (target.height - size.height) / 2)
-        let renderer = UIGraphicsImageRenderer(size: target)
-        return renderer.image { _ in image.draw(in: CGRect(origin: origin, size: size)) }
-            .jpegData(compressionQuality: 0.72)
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let longest = max(image.size.width, image.size.height)
+        let scale = min(1.0, maxDimension / longest)
+        let targetSize = CGSize(
+            width: max(1, floor(image.size.width * scale)),
+            height: max(1, floor(image.size.height * scale))
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+        let rendered = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: targetSize)) }
+        for quality in jpegQualities {
+            if let jpeg = rendered.jpegData(compressionQuality: quality),
+               !jpeg.isEmpty,
+               jpeg.count <= SharedAppGroupStore.maximumArtworkBytes {
+                return jpeg
+            }
+        }
+        return nil
     }
 }
 

@@ -754,10 +754,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consumeWidgetCheck(intent: android.content.Intent) {
-        if (intent.action == "com.lagcheck.app.WIDGET_CHECK") viewModel.onWidgetOpened()
-        val gameId = intent.getStringExtra(EXTRA_WIDGET_GAME_ID) ?: return
-        val platform = intent.getStringExtra(EXTRA_WIDGET_PLATFORM) ?: return
-        viewModel.startCheckFromWidget(gameId, platform, intent.getStringExtra(EXTRA_WIDGET_EXTERNAL_LINK))
+        if (intent.action != "com.lagcheck.app.WIDGET_CHECK") return
+        viewModel.onWidgetOpened()
+        val gameId = intent.getStringExtra(EXTRA_WIDGET_GAME_ID)
+        val platform = intent.getStringExtra(EXTRA_WIDGET_PLATFORM)
+        if (gameId != null && platform != null) {
+            viewModel.startCheckFromWidget(gameId, platform, intent.getStringExtra(EXTRA_WIDGET_EXTERNAL_LINK))
+        } else {
+            viewModel.startDefaultCheckFromWidget()
+        }
     }
 
     private fun consumeDeepLink(intent: android.content.Intent) {

@@ -173,6 +173,7 @@ struct QuickCheckFeatureView: View {
 
     @AppStorage(GamingWelcome.preferenceKey) private var sawWelcome = false
     @State private var deferredURL: URL?
+    @State private var pendingIncomingURL: URL?
 
     var body: some View {
         Group {
@@ -219,6 +220,9 @@ struct QuickCheckFeatureView: View {
     private func loadCatalog() async {
         let entries = (try? await historyRepository.loadHistory()) ?? []
         var pinned = favoritesStore.favoriteGameIDs
+        if let widgetGameID = SharedAppGroupStore.shared.loadLatestSnapshot()?.gameID {
+            pinned.append(widgetGameID)
+        }
         pinned += entries.sorted { $0.completedAt > $1.completedAt }.map(\.resolvedContext.context.gameID)
         if let reminder = PreMatchReminderStore.shared.value.gameID { pinned.append(reminder) }
         var seen = Set<String>()
@@ -446,7 +450,15 @@ struct QuickCheckFeatureView: View {
                 }
             }
         }
-        .fullScreenCover(item: $deepCheckDestination, onDismiss: { Task { await loadHistory() } }) { destination in
+        .fullScreenCover(item: $deepCheckDestination, onDismiss: {
+            Task { @MainActor in
+                await loadHistory()
+                if let pendingURL = pendingIncomingURL {
+                    pendingIncomingURL = nil
+                    handleIncomingURL(pendingURL, trackWidgetOpen: false)
+                }
+            }
+        }) { destination in
             DeepCheckFeatureView(
                 resolvedContext: destination.resolvedContext,
                 gameName: destination.gameName,
@@ -522,25 +534,71 @@ struct QuickCheckFeatureView: View {
     /// - `lagcheck://network`: abre a aba de Dados da Rede (Cockpit).
     /// - `lagcheck://games`: navega para o catálogo de jogos.
     /// - `lagcheck://home`: navega para a tela inicial.
-    func handleIncomingURL(_ url: URL) {
+    func handleIncomingURL(_ url: URL, trackWidgetOpen: Bool = true) {
         guard let deepLink = DeepLinkParser.parse(url: url) else { return }
+        let fromWidget = DeepLinkParser.isWidgetSource(url: url)
+        if fromWidget && trackWidgetOpen {
+            analyticsTracker.track(.widgetOpened)
+        }
 
         switch deepLink {
         case let .quickCheck(gameID, platform, declaredExternalLink):
             selectedTab = .home
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                if let gameID {
-                    if let target = availableGames.first(where: { $0.id == gameID }) {
-                        startCheckDirectly(for: target, platform: platform, declaredExternalLink: declaredExternalLink)
-                    } else {
-                        // Integridade diagnóstica (Decisão 50/76): Jogo desconhecido na URL
-                        // NUNCA dispara teste silencioso de outro título; mantém na Home.
+            if deepCheckDestination != nil {
+                pendingIncomingURL = url
+                deepCheckDestination = nil
+                return
+            }
+            if let gameID {
+                if remoteCatalog == nil {
+                    presentation = .context
+                    if fromWidget {
+                        analyticsTracker.track(.checkSetupInconclusive(
+                            gameID: gameID,
+                            platform: (platform ?? .iphone).rawValue,
+                            reason: "catalog_unavailable"
+                        ))
                     }
-                } else {
-                    // Sem parâmetro de jogo: inicia o check padrão da Home
-                    startLagCheckFromCTA()
+                    return
                 }
+                if gameID == GameContext.genericGamingID {
+                    startGeneralGamingCheckDirectly(
+                        platform: platform ?? .iphone,
+                        declaredExternalLink: declaredExternalLink,
+                        mode: fromWidget ? .complete : nil,
+                        fromWidget: fromWidget
+                    )
+                } else if let target = availableGames.first(where: { $0.id == gameID }) {
+                    startCheckDirectly(
+                        for: target,
+                        platform: platform,
+                        declaredExternalLink: declaredExternalLink,
+                        mode: fromWidget ? .complete : nil,
+                        fromWidget: fromWidget
+                    )
+                } else {
+                    // Integridade diagnóstica (Decisão 50/76/88): jogo ausente no catálogo carregado
+                    // nunca mede outro título; limpa snapshot órfão do widget e mantém na Home.
+                    if fromWidget {
+                        SharedAppGroupStore.shared.clearSnapshot()
+                        WidgetArtworkSnapshotWriter.refreshWidget()
+                    }
+                    presentation = .context
+                }
+            } else {
+                if remoteCatalog == nil {
+                    presentation = .context
+                    if fromWidget {
+                        analyticsTracker.track(.checkSetupInconclusive(
+                            gameID: GameContext.genericGamingID,
+                            platform: Platform.iphone.rawValue,
+                            reason: "catalog_unavailable"
+                        ))
+                    }
+                    return
+                }
+                // Sem parâmetro de jogo: inicia o teste padrão da Home (respeitando preferredMode)
+                startLagCheckFromCTA(fromWidget: fromWidget)
             }
         case .gamesCatalog:
             selectedTab = .games
@@ -799,21 +857,43 @@ struct QuickCheckFeatureView: View {
     }
 
     /// Inicia a medição de 1 toque diretamente para o jogo alvo sem abrir modal intermediário (Decisão 56).
-    func startCheckDirectly(for game: CatalogMeasurementJourney.Game, platform: Platform? = nil, declaredExternalLink: ExternalEquipmentLink? = nil, mode: CheckMode? = nil) {
+    func startCheckDirectly(
+        for game: CatalogMeasurementJourney.Game,
+        platform: Platform? = nil,
+        declaredExternalLink: ExternalEquipmentLink? = nil,
+        mode: CheckMode? = nil,
+        fromWidget: Bool = false
+    ) {
         analyticsTracker.track(.gameSelected(gameID: game.id))
         if let resolved = resolveGameContext(game, platform: platform, declaredExternalLink: declaredExternalLink) {
+            if fromWidget {
+                analyticsTracker.track(.widgetCheckStarted(
+                    gameID: resolved.context.gameID,
+                    platform: resolved.context.platform.rawValue
+                ))
+            }
             openDeepCheck(resolvedContext: resolved, mode: mode)
         } else if game.id != GameContext.genericGamingID {
-            startGeneralGamingCheckDirectly(mode: mode)
+            startGeneralGamingCheckDirectly(mode: mode, fromWidget: fromWidget)
         }
     }
 
     /// Ação de um toque da vitrine completa (Decisão 107). Usa somente o
     /// contexto publicado pelo catálogo, priorizando iPhone quando houver e
     /// nunca trocando silenciosamente para o Check Geral.
-    func startCatalogCheckDirectly(for game: CatalogMeasurementJourney.Game, mode: CheckMode? = nil) {
+    func startCatalogCheckDirectly(
+        for game: CatalogMeasurementJourney.Game,
+        mode: CheckMode? = nil,
+        fromWidget: Bool = false
+    ) {
         analyticsTracker.track(.gameSelected(gameID: game.id))
         guard let resolved = resolveGameContext(game) else { return }
+        if fromWidget {
+            analyticsTracker.track(.widgetCheckStarted(
+                gameID: resolved.context.gameID,
+                platform: resolved.context.platform.rawValue
+            ))
+        }
         openDeepCheck(resolvedContext: resolved, mode: mode)
     }
 
@@ -839,15 +919,26 @@ struct QuickCheckFeatureView: View {
     }
 
     /// Inicia a medição de 1 toque diretamente da rota genérica de referência (Decisão 56).
-    func startGeneralGamingCheckDirectly(mode: CheckMode? = nil) {
+    func startGeneralGamingCheckDirectly(
+        platform: Platform = .iphone,
+        declaredExternalLink: ExternalEquipmentLink? = nil,
+        mode: CheckMode? = nil,
+        fromWidget: Bool = false
+    ) {
         let market = remoteCatalog.map { CatalogMeasurementJourney.resolvedMarket(in: $0) } ?? "BR"
         let genericGame = CatalogMeasurementJourney.genericGamingGame(
             market: market,
-            platform: .iphone,
-            declaredExternalLink: nil,
+            platform: platform,
+            declaredExternalLink: platform == .iphone ? nil : declaredExternalLink,
             localizedName: AppLocalization.string("generic_gaming.name", comment: "")
         )
-        startCheckDirectly(for: genericGame, mode: mode)
+        startCheckDirectly(
+            for: genericGame,
+            platform: platform,
+            declaredExternalLink: declaredExternalLink,
+            mode: mode,
+            fromWidget: fromWidget
+        )
     }
 
     func startGeneralGamingCheckFromGames() {

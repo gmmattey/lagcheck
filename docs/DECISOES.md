@@ -190,6 +190,10 @@
 | [185](#decisão-185) | Sob carga: medir só enquanto o download ocupa a rede, com 20 portas em paralelo | **Vigente (em implementação)** | Refina 136 e 184; não muda limites por perfil nem o teto de dados | Luiz / Camillo / Renan |
 | [186](#decisão-186) | Sob carga: download de 10 s, até 300 MB no Wi-Fi e 50 MB no celular, com a barra até o fim | **Vigente (em implementação)** | Refina 135 (tetos), 136 e 185 | Luiz / Camillo / Renan |
 | [187](#decisão-187) | Teste do site igual ao do app, exceto o protocolo | **Em implementação (nada publicado)** | Refina 177 e 184 a 186 no site; encerra o upload curto do site | Luiz / Produto / Engenharia |
+| [188](#decisão-188) | Adotar "Teste" no lugar de "Check" em todo o produto | **Aprovada; entrega separada** | Refina 50, 64, 88, 166 e 168; preserva marca Lagcheck e IDs técnicos | Luiz / Davi / Lucas |
+| [189](#decisão-189) | Widgets: correções de catálogo/expiração (Etapa 1) e redesign multi-tamanho (Etapa 2) | **Aprovada; Etapa 1 aberta** | Refina 75 e 88; mantém Live Activity/Dynamic Island/StandBy fora | Luiz / Davi / Camillo / Renan |
+| [190](#decisão-190) | Windows usa a mesma arte do IGDB que o celular | **Aprovada; não implementada** | Refina 118, 159 e 177 só quanto à arte no Windows | Luiz |
+| [191](#decisão-191) | Redesenho do Windows aprovado: mesma navegação, veredito e catálogo do celular | **Aprovada; plano técnico pendente** | Refina 118, 141 e 142; segue 190 | Luiz |
 
 
 
@@ -2335,3 +2339,54 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
   - o download vem da Cloudflare, não do Worker do app;
   - o navegador nem sempre informa o tipo de rede; no iPhone o site pergunta antes.
 - **Antes de publicar:** revisão independente, prova no celular (Wi-Fi e dados móveis) e pedido expresso de Luiz.
+
+## Decisão 188
+
+- **Data:** 20 de dezembro de 2026.
+- **Título:** Adotar "Teste" no lugar de "Check" em todo o produto.
+- **Autorização:** Luiz ("Aprovado o design. Só trocaria o Check por Teste" e "1. Em tudo / 2. Separados").
+- **Problema:** o termo "Check" aparece em telas, widgets, lembretes e documentação de voz (`DESIGN.md`, `07-voz-do-produto.md`), enquanto o usuário comum entende "Teste" mais rápido.
+- **Decisão:**
+  1. Substituir "Check" por **"Teste"** nos textos voltados ao usuário em todo o produto (widgets, telas do iOS/Android/Windows, histórico, lembretes e documentação de voz/design) — por exemplo: `Teste Rápido`, `Teste Completo`, `Teste Geral`, `Sem teste recente`, `Teste expirado`, `Fazer teste`.
+  2. **Não muda:** o nome da marca (**Lagcheck**), identificadores internos de código, rotas/deep links existentes (`lagcheck://check`), chaves de analytics/telemetria e dados históricos já gravados, para não quebrar compatibilidade nem séries históricas.
+  3. **Execução separada:** a Etapa 1 do widget já nasce com "Teste" nos textos do widget; a troca global nas demais telas do app e guias entra em entrega própria seguinte (respeitando WIP = 1).
+
+## Decisão 189
+
+- **Data:** 20 de dezembro de 2026.
+- **Título:** Evolução dos Widgets em duas etapas: confiabilidade (Etapa 1) e redesign multi-tamanho (Etapa 2).
+- **Autorização:** Luiz aprovou a especificação visual do Davi (com "Teste" no lugar de "Check") e escolheu entregas separadas.
+- **Contexto:** hoje o widget descarta resultados válidos de jogos do catálogo remoto (Decisão 177) ou Teste Geral quando não há arte local embutida; pode exibir ping > 4 h se o sistema adiar o refresh; no iOS `DeepCheckFeatureView` grava `platform: .iphone` fixo; no Android o widget vazio diz para testar mas só abre a Home, além de usar drawables de até 2,9 MB direto em `RemoteViews`.
+- **Decisão:**
+  1. **Etapa 1 — Confiabilidade e dados reais (sem redesign estrutural ainda):**
+     - Desacoplar o snapshot do widget da obrigatoriedade de arte local embutida: usar miniatura leve da capa já em cache (respeitando a política de cada plataforma e sem download pelo widget) ou **fallback sem imagem / placa neutra** para jogos novos do catálogo remoto e Teste Geral — nunca descartar um resultado conclusivo por falta de imagem.
+     - Expiração pontual em **4 h**: iOS agenda entrada neutra em `capturedAt + 4 h` na timeline; Android agenda expiração local sem acordar rede.
+     - Corrigir gravação de `platform` e `declaredExternalLink` reais no Deep Test do iOS e registrar evento de analytics de abertura pelo widget no iOS.
+     - Corrigir toque no Android vazio/expirado para iniciar o teste (ou fluxo equivalente), resolver Teste Geral e catálogo ainda carregando em `startCheckFromWidget`, e garantir downscale seguro de imagem para `RemoteViews`.
+     - Atualizar textos do widget para "Teste" (conforme Decisão 188).
+  2. **Etapa 2 — Redesign Dark Competitive UI e novos tamanhos (entrega separada após Etapa 1):**
+     - **iOS (iPhone):** `systemSmall`, `systemMedium`, `systemLarge` + Lock Screen (`accessoryCircular`, `accessoryRectangular`, `accessoryInline`). `.systemExtraLarge` (iPadOS), Live Activity, Dynamic Island e StandBy seguem fora (Decisão 88).
+     - **Android (Jetpack Glance `SizeMode.Responsive`):** `2×1`, `2×2`, `4×1`, `4×2`, `4×3` e `4×4`, com scrim direcional, `VerdictIndicatorBadge` por forma+cor, tipografia oficial (`Barlow Semi Condensed`, `Barlow`, `Chakra Petch`), idade relativa (`há X min`), símbolo `lagcheck-mark.svg` no estado neutro/vazio/expirado, e pílula `#1E232B` `↻ Testar` nos pequenos (`systemSmall`, `2×2`, `4×1`) / chip `↻` no `2×1` mantendo o widget inteiro como alvo único de toque.
+- **Antes de distribuir:** revisão independente (Mateus e Renan) e validação em iPhone e Android físicos.
+
+#### Decisão 190
+
+**20/12/2026 · Aprovada por Luiz · Não implementada · Windows.** O Windows usa a mesma arte do IGDB que o celular, vinda do catálogo `/v2/catalog` (Decisão 177), para o mesmo jogo ter a mesma capa nas duas plataformas.
+
+- **Onde vale.** Todas as telas do Windows que mostram arte de jogo, com crédito visível ao IGDB.
+- **Fora do catálogo.** Jogo instalado que não está no catálogo mantém a imagem da loja da Decisão 118, guardada só no PC. Sem nenhuma das duas, miniatura neutra com o nome.
+- **Sem mudança.** A arte oficial continua fora do repositório e do instalador. Não muda rota, score, veredito nem Android e iOS. O Windows segue fora dos alvos oficiais e cada publicação exige autorização de Luiz.
+- **Altera:** 118 (arte oficial só na biblioteca) e 159 (Windows não afetado), só quanto à arte no Windows.
+- **Antes de distribuir:** confirmar que a autorização do IGDB declarada na Decisão 177 cobre o Windows.
+
+#### Decisão 191
+
+**20/12/2026 · Aprovada por Luiz · Desenho aprovado; plano técnico e implementação não iniciados · Windows.** Vale o desenho do canvas “Lagcheck Windows — redesenho” (24 telas).
+
+- **Mesmo ecossistema.** Início, Jogos, Raio-X e Ajustes numa barra no topo, sem menu lateral, com o mesmo veredito, os três números e a ordem de ações do celular.
+- **Só no PC.** Jogos instalados, abrir o jogo, bandeja, lembrete antes da partida e leitura de cabo no Raio-X.
+- **Resultado.** Diz o que o teste prova e não prova e quantas respostas chegaram. Sem selo de confiança.
+- **Sai.** Galeria de capturas, grade de widgets da tela inicial, notícias, capturas da loja, requisitos, ficha técnica e atalhos soltos no canto.
+- **Piloto.** A sessão de jogo segue como hipótese, com viabilidade não confirmada.
+- **Altera:** 118, 141 e 142 no que conflitar com o desenho. Não muda motor, score, veredito, rotas nem Android e iOS.
+- **Antes de implementar:** plano técnico para o catálogo remoto (Decisão 177) no Windows e para o que o motor ainda não entrega a ele. O Windows segue fora dos alvos oficiais e cada publicação exige autorização de Luiz.
