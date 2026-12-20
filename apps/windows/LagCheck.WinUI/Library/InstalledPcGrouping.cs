@@ -176,6 +176,47 @@ public static class InstalledPcGrouper
 /// <summary>Aplica eventos <c>library.artwork</c> do motor mantendo imutabilidade dos itens da biblioteca.</summary>
 public static class LibraryArtworkMerger
 {
+    public const int MaxArtworkBatchSize = 8;
+
+    /// <summary>
+    /// Seleciona até 8 IDs da biblioteca ainda não pedidos nesta sessão para <c>library.artwork.resolve</c>.
+    /// </summary>
+    public static IReadOnlyList<string> TakeArtworkBatch(
+        IEnumerable<string> pendingIds,
+        ISet<string> alreadyRequestedIds,
+        int maxBatchSize = MaxArtworkBatchSize)
+    {
+        if (maxBatchSize <= 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var capped = Math.Min(maxBatchSize, MaxArtworkBatchSize);
+        var batch = new List<string>(capped);
+        foreach (var rawId in pendingIds)
+        {
+            if (batch.Count >= capped)
+            {
+                break;
+            }
+
+            if (string.IsNullOrWhiteSpace(rawId))
+            {
+                continue;
+            }
+
+            var id = rawId.Trim();
+            if (!alreadyRequestedIds.Add(id))
+            {
+                continue;
+            }
+
+            batch.Add(id);
+        }
+
+        return batch;
+    }
+
     public static bool Matches(LibraryGame game, string? artworkId)
     {
         if (string.IsNullOrWhiteSpace(artworkId)) return false;

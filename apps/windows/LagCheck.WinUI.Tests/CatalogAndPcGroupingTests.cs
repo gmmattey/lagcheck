@@ -133,6 +133,29 @@ public sealed class CatalogAndPcGroupingTests
     }
 
     [Fact]
+    public void LibraryArtworkMerger_TakeArtworkBatch_limits_library_batches_to_eight_while_catalog_remains_twelve()
+    {
+        Assert.Equal(8, LibraryArtworkMerger.MaxArtworkBatchSize);
+        Assert.Equal(12, CatalogLogic.MaxArtworkBatchSize);
+
+        var pending = Enumerable.Range(1, 17).Select(i => $"steam_{i}").Concat([" ", "steam_1"]).ToArray();
+        var requested = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var batch1 = LibraryArtworkMerger.TakeArtworkBatch(pending, requested);
+        var batch2 = LibraryArtworkMerger.TakeArtworkBatch(pending, requested);
+        var batch3 = LibraryArtworkMerger.TakeArtworkBatch(pending, requested);
+        var batch4 = LibraryArtworkMerger.TakeArtworkBatch(pending, requested);
+
+        Assert.Equal(8, batch1.Count);
+        Assert.Equal(8, batch2.Count);
+        Assert.Single(batch3);
+        Assert.Empty(batch4);
+        Assert.Equal("steam_1", batch1[0]);
+        Assert.Equal("steam_9", batch2[0]);
+        Assert.Equal("steam_17", batch3[0]);
+    }
+
+    [Fact]
     public void ResolveLoadState_distinguishes_loading_stale_ready_and_unavailable()
     {
         Assert.Equal(CatalogLoadState.Loading, CatalogLogic.ResolveLoadState(null, isLoading: true, loadFailed: false));

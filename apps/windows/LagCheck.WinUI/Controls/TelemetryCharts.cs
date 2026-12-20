@@ -20,6 +20,8 @@ namespace LagCheck.WinUI.Controls;
 /// </summary>
 public static class TelemetryCharts
 {
+    public const double PointHitTargetSize = 40.0;
+
     public static FrameworkElement VerticalDivider(double verticalMargin = 4) => new Border
     {
         Width = 1,
@@ -245,8 +247,8 @@ public static class TelemetryCharts
             var height = grid.ActualHeight;
             if (width <= 12 || height <= 12) return;
 
-            const double padX = 8.0;
-            const double padY = 8.0;
+            var padX = Math.Min(20.0, Math.Max(8.0, (width - 12.0) * 0.2));
+            var padY = Math.Min(20.0, Math.Max(8.0, (height - 12.0) * 0.2));
             var usableW = width - (padX * 2);
             var usableH = height - (padY * 2);
 
@@ -311,23 +313,24 @@ public static class TelemetryCharts
                     canvas.Children.Add(halo);
                 }
 
+                var halfHit = PointHitTargetSize / 2.0;
                 var pointButton = new Button
                 {
-                    Width = 22,
-                    Height = 22,
-                    MinWidth = 22,
-                    MinHeight = 22,
+                    Width = PointHitTargetSize,
+                    Height = PointHitTargetSize,
+                    MinWidth = PointHitTargetSize,
+                    MinHeight = PointHitTargetSize,
                     Padding = new Thickness(0),
                     Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                     BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(11),
+                    CornerRadius = new CornerRadius(halfHit),
                     HorizontalContentAlignment = HorizontalAlignment.Center,
                     VerticalContentAlignment = VerticalAlignment.Center,
                     UseSystemFocusVisuals = true,
                     Content = Verdicts.Marker(pt.Tone, dotSize),
                 };
-                Canvas.SetLeft(pointButton, x - 11.0);
-                Canvas.SetTop(pointButton, y - 11.0);
+                Canvas.SetLeft(pointButton, x - halfHit);
+                Canvas.SetTop(pointButton, y - halfHit);
 
                 var gameName = !string.IsNullOrWhiteSpace(pt.GameTitle)
                     ? pt.GameTitle

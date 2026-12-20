@@ -220,7 +220,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged, IDisposable
         var ids = gameIds.Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .Where(id => _games.Any(game => game.Id == id))
-            .Take(8)
+            .Take(LibraryArtworkMerger.MaxArtworkBatchSize)
             .ToArray();
         if (ids.Length == 0) return;
 

@@ -15,6 +15,7 @@ using Windows.System;
 using Windows.UI;
 using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
+using LagCheck.WinUI.GameDetails;
 using LagCheck.WinUI.History;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
@@ -260,14 +261,25 @@ public sealed class DiagnosticPage : Page
             _consentHost.Children.Clear();
             _consentHost.Visibility = Visibility.Collapsed;
             args.Handled = true;
-            if (_activeStep == DiagnosticFlowStep.Idle) ShellChrome.Shell?.NavigateBackFromOverlay();
-            else RestoreFocus(_lastFocusedBeforeConsent);
-            _lastFocusedBeforeConsent = null;
+            if (_activeStep is DiagnosticFlowStep.Idle or DiagnosticFlowStep.ConsentRequired)
+            {
+                _lastFocusedBeforeConsent = null;
+                ShellChrome.Shell?.NavigateBackFromOverlay();
+            }
+            else
+            {
+                RestoreFocus(_lastFocusedBeforeConsent);
+                _lastFocusedBeforeConsent = null;
+            }
             return;
         }
 
         switch (_activeStep)
         {
+            case DiagnosticFlowStep.ConsentRequired:
+                args.Handled = true;
+                ShellChrome.Shell?.NavigateBackFromOverlay();
+                break;
             case DiagnosticFlowStep.Testing:
                 args.Handled = true;
                 _ = CancelActiveTestAsync();
@@ -310,6 +322,7 @@ public sealed class DiagnosticPage : Page
 
     private async Task InitializeFlowAsync()
     {
+        var generation = _runGeneration;
         var initialMode = _initialRequest.InitialMode ?? DiagnosticCheckMode.Complete;
         _controller.InitializeContext(
             _initialRequest.GameId,
@@ -325,7 +338,7 @@ public sealed class DiagnosticPage : Page
             {
                 var decision = _initialRequest.InitialDecision
                     ?? await _controller.LoadDecisionAndDefaultsAsync(_initialRequest.GameId, _initialRequest.GameTitle, loadDefaultMode: _initialRequest.InitialMode is null);
-                if (_unloaded) return;
+                if (_unloaded || generation != _runGeneration) return;
                 if (decision is not null)
                 {
                     OpenRegionPicker(decision, _initialRequest.RegionChoice, fromTesting: false);
@@ -344,7 +357,7 @@ public sealed class DiagnosticPage : Page
                     _initialRequest.GameTitle,
                     loadDefaultMode: _initialRequest.InitialMode is null);
             }
-            if (_unloaded) return;
+            if (_unloaded || generation != _runGeneration) return;
 
             if (_initialRequest.AutoStart)
             {
@@ -367,11 +380,11 @@ public sealed class DiagnosticPage : Page
         }
         catch (DiagnosticEngineException ex)
         {
-            if (!_unloaded) ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
+            if (!_unloaded && generation == _runGeneration) ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
         }
         catch
         {
-            if (!_unloaded) ShowInterrupted(Strings.Tr("Não foi possível iniciar a medição agora."), DiagnosticInterruptionKind.None);
+            if (!_unloaded && generation == _runGeneration) ShowInterrupted(Strings.Tr("Não foi possível iniciar a medição agora."), DiagnosticInterruptionKind.None);
         }
     }
 
@@ -401,6 +414,21 @@ public sealed class DiagnosticPage : Page
             {
                 RestoreFocus(_lastFocusedBeforeConsent);
                 _lastFocusedBeforeConsent = null;
+            }
+        };
+
+        dialog.GameDetailsRequested += () =>
+        {
+            _consentHost.Children.Clear();
+            _consentHost.Visibility = Visibility.Collapsed;
+            _lastFocusedBeforeConsent = null;
+            if (!DiagnosticFlowLogic.IsGenericGameId(_controller.GameId))
+            {
+                var gameId = _controller.GameId!;
+                var gameTitle = string.IsNullOrWhiteSpace(_controller.GameTitle) ? gameId : _controller.GameTitle!;
+                ShellNavigation.OpenGameDetails(
+                    new GameDetailsTarget(CatalogGameId: gameId, LibraryGameId: _installedGame?.Id, Title: gameTitle),
+                    NavigationRoute.Library);
             }
         };
 
@@ -467,7 +495,7 @@ public sealed class DiagnosticPage : Page
     private async Task SwitchRegionDuringTestAsync()
     {
         if (!_running || _switchingRegion || _cancellingByUser) return;
-        var generation = _runGeneration;
+        var generation = ++_runGeneration;
         _switchingRegion = true;
         try
         {
@@ -505,7 +533,7 @@ public sealed class DiagnosticPage : Page
             return;
         }
         if (_cancellingByUser || _switchingRegion) return;
-        var generation = _runGeneration;
+        var generation = ++_runGeneration;
         _cancellingByUser = true;
         try
         {
@@ -563,7 +591,7 @@ public sealed class DiagnosticPage : Page
                 consentGiven,
                 _sessionCts.Token);
 
-            if (_unloaded || runGeneration != _runGeneration) return;
+            if (_unloaded || runGeneration != _runGeneration || _switchingRegion || _cancellingByUser) return;
             _running = false;
 
             switch (step)
@@ -585,7 +613,7 @@ public sealed class DiagnosticPage : Page
                     break;
 
                 case DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultInconclusive when _controller.LastCompleteResult is { } complete:
-                    await ShowCompleteResultAsync(complete);
+                    await ShowCompleteResultAsync(complete, runGeneration);
                     break;
 
                 case DiagnosticFlowStep.Interrupted:
@@ -607,7 +635,7 @@ public sealed class DiagnosticPage : Page
 
     private void OnEngineProgress(object? sender, DiagnosticProgress progress) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (!_running || _unloaded || _activeStep != DiagnosticFlowStep.Testing) return;
+        if (!_running || _unloaded || _switchingRegion || _cancellingByUser || _activeStep != DiagnosticFlowStep.Testing) return;
         _testingView.ApplyProgress(
             _controller.Mode,
             progress,
@@ -616,8 +644,10 @@ public sealed class DiagnosticPage : Page
             _activePresetRegionLabel);
     });
 
-    private async Task ShowCompleteResultAsync(DiagnosticResult result)
+    private async Task ShowCompleteResultAsync(DiagnosticResult result, int runGeneration)
     {
+        if (_unloaded || runGeneration != _runGeneration || _switchingRegion || _cancellingByUser) return;
+
         if (!string.IsNullOrWhiteSpace(_initialRequest.DuelChallengeUri))
         {
             _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, DiagnosticFlowLogic.IsInconclusive(result) ? "inconclusive" : result.Verdict);
@@ -626,7 +656,7 @@ public sealed class DiagnosticPage : Page
         }
 
         _installedGame = await FindInstalledGameAsync();
-        if (_unloaded) return;
+        if (_unloaded || runGeneration != _runGeneration || _switchingRegion || _cancellingByUser) return;
 
         var isInstalled = _installedGame is { IsInstalled: true };
         var isLaunchable = _installedGame is { IsLaunchable: true };
@@ -638,7 +668,7 @@ public sealed class DiagnosticPage : Page
 
         if (!presentation.IsInconclusive)
         {
-            _ = ApplyBackdropArtworkAsync();
+            _ = ApplyBackdropArtworkAsync(runGeneration);
         }
         _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, presentation.IsInconclusive ? "inconclusive" : result.Verdict);
     }
@@ -680,6 +710,7 @@ public sealed class DiagnosticPage : Page
     private async Task OpenShareViewAsync()
     {
         if (_controller.LastCompleteResult is not { } result || DiagnosticFlowLogic.IsInconclusive(result)) return;
+        var generation = _runGeneration;
         _lastFocusedBeforeSubView = XamlRoot is not null ? FocusManager.GetFocusedElement(XamlRoot) as Control : null;
 
         string? widePath = Artwork.FirstExisting(_installedGame?.HeroArtworkPath);
@@ -689,6 +720,7 @@ public sealed class DiagnosticPage : Page
             try
             {
                 var cat = await CatalogPageServices.Bridge.SearchAsync(result.GameTitle ?? string.Empty, offset: 0, limit: 10);
+                if (_unloaded || generation != _runGeneration) return;
                 var match = cat.Games.FirstOrDefault(g => string.Equals(g.Id, result.GameId, StringComparison.OrdinalIgnoreCase));
                 if (Artwork.FirstExisting(match?.WidePath, match?.CoverPath) is { } igdbPath)
                 {
@@ -701,7 +733,7 @@ public sealed class DiagnosticPage : Page
                 // Mantém arte instalada ou fundo neutro sem impedir o compartilhamento.
             }
         }
-        if (_unloaded) return;
+        if (_unloaded || generation != _runGeneration) return;
 
         SetActiveView(DiagnosticFlowStep.Sharing);
         await _shareView.ShowAsync(result, widePath, hasIgdbCredit);
@@ -835,7 +867,7 @@ public sealed class DiagnosticPage : Page
         }
     }
 
-    private async Task ApplyBackdropArtworkAsync()
+    private async Task ApplyBackdropArtworkAsync(int runGeneration)
     {
         try
         {
@@ -843,10 +875,11 @@ public sealed class DiagnosticPage : Page
             if (artPath is null && !DiagnosticFlowLogic.IsGenericGameId(_controller.GameId))
             {
                 var cat = await CatalogPageServices.Bridge.SearchAsync(_controller.GameTitle ?? string.Empty, offset: 0, limit: 10);
+                if (_unloaded || runGeneration != _runGeneration) return;
                 var match = cat.Games.FirstOrDefault(g => string.Equals(g.Id, _controller.GameId, StringComparison.OrdinalIgnoreCase));
                 artPath = Artwork.FirstExisting(match?.WidePath);
             }
-            if (!_unloaded && artPath is not null && _activeStep == DiagnosticFlowStep.ResultComplete)
+            if (!_unloaded && runGeneration == _runGeneration && artPath is not null && _activeStep == DiagnosticFlowStep.ResultComplete)
             {
                 ShellChrome.Shell?.SetBackdrop(new[] { artPath }, BackdropKind.Veil);
             }

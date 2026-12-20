@@ -763,15 +763,14 @@ public sealed partial class LibraryPage : Page
         _libraryArtworkResolving = true;
         try
         {
-            for (var offset = 0; offset < pendingIds.Count && IsLoaded; offset += CatalogLogic.MaxArtworkBatchSize)
+            while (IsLoaded)
             {
-                var batch = pendingIds
-                    .Skip(offset)
-                    .Take(CatalogLogic.MaxArtworkBatchSize)
-                    .Where(id => _requestedLibraryArtworkIds.Add(id))
-                    .ToArray();
+                var batch = LibraryArtworkMerger.TakeArtworkBatch(
+                    pendingIds,
+                    _requestedLibraryArtworkIds,
+                    LibraryArtworkMerger.MaxArtworkBatchSize);
 
-                if (batch.Length == 0) continue;
+                if (batch.Count == 0) break;
 
                 try
                 {

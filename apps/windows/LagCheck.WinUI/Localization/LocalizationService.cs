@@ -676,7 +676,7 @@ public sealed class LocalizationService
         Add("TAMANHO NO DISCO", "DISK SIZE", "TAMAÑO EN DISCO");
         Add("ESTADO NO LAUNCHER", "LAUNCHER STATUS", "ESTADO EN EL LAUNCHER");
         Add("CONTROLE", "CONTROLLER", "MANDO");
-        Add("Completo", "Full support", "Total");
+        Add("Suporte completo", "Full support", "Total");
         Add("Parcial", "Partial support", "Parcial");
         Add("AVALIAÇÃO", "REVIEWS", "VALORACIÓN");
         Add("{0:N0} análises", "{0:N0} reviews", "{0:N0} reseñas");
@@ -1669,6 +1669,31 @@ public sealed class LocalizationService
         Add("O teste manual não está disponível neste momento.",
             "Manual check is unavailable right now.",
             "La prueba manual no está disponible en este momento.");
+
+        // -------------------------------------------------------------
+        // Erros INVALID_TARGET e linguagem comum do roteador (Raio-X)
+        // -------------------------------------------------------------
+        Add("Informe o endereço do servidor.",
+            "Enter the server address.",
+            "Ingresa la dirección del servidor.");
+        Add("O Windows não informou o endereço do roteador. Não foi possível medir a rede local agora.",
+            "Windows did not report the router address. Could not measure the local network right now.",
+            "Windows no informó la dirección del router. No se pudo medir la red local ahora.");
+        Add("O teste até o roteador só roda no cabo ou Wi-Fi quando o Windows informa o endereço dele.",
+            "The router test only runs over cable or Wi-Fi when Windows reports its address.",
+            "La prueba hasta el router solo funciona por cable o Wi-Fi cuando Windows informa su dirección.");
+        Add("Testando resposta até o roteador…",
+            "Testing response to router…",
+            "Probando respuesta hasta el router…");
+        Add("LEITURA ATÉ O ROTEADOR CONCLUÍDA",
+            "ROUTER READING COMPLETED",
+            "LECTURA AL ROUTER COMPLETADA");
+        Add("Medição por {0} até o roteador {1}.",
+            "Measurement over {0} to router {1}.",
+            "Medición por {0} hasta el router {1}.");
+        Add("SEM RESPOSTA DO ROTEADOR",
+            "NO ROUTER REPLY",
+            "SIN RESPUESTA DEL ROUTER");
     }
 
     private static string GetConfigFilePath()

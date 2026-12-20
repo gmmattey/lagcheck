@@ -896,6 +896,7 @@ public sealed class DiagnosticFlowController
     private readonly IDiagnosticFlowEngine _engine;
     private CancellationTokenSource? _preStartCts;
     private string? _pendingCancelReason;
+    private int _runGeneration;
 
     public DiagnosticFlowController(IDiagnosticFlowEngine engine) =>
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -956,6 +957,7 @@ public sealed class DiagnosticFlowController
         bool consentGiven,
         CancellationToken cancellationToken = default)
     {
+        var runGeneration = ++_runGeneration;
         Mode = mode;
         SelectedRegionChoice = regionChoice;
         RememberChoice = rememberChoice;
@@ -977,14 +979,16 @@ public sealed class DiagnosticFlowController
                 }
                 catch (OperationCanceledException)
                 {
-                    return ApplyCancelledPreStart();
+                    return HandleSupersededOrCancelled(runGeneration);
                 }
                 catch (DiagnosticEngineException ex)
                 {
+                    if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
                     LastErrorMessage = ex.Message;
                     Step = DiagnosticFlowStep.Interrupted;
                     return Step;
                 }
+                if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             }
 
             if (Decision is { Ask: true } && string.IsNullOrWhiteSpace(regionChoice))
@@ -1003,17 +1007,18 @@ public sealed class DiagnosticFlowController
                 }
                 catch (OperationCanceledException)
                 {
-                    return ApplyCancelledPreStart();
+                    return HandleSupersededOrCancelled(runGeneration);
                 }
                 catch
                 {
                     // Se falhar lembrar, ainda inicia o teste com regionChoice.
                 }
+                if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             }
 
             if (_pendingCancelReason is not null || cancellationToken.IsCancellationRequested)
             {
-                return ApplyCancelledPreStart();
+                return HandleSupersededOrCancelled(runGeneration);
             }
         }
         finally
@@ -1039,6 +1044,7 @@ public sealed class DiagnosticFlowController
                     rememberChoice: false,
                     environmentOverride: env,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
                 LastQuickResult = quick;
                 Step = DiagnosticFlowStep.ResultQuick;
                 return Step;
@@ -1053,6 +1059,7 @@ public sealed class DiagnosticFlowController
                 consentGiven: consentGiven,
                 environmentOverride: env,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             LastCompleteResult = complete;
             Step = DiagnosticFlowLogic.IsInconclusive(complete)
                 ? DiagnosticFlowStep.ResultInconclusive
@@ -1061,15 +1068,17 @@ public sealed class DiagnosticFlowController
         }
         catch (OperationCanceledException)
         {
-            return ApplyCancelledPreStart();
+            return HandleSupersededOrCancelled(runGeneration);
         }
         catch (DiagnosticEngineException ex) when (ex.Code == "METERED_CONSENT_REQUIRED")
         {
+            if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             Step = DiagnosticFlowStep.ConsentRequired;
             return Step;
         }
         catch (DiagnosticEngineException ex) when (ex.Code == "CANCELLED")
         {
+            if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             LastInterruption = ex.Reason switch
             {
                 "network_changed" => DiagnosticInterruptionKind.NetworkChanged,
@@ -1084,11 +1093,22 @@ public sealed class DiagnosticFlowController
         }
         catch (DiagnosticEngineException ex)
         {
+            if (runGeneration != _runGeneration) return HandleSupersededOrCancelled(runGeneration);
             LastErrorMessage = ex.Message;
             LastInterruption = DiagnosticInterruptionKind.None;
             Step = DiagnosticFlowStep.Interrupted;
             return Step;
         }
+    }
+
+    private DiagnosticFlowStep HandleSupersededOrCancelled(int runGeneration)
+    {
+        // Se uma nova corrida já começou após o cancelamento/troca, não altera o estado da corrida nova.
+        if (runGeneration != _runGeneration && _pendingCancelReason is null)
+        {
+            return Step;
+        }
+        return ApplyCancelledPreStart();
     }
 
     private DiagnosticFlowStep ApplyCancelledPreStart()
@@ -1115,13 +1135,16 @@ public sealed class DiagnosticFlowController
 
     public async Task<DiagnosticFlowStep> SwitchRegionDuringTestAsync(CancellationToken cancellationToken = default)
     {
+        var generation = ++_runGeneration;
         _pendingCancelReason = "region_changed";
         _preStartCts?.Cancel();
         await _engine.CancelAsync("region_changed", cancellationToken).ConfigureAwait(false);
+        if (generation != _runGeneration) return Step;
         LastInterruption = DiagnosticInterruptionKind.RegionChanged;
         LastCompleteResult = null;
         LastQuickResult = null;
         Decision ??= await _engine.DecideRegionAsync(GameId, cancellationToken).ConfigureAwait(false);
+        if (generation != _runGeneration) return Step;
         Step = DiagnosticFlowStep.SelectingRegion;
         return Step;
     }
@@ -1131,10 +1154,14 @@ public sealed class DiagnosticFlowController
 
     public async Task CancelByUserAsync(CancellationToken cancellationToken = default)
     {
+        var generation = ++_runGeneration;
         _pendingCancelReason = "user_cancelled";
         _preStartCts?.Cancel();
         await _engine.CancelAsync("user_cancelled", cancellationToken).ConfigureAwait(false);
+        if (generation != _runGeneration) return;
         LastInterruption = DiagnosticInterruptionKind.UserCancelled;
+        LastCompleteResult = null;
+        LastQuickResult = null;
         Step = DiagnosticFlowStep.Interrupted;
     }
 }

@@ -209,6 +209,99 @@ public sealed class DiagnosticFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Late_result_after_region_switch_or_cancel_does_not_overwrite_controller_state()
+    {
+        var env = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.20");
+        var started = new TaskCompletionSource();
+        var releaseLateResult = new TaskCompletionSource();
+
+        var engine = new FakeFlowEngine(env)
+        {
+            AsyncCompleteHandler = async (gameId, gameTitle, regionChoice, _, _, _) =>
+            {
+                started.TrySetResult();
+                await releaseLateResult.Task;
+                return new DiagnosticResult(
+                    SessionId: "late-1",
+                    Status: "completed",
+                    Verdict: "ready",
+                    Score: 98,
+                    PingMs: 14.0,
+                    JitterMs: 1.0,
+                    PacketLossPercentage: 0.0,
+                    WorstSpikeMs: 17.0,
+                    LoadMeasured: true,
+                    RegionId: regionChoice ?? "sa-east-1",
+                    ProfileId: "Competitive",
+                    AbortReason: null,
+                    LatencySeries: [14.0],
+                    GameId: gameId ?? "cs2",
+                    GameTitle: gameTitle ?? "Counter-Strike 2");
+            },
+        };
+
+        var ctrl = new DiagnosticFlowController(engine);
+        ctrl.InitializeContext("cs2", "Counter-Strike 2", DiagnosticCheckMode.Complete, DefaultDecision("cs2"));
+
+        var runTask = ctrl.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        await started.Task;
+
+        var switchStep = await ctrl.SwitchRegionDuringTestAsync();
+        Assert.Equal(DiagnosticFlowStep.SelectingRegion, switchStep);
+
+        releaseLateResult.TrySetResult();
+        var lateStep = await runTask;
+
+        Assert.Equal(DiagnosticFlowStep.SelectingRegion, lateStep);
+        Assert.Equal(DiagnosticFlowStep.SelectingRegion, ctrl.Step);
+        Assert.Null(ctrl.LastCompleteResult);
+
+        // Repete para cancelamento pelo usuário quando o motor já estava concluindo.
+        var started2 = new TaskCompletionSource();
+        var releaseLateResult2 = new TaskCompletionSource();
+        var engine2 = new FakeFlowEngine(env)
+        {
+            AsyncCompleteHandler = async (gameId, gameTitle, regionChoice, _, _, _) =>
+            {
+                started2.TrySetResult();
+                await releaseLateResult2.Task;
+                return new DiagnosticResult(
+                    SessionId: "late-2",
+                    Status: "completed",
+                    Verdict: "ready",
+                    Score: 98,
+                    PingMs: 14.0,
+                    JitterMs: 1.0,
+                    PacketLossPercentage: 0.0,
+                    WorstSpikeMs: 17.0,
+                    LoadMeasured: true,
+                    RegionId: regionChoice ?? "sa-east-1",
+                    ProfileId: "Competitive",
+                    AbortReason: null,
+                    LatencySeries: [14.0],
+                    GameId: gameId ?? "cs2",
+                    GameTitle: gameTitle ?? "Counter-Strike 2");
+            },
+        };
+
+        var ctrl2 = new DiagnosticFlowController(engine2);
+        ctrl2.InitializeContext("cs2", "Counter-Strike 2", DiagnosticCheckMode.Complete, DefaultDecision("cs2"));
+
+        var runTask2 = ctrl2.StartTestAsync(DiagnosticCheckMode.Complete, "sa-east-1", rememberChoice: false, consentGiven: false);
+        await started2.Task;
+
+        await ctrl2.CancelByUserAsync();
+        Assert.Equal(DiagnosticFlowStep.Interrupted, ctrl2.Step);
+
+        releaseLateResult2.TrySetResult();
+        var lateStep2 = await runTask2;
+
+        Assert.Equal(DiagnosticFlowStep.Interrupted, lateStep2);
+        Assert.Equal(DiagnosticFlowStep.Interrupted, ctrl2.Step);
+        Assert.Null(ctrl2.LastCompleteResult);
+    }
+
+    [Fact]
     public async Task Generic_check_never_calls_region_remember_and_ask_opens_picker_before_start()
     {
         var env = new NetworkEnvironmentSnapshot("ethernet", IsMetered: false, "192.168.0.1", "192.168.0.20");

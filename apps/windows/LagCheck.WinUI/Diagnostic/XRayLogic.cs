@@ -268,8 +268,8 @@ public static class XRayLogic
         {
             notice = string.Equals(snapshot.TransportType, "ethernet", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(snapshot.TransportType, "wifi", StringComparison.OrdinalIgnoreCase)
-                ? Strings.Tr("Sem gateway IPv4 válido informado pelo Windows. A sonda DNS local fica não observável.")
-                : Strings.Tr("A sonda local até o gateway só roda em cabo ou Wi-Fi com gateway IPv4 válido.");
+                ? Strings.Tr("O Windows não informou o endereço do roteador. Não foi possível medir a rede local agora.")
+                : Strings.Tr("O teste até o roteador só roda no cabo ou Wi-Fi quando o Windows informa o endereço dele.");
         }
 
         return new XRayLocalEnvironmentDisplay(
@@ -334,7 +334,7 @@ public static class XRayLogic
             "resolving_dns" => Strings.Tr("Resolvendo endereço (DNS)…"),
             "probing_udp_a2s" => Strings.Tr("Sondando servidor via UDP (Steam A2S)…"),
             "probing_tcp_connect" => Strings.Tr("Sem resposta UDP; testando conexão TCP…"),
-            "probing_gateway_dns" => Strings.Tr("Sondando gateway IPv4 via DNS (UDP/53)…"),
+            "probing_gateway_dns" => Strings.Tr("Testando resposta até o roteador…"),
             "selecting_region" => Strings.Tr("Procurando região de referência mais próxima…"),
             "probing_gamelift" => Strings.Tr("Medindo rota até a região selecionada…"),
             _ => string.Equals(tab, "server", StringComparison.OrdinalIgnoreCase)
@@ -592,10 +592,10 @@ public static class XRayLogic
         var (headline, subtitle) = status switch
         {
             XRayOutcomeStatus.Completed => (
-                Strings.Tr("LEITURA ATÉ O GATEWAY CONCLUÍDA"),
-                Strings.Format("Medição via {0} até o gateway {1}.", transportLabel.ToLower(culture), gatewayIpText)),
+                Strings.Tr("LEITURA ATÉ O ROTEADOR CONCLUÍDA"),
+                Strings.Format("Medição por {0} até o roteador {1}.", transportLabel.ToLower(culture), gatewayIpText)),
             XRayOutcomeStatus.NoResponse => (
-                Strings.Tr("SEM RESPOSTA DO GATEWAY"),
+                Strings.Tr("SEM RESPOSTA DO ROTEADOR"),
                 Strings.Tr("O roteador não respondeu ao teste local. Isso não quer dizer que ele esteja com defeito.")),
             XRayOutcomeStatus.Inconclusive => (
                 Strings.Tr("— INCONCLUSIVO"),
@@ -614,7 +614,7 @@ public static class XRayLogic
             Strings.Tr("RAIO-X · MINHA REDE"),
             $"{Strings.Tr("CONEXÃO")}: {transportLabel}",
             $"{Strings.Tr("IP LOCAL")}: {localIpText}",
-            $"{Strings.Tr("GATEWAY IPV4")}: {gatewayIpText}",
+            $"{Strings.Tr("ROTEADOR")}: {gatewayIpText}",
             $"{Strings.Tr("PROTOCOLO MEDIDO")}: {protocolLabel}",
             $"{Strings.Tr("RESULTADO")}: {headline}",
             $"{Strings.Tr("Respostas")}: {responseCountText}",
@@ -636,7 +636,7 @@ public static class XRayLogic
             GatewayIpText: gatewayIpText,
             ResponseCountText: responseCountText,
             Metrics: metrics,
-            Disclaimer: Strings.Tr("Leitura observacional entre este PC e o gateway via DNS (UDP/53). Não mede Wi-Fi, sinal, NAT ou rota até o jogo."),
+            Disclaimer: Strings.Tr("Mede só até o seu roteador. Não testa sinal de Wi-Fi, velocidade nem rota até o jogo."),
             CopyReportText: string.Join(Environment.NewLine, reportLines));
     }
 
@@ -666,7 +666,7 @@ public static class XRayLogic
         return ex.Code switch
         {
             "SESSION_ACTIVE" => Strings.Tr("Já existe uma medição em andamento. Cancele ou aguarde o fim dela para iniciar outra."),
-            "INVALID_TARGET" => !string.IsNullOrWhiteSpace(ex.Message) ? ex.Message : Strings.Tr("Endereço ou porta inválidos."),
+            "INVALID_TARGET" => EngineErrorFormatter.FormatInvalidTarget(ex.Message),
             "INVALID_REGION_CHOICE" => Strings.Tr("A região escolhida não é válida para esta medição."),
             "CANCELLED" => ex.Reason switch
             {

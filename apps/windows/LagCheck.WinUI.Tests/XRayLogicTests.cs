@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using LagCheck.WinUI.Diagnostic;
+using LagCheck.WinUI.History;
 using LagCheck.WinUI.Localization;
 using Xunit;
 
@@ -128,6 +129,80 @@ public sealed class XRayLogicTests : IDisposable
         var display = XRayLogic.BuildLocalEnvironmentDisplay(env);
         Assert.False(display.CanProbeGateway);
         Assert.False(string.IsNullOrWhiteSpace(display.PreCheckNotice));
+        Assert.Contains("roteador", display.PreCheckNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gateway", display.PreCheckNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("IPv4", display.PreCheckNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sonda DNS", display.PreCheckNotice, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Local_result_uses_plain_router_language_without_blaming_router()
+    {
+        var env = new NetworkEnvironmentSnapshot("ethernet", false, "192.168.0.1", "192.168.0.23", "eth0");
+        var noReply = new DiagnosticsResult(
+            SessionId: "loc-none",
+            Tab: "local",
+            TargetKey: null,
+            Host: null,
+            Port: null,
+            UsedIp: null,
+            ResolvedIps: Array.Empty<ResolvedIpAddress>(),
+            RegionId: null,
+            RegionLabel: null,
+            ObservedTransport: "ethernet",
+            TcpAbortedAfter5Failures: false,
+            Reading: new DiagnosticsReadingResult(
+                RuleVersion: "diagnostics-reading-v1",
+                Protocol: "UDP_DNS_LOCAL",
+                Status: "NO_RESPONSE",
+                PlannedCount: 5,
+                ValidCount: 0,
+                FailureCount: 5,
+                TimeoutCount: 5,
+                TransportErrorCount: 0,
+                InvalidResponseCount: 0,
+                P50Ms: null,
+                P95Ms: null,
+                MinMs: null,
+                MaxMs: null,
+                JitterMs: null,
+                PacketLossPercentage: null));
+
+        var vm = XRayLogic.BuildLocalResult(noReply, env);
+        Assert.Contains("roteador", vm.Headline, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gateway", vm.Headline, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gateway", vm.Subtitle, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gateway", vm.CopyReportText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gateway", vm.Disclaimer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("não quer dizer que ele esteja com defeito", vm.Subtitle, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Invalid_target_errors_follow_active_app_language()
+    {
+        var service = LocalizationService.Instance;
+        var invalidPortEx = new DiagnosticEngineException("INVALID_TARGET", "Porta inválida (use 1 a 65535)");
+        var emptyHostEx = new DiagnosticEngineException("INVALID_TARGET", "Informe o endereço do servidor");
+        var unspecifiedEx = new DiagnosticEngineException("INVALID_TARGET", "Endereço não especificado não é permitido");
+        var genericEx = new DiagnosticEngineException("INVALID_TARGET", "Destino inválido");
+
+        service.SelectedLanguage = AppLanguage.PtBr;
+        Assert.Equal("Porta inválida. Use um número entre 1 e 65535.", XRayLogic.FormatDiagnosticsError(invalidPortEx));
+        Assert.Equal("Informe o endereço do servidor.", EngineErrorFormatter.Format(emptyHostEx, "Fallback"));
+        Assert.Equal("Endereço não especificado não é permitido.", XRayLogic.FormatDiagnosticsError(unspecifiedEx));
+        Assert.Equal("Endereço ou porta inválidos.", EngineErrorFormatter.Format(genericEx, "Fallback"));
+
+        service.SelectedLanguage = AppLanguage.En;
+        Assert.Equal("Invalid port. Use a number from 1 to 65535.", XRayLogic.FormatDiagnosticsError(invalidPortEx));
+        Assert.Equal("Enter the server address.", EngineErrorFormatter.Format(emptyHostEx, "Fallback"));
+        Assert.Equal("Unspecified address is not allowed.", XRayLogic.FormatDiagnosticsError(unspecifiedEx));
+        Assert.Equal("Invalid server address or port.", EngineErrorFormatter.Format(genericEx, "Fallback"));
+
+        service.SelectedLanguage = AppLanguage.Es;
+        Assert.Equal("Puerto inválido. Usa un número entre 1 y 65535.", XRayLogic.FormatDiagnosticsError(invalidPortEx));
+        Assert.Equal("Ingresa la dirección del servidor.", EngineErrorFormatter.Format(emptyHostEx, "Fallback"));
+        Assert.Equal("No se permite una dirección no especificada.", XRayLogic.FormatDiagnosticsError(unspecifiedEx));
+        Assert.Equal("Dirección o puerto no válidos.", EngineErrorFormatter.Format(genericEx, "Fallback"));
     }
 
     [Fact]

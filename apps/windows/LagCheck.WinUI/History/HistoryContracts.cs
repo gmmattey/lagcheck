@@ -638,9 +638,7 @@ public static class EngineErrorFormatter
                 "INVALID_ARTWORK_REQUEST" =>
                     Strings.Tr("Não foi possível atualizar essas capas agora."),
                 "INVALID_TARGET" =>
-                    !string.IsNullOrWhiteSpace(diag.Message)
-                        ? diag.Message
-                        : Strings.Tr("Endereço ou porta inválidos."),
+                    FormatInvalidTarget(diag.Message),
                 "QUICK_ACCESS_FULL" =>
                     Strings.Tr("O Acesso Rápido já tem 3 jogos."),
                 "DUEL_INVALID_URI" =>
@@ -662,6 +660,31 @@ public static class EngineErrorFormatter
         }
 
         return Strings.Tr(fallbackPtKey);
+    }
+
+    public static string FormatInvalidTarget(string? rawMessage)
+    {
+        var normalized = (rawMessage ?? string.Empty).Trim().TrimEnd('.');
+        if (normalized.Contains("não especificado", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains("unspecified", StringComparison.OrdinalIgnoreCase))
+        {
+            return Strings.Tr("Endereço não especificado não é permitido.");
+        }
+
+        if (normalized.Contains("65535", StringComparison.Ordinal)
+            || normalized.Contains("porta", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains("port", StringComparison.OrdinalIgnoreCase))
+        {
+            return Strings.Tr("Porta inválida. Use um número entre 1 e 65535.");
+        }
+
+        if (normalized.Contains("informe o endereço", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains("enter the server", StringComparison.OrdinalIgnoreCase))
+        {
+            return Strings.Tr("Informe o endereço do servidor.");
+        }
+
+        return Strings.Tr("Endereço ou porta inválidos.");
     }
 
     public static bool IsCatalogConnectivityError(Exception? error) =>

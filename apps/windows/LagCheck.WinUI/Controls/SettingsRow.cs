@@ -35,6 +35,7 @@ public sealed class SettingsRow : UserControl
     private ToggleSwitch? _currentToggle;
     private bool _isPointerOver;
     private bool _isFocused;
+    private bool _languageWired;
 
     private static readonly SolidColorBrush TextPrimaryBrush = new(Color.FromArgb(255, 0xF5, 0xF7, 0xFC)); // #F5F7FC
     private static readonly SolidColorBrush TextSecondaryBrush = new(Color.FromArgb(255, 0x9A, 0xA3, 0xB5)); // #9AA3B5
@@ -141,8 +142,40 @@ public sealed class SettingsRow : UserControl
         PointerPressed += OnPointerPressed;
         KeyDown += OnKeyDown;
         IsEnabledChanged += (_, _) => OnIsEnabledChanged();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
 
         UpdateVisualState();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_languageWired)
+        {
+            _languageWired = true;
+            LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
+        }
+        RefreshLocalization();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_languageWired)
+        {
+            _languageWired = false;
+            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        }
+    }
+
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(RefreshLocalization);
+
+    public void RefreshLocalization()
+    {
+        if (_currentToggle != null && string.IsNullOrWhiteSpace(ValueText))
+        {
+            UpdateToggleValueText(_currentToggle.IsOn);
+        }
+        UpdateAutomationProperties();
     }
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(

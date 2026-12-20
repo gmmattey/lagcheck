@@ -1020,7 +1020,7 @@ public sealed partial class XRayPage : Page
         LocalEnvMetricsWrap.Children.Clear();
         LocalEnvMetricsWrap.Children.Add(MakeEnvField(Strings.Tr("CONEXÃO"), display.TransportLabel));
         LocalEnvMetricsWrap.Children.Add(MakeEnvField(Strings.Tr("IP LOCAL"), display.LocalIpText));
-        LocalEnvMetricsWrap.Children.Add(MakeEnvField(Strings.Tr("GATEWAY IPV4"), display.GatewayIpText));
+        LocalEnvMetricsWrap.Children.Add(MakeEnvField(Strings.Tr("ROTEADOR"), display.GatewayIpText));
         LocalEnvMetricsWrap.Children.Add(MakeEnvField(Strings.Tr("LIMITE DE DADOS"), display.MeteredText));
 
         if (!string.IsNullOrWhiteSpace(display.PreCheckNotice))

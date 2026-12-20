@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Library;
 
 namespace LagCheck.WinUI.Diagnostic;
@@ -657,7 +658,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
     public async Task<LibraryOperationResult> ResolveLibraryArtworkAsync(IReadOnlyList<string> gameIds, CancellationToken cancellationToken = default)
     {
         var ids = gameIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length is < 1 or > 8)
+        if (ids.Length is < 1 or > LibraryArtworkMerger.MaxArtworkBatchSize)
             throw new DiagnosticEngineException("INVALID_ARTWORK_REQUEST", "Selecione entre 1 e 8 jogos visíveis para atualizar as imagens.");
 
         await RequestAsync("library.artwork.resolve", new Dictionary<string, object?> { ["ids"] = ids }, cancellationToken, "library.artwork.resolved").ConfigureAwait(false);
@@ -734,7 +735,7 @@ public sealed class DiagnosticEngineClient : IAsyncDisposable
     public async Task<EngineArtworkResolutionResult> ResolveCatalogArtworkAsync(IReadOnlyList<string> gameIds, CancellationToken cancellationToken = default)
     {
         var ids = gameIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length is < 1 or > 12)
+        if (ids.Length is < 1 or > CatalogLogic.MaxArtworkBatchSize)
             throw new DiagnosticEngineException("INVALID_ARTWORK_REQUEST", "Selecione entre 1 e 12 jogos do catálogo para atualizar as capas.");
 
         var response = await RequestAsync("catalog.artwork.resolve", new Dictionary<string, object?> { ["ids"] = ids }, cancellationToken, "catalog.artwork.resolved").ConfigureAwait(false);

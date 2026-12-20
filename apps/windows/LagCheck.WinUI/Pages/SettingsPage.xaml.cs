@@ -184,6 +184,41 @@ public sealed partial class SettingsPage : Page
         RowAbout.Title = Strings.Tr("Sobre o Lagcheck");
         RowAbout.Description = Strings.Tr("Medições UDP até servidores de referência. Sem conta e sem anúncios.");
         RowAbout.ValueText = SettingsLogic.FormatVersionLabel(EngineProtocol.ClientVersion);
+
+        RefreshSettingsRowsLocalization();
+    }
+
+    private void RefreshSettingsRowsLocalization()
+    {
+        SettingsRow[] rows =
+        [
+            RowCheckMode,
+            RowManualRegion,
+            RowReminderEnabled,
+            RowReminderTime,
+            RowReminderGame,
+            RowScanGames,
+            RowArtwork,
+            RowMinimizeToTray,
+            RowFullScreenMode,
+            RowStartFullScreen,
+            RowLanguage,
+            RowReduceMotion,
+            RowAnalytics,
+            RowApproximateLocation,
+            RowRenewAnalyticsId,
+            RowClearHistory,
+            RowAutoUpdates,
+            RowCheckUpdates,
+            RowPrivacyPolicy,
+            RowSupport,
+            RowMobileQr,
+            RowAbout,
+        ];
+        foreach (var row in rows)
+        {
+            row.RefreshLocalization();
+        }
     }
 
     private void SettingsPage_KeyDown(object sender, KeyRoutedEventArgs e)

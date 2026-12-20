@@ -379,6 +379,47 @@ public sealed class EngineProtocolContractTests
     }
 
     [Fact]
+    public async Task Artwork_resolve_enforces_limit_of_8_for_library_and_12_for_catalog()
+    {
+        var transport = new FakeEngineTransport();
+        var monitor = new FakeEnvironmentMonitor(NetworkEnvironmentSnapshot.Unknown);
+        await using var client = new DiagnosticEngineClient(transport, monitor);
+
+        EnqueueHelloV2(transport);
+        transport.OnCommand("library.artwork.resolve", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            var count = cmd.GetProperty("ids").GetArrayLength();
+            transport.EnqueueOutput($$"""{"type":"library.artwork.resolved","requestId":"{{reqId}}","count":{{count}},"available":0}""");
+        });
+        transport.OnCommand("library.snapshot", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            transport.EnqueueOutput($$"""{"type":"library.snapshot","requestId":"{{reqId}}","snapshot":{"isScanning":false,"hasScanned":true,"games":[]}}""");
+        });
+        transport.OnCommand("catalog.artwork.resolve", (cmd, _) =>
+        {
+            var reqId = cmd.GetProperty("requestId").GetString();
+            var count = cmd.GetProperty("ids").GetArrayLength();
+            transport.EnqueueOutput($$"""{"type":"catalog.artwork.resolved","requestId":"{{reqId}}","count":{{count}},"available":0}""");
+        });
+
+        var eightLibIds = Enumerable.Range(1, 8).Select(i => $"steam_{i}").ToArray();
+        var nineLibIds = Enumerable.Range(1, 9).Select(i => $"steam_{i}").ToArray();
+        var libOk = await client.ResolveLibraryArtworkAsync(eightLibIds);
+        Assert.True(libOk.Succeeded);
+        var libErr = await Assert.ThrowsAsync<DiagnosticEngineException>(() => client.ResolveLibraryArtworkAsync(nineLibIds));
+        Assert.Equal("INVALID_ARTWORK_REQUEST", libErr.Code);
+
+        var twelveCatIds = Enumerable.Range(1, 12).Select(i => $"game-{i}").ToArray();
+        var thirteenCatIds = Enumerable.Range(1, 13).Select(i => $"game-{i}").ToArray();
+        var catOk = await client.ResolveCatalogArtworkAsync(twelveCatIds);
+        Assert.Equal(12, catOk.Count);
+        var catErr = await Assert.ThrowsAsync<DiagnosticEngineException>(() => client.ResolveCatalogArtworkAsync(thirteenCatIds));
+        Assert.Equal("INVALID_ARTWORK_REQUEST", catErr.Code);
+    }
+
+    [Fact]
     public async Task CreateDuelAsync_and_EncodeQrAsync_validate_qr_matrix()
     {
         var transport = new FakeEngineTransport();

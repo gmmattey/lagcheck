@@ -85,6 +85,27 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void Completo_key_is_not_overwritten_by_controller_support_translation()
+    {
+        var service = LocalizationService.Instance;
+        var prev = service.SelectedLanguage;
+        try
+        {
+            service.SelectedLanguage = AppLanguage.En;
+            Assert.Equal("Complete", Strings.Tr("Completo"));
+            Assert.Equal("Full support", Strings.Tr("Suporte completo"));
+
+            service.SelectedLanguage = AppLanguage.Es;
+            Assert.Equal("Completa", Strings.Tr("Completo"));
+            Assert.Equal("Total", Strings.Tr("Suporte completo"));
+        }
+        finally
+        {
+            service.SelectedLanguage = prev;
+        }
+    }
+
+    [Fact]
     public void Home_launch_cta_is_localized_in_all_supported_languages()
     {
         var service = LocalizationService.Instance;
