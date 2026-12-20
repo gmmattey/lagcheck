@@ -3,6 +3,9 @@ package com.lagcheck.network.local
 import com.google.common.truth.Truth.assertThat
 import com.lagcheck.domain.model.GatewayProbeOutcome
 import com.lagcheck.domain.model.NatType
+import com.lagcheck.domain.model.WiFiBandDiagnostic
+import com.lagcheck.domain.model.WiFiBandInconclusiveReason
+import com.lagcheck.domain.rules.WiFiBandEvaluator
 import com.lagcheck.network.stun.StunPacketCodec
 import com.lagcheck.network.transport.LoopbackUdpServer
 import java.nio.ByteBuffer
@@ -66,6 +69,27 @@ class LocalProbesTest {
 
         val cellular = GatewayProber(sequence(2.0, 3.0)).probeWithSamples("192.168.0.1", isWiFi = false)
         assertThat(cellular.samplesMs).isEmpty()
+    }
+
+    @Test fun ethernetIsOnlyProbedWithOptInAndNeverInfersWifiOrBlamesRouter() = runBlocking {
+        var calls = 0
+        val countingExchange = GatewayExchange { _, _ ->
+            calls++
+            45.0
+        }
+        val defaultRejected = GatewayProber(countingExchange).probeWithSamples("192.168.0.1", isWiFi = false)
+        assertThat(calls).isEqualTo(0)
+        assertThat(defaultRejected.samplesMs).isEmpty()
+        assertThat(defaultRejected.telemetry.plannedSampleCount).isEqualTo(0)
+
+        val optedIn = GatewayProber(countingExchange).probeWithSamples("192.168.0.1", isWiFi = false, allowEthernet = true)
+        assertThat(calls).isEqualTo(5)
+        assertThat(optedIn.samplesMs).hasSize(5)
+        assertThat(optedIn.telemetry.isWiFi).isFalse()
+        assertThat(optedIn.telemetry.gatewayRttMedianMs).isEqualTo(45.0)
+        assertThat(optedIn.telemetry.gatewayOutcome).isEqualTo(GatewayProbeOutcome.Unobservable)
+        val band = WiFiBandEvaluator.evaluate(optedIn.telemetry)
+        assertThat(band.diagnostic).isEqualTo(WiFiBandDiagnostic.Inconclusive(WiFiBandInconclusiveReason.NON_WIFI_INTERFACE))
     }
     // endregion
 

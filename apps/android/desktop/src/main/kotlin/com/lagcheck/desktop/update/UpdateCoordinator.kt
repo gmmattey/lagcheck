@@ -1,8 +1,5 @@
 package com.lagcheck.desktop.update
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -21,9 +18,11 @@ class UpdateCoordinator(
     private val store: UpdateStore = UpdateStore(),
     private val transport: HttpTransport = CachedTransport(JdkTransport(source.allowedHosts, UpdateSource.installedVersion), store)
 ) {
-    var state: UpdateState by mutableStateOf(UpdateState.Nenhuma)
+    @Volatile
+    var state: UpdateState = UpdateState.Nenhuma
         private set
-    var automatic: Boolean by mutableStateOf(store.automatic)
+    @Volatile
+    var automatic: Boolean = store.automatic
         private set
     val lastChecked: Instant? get() = store.lastChecked
 

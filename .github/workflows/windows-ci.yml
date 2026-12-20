@@ -7,6 +7,9 @@ on:
       - "apps/android/engine-host/**"
       - "apps/android/desktop/**"
       - "apps/android/core/domain/**"
+      - "apps/android/core/catalog/**"
+      - "apps/android/core/network/**"
+      - "apps/android/core/session/**"
       - ".github/workflows/windows-ci.yml"
   push:
     branches: [main]
@@ -15,6 +18,9 @@ on:
       - "apps/android/engine-host/**"
       - "apps/android/desktop/**"
       - "apps/android/core/domain/**"
+      - "apps/android/core/catalog/**"
+      - "apps/android/core/network/**"
+      - "apps/android/core/session/**"
       - ".github/workflows/windows-ci.yml"
   workflow_dispatch:
 

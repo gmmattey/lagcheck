@@ -12,8 +12,6 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-// Só o Windows ainda leva o catálogo no binário (src/main/resources). Os apps de celular usam o remoto (Decisão 177).
-
 application {
     mainClass.set("com.lagcheck.enginehost.MainKt")
 }
@@ -21,6 +19,7 @@ application {
 dependencies {
     // Reuso deliberado: sessão, catálogo, UDP, carga e a biblioteca existente continuam Kotlin.
     implementation(project(":core:domain"))
+    implementation(project(":core:catalog"))
     implementation(project(":core:session"))
     implementation(project(":desktop"))
     // LibraryRepository expõe SnapshotStateList; o host lê somente seu conteúdo projetado.

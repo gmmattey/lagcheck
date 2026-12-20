@@ -127,11 +127,35 @@ class CheckOrchestratorTest {
 
     @Test fun meteredWifiDownloadsWithTheMobileDataCap() = runBlocking {
         val asked = mutableListOf<Boolean>()
-        val load = LoadTransfer { isWiFi, onFirstByte, _ -> asked += isWiFi; onFirstByte(); LoadOutcome.Completed(1) }
+        val load = LoadTransfer { unmetered, onFirstByte, _ -> asked += unmetered; onFirstByte(); LoadOutcome.Completed(1) }
         val orchestrator = CheckOrchestrator(script(good(30.0), good(30.0), good(30.0), good(30.0)), load)
         orchestrator.run(ctx, CheckEnvironment(isWiFi = true))
         orchestrator.run(ctx, CheckEnvironment(isWiFi = true, isMetered = true))
         assertThat(asked).containsExactly(true, false).inOrder()
+    }
+
+    @Test fun ethernetUsesUnmeteredLoadUnlessMeteredAndDoesNotProbeWifiGateway() = runBlocking {
+        val asked = mutableListOf<Boolean>()
+        var gatewayCalls = 0
+        val load = LoadTransfer { unmetered, onFirstByte, _ -> asked += unmetered; onFirstByte(); LoadOutcome.Completed(1) }
+        val local = LocalDiagnostics(gateway = GatewayProber(GatewayExchange { _, _ -> gatewayCalls++; 2.0 }))
+        val orchestrator = CheckOrchestrator(
+            probes = script(good(30.0), good(30.0), good(30.0), good(30.0), good(30.0), good(30.0)),
+            load = load,
+            local = local
+        )
+
+        val unmeteredEthernet = orchestrator.run(ctx, CheckEnvironment(isEthernet = true, gatewayAddress = "192.168.1.1"))
+        val meteredEthernet = orchestrator.run(ctx, CheckEnvironment(isEthernet = true, isMetered = true, gatewayAddress = "192.168.1.1"))
+        val unknown = orchestrator.run(ctx, CheckEnvironment.NONE)
+
+        assertThat(asked).containsExactly(true, false, false).inOrder()
+        assertThat(gatewayCalls).isEqualTo(0)
+        assertThat(unmeteredEthernet.localTelemetry).isNull()
+        assertThat(unmeteredEthernet.wifiBand).isNull()
+        assertThat(unmeteredEthernet.wifiReading).isNull()
+        assertThat(meteredEthernet.wifiReading).isNull()
+        assertThat(unknown.wifiReading).isNull()
     }
 
     @Test fun progressIsMonotonicAcrossBothPhasesAndReportsPing() = runBlocking {

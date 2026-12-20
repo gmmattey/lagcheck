@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet6Address
@@ -49,7 +50,8 @@ data class CustomServerProbeResult(
     val reading: DiagnosticsReadingResult,
     val resolvedIps: List<ResolvedIp>,
     val usedIp: ResolvedIp?,
-    val stage: Stage
+    val stage: Stage,
+    val tcpAbortedAfter5Failures: Boolean = false
 )
 
 /** Parâmetros temporais de sondagem para servidor personalizado. */
@@ -62,7 +64,7 @@ data class CustomServerProbeConfig(
     val udpClosureMillis: Long = 11_000L
 )
 
-/** Resultado da leitura local observacional (DX-02). Nunca mede Ethernet. */
+/** Resultado da leitura local observacional (DX-02). Ethernet só é sondada com opt-in (`allowEthernet = true`). */
 sealed interface LocalNetworkProbeResult {
     data class Supported(
         val reading: DiagnosticsReadingResult,
@@ -214,7 +216,7 @@ class DiagnosticsProber(
 
         currentCoroutineContext().ensureActive()
         onStage(Stage.TCP_FALLBACK)
-        val (tcpSamples, tcpIp) = collectTcpConnectSamples(
+        val tcpCollection = collectTcpConnectSamples(
             resolvedIps = resolvedIps,
             port = target.port,
             count = customConfig.probeCount,
@@ -222,65 +224,50 @@ class DiagnosticsProber(
             timeoutMillis = customConfig.probeTimeoutMillis,
             onProgress = onProgress
         )
-        val reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.TCP_CONNECT, tcpSamples)
+        val reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.TCP_CONNECT, tcpCollection.samples)
         CustomServerProbeResult(
             reading = reading,
             resolvedIps = resolvedIps,
-            usedIp = tcpIp,
-            stage = Stage.TCP_FALLBACK
+            usedIp = tcpCollection.activeIp,
+            stage = Stage.TCP_FALLBACK,
+            tcpAbortedAfter5Failures = tcpCollection.abortedAfter5Failures
         )
     }
 
     /**
      * Helper de rede local (DX-02):
-     * Aceita apenas `WIFI` ou `CELLULAR` (nunca `ETHERNET`).
-     * Em `WIFI` com gateway IPv4 sonda 5x via `GatewayProber.probeWithSamples` e converte para `UDP_DNS_LOCAL`.
+     * Aceita `WIFI` ou `CELLULAR` por padrão (`allowEthernet = false`, preservando o mobile).
+     * Em `ETHERNET` com `allowEthernet = true` e gateway IPv4 válido, sonda 5x DNS UDP/53 (`isWiFi = false`, sem
+     * inferir Wi-Fi/rádio nem culpar roteador).
      * Em `CELLULAR` ou sem gateway IPv4 devolve `UNOBSERVABLE` (`emptyList()`).
      */
     suspend fun probeLocalNetwork(
         transportType: RadioTelemetrySnapshot.TransportType,
         gatewayAddress: String?,
         sampleCount: Int = 5,
-        timeoutPerSampleMillis: Long = 500L
+        timeoutPerSampleMillis: Long = 500L,
+        allowEthernet: Boolean = false
     ): LocalNetworkProbeResult = withContext(Dispatchers.IO) {
         when (transportType) {
-            RadioTelemetrySnapshot.TransportType.WIFI -> {
-                val validGateway = gatewayAddress?.trim()?.takeIf(::isValidIpv4Literal)
-                if (validGateway == null) {
-                    return@withContext LocalNetworkProbeResult.Supported(
-                        reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, emptyList()),
-                        gatewayAddress = null,
-                        isWiFi = true
+            RadioTelemetrySnapshot.TransportType.WIFI -> probeGatewayDns(
+                gatewayAddress = gatewayAddress,
+                isWiFi = true,
+                sampleCount = sampleCount,
+                timeoutPerSampleMillis = timeoutPerSampleMillis,
+                allowEthernet = false
+            )
+            RadioTelemetrySnapshot.TransportType.ETHERNET -> {
+                if (!allowEthernet) {
+                    LocalNetworkProbeResult.UnsupportedTransport(transportType)
+                } else {
+                    probeGatewayDns(
+                        gatewayAddress = gatewayAddress,
+                        isWiFi = false,
+                        sampleCount = sampleCount,
+                        timeoutPerSampleMillis = timeoutPerSampleMillis,
+                        allowEthernet = true
                     )
                 }
-
-                val capture = gatewayProber.probeWithSamples(
-                    gatewayAddress = validGateway,
-                    isWiFi = true,
-                    sampleCount = sampleCount,
-                    timeoutPerSampleMillis = timeoutPerSampleMillis
-                )
-                val planned = capture.telemetry.plannedSampleCount.coerceAtLeast(capture.samplesMs.size)
-                val samples = buildList(planned) {
-                    capture.samplesMs.forEachIndexed { index, rtt ->
-                        add(
-                            ProbeSample(
-                                sequence = index,
-                                roundTripMilliseconds = rtt,
-                                outcome = ProbeOutcome.RECEIVED,
-                                arrivalIndex = index
-                            )
-                        )
-                    }
-                    for (seq in capture.samplesMs.size until planned) {
-                        add(ProbeSample(sequence = seq, outcome = ProbeOutcome.TIMEOUT))
-                    }
-                }
-                LocalNetworkProbeResult.Supported(
-                    reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, samples),
-                    gatewayAddress = validGateway,
-                    isWiFi = true
-                )
             }
             RadioTelemetrySnapshot.TransportType.CELLULAR -> {
                 LocalNetworkProbeResult.Supported(
@@ -289,11 +276,56 @@ class DiagnosticsProber(
                     isWiFi = false
                 )
             }
-            RadioTelemetrySnapshot.TransportType.ETHERNET,
             RadioTelemetrySnapshot.TransportType.OTHER -> {
                 LocalNetworkProbeResult.UnsupportedTransport(transportType)
             }
         }
+    }
+
+    private suspend fun probeGatewayDns(
+        gatewayAddress: String?,
+        isWiFi: Boolean,
+        sampleCount: Int,
+        timeoutPerSampleMillis: Long,
+        allowEthernet: Boolean
+    ): LocalNetworkProbeResult.Supported {
+        val validGateway = gatewayAddress?.trim()?.takeIf(::isValidIpv4Literal)
+        if (validGateway == null) {
+            return LocalNetworkProbeResult.Supported(
+                reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, emptyList()),
+                gatewayAddress = null,
+                isWiFi = isWiFi
+            )
+        }
+
+        val capture = gatewayProber.probeWithSamples(
+            gatewayAddress = validGateway,
+            isWiFi = isWiFi,
+            sampleCount = sampleCount,
+            timeoutPerSampleMillis = timeoutPerSampleMillis,
+            allowEthernet = allowEthernet
+        )
+        val planned = capture.telemetry.plannedSampleCount.coerceAtLeast(capture.samplesMs.size)
+        val samples = buildList(planned) {
+            capture.samplesMs.forEachIndexed { index, rtt ->
+                add(
+                    ProbeSample(
+                        sequence = index,
+                        roundTripMilliseconds = rtt,
+                        outcome = ProbeOutcome.RECEIVED,
+                        arrivalIndex = index
+                    )
+                )
+            }
+            for (seq in capture.samplesMs.size until planned) {
+                add(ProbeSample(sequence = seq, outcome = ProbeOutcome.TIMEOUT))
+            }
+        }
+        return LocalNetworkProbeResult.Supported(
+            reading = DiagnosticsReading.evaluate(DiagnosticsProtocol.UDP_DNS_LOCAL, samples),
+            gatewayAddress = validGateway,
+            isWiFi = isWiFi
+        )
     }
 
     /**
@@ -359,6 +391,9 @@ class DiagnosticsProber(
                 throw e
             } catch (_: IOException) {
                 currentCoroutineContext().ensureActive()
+            } catch (_: UncheckedIOException) {
+                // `DatagramSocket.connect` embrulha "sem rota" (ex.: IPv6 indisponível): tenta o próximo endereço.
+                currentCoroutineContext().ensureActive()
             } catch (_: SecurityException) {
                 currentCoroutineContext().ensureActive()
             } finally {
@@ -395,6 +430,12 @@ class DiagnosticsProber(
 
     private val TCP_GIVE_UP_AFTER = 5
 
+    private data class TcpConnectCollection(
+        val samples: List<ProbeSample>,
+        val activeIp: ResolvedIp,
+        val abortedAfter5Failures: Boolean
+    )
+
     private suspend fun collectTcpConnectSamples(
         resolvedIps: List<ResolvedIp>,
         port: Int,
@@ -402,10 +443,11 @@ class DiagnosticsProber(
         intervalMillis: Long,
         timeoutMillis: Long,
         onProgress: (completed: Int, planned: Int, latestPingMs: Double?) -> Unit
-    ): Pair<List<ProbeSample>, ResolvedIp> {
+    ): TcpConnectCollection {
         val samples = ArrayList<ProbeSample>(count)
         var arrivalIndex = 0
         var activeIp = resolvedIps.first()
+        var abortedAfter5Failures = false
         val loopStart = nanoTime()
 
         for (index in 0 until count) {
@@ -454,10 +496,17 @@ class DiagnosticsProber(
             samples += sample
             onProgress(index + 1, count, sample.roundTripMilliseconds)
             // Nada respondeu nas primeiras tentativas: não insiste até o fim.
-            if (index + 1 >= TCP_GIVE_UP_AFTER && arrivalIndex == 0) break
+            if (index + 1 >= TCP_GIVE_UP_AFTER && arrivalIndex == 0) {
+                abortedAfter5Failures = true
+                break
+            }
         }
 
-        return samples to activeIp
+        return TcpConnectCollection(
+            samples = samples,
+            activeIp = activeIp,
+            abortedAfter5Failures = abortedAfter5Failures
+        )
     }
 
     private suspend fun probeSingleTcpConnect(

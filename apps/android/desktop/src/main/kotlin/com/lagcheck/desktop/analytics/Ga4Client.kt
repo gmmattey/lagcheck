@@ -17,6 +17,8 @@ sealed interface ProductAnalyticsEvent {
     data class LagcheckInconclusive(val gameId: String, val gamePlatform: String, val networkType: String, val regionId: String, val reason: String) : ProductAnalyticsEvent
     data class LagcheckCancelled(val gameId: String, val gamePlatform: String, val networkType: String, val regionId: String, val reason: String) : ProductAnalyticsEvent
     data class ResultViewed(val gameId: String, val gamePlatform: String, val resultClass: String) : ProductAnalyticsEvent
+    data class DetailsViewed(val gameId: String, val gamePlatform: String, val resultClass: String? = null) : ProductAnalyticsEvent
+    data class ResultShared(val gameId: String, val gamePlatform: String, val resultClass: String? = null, val channel: String? = null) : ProductAnalyticsEvent
     data class RetestStarted(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
 }
 
@@ -30,15 +32,36 @@ fun ProductAnalyticsEvent.toGa4Payload(): Ga4Payload {
         is ProductAnalyticsEvent.LagcheckInconclusive -> Ga4Payload("lagcheck_inconclusive", context(gameId, gamePlatform, networkType, regionId) + mapOf("inconclusive_reason" to reason))
         is ProductAnalyticsEvent.LagcheckCancelled -> Ga4Payload("lagcheck_cancelled", context(gameId, gamePlatform, networkType, regionId) + mapOf("cancellation_reason" to reason))
         is ProductAnalyticsEvent.ResultViewed -> Ga4Payload("result_viewed", mapOf("game_id" to gameId, "game_platform" to gamePlatform, "result_class" to resultClass))
+        is ProductAnalyticsEvent.DetailsViewed -> Ga4Payload(
+            "details_viewed",
+            buildMap {
+                put("game_id", gameId)
+                put("game_platform", gamePlatform)
+                resultClass?.let { put("result_class", it) }
+            }
+        )
+        is ProductAnalyticsEvent.ResultShared -> Ga4Payload(
+            "result_shared",
+            buildMap {
+                put("game_id", gameId)
+                put("game_platform", gamePlatform)
+                resultClass?.let { put("result_class", it) }
+                channel?.let { put("channel", it) }
+            }
+        )
         is ProductAnalyticsEvent.RetestStarted -> Ga4Payload("retest_started", mapOf("game_id" to gameId, "game_platform" to gamePlatform))
     }
 }
 
 fun interface Ga4Transport { fun post(uri: URI, body: String) }
-class Ga4Client(private val config: Ga4Config = Ga4Config.load(), private val transport: Ga4Transport = NetworkTransport) {
+class Ga4Client(
+    private val config: Ga4Config = Ga4Config.load(),
+    private val transport: Ga4Transport = NetworkTransport,
+    private val installationId: () -> String = { InstallationId.current() },
+) {
     fun send(event: ProductAnalyticsEvent, enabled: Boolean): Boolean {
         if (!enabled || !config.enabled) return false
-        val payload = event.toGa4Payload(); val body = payloadJson(InstallationId.current(), payload)
+        val payload = event.toGa4Payload(); val body = payloadJson(installationId(), payload)
         return runCatching { transport.post(URI.create("https://www.google-analytics.com/mp/collect?measurement_id=${config.measurementId}&api_secret=${config.apiSecret}"), body); true }.getOrDefault(false)
     }
     internal fun payloadJson(clientId: String, payload: Ga4Payload): String = "{\"client_id\":\"${escape(clientId)}\",\"events\":[{\"name\":\"${escape(payload.name)}\",\"params\":{${payload.parameters.entries.joinToString(",") { (key, value) -> "\"${escape(key)}\":${if (value is Number) value else "\"${escape(value.toString())}\""}" }}}]}"
@@ -61,9 +84,15 @@ data class Ga4Config(val enabled: Boolean, val measurementId: String, val apiSec
     companion object { fun load(): Ga4Config = Properties().let { p -> Ga4Config(Ga4Config::class.java.getResourceAsStream("/lagcheck-runtime.properties")?.use { p.load(it); p.getProperty("analytics.enabled") == "true" } ?: false, p.getProperty("analytics.measurementId", ""), p.getProperty("analytics.apiSecret", "")) } }
 }
 object InstallationId {
-    private val file get() = LocalData.directory.resolve("analytics-client-id")
-    fun current(): String = runCatching { Files.readString(file).trim().takeIf { it.isNotEmpty() } ?: renew() }.getOrElse { UUID.randomUUID().toString() }
-    fun renew(): String = UUID.randomUUID().toString().also { runCatching { Files.writeString(file, it) } }
+    private val defaultFile get() = LocalData.directory.resolve("analytics-client-id")
+    fun current(file: java.nio.file.Path = defaultFile): String =
+        runCatching { Files.readString(file).trim().takeIf { it.isNotEmpty() } ?: renew(file) }.getOrElse { UUID.randomUUID().toString() }
+    fun renew(file: java.nio.file.Path = defaultFile): String = UUID.randomUUID().toString().also {
+        runCatching {
+            file.parent?.let { parent -> Files.createDirectories(parent) }
+            Files.writeString(file, it)
+        }
+    }
 }
 private object NetworkTransport : Ga4Transport {
     private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()

@@ -35,6 +35,6 @@ sealed interface FetchResult {
 }
 
 /** Download bloqueante de uma imagem. A implementação real é [HttpArtworkFetcher]; os testes usam um falso. */
-interface ArtworkFetcher {
+fun interface ArtworkFetcher {
     fun fetch(url: String): FetchResult
 }

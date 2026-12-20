@@ -8,6 +8,7 @@ import com.lagcheck.network.transport.ProbeProgress
 import com.lagcheck.network.transport.UdpProbeTransport
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
+import kotlin.math.abs
 
 /** Modo de medição escolhido para a sessão (Decisão 168). */
 enum class CheckMode {
@@ -34,7 +35,12 @@ data class QuickCheckResult(
     val routeReading: CheckReadingResult?,
     val wifiReading: CheckReadingResult?,
     val validRouteResponseCount: Int,
-    val timedOut: Boolean
+    val timedOut: Boolean,
+    val routeJitterMs: Double? = null,
+    val plannedRouteCount: Int = 40,
+    val wifiValidCount: Int = wifiReading?.count ?: 0,
+    val wifiPlannedCount: Int = 0,
+    val wifiJitterMs: Double? = null
 )
 
 /**
@@ -78,7 +84,8 @@ class QuickCheckOrchestrator(
                 routeReading = null,
                 wifiReading = null,
                 validRouteResponseCount = 0,
-                timedOut = true
+                timedOut = true,
+                plannedRouteCount = plannedRouteProbes
             )
         }
 
@@ -89,11 +96,15 @@ class QuickCheckOrchestrator(
                 routeReading = null,
                 wifiReading = null,
                 validRouteResponseCount = 0,
-                timedOut = remainingMillis() <= 0L
+                timedOut = remainingMillis() <= 0L,
+                plannedRouteCount = plannedRouteProbes
             )
         }
 
         var wifiReading: CheckReadingResult? = null
+        var wifiValidCount = 0
+        var wifiPlannedCount = 0
+        var wifiJitterMs: Double? = null
         if (env.isWiFi && local != null) {
             onProgress(
                 QuickCheckProgress(
@@ -107,7 +118,12 @@ class QuickCheckOrchestrator(
                 val capture = withTimeoutOrNull(minOf(remWifi, wifiBudgetCapMillis)) {
                     local.probeGatewayWithSamples(env)
                 }
-                wifiReading = capture?.samplesMs?.let { CheckReading.evaluate(it, local = true) }
+                if (capture != null) {
+                    wifiValidCount = capture.telemetry.validSampleCount
+                    wifiPlannedCount = capture.telemetry.plannedSampleCount
+                    wifiReading = capture.samplesMs.let { CheckReading.evaluate(it, local = true) }
+                    wifiJitterMs = if (wifiReading != null) capture.telemetry.gatewayJitterMs else null
+                }
             }
         }
 
@@ -128,7 +144,11 @@ class QuickCheckOrchestrator(
                 routeReading = null,
                 wifiReading = wifiReading,
                 validRouteResponseCount = 0,
-                timedOut = true
+                timedOut = true,
+                plannedRouteCount = plannedRouteProbes,
+                wifiValidCount = wifiValidCount,
+                wifiPlannedCount = wifiPlannedCount,
+                wifiJitterMs = wifiJitterMs
             )
         }
 
@@ -186,12 +206,25 @@ class QuickCheckOrchestrator(
             ?: synchronized(acceptedRtts) { acceptedRtts.toList() }
 
         val routeReading = CheckReading.evaluate(finalRtts, local = false)
+        val routeJitterMs = if (routeReading != null && finalRtts.size >= 2) averageAdjacentDifference(finalRtts) else null
         return QuickCheckResult(
             context = selectedContext,
             routeReading = routeReading,
             wifiReading = wifiReading,
             validRouteResponseCount = finalRtts.size,
-            timedOut = timedOut
+            timedOut = timedOut,
+            routeJitterMs = routeJitterMs,
+            plannedRouteCount = plannedRouteProbes,
+            wifiValidCount = wifiValidCount,
+            wifiPlannedCount = wifiPlannedCount,
+            wifiJitterMs = wifiJitterMs
         )
+    }
+
+    private fun averageAdjacentDifference(values: List<Double>): Double {
+        if (values.size <= 1) return 0.0
+        var total = 0.0
+        for (i in 1 until values.size) total += abs(values[i] - values[i - 1])
+        return total / (values.size - 1)
     }
 }

@@ -66,7 +66,7 @@ class WorkerClientTest {
             ex.close()
         }
         server.start()
-        val out = HttpLoadTransport("$base/v1/load", maximumDurationMillis = 300).transfer(isWiFi = false)
+        val out = HttpLoadTransport("$base/v1/load", maximumDurationMillis = 300).transfer(unmetered = false)
         assertThat(out).isInstanceOf(LoadOutcome.Completed::class.java)
         assertThat((out as LoadOutcome.Completed).bytesTransferred).isEqualTo(512L)
     }
@@ -81,7 +81,7 @@ class WorkerClientTest {
             ex.close()
         }
         server.start()
-        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, wifiMaximumBytes = 60_000).transfer(isWiFi = true)
+        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, wifiMaximumBytes = 60_000).transfer(unmetered = true)
         assertThat(count.get()).isEqualTo(6)
         assertThat(out).isEqualTo(LoadOutcome.Completed(600L))
     }
@@ -99,7 +99,7 @@ class WorkerClientTest {
         server.start()
         val seen = java.util.concurrent.CopyOnWriteArrayList<Float>()
         HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 60_000, cellularMaximumBytes = 10_000)
-            .transfer(isWiFi = false, onFraction = { seen.add(it) })
+            .transfer(unmetered = false, onFraction = { seen.add(it) })
         assertThat(seen).isInOrder()
         // Com prazo de 60 s, só o volume explica passar da metade.
         assertThat(seen.last()).isGreaterThan(0.5f)
@@ -121,7 +121,7 @@ class WorkerClientTest {
         }
         server.start()
         val transfer = launch(kotlinx.coroutines.Dispatchers.IO) {
-            HttpLoadTransport("$base/v1/load", maximumDurationMillis = 60_000).transfer(isWiFi = false)
+            HttpLoadTransport("$base/v1/load", maximumDurationMillis = 60_000).transfer(unmetered = false)
         }
         kotlinx.coroutines.delay(400)
         val cancelledAt = System.nanoTime()
@@ -140,7 +140,7 @@ class WorkerClientTest {
             ex.close()
         }
         server.start()
-        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, cellularMaximumBytes = 10_000).transfer(isWiFi = false)
+        val out = HttpLoadTransport("$base/v1/load", maximumBytes = 10_000, maximumDurationMillis = 3_000, cellularMaximumBytes = 10_000).transfer(unmetered = false)
         assertThat(count.get()).isEqualTo(1)
         assertThat(out).isEqualTo(LoadOutcome.Completed(100L))
     }

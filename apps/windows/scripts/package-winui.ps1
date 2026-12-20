@@ -132,6 +132,10 @@ if (-not $stagePrefix.StartsWith($outputPrefix, [System.StringComparison]::Ordin
 if (Test-Path -LiteralPath $stage) { throw "A pasta de saída já existe: $stage" }
 New-Item -ItemType Directory -Path $stage | Out-Null
 
+# Telemetria nasce ligada (Decisão 195): sem ID e segredo no ambiente, o pacote não envia nada.
+if (-not $env:LAGCHECK_GA4_MEASUREMENT_ID -or -not $env:LAGCHECK_GA4_API_SECRET) {
+    Write-Warning "LAGCHECK_GA4_MEASUREMENT_ID ou LAGCHECK_GA4_API_SECRET ausente: este pacote sairá sem telemetria."
+}
 Write-Host "[1/5] Gerando a distribuição local do engine-host"
 $previousJavaHome = $env:JAVA_HOME
 Push-Location (Join-Path $repoRoot "apps\android")

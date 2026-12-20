@@ -45,9 +45,10 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         gatewayAddress: String?,
         isWiFi: Boolean,
         sampleCount: Int = 5,
-        timeoutPerSampleMillis: Long = 500
+        timeoutPerSampleMillis: Long = 500,
+        allowEthernet: Boolean = false
     ): GatewayProbeCapture {
-        if (!isWiFi) {
+        if (!isWiFi && !allowEthernet) {
             return GatewayProbeCapture(
                 telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = 0, isWiFi = false),
                 samplesMs = emptyList()
@@ -55,7 +56,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         }
         if (gatewayAddress == null) {
             return GatewayProbeCapture(
-                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = isWiFi),
                 samplesMs = emptyList()
             )
         }
@@ -64,7 +65,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
         repeat(sampleCount) { exchange.roundTripMillis(gatewayAddress, timeoutPerSampleMillis)?.let(rtts::add) }
         if (rtts.isEmpty()) {
             return GatewayProbeCapture(
-                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = true),
+                telemetry = WiFiLocalTelemetry(validSampleCount = 0, plannedSampleCount = sampleCount, isWiFi = isWiFi),
                 samplesMs = emptyList()
             )
         }
@@ -82,7 +83,7 @@ class GatewayProber(private val exchange: GatewayExchange = UdpDnsGatewayExchang
             tailRatioP95P50 = tail,
             validSampleCount = rtts.size,
             plannedSampleCount = sampleCount,
-            isWiFi = true
+            isWiFi = isWiFi
         )
         return GatewayProbeCapture(telemetry = telemetry, samplesMs = rtts.toList())
     }

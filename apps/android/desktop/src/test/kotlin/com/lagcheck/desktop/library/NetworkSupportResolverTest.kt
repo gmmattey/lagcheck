@@ -1,5 +1,7 @@
 package com.lagcheck.desktop.library
 
+import com.lagcheck.desktop.library.model.GameInfo
+import com.lagcheck.desktop.library.model.GameModes
 import com.lagcheck.desktop.library.model.GameNetworkSupport
 import com.lagcheck.desktop.library.model.GamePlatform
 import com.lagcheck.desktop.library.model.PcGame
@@ -17,49 +19,42 @@ class NetworkSupportResolverTest {
     private fun steam(id: String, title: String) = PcGame(id, title, GamePlatform.STEAM)
 
     @Test
-    fun casaPorIdDeLojaConhecido() {
-        val s = resolver.resolve(steam("steam_1938090", "Call of Duty"))
-        assertEquals("warzone", (s as GameNetworkSupport.LagcheckSupported).catalogId)
-        assertEquals("São Paulo", s.regionLabel)
-        assertEquals("rainbow-six", (resolver.resolve(steam("steam_359550", "Tom Clancy's Rainbow Six Siege")) as GameNetworkSupport.LagcheckSupported).catalogId)
-    }
+    fun casaSomentePorNomeNormalizadoSemTabelaFixaDeIds() {
+        val cs2 = resolver.resolve(steam("steam_730", "Counter-Strike 2"))
+        assertEquals("cs2", (cs2 as GameNetworkSupport.LagcheckSupported).catalogId)
+        assertEquals("São Paulo", cs2.regionLabel)
 
-    @Test
-    fun casaPorNomeExatoNormalizado() {
         val epic = PcGame("epic_a1", "Rocket League®", GamePlatform.EPIC_GAMES)
         assertEquals("rocket-league", (resolver.resolve(epic) as GameNetworkSupport.LagcheckSupported).catalogId)
+
+        // Sem tabela fixa de id da Steam: título diferente não casa pelo appId.
+        assertTrue(resolver.resolve(steam("steam_1938090", "Call of Duty")) is GameNetworkSupport.GeneralConnectionOnly)
+        assertTrue(resolver.resolve(steam("steam_359550", "Tom Clancy's Rainbow Six Siege")) is GameNetworkSupport.GeneralConnectionOnly)
     }
 
     @Test
     fun naoCasaPorTrechoDeTitulo() {
-        // O mapeamento antigo marcava qualquer título com "rust" ou "call of duty" como suportado.
         assertTrue(resolver.resolve(steam("steam_1", "Trust Fall Simulator")) is GameNetworkSupport.GeneralConnectionOnly)
         assertTrue(resolver.resolve(steam("steam_2", "Call of Duty: Modern Warfare II")) is GameNetworkSupport.GeneralConnectionOnly)
         assertTrue(resolver.resolve(steam("steam_3", "Counter-Strike")) is GameNetworkSupport.GeneralConnectionOnly)
     }
 
     @Test
-    fun idConhecidoSemEntradaNoCatalogoVirouConexaoGeral() {
+    fun semCatalogoCarregadoVirouConexaoGeral() {
         val semCatalogo = NetworkSupportResolver({ emptyList() })
         assertTrue(semCatalogo.resolve(steam("steam_730", "Counter-Strike 2")) is GameNetworkSupport.GeneralConnectionOnly)
         assertTrue(NetworkSupportResolver.NONE.resolve(steam("steam_730", "Counter-Strike 2")) is GameNetworkSupport.GeneralConnectionOnly)
     }
 
     @Test
-    fun jogoSoloVerificadoNaoRecebeDiagnostico() {
-        assertTrue(resolver.resolve(steam("steam_949230", "Cities: Skylines II")) is GameNetworkSupport.OfflineSingleplayer)
+    fun jogoSoloSemProvaDaLojaNaoEhMarcadoComoSolo() {
+        assertTrue(resolver.resolve(steam("steam_949230", "Cities: Skylines II")) is GameNetworkSupport.GeneralConnectionOnly)
+        val solo = GameInfo(modes = listOf(GameModes.SINGLEPLAYER))
+        assertTrue(resolver.resolve(steam("steam_949230", "Cities: Skylines II"), solo) is GameNetworkSupport.OfflineSingleplayer)
     }
 
     @Test
     fun jogoDesconhecidoRecebeSoConexaoGeral() {
         assertTrue(resolver.resolve(steam("steam_5", "Qualquer Jogo")) is GameNetworkSupport.GeneralConnectionOnly)
-    }
-
-    @Test
-    fun todosOsIdsDaTabelaExistemNoCatalogoEmbarcado() {
-        val text = javaClass.getResourceAsStream("/catalog-base.json")!!.use { String(it.readBytes(), Charsets.UTF_8) }
-        for ((storeId, catalogId) in NetworkSupportResolver.STEAM_APP_TO_CATALOG) {
-            assertTrue("\"id\":\"$catalogId\"" in text, "$storeId aponta para '$catalogId', que não existe no catalog-base.json")
-        }
     }
 }

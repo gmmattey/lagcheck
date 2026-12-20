@@ -20,8 +20,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.io.UncheckedIOException
+import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NoRouteToHostException
 import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketAddress
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -221,6 +226,68 @@ class DiagnosticsProberTest {
     }
 
     @Test
+    fun `probeLocalNetwork probes Ethernet DNS only when allowEthernet is true and gateway is valid IPv4`() = runBlocking {
+        val calls = AtomicInteger(0)
+        val sequence = listOf(1.2, 2.4, null, 1.8, 2.0).iterator()
+        val gatewayProber = GatewayProber(GatewayExchange { _, _ ->
+            calls.incrementAndGet()
+            if (sequence.hasNext()) sequence.next() else null
+        })
+        val prober = DiagnosticsProber(gatewayProber = gatewayProber)
+
+        val defaultEthernet = prober.probeLocalNetwork(RadioTelemetrySnapshot.TransportType.ETHERNET, "192.168.1.1")
+        assertThat(defaultEthernet).isInstanceOf(LocalNetworkProbeResult.UnsupportedTransport::class.java)
+        assertThat(calls.get()).isEqualTo(0)
+
+        val invalidGateway = prober.probeLocalNetwork(
+            transportType = RadioTelemetrySnapshot.TransportType.ETHERNET,
+            gatewayAddress = "fe80::1",
+            allowEthernet = true
+        ) as LocalNetworkProbeResult.Supported
+        assertThat(invalidGateway.isWiFi).isFalse()
+        assertThat(invalidGateway.gatewayAddress).isNull()
+        assertThat(invalidGateway.reading.status).isEqualTo(DiagnosticsReadingStatus.UNOBSERVABLE)
+        assertThat(calls.get()).isEqualTo(0)
+
+        val nullGateway = prober.probeLocalNetwork(
+            transportType = RadioTelemetrySnapshot.TransportType.ETHERNET,
+            gatewayAddress = null,
+            allowEthernet = true
+        ) as LocalNetworkProbeResult.Supported
+        assertThat(nullGateway.reading.status).isEqualTo(DiagnosticsReadingStatus.UNOBSERVABLE)
+        assertThat(calls.get()).isEqualTo(0)
+
+        val validEthernet = prober.probeLocalNetwork(
+            transportType = RadioTelemetrySnapshot.TransportType.ETHERNET,
+            gatewayAddress = " 192.168.1.1 ",
+            allowEthernet = true
+        ) as LocalNetworkProbeResult.Supported
+        assertThat(calls.get()).isEqualTo(5)
+        assertThat(validEthernet.isWiFi).isFalse()
+        assertThat(validEthernet.gatewayAddress).isEqualTo("192.168.1.1")
+        assertThat(validEthernet.reading.protocol).isEqualTo(DiagnosticsProtocol.UDP_DNS_LOCAL)
+        assertThat(validEthernet.reading.status).isEqualTo(DiagnosticsReadingStatus.COMPLETED)
+        assertThat(validEthernet.reading.plannedCount).isEqualTo(5)
+        assertThat(validEthernet.reading.validCount).isEqualTo(4)
+        assertThat(validEthernet.reading.p50Ms).isWithin(0.001).of(1.9)
+        assertThat(validEthernet.reading.minMs).isWithin(0.001).of(1.2)
+        assertThat(validEthernet.reading.maxMs).isWithin(0.001).of(2.4)
+        assertThat(validEthernet.reading.jitterMs).isNotNull()
+        assertThat(validEthernet.reading.packetLossPercentage).isWithin(0.01).of(20.0)
+
+        val silentProber = DiagnosticsProber(gatewayProber = GatewayProber(GatewayExchange { _, _ -> null }))
+        val silentEthernet = silentProber.probeLocalNetwork(
+            transportType = RadioTelemetrySnapshot.TransportType.ETHERNET,
+            gatewayAddress = "192.168.1.1",
+            allowEthernet = true
+        ) as LocalNetworkProbeResult.Supported
+        assertThat(silentEthernet.isWiFi).isFalse()
+        assertThat(silentEthernet.reading.status).isEqualTo(DiagnosticsReadingStatus.NO_RESPONSE)
+        assertThat(silentEthernet.reading.p50Ms).isNull()
+        assertThat(silentEthernet.reading.packetLossPercentage).isWithin(0.01).of(100.0)
+    }
+
+    @Test
     fun `internet presets enforce GlobalProbeRegions and probeInternetRegion evaluates GameLift UDP`() = runBlocking {
         for (regionId in DiagnosticsInternetPresets.FIXED_REGION_IDS) {
             assertThat(GlobalProbeRegions.allowedRegionIds).contains(regionId)
@@ -259,5 +326,31 @@ class DiagnosticsProberTest {
             assertThat(result.validCount).isEqualTo(20)
             assertThat(result.p95Ms).isNotNull()
         }
+    }
+
+    @Test
+    fun `probeCustomServer skips an address without route instead of failing`() = runBlocking {
+        val prober = DiagnosticsProber(
+            customConfig = fastCustomConfig.copy(probeCount = 2),
+            udpSocketFactory = {
+                object : DatagramSocket() {
+                    override fun connect(address: InetAddress, port: Int) {
+                        throw UncheckedIOException(NoRouteToHostException("No route to host"))
+                    }
+                }
+            },
+            tcpSocketFactory = {
+                object : Socket() {
+                    override fun connect(endpoint: SocketAddress, timeout: Int) {
+                        throw NoRouteToHostException("No route to host")
+                    }
+                }
+            }
+        )
+        val result = prober.probeCustomServer(
+            target = DiagnosticsTarget("example.com", 443, DiagnosticsHostKind.HOSTNAME),
+            resolvedIps = listOf(ResolvedIp("::1", DiagnosticsHostKind.IPV6), ResolvedIp("127.0.0.1", DiagnosticsHostKind.IPV4))
+        )
+        assertThat(result.reading.validCount).isEqualTo(0)
     }
 }
