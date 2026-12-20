@@ -59,6 +59,9 @@ public static class WinUiEngineComposition
     public static DiagnosticPage CreateDiagnosticPage(string? gameId = null, string? gameTitle = null, bool autoStart = false) =>
         new(gameId, gameTitle, Client, autoStart);
 
+    public static DiagnosticPage CreateDiagnosticPage(DiagnosticStartRequest request) =>
+        new(request, Client);
+
     public static async ValueTask ShutdownAsync()
     {
         DiagnosticEngineClient? client;

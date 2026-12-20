@@ -4,928 +4,750 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.UI.Text;
 using Microsoft.UI;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
 using Windows.UI;
+using LagCheck.WinUI.Catalog;
 using LagCheck.WinUI.Controls;
 using LagCheck.WinUI.Library;
 using LagCheck.WinUI.Localization;
-using Ellipse = Microsoft.UI.Xaml.Shapes.Ellipse;
 
 namespace LagCheck.WinUI.Diagnostic;
 
 /// <summary>
-/// Conexão (v2): ociosa com mapa 2:1, medindo com número ao vivo + etapas + faixa de métricas,
-/// e resultado em duas colunas com a evidência de rota. Toda medida vem do motor compartilhado;
-/// o que o motor não entrega (upload, NAT, ranking de servidores) não é desenhado nem inventado.
+/// Coordenador do fluxo de teste (etapa 4C): Escolha o servidor, Testando (Rápido 20 s / Completo),
+/// Consentimento de 50 MB, Resultado e Detalhes técnicos vindos do motor compartilhado.
 /// </summary>
 public sealed class DiagnosticPage : Page
 {
-    private static readonly Color Primary = Color.FromArgb(255, 0xF5, 0xF7, 0xFC);
-    private static readonly Color Secondary = Color.FromArgb(255, 0x9A, 0xA3, 0xB5);
-    private static readonly Color Tertiary = Color.FromArgb(255, 0x68, 0x72, 0x85);
-    private static readonly Color Tech = Color.FromArgb(255, 0x60, 0x68, 0x73);
-    private static readonly Color Dim = Color.FromArgb(255, 0x8E, 0x8E, 0x93);
-    private static readonly Color Purple = Color.FromArgb(255, 0x7C, 0x3A, 0xED);
-    private static readonly Color PurpleLight = Color.FromArgb(255, 0xA7, 0x8B, 0xFA);
-    private static readonly Color Line = Color.FromArgb(0x14, 255, 255, 255);
-
-    private static readonly Color[] StageColors =
-    {
-        Color.FromArgb(255, 0xBF, 0x5A, 0xF2), Color.FromArgb(255, 0x8B, 0x5C, 0xF6), Color.FromArgb(255, 0xF5, 0x9E, 0x0B), Color.FromArgb(255, 0xBF, 0x5A, 0xF2),
-    };
-
-    private static SolidColorBrush Brush(Color color) => new(color);
-    private static FontFamily Res(string key) => (FontFamily)Application.Current.Resources[key];
-
     private readonly DiagnosticEngineClient _client;
-    private CancellationTokenSource? _measurementCts;
-    private string? _gameId;
-    private readonly TextBlock _liveText = new();
-    private readonly Border _outerPad = new();
-    private Grid? _topGrid;
-    private StackPanel? _topLeft;
-    private StackPanel? _topRight;
-    private double _viewW = 1100, _viewH = 760;
-    private string _gameTitle = string.Empty;
-    private ApproximateLocation? _location;
-    private bool _running;
-    private double _lastRestPing = double.NaN;
-    private bool _converged;
-    private string? _pendingRegion;
-    private readonly bool _autoStart;
-    private const int DiscoveryMs = 2100;
-    private int _diagnosticTransitionTicket;
+    private readonly DiagnosticFlowController _controller;
+    private readonly DiagnosticStartRequest _initialRequest;
 
-    // Containers
-    private readonly StackPanel _flowPanel = new() { MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly StackPanel _donePanel = new() { MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
-
-    // Fluxo (idle + running)
-    private readonly TextBlock _idleTitle = new() { FontFamily = Res("HeadingFont"), FontWeight = FontWeights.Normal, FontSize = 36, LineHeight = 36, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap };
-    private readonly Border _pill = new() { Background = Brush(Color.FromArgb(255, 0x2C, 0x2C, 0x2E)), CornerRadius = new CornerRadius(999), Padding = new Thickness(14, 6, 14, 6), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _pillText = new() { FontFamily = Res("BodyMediumFont"), FontSize = 13, FontWeight = FontWeights.Normal, Foreground = Brush(Color.FromArgb(255, 0xEB, 0xEB, 0xF5)) };
-    private readonly Border _mapFrame = new() { BorderBrush = Brush(Color.FromArgb(0x1F, 255, 255, 255)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Background = Brush(Color.FromArgb(0xB8, 0x14, 0x18, 0x28)), Margin = new Thickness(0, 20, 0, 0) };
-    private readonly RouteMapView _map = new(animate: true) { CornerRadius = new CornerRadius(19) };
-    private readonly Button _startBtn = new();
-    private readonly StackPanel _idleControls = new() { Margin = new Thickness(0, 26, 0, 0) };
-    private readonly TextBlock _downloadWarning = new()
+    private readonly Grid _rootGrid = new();
+    private readonly ScrollViewer _scroller = new()
     {
-        Visibility = Visibility.Collapsed,
-        FontSize = 13,
-        Foreground = Brush(Color.FromArgb(255, 0xFB, 0xBF, 0x24)),
-        HorizontalAlignment = HorizontalAlignment.Center,
-        TextAlignment = TextAlignment.Center,
-        TextWrapping = TextWrapping.Wrap,
-        MaxWidth = 520,
-        Margin = new Thickness(0, 12, 0, 0),
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
     };
-    private readonly StackPanel _runningPanel = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly Border _progressFill = new() { Height = 2, Background = Brush(Purple), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
-    private readonly Grid _progressTrack = new() { Height = 2, Margin = new Thickness(0, 8, 0, 0), Background = Brush(Color.FromArgb(0x14, 255, 255, 255)) };
-    private readonly Run _liveValue = new() { Text = "—" };
-    private readonly Run _liveUnit = new() { Text = string.Empty };
-    private readonly TextBlock _phaseName = new() { FontFamily = Res("TechnicalFont"), FontSize = 12, FontWeight = FontWeights.Normal, CharacterSpacing = 70, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly StackPanel _steps = new() { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
-    private readonly Grid _strip = new() { BorderBrush = Brush(Line), BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(0, 16, 0, 0) };
-    private readonly TextBlock[] _stripValues = new TextBlock[3];
-    private readonly TextBlock[] _stripUnits = new TextBlock[3];
-    private readonly TextBlock _regionLine = new() { FontSize = 13, Foreground = Brush(Dim), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), MinHeight = 18, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private readonly Button _cancelBtn = new();
+    private readonly Border _stagePad = new();
+    private readonly Grid _stageHost = new() { MaxWidth = 1220, HorizontalAlignment = HorizontalAlignment.Stretch };
 
-    // Resultado
-    private readonly TextBlock _resContext = new();
-    private readonly StackPanel _resStatusRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    private readonly TextBlock _resStatusWord = new() { FontSize = 13, Foreground = Brush(Secondary), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _resHeadline = new();
-    private readonly Grid _resMetrics = new() { BorderBrush = Brush(Line), BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(0, 24, 0, 0) };
-    private readonly TextBlock _resRouteName = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _resRouteMs = new() { FontFamily = Res("MetricFont"), FontSize = 14 };
-    private readonly RouteMapView _resultMap = new(animate: false) { CornerRadius = new CornerRadius(17) };
-    private readonly Border _resultMapFrame = new() { BorderBrush = Brush(Color.FromArgb(0x1F, 255, 255, 255)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18), Background = Brush(Color.FromArgb(0xB8, 0x14, 0x18, 0x28)), Margin = new Thickness(0, 12, 0, 0) };
-    private readonly Button _againBtn = new();
-    private readonly Button _chooseBtn = new();
-    private readonly Button _playBtn = new();
-    private readonly Button _copyBtn = new();
-    private LibraryGame? _launchGame;
-    private string _shareText = string.Empty;
-    private readonly TextBlock _evidenceLabel = new();
+    private readonly RegionPickerView _regionPickerView = new() { Visibility = Visibility.Collapsed };
+    private readonly TestingProgressView _testingView = new() { Visibility = Visibility.Collapsed };
+    private readonly DiagnosticResultView _resultView = new() { Visibility = Visibility.Collapsed };
+    private readonly TechnicalDetailsView _detailsView = new() { Visibility = Visibility.Collapsed };
+    private readonly Grid _interruptedPanel = new() { Visibility = Visibility.Collapsed };
+    private readonly Grid _consentHost = new() { Visibility = Visibility.Collapsed };
 
-    public DiagnosticPage() : this(null, null, WinUiEngineComposition.Client) { }
+    private readonly TextBlock _interruptedTag = new();
+    private readonly TextBlock _interruptedTitle = new();
+    private readonly TextBlock _interruptedDesc = new();
+    private readonly Button _interruptedRetryBtn = new();
+    private readonly Button _interruptedBackBtn = new();
 
-    /// <param name="autoStart">Vindo de um jogo, a medição começa sozinha: não há um segundo botão para confirmar.</param>
-    public DiagnosticPage(string? gameId, string? gameTitle, DiagnosticEngineClient? engine, bool autoStart = false)
+    private CancellationTokenSource? _sessionCts;
+    private ApproximateLocation? _location;
+    private LibraryGame? _installedGame;
+    private DiagnosticFlowStep _activeStep = DiagnosticFlowStep.Idle;
+    private bool _running;
+    private bool _unloaded;
+    private bool _pickingFromTesting;
+    private string? _activePresetRegionLabel;
+
+    public DiagnosticPage()
+        : this(new DiagnosticStartRequest(null, null, AutoStart: false), WinUiEngineComposition.Client)
     {
-        _autoStart = autoStart && (!string.IsNullOrWhiteSpace(gameId) || !string.IsNullOrWhiteSpace(gameTitle));
-        _gameId = gameId;
-        _gameTitle = gameTitle ?? string.Empty;
+    }
+
+    public DiagnosticPage(string? gameId, string? gameTitle, DiagnosticEngineClient? engine, bool autoStart = false)
+        : this(new DiagnosticStartRequest(gameId, gameTitle, AutoStart: autoStart), engine ?? WinUiEngineComposition.Client)
+    {
+    }
+
+    public DiagnosticPage(DiagnosticStartRequest request, DiagnosticEngineClient? engine = null)
+    {
+        _initialRequest = request ?? throw new ArgumentNullException(nameof(request));
         _client = engine ?? WinUiEngineComposition.Client;
-        Background = Brush(Color.FromArgb(0, 0, 0, 0));
-        Build();
+        _controller = new DiagnosticFlowController(new EngineClientFlowAdapter(_client));
+
+        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+        BuildLayout();
+
+        var esc = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        esc.Invoked += OnEscapeInvoked;
+        KeyboardAccelerators.Add(esc);
+
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
     }
 
-    private bool HasGame => !string.IsNullOrWhiteSpace(_gameId) || !string.IsNullOrWhiteSpace(_gameTitle);
-
     public void ConfigureGame(string? gameId, string? gameTitle)
     {
         if (_running) return;
-        _gameId = gameId;
-        _gameTitle = gameTitle ?? string.Empty;
-        ResetToIdle();
+        _controller.InitializeContext(gameId, gameTitle, _controller.Mode);
     }
 
-    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
+    private void BuildLayout()
     {
-        ApplyStaticText();
-        if (!_running && _flowPanel.Visibility == Visibility.Visible) ResetToIdle();
-    });
+        _regionPickerView.BackRequested += HandleRegionPickerBack;
+        _regionPickerView.RegionConfirmed += regionId => _ = HandleRegionConfirmedAsync(regionId);
 
-    // ------------------------------------------------------------------ construção
+        _testingView.CancelRequested += () => _ = CancelActiveTestAsync();
+        _testingView.ChangeServerRequested += () => _ = SwitchRegionDuringTestAsync();
 
-    private static TextBlock TechLabel(string text, double size = 11, int spacing = 70) => new()
+        _resultView.BackRequested += () => ShellChrome.Shell?.NavigateBackFromOverlay();
+        _resultView.RetestRequested += () => _ = RestartCurrentTestAsync();
+        _resultView.RunCompleteRequested += () => _ = StartCompleteFromQuickAsync();
+        _resultView.DetailsRequested += OpenDetails;
+        _resultView.PlayRequested += () => _ = LaunchInstalledGameAsync();
+        _resultView.CopyRequested += CopyCompleteResult;
+        _resultView.OpenXRayRequested += () => ShellNavigation.Navigate(NavigationRoute.XRay);
+        _resultView.GoHomeRequested += () => ShellNavigation.Navigate(NavigationRoute.Home);
+
+        _detailsView.BackRequested += ReturnFromDetails;
+        _detailsView.CopyRequested += CopyTextToClipboard;
+
+        BuildInterruptedPanel();
+
+        _stageHost.Children.Add(_regionPickerView);
+        _stageHost.Children.Add(_testingView);
+        _stageHost.Children.Add(_resultView);
+        _stageHost.Children.Add(_detailsView);
+        _stageHost.Children.Add(_interruptedPanel);
+
+        _stagePad.Padding = new Thickness(32, 16, 32, 32);
+        _stagePad.Child = _stageHost;
+        _scroller.Content = _stagePad;
+        _scroller.SizeChanged += (_, e) => ApplyResponsivePadding(e.NewSize.Width, e.NewSize.Height);
+
+        _rootGrid.Children.Add(_scroller);
+        _rootGrid.Children.Add(_consentHost);
+        Content = _rootGrid;
+    }
+
+    private void BuildInterruptedPanel()
     {
-        Text = text.ToUpper(CultureInfo.CurrentCulture),
-        FontFamily = Res("TechnicalFont"),
-        FontSize = size,
-        FontWeight = FontWeights.Normal,
-        CharacterSpacing = spacing,
-        Foreground = Brush(Tech),
-    };
-
-    private void Build()
-    {
-        _idleTitle.Foreground = Brush(Primary);
-        _pill.Child = _pillText;
-
-        var glassBrush = Application.Current.Resources.TryGetValue("GlassBrush", out var gb) && gb is Brush b ? b : Brush(Color.FromArgb(0xB8, 0x14, 0x18, 0x28));
-        var glassBorder = Application.Current.Resources.TryGetValue("GlassBorderBrush", out var gbb) && gbb is Brush bb ? bb : Brush(Color.FromArgb(0x1F, 255, 255, 255));
-        _mapFrame.Background = glassBrush;
-        _mapFrame.BorderBrush = glassBorder;
-        _resultMapFrame.Background = glassBrush;
-        _resultMapFrame.BorderBrush = glassBorder;
-
-        // Moldura 2:1 do mapa
-        _mapFrame.Child = _map;
-
-        // Botão Teste agora
-        _startBtn.Style = (Style)Application.Current.Resources["HeroPrimaryButtonStyle"];
-        _startBtn.Height = 56;
-        _startBtn.MinWidth = 240;
-        _startBtn.HorizontalAlignment = HorizontalAlignment.Center;
-        _startBtn.Click += async (_, _) => await StartAsync();
-        _idleControls.Children.Add(_startBtn);
-        _idleControls.Children.Add(_downloadWarning);
-        _idleTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        _idleTitle.TextAlignment = TextAlignment.Center;
-
-        BuildRunning();
-        BuildDone();
-
-        _flowPanel.Children.Add(_idleTitle);
-        _flowPanel.Children.Add(_pill);
-        _flowPanel.Children.Add(_mapFrame);
-        _flowPanel.Children.Add(_idleControls);
-        _flowPanel.Children.Add(_runningPanel);
-
-        var root = new StackPanel();
-        root.Children.Add(_flowPanel);
-        root.Children.Add(_donePanel);
-        _outerPad.Padding = new Thickness(48, 24, 48, 40);
-        _outerPad.Child = root;
-        var scroller = new ScrollViewer
+        var card = new Border
         {
-            Content = _outerPad,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxWidth = 520,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(28),
+            Background = ResBrush("SurfaceBrush", Color.FromArgb(255, 0x15, 0x18, 0x1E)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        scroller.SizeChanged += (_, e) => ApplyResponsive(e.NewSize.Width, e.NewSize.Height);
-        Content = scroller;
 
-        ApplyStaticText();
-        ResetToIdle();
+        var stack = new StackPanel { Spacing = 12 };
+        _interruptedTag.Style = ResStyle("TechLabelStyle");
+        stack.Children.Add(_interruptedTag);
+
+        _interruptedTitle.FontFamily = ResFont("HeadingFont");
+        _interruptedTitle.FontWeight = FontWeights.Normal;
+        _interruptedTitle.FontSize = 32;
+        _interruptedTitle.LineHeight = 34;
+        _interruptedTitle.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        _interruptedTitle.Foreground = ResBrush("TextPrimaryBrush", Colors.White);
+        _interruptedTitle.TextWrapping = TextWrapping.Wrap;
+        stack.Children.Add(_interruptedTitle);
+
+        _interruptedDesc.FontSize = 14;
+        _interruptedDesc.Foreground = ResBrush("TextSecondaryBrush", Color.FromArgb(255, 0x8A, 0x93, 0xA0));
+        _interruptedDesc.TextWrapping = TextWrapping.Wrap;
+        stack.Children.Add(_interruptedDesc);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+
+        if (ResStyle("PillPrimaryButtonStyle") is { } pri) _interruptedRetryBtn.Style = pri;
+        _interruptedRetryBtn.Height = 46;
+        _interruptedRetryBtn.MinHeight = 46;
+        _interruptedRetryBtn.Padding = new Thickness(22, 0, 22, 0);
+        _interruptedRetryBtn.FontSize = 14;
+        _interruptedRetryBtn.UseSystemFocusVisuals = true;
+        _interruptedRetryBtn.Click += (_, _) => _ = RestartCurrentTestAsync();
+        Fluid.Feedback(_interruptedRetryBtn);
+
+        if (ResStyle("SecondaryButtonStyle") is { } sec) _interruptedBackBtn.Style = sec;
+        _interruptedBackBtn.Height = 46;
+        _interruptedBackBtn.MinHeight = 46;
+        _interruptedBackBtn.UseSystemFocusVisuals = true;
+        _interruptedBackBtn.Click += (_, _) => ShellChrome.Shell?.NavigateBackFromOverlay();
+        Fluid.Feedback(_interruptedBackBtn);
+
+        actions.Children.Add(_interruptedRetryBtn);
+        actions.Children.Add(_interruptedBackBtn);
+        stack.Children.Add(actions);
+
+        card.Child = stack;
+        _interruptedPanel.Children.Add(card);
     }
 
-    // ------------------------------------------------------------------ responsividade
-
-    /// <summary>Altura do mapa: proporção natural, mas nunca mais que uma fração da altura da janela.</summary>
-    private double MapHeight(double width, double aspect, double maxFractionOfWindow) =>
-        Math.Max(Math.Min(width / aspect, _viewH * maxFractionOfWindow), 120);
-
-    private void ApplyResponsive(double width, double height)
+    private void ApplyResponsivePadding(double width, double height)
     {
         if (width <= 0 || height <= 0) return;
-        _viewW = width;
-        _viewH = height;
-        var compactW = width < 760;
-        var compactH = height < 640;
-        var side = compactW ? 20 : width < 1000 ? 28 : 48;
-        _outerPad.Padding = new Thickness(side, compactH ? 16 : 24, side, compactH ? 32 : 40);
-
-        var content = Math.Max(width - side * 2, 320);
-        _flowPanel.MaxWidth = Math.Clamp(content, 320, 1000);
-        _donePanel.MaxWidth = Math.Clamp(content, 320, 1280);
-
-        // Tipografia acompanha a altura útil
-        _idleTitle.FontSize = Math.Clamp(height * 0.055, 26, 44);
-        _idleTitle.LineHeight = _idleTitle.FontSize;
-        _liveText.FontSize = Math.Clamp(height * 0.095, 44, 84);
-        _liveText.LineHeight = _liveText.FontSize;
-        _resHeadline.FontSize = Math.Clamp(height * 0.06, 28, 48);
-        _resHeadline.LineHeight = _resHeadline.FontSize + 2;
-        _resHeadline.MaxWidth = Math.Max(content * 0.7, 280);
-
-        // Resultado: duas colunas em janelas largas, uma coluna em janelas estreitas
-        if (_topGrid is { } grid && _topLeft is not null)
-        {
-            var right = grid.Children.OfType<StackPanel>().FirstOrDefault(c => !ReferenceEquals(c, _topLeft));
-            if (right is not null)
-            {
-                _topRight = right;
-                grid.RowDefinitions.Clear();
-                if (compactW)
-                {
-                    grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-                    grid.ColumnDefinitions[1].Width = new GridLength(0);
-                    grid.ColumnDefinitions[1].MinWidth = 0;
-                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    Grid.SetColumn(right, 0);
-                    Grid.SetRow(right, 1);
-                    right.Padding = new Thickness(0, 16, 0, 0);
-                    right.BorderThickness = new Thickness(0, 1, 0, 0);
-                    grid.ColumnSpacing = 0;
-                }
-                else
-                {
-                    grid.ColumnDefinitions[0].Width = new GridLength(1.3, GridUnitType.Star);
-                    grid.ColumnDefinitions[1].Width = new GridLength(0.7, GridUnitType.Star);
-                    grid.ColumnDefinitions[1].MinWidth = 260;
-                    Grid.SetColumn(right, 1);
-                    Grid.SetRow(right, 0);
-                    right.Padding = new Thickness(24, 0, 0, 0);
-                    right.BorderThickness = new Thickness(1, 0, 0, 0);
-                    grid.ColumnSpacing = width < 1000 ? 28 : 48;
-                }
-            }
-        }
-
-        // Altura dos mapas calculada só a partir do tamanho da janela (nunca do tamanho medido do próprio mapa):
-        // medir o próprio quadro e redimensioná-lo no SizeChanged cria ciclo de layout com a barra de rolagem.
-        _mapFrame.Height = MapHeight(_flowPanel.MaxWidth, 2.0, 0.44);
-        var donePanelWidth = _donePanel.MaxWidth;
-        var rightColumn = compactW ? donePanelWidth : Math.Max((donePanelWidth - (width < 1000 ? 28 : 48)) * 0.35, 260) - 25;
-        _resultMapFrame.Height = MapHeight(Math.Max(rightColumn, 200), 1.6, 0.5);
+        var side = width < 760 ? 20 : 32;
+        var top = height < 640 ? 12 : 16;
+        _stagePad.Padding = new Thickness(side, top, side, 32);
     }
-
-    private void BuildRunning()
-    {
-        _progressTrack.Children.Add(_progressFill);
-        _progressTrack.SizeChanged += (_, _) => UpdateProgress(_progressRatio);
-        _runningPanel.Children.Add(_progressTrack);
-
-        var live = _liveText;
-        live.FontFamily = Res("MetricFont");
-        live.FontSize = 72;
-        live.LineHeight = 72;
-        live.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        live.HorizontalAlignment = HorizontalAlignment.Center;
-        live.Margin = new Thickness(0, 16, 0, 0);
-        live.Foreground = Brush(Primary);
-        _liveUnit.FontSize = 18;
-        _liveUnit.FontFamily = Res("BodyFont");
-        _liveUnit.Foreground = Brush(Dim);
-        live.Inlines.Add(_liveValue);
-        live.Inlines.Add(_liveUnit);
-        _runningPanel.Children.Add(live);
-        _runningPanel.Children.Add(_phaseName);
-        _runningPanel.Children.Add(_steps);
-
-        _strip.ColumnDefinitions.Clear();
-        for (var i = 0; i < 3; i++)
-        {
-            _strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var cell = new StackPanel { Padding = new Thickness(14, 12, 12, 12), BorderBrush = Brush(Line), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0) };
-            cell.Tag = i;
-            _stripValues[i] = new TextBlock { FontFamily = Res("MetricFont"), FontSize = 26, LineHeight = 26, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Margin = new Thickness(0, 6, 0, 0), Foreground = Brush(Color.FromArgb(255, 0x8E, 0x8E, 0x93)), Text = "—" };
-            _stripUnits[i] = new TextBlock { FontSize = 12, Foreground = Brush(Dim), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 0) };
-            var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
-            valueRow.Children.Add(_stripValues[i]);
-            valueRow.Children.Add(_stripUnits[i]);
-            cell.Children.Add(new TextBlock { Tag = "label" });
-            cell.Children.Add(valueRow);
-            Grid.SetColumn(cell, i);
-            _strip.Children.Add(cell);
-        }
-        _runningPanel.Children.Add(_strip);
-        _runningPanel.Children.Add(_regionLine);
-
-        _cancelBtn.Style = (Style)Application.Current.Resources["TextLinkButtonStyle"];
-        _cancelBtn.Foreground = Brush(PurpleLight);
-        _cancelBtn.HorizontalAlignment = HorizontalAlignment.Center;
-        _cancelBtn.Margin = new Thickness(0, 8, 0, 0);
-        _cancelBtn.Click += (_, _) => CancelMeasurement();
-        _runningPanel.Children.Add(_cancelBtn);
-    }
-
-    private void BuildDone()
-    {
-        var topGrid = new Grid { ColumnSpacing = 48, Padding = new Thickness(0, 8, 0, 28) };
-        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
-        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star), MinWidth = 260 });
-        _topGrid = topGrid;
-
-        var left = new StackPanel();
-        _resContext.FontFamily = Res("TechnicalFont");
-        _resContext.FontSize = 11;
-        _resContext.FontWeight = FontWeights.Normal;
-        _resContext.CharacterSpacing = 70;
-        _resContext.Foreground = Brush(Secondary);
-        _resContext.Margin = new Thickness(0, 0, 0, 12);
-        left.Children.Add(_resContext);
-        left.Children.Add(_resStatusRow);
-        _resHeadline.FontFamily = Res("HeadingFont");
-        _resHeadline.FontSize = 46;
-        _resHeadline.LineHeight = 48;
-        _resHeadline.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        _resHeadline.CharacterSpacing = -15;
-        _resHeadline.TextWrapping = TextWrapping.Wrap;
-        _resHeadline.MaxWidth = 560;
-        _resHeadline.HorizontalAlignment = HorizontalAlignment.Left;
-        _resHeadline.Margin = new Thickness(0, 12, 0, 0);
-        left.Children.Add(_resHeadline);
-        left.Children.Add(_resMetrics);
-        topGrid.Children.Add(left);
-        _topLeft = left;
-
-        var right = new StackPanel { Padding = new Thickness(24, 0, 0, 0), BorderBrush = Brush(Line), BorderThickness = new Thickness(1, 0, 0, 0) };
-        Grid.SetColumn(right, 1);
-        _evidenceLabel.FontFamily = Res("TechnicalFont");
-        _evidenceLabel.FontSize = 11;
-        _evidenceLabel.FontWeight = FontWeights.Normal;
-        _evidenceLabel.CharacterSpacing = 70;
-        _evidenceLabel.Foreground = Brush(Tech);
-        right.Children.Add(_evidenceLabel);
-        _resultMapFrame.Child = _resultMap;
-        right.Children.Add(_resultMapFrame);
-        var routeRow = new Grid { Margin = new Thickness(0, 12, 0, 0), ColumnSpacing = 12 };
-        routeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        routeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_resRouteMs, 1);
-        routeRow.Children.Add(_resRouteName);
-        routeRow.Children.Add(_resRouteMs);
-        right.Children.Add(routeRow);
-        topGrid.Children.Add(right);
-        _donePanel.Children.Add(topGrid);
-
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 24, 0, 0) };
-        _playBtn.Style = (Style)Application.Current.Resources["HeroPrimaryButtonStyle"];
-        _playBtn.Visibility = Visibility.Collapsed;
-        _playBtn.Click += async (_, _) => await LaunchAsync();
-        _againBtn.Style = (Style)Application.Current.Resources["HeroPrimaryButtonStyle"];
-        _againBtn.Click += async (_, _) => await StartAsync();
-        _copyBtn.Style = (Style)Application.Current.Resources["GhostPillButtonStyle"];
-        _copyBtn.Click += (_, _) => CopyResult();
-        foreach (var button in new[] { _startBtn, _playBtn, _againBtn, _copyBtn, _cancelBtn }) Fluid.Feedback(button);
-        _chooseBtn.Style = (Style)Application.Current.Resources["TextLinkButtonStyle"];
-        _chooseBtn.Padding = new Thickness(0);
-        _chooseBtn.Click += (_, _) => ShellNavigation.Navigate(NavigationRoute.Library);
-        actions.Children.Add(_playBtn);
-        actions.Children.Add(_againBtn);
-        actions.Children.Add(_copyBtn);
-        actions.Children.Add(_chooseBtn);
-        _donePanel.Children.Add(actions);
-    }
-
-    private void ApplyStaticText()
-    {
-        _startBtn.Content = Strings.Tr("Testar agora");
-        _playBtn.Content = Strings.Tr("JOGAR AGORA");
-        _copyBtn.Content = Strings.Tr("Copiar resultado");
-        _cancelBtn.Content = Strings.Tr("Cancelar");
-        _againBtn.Content = Strings.Tr("Testar novamente");
-        _chooseBtn.Content = HasGame ? Strings.Tr("Escolher outro jogo") : Strings.Tr("Escolher um jogo");
-        _evidenceLabel.Text = Strings.Tr("EVIDÊNCIA DE ROTA");
-
-        var labels = new[] { Strings.Tr("RESPOSTA"), Strings.Tr("JITTER"), Strings.Tr("SOB CARGA") };
-        for (var i = 0; i < 3; i++)
-        {
-            var cell = _strip.Children.OfType<StackPanel>().First(panel => (int)panel.Tag == i);
-            var label = cell.Children.OfType<TextBlock>().First(text => Equals(text.Tag, "label"));
-            label.Text = labels[i];
-            label.FontFamily = Res("TechnicalFont");
-            label.FontSize = 11;
-            label.FontWeight = FontWeights.Normal;
-            label.CharacterSpacing = 70;
-            label.Foreground = Brush(Tech);
-        }
-
-        _steps.Children.Clear();
-        var stepLabels = new[] { Strings.Tr("Conexão"), Strings.Tr("LATÊNCIA").ToLower(CultureInfo.CurrentCulture), Strings.Tr("SOB CARGA").ToLower(CultureInfo.CurrentCulture), Strings.Tr("ANÁLISE").ToLower(CultureInfo.CurrentCulture) };
-        stepLabels[0] = stepLabels[0];
-        for (var i = 0; i < 4; i++)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            row.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Brush(Color.FromArgb(255, 0x48, 0x48, 0x4A)), VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = Capitalize(stepLabels[i]), FontSize = 13, Foreground = Brush(Color.FromArgb(255, 0x8E, 0x8E, 0x93)) });
-            _steps.Children.Add(row);
-        }
-    }
-
-    private static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
-
-    // ------------------------------------------------------------------ ciclo de vida
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
-        // Vindo de um jogo, a medição já começa; a localização chega depois e entra no mapa assim que estiver pronta.
-        var started = _autoStart && !_running && _donePanel.Visibility != Visibility.Visible ? StartAsync() : Task.CompletedTask;
+        _client.ProgressChanged += OnEngineProgress;
+
+        var locationTask = LoadApproximateLocationAsync();
+        var flowTask = InitializeFlowAsync();
+        await Task.WhenAll(locationTask, flowTask);
+    }
+
+    private async void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _unloaded = true;
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        _client.ProgressChanged -= OnEngineProgress;
+        _sessionCts?.Cancel();
+        if (_running)
+        {
+            try { await _client.CancelAsync("user_cancelled"); }
+            catch { /* encerrado no host */ }
+        }
+    }
+
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_unloaded) return;
+        _regionPickerView.LocalizeUI();
+        _testingView.LocalizeButtons();
+    });
+
+    private void OnEscapeInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (_consentHost.Visibility == Visibility.Visible)
+        {
+            _consentHost.Children.Clear();
+            _consentHost.Visibility = Visibility.Collapsed;
+            args.Handled = true;
+            if (_activeStep == DiagnosticFlowStep.Idle) ShellChrome.Shell?.NavigateBackFromOverlay();
+            return;
+        }
+
+        switch (_activeStep)
+        {
+            case DiagnosticFlowStep.Testing:
+                args.Handled = true;
+                _ = CancelActiveTestAsync();
+                break;
+            case DiagnosticFlowStep.TechnicalDetails:
+                args.Handled = true;
+                ReturnFromDetails();
+                break;
+            case DiagnosticFlowStep.SelectingRegion:
+                args.Handled = true;
+                HandleRegionPickerBack();
+                break;
+        }
+    }
+
+    private async Task LoadApproximateLocationAsync()
+    {
         try
         {
-            _location = await _client.GetApproximateLocationAsync();
-            // O cache local vale 24 h: vencido, o motor só devolve a posição se for pedido que renove.
-            if (_location is { Enabled: true, HasCoordinates: false }) _location = await _client.RefreshApproximateLocationAsync();
+            var loc = await _client.GetApproximateLocationAsync();
+            if (loc is { Enabled: true, HasCoordinates: false })
+            {
+                loc = await _client.RefreshApproximateLocationAsync();
+            }
+            if (_unloaded) return;
+            _location = loc;
+            _regionPickerView.ApplyLocation(loc);
+            _testingView.ApplyLocation(loc);
+            _resultView.ApplyLocation(loc);
         }
         catch
         {
             _location = null;
         }
-        ApplyLocation(_map);
-        ApplyLocation(_resultMap);
-        _ = RefreshDownloadWarningAsync();
-        await started;
     }
 
-    private async Task RefreshDownloadWarningAsync()
+    private async Task InitializeFlowAsync()
     {
+        var initialMode = _initialRequest.InitialMode ?? DiagnosticCheckMode.Complete;
+        _controller.InitializeContext(
+            _initialRequest.GameId,
+            _initialRequest.GameTitle,
+            initialMode,
+            _initialRequest.InitialDecision,
+            _initialRequest.RegionChoice,
+            _initialRequest.ConsentGiven);
+
         try
         {
-            var snapshot = await LibraryPageServices.Bridge.GetSnapshotAsync();
-            if (_running) return;
-            var downloading = snapshot.Games.FirstOrDefault(g => g.IsInstalled && g.UpdateState == GameUpdateState.Downloading);
-            if (downloading is not null)
+            if (_initialRequest.OpenRegionPickerFirst)
             {
-                _downloadWarning.Text = Strings.Format("Download ativo detectado no launcher ({0}). Isso pode elevar ping e jitter durante o teste.", downloading.Title);
-                _downloadWarning.Visibility = Visibility.Visible;
+                var decision = _initialRequest.InitialDecision
+                    ?? await _controller.LoadDecisionAndDefaultsAsync(_initialRequest.GameId, _initialRequest.GameTitle, loadDefaultMode: _initialRequest.InitialMode is null);
+                if (_unloaded) return;
+                if (decision is not null)
+                {
+                    OpenRegionPicker(decision, _initialRequest.RegionChoice, fromTesting: false);
+                }
+                else
+                {
+                    ShowInterrupted(Strings.Tr("Não foi possível consultar os servidores."), DiagnosticInterruptionKind.None);
+                }
+                return;
+            }
+
+            if (_initialRequest.InitialDecision is null || _initialRequest.InitialMode is null)
+            {
+                await _controller.LoadDecisionAndDefaultsAsync(
+                    _initialRequest.GameId,
+                    _initialRequest.GameTitle,
+                    loadDefaultMode: _initialRequest.InitialMode is null);
+            }
+            if (_unloaded) return;
+
+            if (_initialRequest.AutoStart)
+            {
+                if (_controller.Decision is { Ask: true } decision && string.IsNullOrWhiteSpace(_initialRequest.RegionChoice))
+                {
+                    OpenRegionPicker(decision, null, fromTesting: false);
+                    return;
+                }
+
+                await RunFlowStartAsync(
+                    _controller.Mode,
+                    _initialRequest.RegionChoice,
+                    _initialRequest.RememberChoice,
+                    _initialRequest.ConsentGiven);
             }
             else
             {
-                _downloadWarning.Visibility = Visibility.Collapsed;
+                ShowInlineConfirmDialog();
             }
+        }
+        catch (DiagnosticEngineException ex)
+        {
+            if (!_unloaded) ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
         }
         catch
         {
-            _downloadWarning.Visibility = Visibility.Collapsed;
+            if (!_unloaded) ShowInterrupted(Strings.Tr("Não foi possível iniciar a medição agora."), DiagnosticInterruptionKind.None);
         }
     }
 
-    private void ApplyLocation(RouteMapView map)
+    private void ShowInlineConfirmDialog(bool consentOnly = false)
     {
-        if (_location is { Enabled: true, HasCoordinates: true } location) map.SetUser(location.Latitude, location.Longitude, location.City);
-        else map.SetUser(null, null, null);
-    }
+        _consentHost.Children.Clear();
+        var dialog = new ConfirmTestDialog(
+            _controller.GameId,
+            _controller.GameTitle,
+            _client,
+            _controller.Mode,
+            _controller.Decision,
+            _controller.SelectedRegionChoice,
+            consentModeOnly: consentOnly);
 
-    private async void OnUnloaded(object sender, RoutedEventArgs e)
-    {
-        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
-        _measurementCts?.Cancel();
-        if (_running)
+        dialog.Cancelled += () =>
         {
-            try { await _client.CancelAsync(); }
-            catch { /* cancelado no host */ }
-        }
-    }
-
-    // ------------------------------------------------------------------ estados
-
-    private void ResetToIdle()
-    {
-        _running = false;
-        ShellChrome.Shell?.ClearBackdrop();
-        _idleTitle.Text = (HasGame ? _gameTitle : Strings.Tr("Diagnóstico de Conexão")).ToUpper(CultureInfo.CurrentCulture);
-        _chooseBtn.Content = HasGame ? Strings.Tr("Escolher outro jogo") : Strings.Tr("Escolher um jogo");
-        _map.Reset();
-        UpdateProgress(0);
-        _ = RefreshDownloadWarningAsync();
-
-        var ticket = ++_diagnosticTransitionTicket;
-        if (_donePanel.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeOut(_donePanel, Choreo.Exit, done: () =>
+            _consentHost.Children.Clear();
+            _consentHost.Visibility = Visibility.Collapsed;
+            if (_activeStep is DiagnosticFlowStep.Idle or DiagnosticFlowStep.ConsentRequired)
             {
-                if (ticket != _diagnosticTransitionTicket) return;
-                _donePanel.Visibility = Visibility.Collapsed;
-                _flowPanel.Visibility = Visibility.Visible;
-                _idleControls.Visibility = Visibility.Visible;
-                _idleTitle.Visibility = Visibility.Visible;
-                _runningPanel.Visibility = Visibility.Collapsed;
-                _pill.Visibility = Visibility.Collapsed;
-                // Saíram com FadeOut no início do teste: o storyboard segura opacidade 0 até ser trocado.
-                Choreo.Reset(_idleControls);
-                Choreo.Reset(_idleTitle);
-                Choreo.FadeSlideIn(_flowPanel, dy: 14);
-            });
-        }
-        else if (_runningPanel.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeOut(_runningPanel, Choreo.Exit, done: () =>
-            {
-                if (ticket != _diagnosticTransitionTicket) return;
-                _runningPanel.Visibility = Visibility.Collapsed;
-                _pill.Visibility = Visibility.Collapsed;
-                _idleControls.Visibility = Visibility.Visible;
-                _idleTitle.Visibility = Visibility.Visible;
-                Choreo.FadeSlideIn(_idleControls, dy: 14);
-                Choreo.FadeSlideIn(_idleTitle, dy: 10);
-            });
-        }
-        else
-        {
-            _flowPanel.Visibility = Visibility.Visible;
-            _donePanel.Visibility = Visibility.Collapsed;
-            _idleControls.Visibility = Visibility.Visible;
-            _runningPanel.Visibility = Visibility.Collapsed;
-            _idleTitle.Visibility = Visibility.Visible;
-            _pill.Visibility = Visibility.Collapsed;
-        }
-    }
-
-    private double _progressRatio;
-
-    private void UpdateProgress(double ratio)
-    {
-        _progressRatio = ratio;
-        _progressFill.Width = Math.Max(0, _progressTrack.ActualWidth * Math.Clamp(ratio, 0, 1));
-    }
-
-    private void SetStage(int stage)
-    {
-        for (var i = 0; i < _steps.Children.Count; i++)
-        {
-            var row = (StackPanel)_steps.Children[i];
-            var dot = (Ellipse)row.Children[0];
-            var text = (TextBlock)row.Children[1];
-            var current = i == stage;
-            var done = i < stage;
-            dot.Fill = Brush(current ? Color.FromArgb(255, 0x8B, 0x5C, 0xF6) : done ? Color.FromArgb(255, 0x22, 0xC5, 0x5E) : Color.FromArgb(255, 0x48, 0x48, 0x4A));
-            text.Foreground = Brush(current ? Colors.White : done ? Color.FromArgb(255, 0xEB, 0xEB, 0xF5) : Color.FromArgb(255, 0x8E, 0x8E, 0x93));
-        }
-    }
-
-    private async Task StartAsync()
-    {
-        if (_running) return;
-        _running = true;
-        _lastRestPing = double.NaN;
-        ShellChrome.Shell?.ClearBackdrop();
-
-        var ticket = ++_diagnosticTransitionTicket;
-        if (_donePanel.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeOut(_donePanel, Choreo.Exit, done: () =>
-            {
-                if (ticket != _diagnosticTransitionTicket) return;
-                _donePanel.Visibility = Visibility.Collapsed;
-                _flowPanel.Visibility = Visibility.Visible;
-                _idleControls.Visibility = Visibility.Collapsed;
-                _idleTitle.Visibility = Visibility.Collapsed;
-                _runningPanel.Visibility = Visibility.Visible;
-                if (HasGame)
-                {
-                    _pillText.Text = Strings.Format("{0} · Competitivo", _gameTitle);
-                    _pill.Visibility = Visibility.Visible;
-                    Choreo.FadeSlideIn(_pill, dy: 10);
-                }
-                else _pill.Visibility = Visibility.Collapsed;
-                Choreo.FadeSlideIn(_runningPanel, dy: 14);
-            });
-        }
-        else if (_idleControls.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeOut(_idleControls, Choreo.Exit, done: () =>
-            {
-                if (ticket != _diagnosticTransitionTicket) return;
-                _idleControls.Visibility = Visibility.Collapsed;
-                _idleTitle.Visibility = Visibility.Collapsed;
-                _runningPanel.Visibility = Visibility.Visible;
-                Choreo.FadeSlideIn(_runningPanel, dy: 14);
-                if (HasGame)
-                {
-                    _pillText.Text = Strings.Format("{0} · Competitivo", _gameTitle);
-                    _pill.Visibility = Visibility.Visible;
-                    Choreo.FadeSlideIn(_pill, dy: 10);
-                }
-                else _pill.Visibility = Visibility.Collapsed;
-            });
-        }
-        else
-        {
-            _flowPanel.Visibility = Visibility.Visible;
-            _donePanel.Visibility = Visibility.Collapsed;
-            _idleControls.Visibility = Visibility.Collapsed;
-            _idleTitle.Visibility = Visibility.Collapsed;
-            _runningPanel.Visibility = Visibility.Visible;
-            if (HasGame)
-            {
-                _pillText.Text = Strings.Format("{0} · Competitivo", _gameTitle);
-                _pill.Visibility = Visibility.Visible;
+                ShellChrome.Shell?.NavigateBackFromOverlay();
             }
-            else _pill.Visibility = Visibility.Collapsed;
-            Choreo.FadeSlideIn(_runningPanel, dy: 14);
+        };
+
+        dialog.ChangeServerRequested += (mode, decision, overrideId) =>
+        {
+            _consentHost.Children.Clear();
+            _consentHost.Visibility = Visibility.Collapsed;
+            _controller.InitializeContext(_controller.GameId, _controller.GameTitle, mode, decision, overrideId, _controller.ConsentGiven);
+            if (decision is not null)
+            {
+                OpenRegionPicker(decision, overrideId, fromTesting: false);
+            }
+        };
+
+        dialog.TestConfirmed += confirmed =>
+        {
+            _consentHost.Children.Clear();
+            _consentHost.Visibility = Visibility.Collapsed;
+            _ = RunFlowStartAsync(confirmed.Mode, confirmed.RegionChoice, confirmed.RememberChoice, confirmed.ConsentGiven);
+        };
+
+        _consentHost.Children.Add(dialog);
+        _consentHost.Visibility = Visibility.Visible;
+        if (consentOnly) _activeStep = DiagnosticFlowStep.ConsentRequired;
+    }
+
+    private void OpenRegionPicker(RegionDecision decision, string? currentRegionId, bool fromTesting)
+    {
+        _pickingFromTesting = fromTesting;
+        _regionPickerView.Configure(decision, _controller.GameTitle, currentRegionId, _location);
+        SetActiveView(DiagnosticFlowStep.SelectingRegion);
+    }
+
+    private void HandleRegionPickerBack()
+    {
+        if (!_pickingFromTesting && _initialRequest.ReturnToConfirmOnPickerBack)
+        {
+            var gameId = _controller.GameId;
+            var title = _controller.GameTitle;
+            ShellChrome.Shell?.NavigateBackFromOverlay();
+            ShellNavigation.ConfirmDiagnostic(gameId, title);
+            return;
         }
 
-        UpdateProgress(0.02);
-        _liveValue.Text = "—";
-        _liveUnit.Text = string.Empty;
-        for (var i = 0; i < 3; i++) { _stripValues[i].Text = "—"; _stripValues[i].Foreground = Brush(Color.FromArgb(255, 0x8E, 0x8E, 0x93)); _stripUnits[i].Text = string.Empty; }
-        SetStage(0);
-        ApplyPhase("connect");
-        _regionLine.Text = Strings.Tr("Enviando sondas a todos os servidores…");
-        _converged = false;
-        _pendingRegion = null;
-        _map.Reset();
-        ApplyLocation(_map);
-        _map.BeginDiscovery();
-        _ = ConvergeAfterDiscoveryAsync();
+        if (_pickingFromTesting)
+        {
+            ShowInterrupted(Strings.Tr("Teste cancelado para escolher outro servidor."), DiagnosticInterruptionKind.RegionChanged);
+            return;
+        }
 
-        _measurementCts = new CancellationTokenSource();
-        void ProgressHandler(object? sender, DiagnosticProgress p) => DispatcherQueue.TryEnqueue(() => OnEngineProgress(p));
-        _client.ProgressChanged += ProgressHandler;
+        ShellChrome.Shell?.NavigateBackFromOverlay();
+    }
 
+    private async Task HandleRegionConfirmedAsync(string regionId)
+    {
+        _pickingFromTesting = false;
+        await RunFlowStartAsync(
+            _controller.Mode,
+            regionId,
+            rememberChoice: !DiagnosticFlowLogic.IsGenericGameId(_controller.GameId),
+            consentGiven: _controller.ConsentGiven);
+    }
+
+    private async Task SwitchRegionDuringTestAsync()
+    {
+        if (!_running) return;
+        _sessionCts?.Cancel();
         try
         {
-            var result = await _client.StartAsync(_gameId, _measurementCts.Token, string.IsNullOrWhiteSpace(_gameTitle) ? null : _gameTitle);
-            await ShowResultAsync(result);
+            var nextStep = await _controller.SwitchRegionDuringTestAsync();
+            if (_unloaded) return;
+            _running = false;
+            if (nextStep == DiagnosticFlowStep.SelectingRegion && _controller.Decision is { } decision)
+            {
+                OpenRegionPicker(decision, _controller.SelectedRegionChoice, fromTesting: true);
+            }
         }
-        catch (OperationCanceledException)
+        catch (DiagnosticEngineException ex)
         {
-            ResetToIdle();
-        }
-        catch (DiagnosticEngineException dex) when (dex.Code == "CANCELLED")
-        {
-            ResetToIdle();
+            _running = false;
+            if (!_unloaded) ShowInterrupted(ex.Message, DiagnosticInterruptionKind.None);
         }
         catch
         {
-            ShowInconclusive();
-        }
-        finally
-        {
-            _client.ProgressChanged -= ProgressHandler;
             _running = false;
         }
     }
 
-    private async void CancelMeasurement()
+    private async Task CancelActiveTestAsync()
     {
-        _measurementCts?.Cancel();
-        try { await _client.CancelAsync(); }
-        catch { /* cancelado no host */ }
-    }
-
-    private void ApplyPhase(string phase)
-    {
-        var (stage, name) = phase.ToLowerInvariant() switch
+        if (!_running)
         {
-            "connect" => (0, Strings.Tr("CONECTANDO")),
-            "rest" => (1, Strings.Tr("LATÊNCIA")),
-            "load" => (2, Strings.Tr("SOB CARGA")),
-            "analysis" => (3, Strings.Tr("ANALISANDO")),
-            _ => (0, Strings.Tr("CONECTANDO")),
-        };
-        _phaseName.Text = name.ToUpper(CultureInfo.CurrentCulture);
-        _phaseName.Foreground = Brush(StageColors[stage]);
-        SetStage(stage);
-    }
-
-    /// <summary>Dá tempo à descoberta (sondas a todos os servidores) antes de fixar a rota que o motor está medindo.</summary>
-    private async Task ConvergeAfterDiscoveryAsync()
-    {
-        await Task.Delay(DiscoveryMs);
-        TryConverge();
-    }
-
-    private void TryConverge()
-    {
-        if (!_running || _converged || _pendingRegion is null) return;
-        _converged = true;
-        _map.Converge(_pendingRegion);
-        _regionLine.Text = Strings.Tr("Testando os reflexos da sua rede.");
-    }
-
-    private void OnEngineProgress(DiagnosticProgress progress)
-    {
-        if (!_running) return;
-        UpdateProgress(progress.Ratio);
-        if (progress.RegionId is { Length: > 0 } regionId) _pendingRegion = regionId;
-        var phase = progress.Phase.ToLowerInvariant();
-
-        // Enquanto a descoberta acontece no mapa, a etapa mostrada continua sendo "Conectando".
-        if (!_converged)
-        {
-            ApplyPhase("connect");
-            _regionLine.Text = Strings.Tr("Enviando sondas a todos os servidores…");
-            if (progress.LatestPingMs is { } early && phase is "rest" or "load") _lastRestPing = phase == "rest" ? early : _lastRestPing;
+            ShellChrome.Shell?.NavigateBackFromOverlay();
             return;
         }
-        ApplyPhase(phase);
-
-        _regionLine.Text = phase switch
+        _sessionCts?.Cancel();
+        try
         {
-            "connect" => Strings.Tr("Enviando sondas a todos os servidores…"),
-            "rest" => progress.Ratio < 0.32 ? Strings.Tr("Testando os reflexos da sua rede.") : HasGame ? Strings.Format("Cada milissegundo conta em {0}.", _gameTitle) : Strings.Tr("Cada milissegundo conta em jogos competitivos."),
-            "load" => progress.Ratio < 0.72 ? Strings.Tr("Enchendo a fila para ver se a rede aguenta a pressão.") : Strings.Tr("Simulando aquela luta final com a casa inteira online."),
-            "analysis" => HasGame ? Strings.Format("Comparando com o que {0} exige.", _gameTitle) : Strings.Tr("Comparando com o que jogos competitivos exigem."),
-            _ => string.Empty,
-        };
-
-        if (progress.LatestPingMs is { } ping && phase is "rest" or "load")
-        {
-            _liveValue.Text = ping.ToString("0", CultureInfo.CurrentCulture);
-            _liveUnit.Text = " ms";
-            _map.Probe(ping);
-            if (phase == "rest") _lastRestPing = ping;
+            await _controller.CancelByUserAsync();
         }
-        if (!double.IsNaN(_lastRestPing)) SetStrip(0, _lastRestPing.ToString("0", CultureInfo.CurrentCulture), "ms");
-        if (progress.LiveJitterMs is { } jitter) SetStrip(1, jitter.ToString("0.#", CultureInfo.CurrentCulture), "ms");
-        if (progress.LiveLoadDeltaMs is { } delta) SetStrip(2, "+" + delta.ToString("0.#", CultureInfo.CurrentCulture), "ms");
-    }
-
-    private void SetStrip(int index, string value, string unit)
-    {
-        _stripValues[index].Text = value;
-        _stripValues[index].Foreground = Brush(Colors.White);
-        _stripUnits[index].Text = unit;
-    }
-
-    // ------------------------------------------------------------------ resultado
-
-    // Cores por métrica (ênfase visual do v2). O veredito em si continua sendo o do motor.
-    private static Color MetricColor(double value, double okLimit, double warnLimit) =>
-        value <= okLimit ? Verdicts.ColorOf(VerdictTone.Ok) : value <= warnLimit ? Verdicts.ColorOf(VerdictTone.Warn) : Verdicts.ColorOf(VerdictTone.Bad);
-
-    private void FillMetricGrid((string Label, string Value, string Unit, Color Color)[] metrics)
-    {
-        _resMetrics.ColumnDefinitions.Clear();
-        _resMetrics.Children.Clear();
-        for (var i = 0; i < metrics.Length; i++)
+        catch
         {
-            _resMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var cell = new StackPanel { Padding = new Thickness(16, 16, 12, 16), BorderBrush = Brush(Line), BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0) };
-            cell.Children.Add(new TextBlock
-            {
-                Text = metrics[i].Label.ToUpper(CultureInfo.CurrentCulture),
-                FontFamily = Res("TechnicalFont"),
-                FontSize = 11,
-                FontWeight = FontWeights.Normal,
-                CharacterSpacing = 60,
-                Foreground = Brush(Tech),
-                MinHeight = 28.6,
-                LineHeight = 14.3,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                TextWrapping = TextWrapping.Wrap,
-            });
-            var value = new TextBlock { FontFamily = Res("MetricFont"), FontSize = 32, LineHeight = 32, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Foreground = Brush(metrics[i].Color), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.NoWrap };
-            value.Inlines.Add(new Run { Text = metrics[i].Value });
-            if (!string.IsNullOrEmpty(metrics[i].Unit)) value.Inlines.Add(new Run { Text = " " + metrics[i].Unit, FontSize = 12, FontFamily = Res("BodySemiBoldFont"), FontWeight = FontWeights.Normal, Foreground = Brush(Secondary) });
-            cell.Children.Add(value);
-            Grid.SetColumn(cell, i);
-            _resMetrics.Children.Add(cell);
+            // Cancelado no host.
+        }
+        if (!_unloaded)
+        {
+            _running = false;
+            ShowInterrupted(Strings.Tr("Nada foi salvo."), DiagnosticInterruptionKind.UserCancelled);
         }
     }
 
-    private async Task ShowResultAsync(DiagnosticResult result)
+    private async Task RunFlowStartAsync(
+        DiagnosticCheckMode mode,
+        string? regionChoice,
+        bool rememberChoice,
+        bool consentGiven)
     {
-        // Sem veredito medido (inconclusivo) não há nota nem métrica inventada.
-        if (result.Verdict is null or "inconclusive" || result.PingMs is null)
+        if (_running) return;
+
+        var env = _client.EnvironmentMonitor.Current;
+        if (DiagnosticFlowLogic.RequiresMeteredConsent(mode, env) && !consentGiven)
         {
-            ShowInconclusive();
+            _controller.InitializeContext(_controller.GameId, _controller.GameTitle, mode, _controller.Decision, regionChoice, false);
+            ShowInlineConfirmDialog(consentOnly: true);
             return;
         }
 
-        var tone = Verdicts.ToneOf(result.Verdict);
-        var ping = result.PingMs.Value;
-        var secondary = Brush(Secondary);
-        FillMetricGrid(new[]
+        _running = true;
+        ShellChrome.Shell?.ClearBackdrop();
+        _activePresetRegionLabel = DiagnosticFlowLogic.FindRegionLabel(_controller.Decision, regionChoice);
+
+        _testingView.BeginSession(
+            mode,
+            _controller.GameTitle,
+            env,
+            _location,
+            regionChoice,
+            _activePresetRegionLabel);
+        SetActiveView(DiagnosticFlowStep.Testing);
+
+        _sessionCts?.Dispose();
+        _sessionCts = new CancellationTokenSource();
+
+        try
         {
-            (Strings.Tr("RESPOSTA"), ping.ToString("0", CultureInfo.CurrentCulture), "ms", MetricColor(ping, 45, 90)),
-            (Strings.Tr("JITTER"), result.JitterMs is { } j ? j.ToString("0.#", CultureInfo.CurrentCulture) : "—", result.JitterMs is null ? string.Empty : "ms", result.JitterMs is { } jv ? MetricColor(jv, 8, 20) : Secondary),
-            (Strings.Tr("SOB CARGA"), result.LoadDeltaMs is { } d ? "+" + d.ToString("0.#", CultureInfo.CurrentCulture) : "—", result.LoadDeltaMs is null ? string.Empty : "ms", result.LoadDeltaMs is { } dv ? MetricColor(dv, 15, 40) : Secondary),
-            (Strings.Tr("PERDA"), result.PacketLossPercentage is { } l ? l.ToString("0.#", CultureInfo.CurrentCulture) : "—", result.PacketLossPercentage is null ? string.Empty : "%", result.PacketLossPercentage is { } lv ? MetricColor(lv, 0.5, 2) : Secondary),
-        });
+            var step = await _controller.StartTestAsync(
+                mode,
+                regionChoice,
+                rememberChoice,
+                consentGiven,
+                _sessionCts.Token);
 
-        _resContext.Visibility = HasGame ? Visibility.Visible : Visibility.Collapsed;
-        _resContext.Text = HasGame ? $"{_gameTitle.ToUpper(CultureInfo.CurrentCulture)} · {Strings.Tr("COMPETITIVO")}" : string.Empty;
-        _resStatusRow.Children.Clear();
-        _resStatusRow.Children.Add(Verdicts.Marker(tone));
-        _resStatusWord.Text = Verdicts.StatusWord(tone);
-        _resStatusRow.Children.Add(_resStatusWord);
-        _resHeadline.Text = Verdicts.Headline(tone, HasGame);
-        _resHeadline.Foreground = Brush(Primary);
+            if (_unloaded) return;
+            _running = false;
 
-        var region = RegionCatalog.Find(result.RegionId);
-        _resRouteName.Text = region is not null ? $"{region.Name} ({region.Id})" : Strings.Tr("Região de referência");
-        _resRouteMs.Text = ping.ToString("0", CultureInfo.CurrentCulture) + " ms";
-        _resRouteName.Foreground = Brush(Primary);
-        _resRouteMs.Foreground = Brush(Primary);
-
-        _shareText = BuildShareText(result, tone, ping, region);
-        _playBtn.Visibility = Visibility.Collapsed;
-        _launchGame = null;
-        RevealResult();
-        _chooseBtn.Content = HasGame ? Strings.Tr("Escolher outro jogo") : Strings.Tr("Escolher um jogo");
-        _copyBtn.Visibility = Visibility.Visible;
-        StyleResultActions();
-
-        ApplyLocation(_resultMap);
-        _resultMap.Reset();
-        if (region is not null) _resultMap.SelectRegion(region.Id, ping);
-        await ApplyGameBackdropAsync();
-    }
-
-    private void ShowInconclusive()
-    {
-        FillMetricGrid(new[]
-        {
-            (Strings.Tr("RESPOSTA"), "—", string.Empty, Secondary),
-            (Strings.Tr("JITTER"), "—", string.Empty, Secondary),
-            (Strings.Tr("SOB CARGA"), "—", string.Empty, Secondary),
-            (Strings.Tr("PERDA"), "—", string.Empty, Secondary),
-        });
-        _resContext.Visibility = Visibility.Collapsed;
-        _resStatusRow.Children.Clear();
-        _resStatusRow.Children.Add(Verdicts.Marker(VerdictTone.Unknown));
-        _resStatusWord.Text = Strings.Tr("— Medição inconclusiva");
-        _resStatusRow.Children.Add(_resStatusWord);
-        _resHeadline.Text = Strings.Tr("Não foi possível concluir");
-        _resHeadline.Foreground = Brush(Primary);
-        _resRouteName.Text = string.Empty;
-        _resRouteMs.Text = string.Empty;
-        _shareText = string.Empty;
-        _launchGame = null;
-        _playBtn.Visibility = Visibility.Collapsed;
-        _copyBtn.Visibility = Visibility.Collapsed;
-        StyleResultActions();
-        RevealResult();
-        _resultMap.Reset();
-        ApplyLocation(_resultMap);
-    }
-
-    /// <summary>O resultado entra subindo e aparecendo, em vez de trocar seco: é o momento da partida.</summary>
-    private void RevealResult()
-    {
-        var ticket = ++_diagnosticTransitionTicket;
-        if (_flowPanel.Visibility == Visibility.Visible)
-        {
-            Choreo.FadeOut(_flowPanel, Choreo.Exit, done: () =>
+            switch (step)
             {
-                if (ticket != _diagnosticTransitionTicket) return;
-                _flowPanel.Visibility = Visibility.Collapsed;
-                _donePanel.Visibility = Visibility.Visible;
-                Choreo.FadeSlideIn(_donePanel, ms: Choreo.Base, dy: 18);
-            });
+                case DiagnosticFlowStep.ConsentRequired:
+                    ShowInlineConfirmDialog(consentOnly: true);
+                    break;
+
+                case DiagnosticFlowStep.SelectingRegion when _controller.Decision is { } decision:
+                    OpenRegionPicker(decision, regionChoice, fromTesting: false);
+                    break;
+
+                case DiagnosticFlowStep.ResultQuick when _controller.LastQuickResult is { } quick:
+                    ShowQuickResult(quick);
+                    break;
+
+                case DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultInconclusive when _controller.LastCompleteResult is { } complete:
+                    await ShowCompleteResultAsync(complete);
+                    break;
+
+                case DiagnosticFlowStep.Interrupted:
+                    if (_controller.LastInterruption != DiagnosticInterruptionKind.RegionChanged)
+                    {
+                        ShowInterrupted(_controller.LastErrorMessage, _controller.LastInterruption);
+                    }
+                    break;
+            }
         }
-        else
+        finally
         {
-            _donePanel.Visibility = Visibility.Visible;
-            Choreo.FadeSlideIn(_donePanel, ms: Choreo.Base, dy: 18);
+            _running = false;
         }
     }
 
-    /// <summary>Com ▶ disponível, jogar é o CTA principal e "Testar novamente" desce a secundário.</summary>
-    private void StyleResultActions()
+    private void OnEngineProgress(object? sender, DiagnosticProgress progress) => DispatcherQueue.TryEnqueue(() =>
     {
-        var playable = _playBtn.Visibility == Visibility.Visible;
-        _againBtn.Style = (Style)Application.Current.Resources[playable ? "GhostPillButtonStyle" : "HeroPrimaryButtonStyle"];
-        _againBtn.Height = 56;
-        _againBtn.MinHeight = 56;
+        if (!_running || _unloaded || _activeStep != DiagnosticFlowStep.Testing) return;
+        _testingView.ApplyProgress(
+            _controller.Mode,
+            progress,
+            _controller.GameTitle,
+            _client.EnvironmentMonitor.Current,
+            _activePresetRegionLabel);
+    });
+
+    private async Task ShowCompleteResultAsync(DiagnosticResult result)
+    {
+        _installedGame = await FindInstalledGameAsync();
+        if (_unloaded) return;
+
+        var isInstalled = _installedGame is { IsInstalled: true };
+        var isLaunchable = _installedGame is { IsLaunchable: true };
+        var presentation = DiagnosticFlowLogic.BuildCompleteResult(result, isInstalled, isLaunchable);
+
+        _resultView.ApplyLocation(_location);
+        _resultView.ShowComplete(presentation);
+        SetActiveView(presentation.IsInconclusive ? DiagnosticFlowStep.ResultInconclusive : DiagnosticFlowStep.ResultComplete);
+
+        if (!presentation.IsInconclusive)
+        {
+            _ = ApplyBackdropArtworkAsync();
+        }
+        _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, presentation.IsInconclusive ? "inconclusive" : result.Verdict);
     }
 
-    private string BuildShareText(DiagnosticResult result, VerdictTone tone, double ping, RegionCatalog.Region? region)
+    private void ShowQuickResult(QuickCheckResult result)
     {
-        var parts = new List<string> { $"{ping.ToString("0", CultureInfo.CurrentCulture)} ms" };
-        if (result.JitterMs is { } jitter) parts.Add($"{Strings.Tr("JITTER").ToLower(CultureInfo.CurrentCulture)} {jitter.ToString("0.#", CultureInfo.CurrentCulture)} ms");
-        if (result.LoadDeltaMs is { } delta) parts.Add($"{Strings.Tr("SOB CARGA").ToLower(CultureInfo.CurrentCulture)} +{delta.ToString("0.#", CultureInfo.CurrentCulture)} ms");
-        if (result.PacketLossPercentage is { } loss) parts.Add($"{Strings.Tr("PERDA").ToLower(CultureInfo.CurrentCulture)} {loss.ToString("0.#", CultureInfo.CurrentCulture)}%");
-        var title = HasGame ? _gameTitle : Strings.Tr("Conexão geral");
-        var where = region is not null ? $" · {region.Name}" : string.Empty;
-        return $"{title}: {Verdicts.Headline(tone, HasGame)} — {string.Join(" · ", parts)}{where} (LagCheck)";
+        var presentation = DiagnosticFlowLogic.BuildQuickResult(result);
+        _resultView.ApplyLocation(_location);
+        _resultView.ShowQuick(presentation);
+        SetActiveView(DiagnosticFlowStep.ResultQuick);
+        _ = _client.TrackAnalyticsAsync("result_viewed", result.GameId, presentation.Sufficient ? "quick_reading" : "inconclusive");
     }
 
-    private void CopyResult()
+    private void OpenDetails()
     {
-        if (string.IsNullOrEmpty(_shareText)) return;
+        if (_controller.LastCompleteResult is not { } result) return;
+        var details = DiagnosticFlowLogic.BuildDetails(result);
+        _detailsView.Show(details);
+        SetActiveView(DiagnosticFlowStep.TechnicalDetails);
+        _ = _client.TrackAnalyticsAsync("details_viewed", result.GameId, result.Verdict);
+    }
+
+    private void ReturnFromDetails()
+    {
+        if (_controller.LastCompleteResult is null)
+        {
+            ShellChrome.Shell?.NavigateBackFromOverlay();
+            return;
+        }
+        SetActiveView(DiagnosticFlowLogic.IsInconclusive(_controller.LastCompleteResult)
+            ? DiagnosticFlowStep.ResultInconclusive
+            : DiagnosticFlowStep.ResultComplete);
+    }
+
+    private async Task RestartCurrentTestAsync()
+    {
+        if (_controller.LastCompleteResult is not null || _controller.LastQuickResult is not null)
+        {
+            _ = _client.TrackAnalyticsAsync("retest_started", _controller.GameId);
+        }
+        await RunFlowStartAsync(_controller.Mode, _controller.SelectedRegionChoice, _controller.RememberChoice, _controller.ConsentGiven);
+    }
+
+    private Task StartCompleteFromQuickAsync() =>
+        RunFlowStartAsync(DiagnosticCheckMode.Complete, _controller.SelectedRegionChoice, _controller.RememberChoice, consentGiven: false);
+
+    private void ShowInterrupted(string? detail, DiagnosticInterruptionKind kind)
+    {
+        var (tag, title, desc) = kind switch
+        {
+            DiagnosticInterruptionKind.NetworkChanged => (
+                Strings.Tr("REDE MUDOU NO MEIO"),
+                Strings.Tr("A conexão mudou"),
+                Strings.Tr("O teste foi cancelado e a leitura parcial descartada.")),
+            DiagnosticInterruptionKind.PowerSuspended => (
+                Strings.Tr("PC EM SUSPENSÃO"),
+                Strings.Tr("O PC entrou em suspensão"),
+                Strings.Tr("O teste foi cancelado e a leitura parcial descartada.")),
+            DiagnosticInterruptionKind.UserCancelled => (
+                Strings.Tr("CANCELADO"),
+                Strings.Tr("Teste cancelado"),
+                Strings.Tr("Nada foi salvo.")),
+            DiagnosticInterruptionKind.RegionChanged => (
+                Strings.Tr("SERVIDOR ALTERADO"),
+                Strings.Tr("Escolha cancelada"),
+                Strings.Tr("Nenhuma leitura parcial foi mantida.")),
+            _ => (
+                Strings.Tr("NÃO FOI POSSÍVEL CONCLUIR"),
+                Strings.Tr("Não deu pra iniciar o teste"),
+                string.IsNullOrWhiteSpace(detail) ? Strings.Tr("Verifique sua conexão e tente de novo.") : detail!),
+        };
+
+        _interruptedTag.Text = tag.ToUpper(CultureInfo.CurrentCulture);
+        _interruptedTag.Foreground = kind == DiagnosticInterruptionKind.NetworkChanged
+            ? ResBrush("CautionBrush", Color.FromArgb(255, 0xF5, 0x9E, 0x0B))
+            : ResBrush("TextSecondaryBrush", Color.FromArgb(255, 0x8A, 0x93, 0xA0));
+        _interruptedTitle.Text = title;
+        _interruptedDesc.Text = desc;
+        _interruptedRetryBtn.Content = Strings.Tr("TESTAR DE NOVO");
+        _interruptedBackBtn.Content = Strings.Tr("Voltar");
+
+        SetActiveView(DiagnosticFlowStep.Interrupted);
+    }
+
+    private void SetActiveView(DiagnosticFlowStep step)
+    {
+        _activeStep = step;
+        _regionPickerView.Visibility = step == DiagnosticFlowStep.SelectingRegion ? Visibility.Visible : Visibility.Collapsed;
+        _testingView.Visibility = step == DiagnosticFlowStep.Testing ? Visibility.Visible : Visibility.Collapsed;
+        _resultView.Visibility = step is DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultQuick or DiagnosticFlowStep.ResultInconclusive
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        _detailsView.Visibility = step == DiagnosticFlowStep.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
+        _interruptedPanel.Visibility = step == DiagnosticFlowStep.Interrupted ? Visibility.Visible : Visibility.Collapsed;
+
+        UIElement? visible = step switch
+        {
+            DiagnosticFlowStep.SelectingRegion => _regionPickerView,
+            DiagnosticFlowStep.Testing => _testingView,
+            DiagnosticFlowStep.ResultComplete or DiagnosticFlowStep.ResultQuick or DiagnosticFlowStep.ResultInconclusive => _resultView,
+            DiagnosticFlowStep.TechnicalDetails => _detailsView,
+            DiagnosticFlowStep.Interrupted => _interruptedPanel,
+            _ => null,
+        };
+        if (visible is not null)
+        {
+            Choreo.FadeSlideIn(visible, ms: Choreo.Base, dy: 12);
+        }
+    }
+
+    private async Task<LibraryGame?> FindInstalledGameAsync()
+    {
+        if (DiagnosticFlowLogic.IsGenericGameId(_controller.GameId) && string.IsNullOrWhiteSpace(_controller.GameTitle))
+        {
+            return null;
+        }
+        try
+        {
+            var snapshot = await LibraryPageServices.Bridge.GetSnapshotAsync();
+            return snapshot.Games.FirstOrDefault(g =>
+                g.IsInstalled && (
+                    (!string.IsNullOrWhiteSpace(_controller.GameId) && string.Equals(g.DiagnosticGameId, _controller.GameId, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(_controller.GameTitle) && string.Equals(g.Title, _controller.GameTitle, StringComparison.OrdinalIgnoreCase))));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private async Task ApplyBackdropArtworkAsync()
+    {
+        try
+        {
+            string? artPath = Artwork.FirstExisting(_installedGame?.HeroArtworkPath);
+            if (artPath is null && !DiagnosticFlowLogic.IsGenericGameId(_controller.GameId))
+            {
+                var cat = await CatalogPageServices.Bridge.SearchAsync(_controller.GameTitle ?? string.Empty, offset: 0, limit: 10);
+                var match = cat.Games.FirstOrDefault(g => string.Equals(g.Id, _controller.GameId, StringComparison.OrdinalIgnoreCase));
+                artPath = Artwork.FirstExisting(match?.WidePath);
+            }
+            if (!_unloaded && artPath is not null && _activeStep == DiagnosticFlowStep.ResultComplete)
+            {
+                ShellChrome.Shell?.SetBackdrop(new[] { artPath }, BackdropKind.Veil);
+            }
+        }
+        catch
+        {
+            // Mantém fundo sólido.
+        }
+    }
+
+    private void CopyCompleteResult()
+    {
+        if (_controller.LastCompleteResult is not { } result) return;
+        var presentation = DiagnosticFlowLogic.BuildCompleteResult(result);
+        CopyTextToClipboard(presentation.ShareText);
+        _ = _client.TrackAnalyticsAsync("result_shared", result.GameId, result.Verdict, "clipboard");
+    }
+
+    private void CopyTextToClipboard(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
         try
         {
             var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-            package.SetText(_shareText);
+            package.SetText(text);
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
             ShellChrome.Shell?.ShowToast(Strings.Tr("Resultado copiado."));
         }
@@ -935,14 +757,17 @@ public sealed class DiagnosticPage : Page
         }
     }
 
-    private async Task LaunchAsync()
+    private async Task LaunchInstalledGameAsync()
     {
-        if (_launchGame is not { } game) return;
+        if (_installedGame is not { IsInstalled: true, IsLaunchable: true } game) return;
         ShellChrome.Shell?.ShowToast(Strings.Format("Abrindo {0}…", game.Title));
         try
         {
             var result = await LibraryPageServices.Bridge.LaunchAsync(game.Id);
-            if (!result.Succeeded && !string.IsNullOrWhiteSpace(result.Message)) ShellChrome.Shell?.ShowToast(result.Message!);
+            if (!result.Succeeded && !string.IsNullOrWhiteSpace(result.Message))
+            {
+                ShellChrome.Shell?.ShowToast(result.Message!);
+            }
         }
         catch
         {
@@ -950,28 +775,18 @@ public sealed class DiagnosticPage : Page
         }
     }
 
-    /// <summary>Resultado de um jogo ganha a arte oficial atrás da janela (véu escuro), como no v2.</summary>
-    private async Task ApplyGameBackdropAsync()
-    {
-        if (!HasGame) return;
-        try
-        {
-            var snapshot = await LibraryPageServices.Bridge.GetSnapshotAsync();
-            var game = snapshot.Games.FirstOrDefault(item =>
-                (!string.IsNullOrWhiteSpace(_gameId) && string.Equals(item.DiagnosticGameId, _gameId, StringComparison.OrdinalIgnoreCase))
-                || (!string.IsNullOrWhiteSpace(_gameTitle) && string.Equals(item.Title, _gameTitle, StringComparison.OrdinalIgnoreCase)));
-            if (game is { IsInstalled: true, IsLaunchable: true } && _donePanel.Visibility == Visibility.Visible && _shareText.Length > 0)
-            {
-                _launchGame = game;
-                _playBtn.Visibility = Visibility.Visible;
-                StyleResultActions();
-            }
-            if (Artwork.FirstExisting(game?.HeroArtworkPath) is { } art && _donePanel.Visibility == Visibility.Visible)
-                ShellChrome.Shell?.SetBackdrop(new[] { art }, BackdropKind.Veil);
-        }
-        catch
-        {
-            // Sem arte local, o resultado permanece sobre o fundo sólido.
-        }
-    }
+    private static Brush ResBrush(string key, Color fallback) =>
+        Application.Current?.Resources.TryGetValue(key, out var val) == true && val is Brush b
+            ? b
+            : new SolidColorBrush(fallback);
+
+    private static FontFamily ResFont(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var val) == true && val is FontFamily f
+            ? f
+            : new FontFamily("Segoe UI");
+
+    private static Style? ResStyle(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var val) == true && val is Style s
+            ? s
+            : null;
 }

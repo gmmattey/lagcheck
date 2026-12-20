@@ -8,6 +8,7 @@ public sealed record HistoryNavigationFilter(string? GameId, string? GameTitle);
 public static class ShellNavigation
 {
     private static Action<string?, string?>? _openDiagnostic;
+    private static Action<string?, string?>? _confirmDiagnostic;
     private static Action<NavigationRoute>? _navigate;
     private static Action<LibraryGame, NavigationRoute>? _openGame;
     private static Action<string?, string?>? _openHistory;
@@ -16,15 +17,27 @@ public static class ShellNavigation
         Action<string?, string?> openDiagnostic,
         Action<NavigationRoute>? navigate = null,
         Action<LibraryGame, NavigationRoute>? openGame = null,
-        Action<string?, string?>? openHistory = null)
+        Action<string?, string?>? openHistory = null,
+        Action<string?, string?>? confirmDiagnostic = null)
     {
         _openDiagnostic = openDiagnostic ?? throw new ArgumentNullException(nameof(openDiagnostic));
         _navigate = navigate;
         _openGame = openGame;
         _openHistory = openHistory;
+        _confirmDiagnostic = confirmDiagnostic;
     }
 
     public static bool OpenDiagnostic(string? gameId, string? gameTitle) => NavigateToDiagnostic(gameId, gameTitle);
+
+    public static bool ConfirmDiagnostic(string? gameId, string? gameTitle)
+    {
+        if (_confirmDiagnostic is not null)
+        {
+            _confirmDiagnostic(gameId, gameTitle);
+            return true;
+        }
+        return NavigateToDiagnostic(gameId, gameTitle);
+    }
 
     public static bool NavigateToDiagnostic(string? gameId, string? gameTitle)
     {

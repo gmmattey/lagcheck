@@ -451,7 +451,7 @@ public sealed partial class HistoryPage : Page
         var tone = Verdicts.ToneOf(entry.Verdict);
         // Nome do jogo testado: o título guardado na medição; senão o catálogo do motor. Nunca a categoria/perfil.
         string? game = ResolveGameName(entry.GameId, entry.GameTitle);
-        var verdict = Verdicts.Headline(tone, game is not null);
+        var verdict = Verdicts.Headline(tone);
         var region = RegionCatalog.Label(entry.RegionId);
         if (string.IsNullOrEmpty(region)) region = Strings.Tr("REGIÃO NÃO INFORMADA");
         var time = !entry.HasCapturedAt

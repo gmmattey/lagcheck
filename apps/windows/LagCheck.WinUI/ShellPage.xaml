@@ -124,6 +124,9 @@
       </Border>
     </Grid>
 
+    <!-- Diálogo modal sobre a tela atual (Confirmar teste / Consentimento) -->
+    <Grid x:Name="ModalOverlayHost" Visibility="Collapsed" Canvas.ZIndex="15"/>
+
     <!-- Toast flutuante -->
     <Border x:Name="ToastBorder" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28"
             Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineStrongBrush}"

@@ -66,7 +66,7 @@ public sealed partial class ShellPage : Page
             UriSource = new Uri("ms-appx:///Assets/wallpaper-network.jpg")
         };
         ShellChrome.Register(this);
-        ShellNavigation.Configure(NavigateToDiagnostic, Navigate, OpenGameDetails, OpenHistory);
+        ShellNavigation.Configure(NavigateToDiagnostic, Navigate, OpenGameDetails, OpenHistory, ConfirmDiagnostic);
         LocalizeUI();
         ContentFrame.Navigated += ContentFrame_Navigated;
         ContentFrame.NavigationFailed += (_, e) =>
@@ -100,6 +100,12 @@ public sealed partial class ShellPage : Page
         var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
         escape.Invoked += (_, e) =>
         {
+            if (ModalOverlayHost.Visibility == Visibility.Visible)
+            {
+                CloseModalOverlay();
+                e.Handled = true;
+                return;
+            }
             if (_currentRoute == NavigationRoute.Home || _navigationLocked) return;
             if (FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
             NavigateBackFromOverlay();
@@ -221,6 +227,7 @@ public sealed partial class ShellPage : Page
 
     public void Navigate(NavigationRoute route)
     {
+        CloseModalOverlay();
         if (route == NavigationRoute.Settings && _currentRoute != NavigationRoute.Settings)
             _returnRoute = _currentRoute;
         _currentRoute = route;
@@ -266,17 +273,70 @@ public sealed partial class ShellPage : Page
         UpdateTopNavigation();
     }
 
-    /// <summary>Medição de rede contextual (com gameId) ou genérica de referência (sem gameId).</summary>
-    public void NavigateToDiagnostic(string? gameId = null, string? gameTitle = null)
+    /// <summary>Abre o diálogo "Confirmar teste" sobre a tela atual (Jogos, Populares, Neste PC).</summary>
+    public void ConfirmDiagnostic(string? gameId, string? gameTitle)
     {
+        if (_navigationLocked) return;
+        CloseModalOverlay();
+
+        var dialog = new ConfirmTestDialog(gameId, gameTitle, WinUiEngineComposition.Client);
+        dialog.Cancelled += CloseModalOverlay;
+        dialog.ChangeServerRequested += (mode, decision, overrideRegionId) =>
+        {
+            CloseModalOverlay();
+            NavigateToDiagnosticRequest(new DiagnosticStartRequest(
+                GameId: gameId,
+                GameTitle: gameTitle,
+                AutoStart: false,
+                InitialMode: mode,
+                RegionChoice: overrideRegionId,
+                OpenRegionPickerFirst: true,
+                InitialDecision: decision,
+                ReturnToConfirmOnPickerBack: true));
+        };
+        dialog.TestConfirmed += result =>
+        {
+            CloseModalOverlay();
+            NavigateToDiagnosticRequest(new DiagnosticStartRequest(
+                GameId: gameId,
+                GameTitle: gameTitle,
+                AutoStart: true,
+                InitialMode: result.Mode,
+                RegionChoice: result.RegionChoice,
+                RememberChoice: result.RememberChoice,
+                ConsentGiven: result.ConsentGiven,
+                InitialDecision: result.Decision));
+        };
+
+        ModalOverlayHost.Children.Add(dialog);
+        ModalOverlayHost.Visibility = Visibility.Visible;
+    }
+
+    private void CloseModalOverlay()
+    {
+        if (ModalOverlayHost.Visibility == Visibility.Collapsed && ModalOverlayHost.Children.Count == 0) return;
+        ModalOverlayHost.Children.Clear();
+        ModalOverlayHost.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Medição de rede contextual (com gameId) ou genérica de referência (sem gameId).</summary>
+    public void NavigateToDiagnostic(string? gameId = null, string? gameTitle = null) =>
+        NavigateToDiagnosticRequest(new DiagnosticStartRequest(
+            GameId: gameId,
+            GameTitle: gameTitle,
+            AutoStart: true));
+
+    private void NavigateToDiagnosticRequest(DiagnosticStartRequest request)
+    {
+        CloseModalOverlay();
         _currentRoute = NavigationRoute.GeneralCheck;
-        _currentGameTitle = gameTitle;
+        _currentGameTitle = request.GameTitle;
         ClearBackdrop();
         SwapContent(() =>
         {
             try
             {
-                ContentFrame.Content = WinUiEngineComposition.CreateDiagnosticPage(gameId, gameTitle, autoStart: !string.IsNullOrWhiteSpace(gameId) || !string.IsNullOrWhiteSpace(gameTitle));
+                ContentFrame.Content = WinUiEngineComposition.CreateDiagnosticPage(request);
             }
             catch (Exception)
             {

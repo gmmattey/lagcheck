@@ -78,8 +78,8 @@ public sealed partial class LibraryPage : Page
         };
 
         InstalledPcView.LaunchRequested += game => _ = LaunchInstalledGameAsync(game);
-        InstalledPcView.TestCatalogRequested += game => ShellNavigation.NavigateToDiagnostic(game.DiagnosticGameId, game.Title);
-        InstalledPcView.TestGeneralRequested += () => ShellNavigation.NavigateToDiagnostic(null, null);
+        InstalledPcView.TestCatalogRequested += game => ShellNavigation.ConfirmDiagnostic(game.DiagnosticGameId, game.Title);
+        InstalledPcView.TestGeneralRequested += () => ShellNavigation.ConfirmDiagnostic(null, null);
         InstalledPcView.PickFromCatalogRequested += () => SetFilter(CatalogPlatformFilter.All);
         InstalledPcView.RescanRequested += () => _ = RescanInstalledAsync();
 
@@ -486,7 +486,7 @@ public sealed partial class LibraryPage : Page
 
             var capturedId = item.GameId;
             var capturedName = catGame?.Name ?? item.Name;
-            handles.MainButton.Click += (_, _) => ShellNavigation.NavigateToDiagnostic(capturedId, capturedName);
+            handles.MainButton.Click += (_, _) => ShellNavigation.ConfirmDiagnostic(capturedId, capturedName);
             handles.QuickAccessButton!.Click += (_, _) => _ = RemoveQuickAccessAsync(capturedId);
             QuickAccessRow.Children.Add(handles.Root);
             QueueArtworkIfMissing(capturedId, coverPath);
@@ -523,7 +523,7 @@ public sealed partial class LibraryPage : Page
             GameCoverFactory.BindCard(handles, recent.Name, recent.CoverPath, recent.IsInstalled, inQuick, decodeWidth: 216);
 
             var capturedRecent = recent;
-            handles.MainButton.Click += (_, _) => ShellNavigation.NavigateToDiagnostic(capturedRecent.GameId, capturedRecent.Name);
+            handles.MainButton.Click += (_, _) => ShellNavigation.ConfirmDiagnostic(capturedRecent.GameId, capturedRecent.Name);
             handles.QuickAccessButton!.Click += (_, _) => _ = ToggleQuickAccessByIdAsync(capturedRecent.GameId, capturedRecent.Name);
             RecentsRow.Children.Add(handles.Root);
             QueueArtworkIfMissing(capturedRecent.GameId, capturedRecent.CoverPath);
@@ -562,7 +562,7 @@ public sealed partial class LibraryPage : Page
             slot = new CardSlot { Handles = handles };
             handles.MainButton.Click += (_, _) =>
             {
-                if (slot.Game is { } g) ShellNavigation.NavigateToDiagnostic(g.Id, g.Name);
+                if (slot.Game is { } g) ShellNavigation.ConfirmDiagnostic(g.Id, g.Name);
             };
             handles.QuickAccessButton!.Click += (_, _) =>
             {

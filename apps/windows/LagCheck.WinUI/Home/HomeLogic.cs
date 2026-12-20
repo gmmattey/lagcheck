@@ -30,7 +30,8 @@ public sealed record HomeHeroModel(
     string? CoverArtworkPath,
     bool CanLaunch,
     string? InstalledLibraryGameId,
-    bool IsEstimate);
+    bool IsEstimate,
+    string? Headline = null);
 
 public sealed record HomeLatestTestModel(
     bool HasEntry,
@@ -39,7 +40,8 @@ public sealed record HomeLatestTestModel(
     string Verdict,
     double? PingMs,
     long? CapturedAtEpochMs,
-    string? CoverArtworkPath);
+    string? CoverArtworkPath,
+    string? Headline = null);
 
 public sealed record HomeQuickAccessSlot(
     string GameId,
@@ -86,7 +88,8 @@ public static class HomeStateResolver
                 CoverArtworkPath: null,
                 CanLaunch: false,
                 InstalledLibraryGameId: null,
-                IsEstimate: false);
+                IsEstimate: false,
+                Headline: latestGeneral.Headline);
         }
 
         var latestGameEntry = ordered.FirstOrDefault(e => !SessionHistoryStore.IsGeneralId(e.GameId));
@@ -111,7 +114,8 @@ public static class HomeStateResolver
                 CoverArtworkPath: null,
                 CanLaunch: false,
                 InstalledLibraryGameId: null,
-                IsEstimate: false);
+                IsEstimate: false,
+                Headline: latestGeneral.Headline);
         }
 
         var catalog = catalogGames ?? Array.Empty<EngineCatalogGame>();
@@ -154,7 +158,8 @@ public static class HomeStateResolver
             CoverArtworkPath: NonEmpty(catalogMatch?.CoverPath) ?? NonEmpty(installedMatch?.CoverArtworkPath),
             CanLaunch: installedMatch is not null && installedMatch.IsLaunchable,
             InstalledLibraryGameId: installedMatch?.Id,
-            IsEstimate: isEstimate);
+            IsEstimate: isEstimate,
+            Headline: latestGameEntry.Headline);
     }
 
     public static HomeLatestTestModel ResolveLatestTest(
@@ -203,7 +208,8 @@ public static class HomeStateResolver
             Verdict: verdict,
             PingMs: tone == VerdictTone.Unknown ? null : latest.PingMs,
             CapturedAtEpochMs: latest.CapturedAtEpochMs,
-            CoverArtworkPath: NonEmpty(catalogMatch?.CoverPath) ?? NonEmpty(installedMatch?.CoverArtworkPath));
+            CoverArtworkPath: NonEmpty(catalogMatch?.CoverPath) ?? NonEmpty(installedMatch?.CoverArtworkPath),
+            Headline: latest.Headline);
     }
 
     public static IReadOnlyList<HomeQuickAccessSlot> BuildQuickAccessSlots(
@@ -293,7 +299,7 @@ public static class HomeStateResolver
     public static string FormatHeroStatusLine(HomeHeroModel hero, long nowEpochMs)
     {
         var tone = Verdicts.ToneOf(hero.Verdict);
-        var headline = Verdicts.Headline(tone, hero.Kind == HomeHeroKind.Game);
+        var headline = Verdicts.Headline(hero.Verdict, hero.Headline);
         var parts = new List<string>(3) { headline };
 
         if (hero.CapturedAtEpochMs is { } capturedMs && capturedMs > 0)

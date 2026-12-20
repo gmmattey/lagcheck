@@ -20,6 +20,8 @@
     <Compile Include="..\LagCheck.WinUI\Localization\LocalizationService.cs" Link="Localization\LocalizationService.cs" />
     <Compile Include="..\LagCheck.WinUI\Localization\Strings.cs" Link="Localization\Strings.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\EngineProtocol.cs" Link="Diagnostic\EngineProtocol.cs" />
+    <Compile Include="..\LagCheck.WinUI\Diagnostic\RegionCatalog.cs" Link="Diagnostic\RegionCatalog.cs" />
+    <Compile Include="..\LagCheck.WinUI\Diagnostic\DiagnosticFlowLogic.cs" Link="Diagnostic\DiagnosticFlowLogic.cs" />
     <Compile Include="..\LagCheck.WinUI\Diagnostic\SystemEnvironmentMonitor.cs" Link="Diagnostic\SystemEnvironmentMonitor.cs" />
     <Compile Include="..\LagCheck.WinUI\History\SessionHistoryPersistence.cs" Link="History\SessionHistoryPersistence.cs" />
     <Compile Include="..\LagCheck.WinUI\PlatformStatus\PlatformStatusClient.cs" Link="PlatformStatus\PlatformStatusClient.cs" />

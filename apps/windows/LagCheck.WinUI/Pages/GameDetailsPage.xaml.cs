@@ -359,7 +359,7 @@ public sealed partial class GameDetailsPage : Page
             var marker = Verdicts.Marker(tone);
             row.Children.Add(marker);
             var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = Verdicts.Headline(tone, true), FontFamily = (FontFamily)Application.Current.Resources["HeadingBoldFont"], FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = Verdicts.Headline(tone), FontFamily = (FontFamily)Application.Current.Resources["HeadingBoldFont"], FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
                 Text = $"{entry.PingLabel} · {Strings.Tr("JITTER").ToLower(CultureInfo.CurrentCulture)} {entry.JitterLabel}",
@@ -400,7 +400,7 @@ public sealed partial class GameDetailsPage : Page
 
     private void CheckConnection_Click(object sender, RoutedEventArgs e)
     {
-        if (_game is { } game) ShellNavigation.NavigateToDiagnostic(game.DiagnosticGameId, game.Title);
+        if (_game is { } game) ShellNavigation.ConfirmDiagnostic(game.DiagnosticGameId, game.Title);
     }
 
     private async void ToggleFavorite_Click(object sender, RoutedEventArgs e)

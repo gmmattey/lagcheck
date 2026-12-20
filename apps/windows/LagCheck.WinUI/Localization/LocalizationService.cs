@@ -783,6 +783,200 @@ public sealed class LocalizationService
         Add("A–Z", "A–Z", "A–Z");
         Add("TODOS OS JOGOS · {0} · {1}", "ALL GAMES · {0} · {1}", "TODOS LOS JUEGOS · {0} · {1}");
         Add("Jogo inválido.", "Invalid game.", "Juego inválido.");
+
+        // -------------------------------------------------------------
+        // Fluxo de Teste (Etapa 4C)
+        // -------------------------------------------------------------
+        Add("Desconhecida", "Unknown", "Desconocida");
+        Add("conectado por cabo", "connected via cable", "conectado por cable");
+        Add("conectado por Wi-Fi", "connected via Wi-Fi", "conectado por Wi-Fi");
+        Add("conectado por rede móvel", "connected via cellular", "conectado por red móvil");
+        Add("conexão desconhecida", "unknown connection", "conexión desconocida");
+        Add("Teste geral · {0}", "General test · {0}", "Prueba general · {0}");
+        Add("Instalado neste PC · {0}", "Installed on this PC · {0}", "Instalado en esta PC · {0}");
+        Add("No catálogo · {0}", "In catalog · {0}", "En el catálogo · {0}");
+        Add("Automático", "Automatic", "Automático");
+        Add("Escolher servidor", "Choose server", "Elegir servidor");
+        Add("{0} · automático", "{0} · automatic", "{0} · automático");
+        Add("{0} · fixo em Ajustes", "{0} · fixed in Settings", "{0} · fijo en Ajustes");
+        Add("{0} · lembrado", "{0} · remembered", "{0} · recordado");
+        Add("{0} · sugerido", "{0} · suggested", "{0} · sugerido");
+        Add("MODO", "MODE", "MODO");
+        Add("SERVIDOR", "SERVER", "SERVIDOR");
+        Add("Completo · até 35 s", "Complete · up to 35 s", "Completa · hasta 35 s");
+        Add("Rápido · 20 s", "Quick · 20 s", "Rápida · 20 s");
+        Add("Mudar", "Change", "Cambiar");
+        Add("Mudar servidor", "Change server", "Cambiar servidor");
+        Add("Carregando…", "Loading…", "Cargando…");
+        Add("Não foi possível consultar os servidores agora.", "Could not check servers right now.", "No se pudieron consultar los servidores ahora.");
+        Add("CONEXÃO LIMITADA OU DESCONHECIDA", "METERED OR UNKNOWN CONNECTION", "CONEXIÓN LIMITADA O DESCONOCIDA");
+        Add("Uso de dados", "Data usage", "Uso de datos");
+        Add("O teste completo usa até 50 MB para testar a conexão sob carga. Deseja continuar?",
+            "The complete test uses up to 50 MB to test the connection under load. Do you want to continue?",
+            "La prueba completa usa hasta 50 MB para probar la conexión bajo carga. ¿Quieres continuar?");
+        Add("No Teste Rápido (20 s) não há download de carga.",
+            "Quick Test (20 s) does not run a load download.",
+            "En la Prueba Rápida (20 s) no hay descarga de carga.");
+        Add("Continuar", "Continue", "Continuar");
+        Add("Usar Teste Rápido (20 s)", "Use Quick Test (20 s)", "Usar Prueba Rápida (20 s)");
+
+        Add("ESCOLHA O SERVIDOR", "CHOOSE SERVER", "ELIGE EL SERVIDOR");
+        Add("{0} · vale para este teste", "{0} · applies to this test", "{0} · aplica para esta prueba");
+        Add("Lagcheck mede o caminho até a região. Não é o servidor da sua partida.",
+            "Lagcheck measures the path to the region. It is not your match server.",
+            "Lagcheck mide la ruta hasta la región. No es el servidor de tu partida.");
+        Add("Região confirmada do jogo", "Confirmed game region", "Región confirmada del juego");
+        Add("Sugerido para onde você está", "Suggested for your location", "Sugerido para tu ubicación");
+        Add("Medida pela região AWS mais próxima", "Measured via the nearest AWS region", "Medida por la región AWS más cercana");
+        Add("ESCOLHA UMA CIDADE", "CHOOSE A CITY", "ELIGE UNA CIUDAD");
+        Add("Escolha uma cidade", "Choose a city", "Elige una ciudad");
+        Add("TESTAR EM {0}", "TEST IN {0}", "PROBAR EN {0}");
+        Add("Testar em {0}", "Test in {0}", "Probar en {0}");
+
+        Add("Rota de referência", "Reference route", "Ruta de referencia");
+        Add("Wi-Fi local", "Local Wi-Fi", "Wi-Fi local");
+        Add("Rota em repouso", "Idle route", "Ruta en reposo");
+        Add("ESCOLHENDO ROTA", "CHOOSING ROUTE", "ELIGIENDO RUTA");
+        Add("WI-FI LOCAL", "LOCAL WI-FI", "WI-FI LOCAL");
+        Add("MEDINDO A ROTA", "MEASURING ROUTE", "MIDIENDO LA RUTA");
+        Add("MEDINDO", "MEASURING", "MIDIENDO");
+        Add("TESTE RÁPIDO", "QUICK TEST", "PRUEBA RÁPIDA");
+        Add("20 s", "20 s", "20 s");
+        Add("Rede local · Wi-Fi", "Local network · Wi-Fi", "Red local · Wi-Fi");
+        Add("Parado: {0:0} ms", "Idle: {0:0} ms", "En reposo: {0:0} ms");
+        Add("Rede parada", "Idle network", "Red en reposo");
+        Add("Baixando para ver se o ping sobe", "Downloading to see if ping rises", "Descargando para ver si sube el ping");
+        Add("Rede ocupada", "Busy network", "Red ocupada");
+        Add("REDE LOCAL", "LOCAL NETWORK", "RED LOCAL");
+        Add("REDE PARADA", "IDLE NETWORK", "RED EN REPOSO");
+        Add("REDE OCUPADA", "BUSY NETWORK", "RED OCUPADA");
+        Add("TESTE COMPLETO", "COMPLETE TEST", "PRUEBA COMPLETA");
+        Add("até 35 s", "up to 35 s", "hasta 35 s");
+        Add("PING AGORA", "PING NOW", "PING AHORA");
+        Add("Cancelar · Esc", "Cancel · Esc", "Cancelar · Esc");
+        Add("Cancelar teste", "Cancel test", "Cancelar prueba");
+        Add("Progresso {0} por cento", "Progress {0} percent", "Progreso {0} por ciento");
+
+        Add("{0} de {1} respostas chegaram", "{0} of {1} replies arrived", "Llegaron {0} de {1} respuestas");
+        Add("Apenas quantas respostas UDP chegaram antes do encerramento.",
+            "Only how many UDP replies arrived before ending.",
+            "Solo cuántas respuestas UDP llegaron antes de terminar.");
+        Add("Latência, jitter e perda até a região medida via UDP.",
+            "Latency, jitter, and loss to the measured region over UDP.",
+            "Latencia, jitter y pérdida hasta la región medida por UDP.");
+        Add("Não é o ping real do servidor da sua partida nem garante desempenho futuro.",
+            "It is not the real ping of your match server and does not guarantee future performance.",
+            "No es el ping real del servidor de tu partida ni garantiza el rendimiento futuro.");
+        Add("Ping", "Ping", "Ping");
+        Add("Jitter", "Jitter", "Jitter");
+        Add("Perda", "Loss", "Pérdida");
+        Add("Rota medida até {0}.", "Route measured to {0}.", "Ruta medida hasta {0}.");
+        Add("Ping típico", "Typical ping", "Ping típico");
+        Add("Maior resposta", "Peak reply", "Respuesta máxima");
+        Add("{0} respostas válidas", "{0} valid replies", "{0} respuestas válidas");
+        Add("Wi-Fi local: {0:0} ms (máx {1:0} ms)", "Local Wi-Fi: {0:0} ms (max {1:0} ms)", "Wi-Fi local: {0:0} ms (máx {1:0} ms)");
+        Add("Wi-Fi local: respostas insuficientes", "Local Wi-Fi: insufficient replies", "Wi-Fi local: respuestas insuficientes");
+        Add("Leitura de 20 s, só com a rede parada", "20 s reading, idle network only", "Lectura de 20 s, solo con la red en reposo");
+        Add("Não entra no histórico e não dá veredito", "Not saved to history and gives no verdict", "No entra al historial y no da veredicto");
+        Add("Encerrado no limite de 20 s.", "Ended at the 20 s limit.", "Finalizado al límite de 20 s.");
+        Add("O ping até {0} nestes 20 s, com a rede parada.", "Ping to {0} in these 20 s while idle.", "El ping hasta {0} en estos 20 s, en reposo.");
+        Add("Apenas quantas respostas UDP chegaram dentro de 20 s.", "Only how many UDP replies arrived within 20 s.", "Solo cuántas respuestas UDP llegaron en 20 s.");
+        Add("Como fica com a rede ocupada, nem o servidor da partida.",
+            "How it behaves under load, nor your match server.",
+            "Cómo queda con la red ocupada, ni el servidor de la partida.");
+        Add("Para este jogo sem versão nativa de PC, é uma estimativa regional medida pelo computador.",
+            "For this game without a native PC version, it is a regional estimate measured from your computer.",
+            "Para este juego sin versión nativa de PC, es una estimación regional medida desde tu computadora.");
+        Add("LEITURA RÁPIDA", "QUICK READING", "LECTURA RÁPIDA");
+        Add("NÃO FOI POSSÍVEL MEDIR", "COULD NOT MEASURE", "NO SE PUDO MEDIR");
+        Add("Leitura em repouso até {0}.", "Idle reading to {0}.", "Lectura en reposo hasta {0}.");
+        Add("Faltaram respostas UDP válidas nos 20 s para resumir o ping.",
+            "Too few valid UDP replies in 20 s to summarize ping.",
+            "Faltaron respuestas UDP válidas en los 20 s para resumir el ping.");
+
+        Add("ESTIMATIVA", "ESTIMATE", "ESTIMACIÓN");
+        Add("Estimativa regional medida pelo computador (sem versão nativa de PC).",
+            "Regional estimate measured from your computer (no native PC version).",
+            "Estimación regional medida desde la computadora (sin versión nativa de PC).");
+        Add("Firewall, antivírus ou VPN podem bloquear o teste.",
+            "Firewall, antivirus, or VPN may block the test.",
+            "Firewall, antivirus o VPN pueden bloquear la prueba.");
+        Add("Sem base suficiente, não há nota nem recomendação.",
+            "Without enough data, there is no score or recommendation.",
+            "Sin base suficiente, no hay puntuación ni recomendación.");
+        Add("Abrir Raio-X", "Open X-ray", "Abrir Rayos X");
+        Add("Voltar ao início", "Back to home", "Volver al inicio");
+        Add("Testar de novo", "Test again", "Probar de nuevo");
+        Add("TESTAR DE NOVO", "TEST AGAIN", "PROBAR DE NUEVO");
+        Add("Jogar mesmo assim", "Play anyway", "Jugar igual");
+        Add("FAZER TESTE COMPLETO", "RUN COMPLETE TEST", "HACER PRUEBA COMPLETA");
+        Add("Repetir rápido", "Repeat quick test", "Repetir rápida");
+        Add("Região do jogo · {0}", "Game region · {0}", "Región del juego · {0}");
+        Add("Rota de referência · {0}", "Reference route · {0}", "Ruta de referencia · {0}");
+        Add("PROVA", "PROVES", "PRUEBA");
+        Add("NÃO PROVA", "DOES NOT PROVE", "NO PRUEBA");
+        Add("PING NESTE TESTE · PARADO E COM A REDE OCUPADA",
+            "PING IN THIS TEST · IDLE AND UNDER LOAD",
+            "PING EN ESTA PRUEBA · EN REPOSO Y BAJO CARGA");
+
+        Add("95% das respostas até", "95% of replies within", "95% de respuestas hasta");
+        Add("99% das respostas até", "99% of replies within", "99% de respuestas hasta");
+        Add("Maior pico", "Highest spike", "Pico máximo");
+        Add("Fora de ordem", "Out of order", "Fuera de orden");
+        Add("Respostas", "Replies", "Respuestas");
+        Add("{0} de {1}", "{0} of {1}", "{0} de {1}");
+        Add("Sem resposta (timeout)", "Timed out", "Sin respuesta (timeout)");
+        Add("Nota (0 a 100)", "Score (0 to 100)", "Puntuación (0 a 100)");
+        Add("Peso principal", "Main factor", "Factor principal");
+        Add("Usos adequados", "Suitable uses", "Usos adecuados");
+        Add("Região do jogo", "Game region", "Región del juego");
+        Add("Protocolo", "Protocol", "Protocolo");
+        Add("Tipo", "Type", "Tipo");
+        Add("Versão da regra", "Rule version", "Versión de la regla");
+        Add("DETALHES TÉCNICOS", "TECHNICAL DETAILS", "DETALLES TÉCNICOS");
+        Add("Copiar", "Copy", "Copiar");
+        Add("Voltar ao resultado", "Back to result", "Volver al resultado");
+        Add("Copiar detalhes técnicos", "Copy technical details", "Copiar detalles técnicos");
+        Add("PARADO · {0} RESPOSTAS", "IDLE · {0} REPLIES", "EN REPOSO · {0} RESPUESTAS");
+        Add("COM A REDE OCUPADA · {0} RESPOSTAS", "UNDER LOAD · {0} REPLIES", "BAJO CARGA · {0} RESPUESTAS");
+        Add("O QUE ENCONTRAMOS", "WHAT WE FOUND", "LO QUE ENCONTRAMOS");
+        Add("PRÓXIMOS PASSOS", "NEXT STEPS", "PRÓXIMOS PASOS");
+
+        Add("O download sob carga não conseguiu transferir dados.",
+            "The load download could not transfer data.",
+            "La descarga bajo carga no pudo transferir datos.");
+        Add("A rede ocupada não teve respostas suficientes para avaliar.",
+            "The busy network phase did not get enough replies to evaluate.",
+            "La red ocupada no tuvo respuestas suficientes para evaluar.");
+        Add("Muitas sondas ficaram sem resposta durante o teste.",
+            "Too many probes went unanswered during the test.",
+            "Muchas sondas quedaron sin respuesta durante la prueba.");
+        Add("Faltaram respostas UDP suficientes para avaliar a rota.",
+            "Not enough UDP replies arrived to evaluate the route.",
+            "Faltaron respuestas UDP suficientes para evaluar la ruta.");
+        Add("Não recebemos respostas suficientes para avaliar sua rota com segurança.",
+            "We didn't receive enough valid replies to evaluate your route reliably.",
+            "No recibimos suficientes respuestas válidas para evaluar tu ruta con seguridad.");
+
+        Add("Não foi possível consultar os servidores.", "Could not query servers.", "No se pudieron consultar los servidores.");
+        Add("Não foi possível iniciar a medição agora.", "Could not start the test right now.", "No se pudo iniciar la medición ahora.");
+        Add("Teste cancelado para escolher outro servidor.", "Test cancelled to pick another server.", "Prueba cancelada para elegir otro servidor.");
+        Add("Nada foi salvo.", "Nothing was saved.", "No se guardó nada.");
+        Add("REDE MUDOU NO MEIO", "NETWORK CHANGED MID-TEST", "LA RED CAMBIÓ EN MEDIO");
+        Add("A conexão mudou", "Connection changed", "La conexión cambió");
+        Add("O teste foi cancelado e a leitura parcial descartada.",
+            "The test was cancelled and the partial reading was discarded.",
+            "La prueba fue cancelada y la lectura parcial descartada.");
+        Add("PC EM SUSPENSÃO", "PC SUSPENDED", "PC EN SUSPENSIÓN");
+        Add("O PC entrou em suspensão", "PC went to sleep", "La PC entró en suspensión");
+        Add("CANCELADO", "CANCELLED", "CANCELADO");
+        Add("Teste cancelado", "Test cancelled", "Prueba cancelada");
+        Add("SERVIDOR ALTERADO", "SERVER CHANGED", "SERVIDOR CAMBIADO");
+        Add("Escolha cancelada", "Selection cancelled", "Selección cancelada");
+        Add("Nenhuma leitura parcial foi mantida.", "No partial reading was kept.", "No se conservó ninguna lectura parcial.");
+        Add("NÃO FOI POSSÍVEL CONCLUIR", "COULD NOT COMPLETE", "NO SE PUDO COMPLETAR");
+        Add("Não deu pra iniciar o teste", "Could not start the test", "No se pudo iniciar la prueba");
+        Add("Verifique sua conexão e tente de novo.", "Check your connection and try again.", "Comprueba tu conexión e inténtalo de nuevo.");
     }
 
     private static string GetConfigFilePath()

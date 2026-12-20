@@ -468,7 +468,7 @@ public sealed partial class HomePage : Page
             var isInstalled = installedIds.Contains(game.Id);
             GameCoverFactory.BindCard(handles, game.Name, game.CoverPath, isInstalled, isInQuickAccess: false, decodeWidth: 216);
             var captured = game;
-            handles.MainButton.Click += (_, _) => ShellNavigation.NavigateToDiagnostic(captured.Id, captured.Name);
+            handles.MainButton.Click += (_, _) => ShellNavigation.ConfirmDiagnostic(captured.Id, captured.Name);
             PopularPanel.Children.Add(handles.Root);
         }
     }
@@ -494,7 +494,7 @@ public sealed partial class HomePage : Page
         LastTestGameText.Text = latest.Title;
 
         var tone = Verdicts.ToneOf(latest.Verdict);
-        var verdictHeadline = Verdicts.Headline(tone, latest.GameId is not null);
+        var verdictHeadline = Verdicts.Headline(latest.Verdict, latest.Headline);
         LastTestVerdictRow.Visibility = Visibility.Visible;
         LastTestMarkerHost.Children.Add(Verdicts.Marker(tone, 8));
         LastTestVerdictText.Text = verdictHeadline;
