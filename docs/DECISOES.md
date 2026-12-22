@@ -2420,7 +2420,7 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 
 - **Para quê.** Guardar o histórico de medição sem depender do navegador e, depois, recursos como sugerir servidores para os jogos do catálogo.
 - **Opcional.** Nada exige login. Sem conta, o site funciona como antes, com o histórico só no navegador.
-- **Dados.** Nome, e-mail, foto, identificador da conta e datas de acesso ficam no Firebase Authentication. Nada disso vai para analytics nem telemetria, que seguem sem identificar a pessoa. Exclusão de conta por pedido a suporte@signallq.com.
+- **Dados.** Nome, e-mail, foto, identificador da conta e datas de acesso ficam no Firebase Authentication. Nada disso vai para analytics nem telemetria, que seguem sem identificar a pessoa. A pessoa exclui a conta por um botão na tela de conta, confirmando com o Google; o suporte ajuda quando preciso.
 - **Chave da conta.** Todo dado futuro por conta usa o `uid` do Firebase, igual em web, Android e iOS. Nunca o e-mail.
 - **Próxima etapa, não implementada.** Histórico no site atrelado à conta. Quem está logado não depende do navegador e, quando os apps tiverem login, vê também as medições feitas no Android e no iOS. Onde guardar, retenção, exclusão e custo zero são decididos antes dessa etapa.
 - **Publicação.** Só com autorização expressa do Luiz. Textos de privacidade aprovados por ele em 22/12/2026.
