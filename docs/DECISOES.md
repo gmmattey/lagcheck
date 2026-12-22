@@ -198,7 +198,7 @@
 | [193](#decisão-193) | Windows não leva jogos dentro do app: só o que vem da base pela API, como iOS e Android | **Aprovada; no código (PR #118), não homologada no Windows** | Estende a 177 ao Windows | Luiz |
 | [194](#decisão-194) | Protótipo Compose Desktop do Windows aposentado; fica o WinUI | **Aprovada; no código (PR #118), não homologada no Windows** | Substitui o que as 114 a 116 mantinham para o Compose | Luiz |
 | [195](#decisão-195) | Telemetria do Windows nasce ligada; só a pessoa desliga, em Ajustes | **Aprovada; no código (PR #118), não homologada no Windows** | Confirma a 116 para o WinUI | Luiz |
-| [196](#decisão-196) | Login opcional com Google no site | **Aprovada; em branch do site, não publicada** | Refina o “sem conta” do site; apps e telemetria não mudam | Luiz |
+| [196](#decisão-196) | Login opcional com Google no site | **Aprovada; publicada no site** | Refina o “sem conta” do site; apps e telemetria não mudam | Luiz |
 
 
 
@@ -2416,11 +2416,11 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 
 #### Decisão 196
 
-**22/12/2026 · Aprovada por Luiz · Implementada em branch do site, não publicada · Site.** O site passa a ter login opcional com Google, pelo Firebase Authentication do projeto `lagcheck-analytics`, o mesmo dos apps.
+**22/12/2026 · Aprovada por Luiz · Publicada no site em 22/12/2026 · Site.** O site passa a ter login opcional com Google, pelo Firebase Authentication do projeto `lagcheck-analytics`, o mesmo dos apps.
 
 - **Para quê.** Guardar o histórico de medição sem depender do navegador e, depois, recursos como sugerir servidores para os jogos do catálogo.
 - **Opcional.** Nada exige login. Sem conta, o site funciona como antes, com o histórico só no navegador.
 - **Dados.** Nome, e-mail, foto, identificador da conta e datas de acesso ficam no Firebase Authentication. Nada disso vai para analytics nem telemetria, que seguem sem identificar a pessoa. A pessoa exclui a conta por um botão na tela de conta, confirmando com o Google; o suporte ajuda quando preciso.
 - **Chave da conta.** Todo dado futuro por conta usa o `uid` do Firebase, igual em web, Android e iOS. Nunca o e-mail.
 - **Próxima etapa, não implementada.** Histórico no site atrelado à conta. Quem está logado não depende do navegador e, quando os apps tiverem login, vê também as medições feitas no Android e no iOS. Onde guardar, retenção, exclusão e custo zero são decididos antes dessa etapa.
-- **Publicação.** Só com autorização expressa do Luiz. Textos de privacidade aprovados por ele em 22/12/2026.
+- **Publicação.** Só com autorização expressa do Luiz. Textos de privacidade aprovados e publicação autorizada por ele em 22/12/2026. Falta conferir no Safari e no iPhone.
