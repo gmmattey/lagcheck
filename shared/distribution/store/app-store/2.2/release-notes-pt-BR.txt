@@ -1,10 +1,6 @@
-NOVO: Raio-X da conexão. Teste seu Wi-Fi, sua internet ou um servidor sem escolher jogo.
-
 • Teste Rápido com resultado mais claro, no mesmo formato do Completo.
-• Teste Completo mais curto, com a medição sob carga corrigida.
-• O catálogo de jogos agora é online. Sem servidor informado pelo jogo, você escolhe a região no mapa.
+• Teste Completo mais curto, com a medição da rede ocupada corrigida.
 • Widgets redesenhados, em mais tamanhos e na tela bloqueada.
 • A tela fica acesa enquanto o teste mede.
 • A resposta do roteador agora é medida do jeito certo.
-• Menos testes interrompidos por uma falsa troca de rede.
 • O “Check” agora se chama “Teste”.

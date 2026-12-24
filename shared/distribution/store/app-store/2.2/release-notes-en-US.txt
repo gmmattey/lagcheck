@@ -1,10 +1,6 @@
-NEW: Connection X-ray. Test your Wi-Fi, your internet or a server without picking a game.
-
 • Clearer Quick Test results, laid out like the Full Test.
-• A shorter Full Test, with the under-load measurement fixed.
-• The game catalog is now online. If a game doesn't say where its server is, pick the region on the map.
+• A shorter Full Test, with the busy-network measurement fixed.
 • Redesigned widgets, in more sizes and on the Lock Screen.
 • The screen stays on while a test is measuring.
 • Router response is now measured correctly.
-• Fewer tests interrupted by a false network change.
 • "Check" is now called "Test".
