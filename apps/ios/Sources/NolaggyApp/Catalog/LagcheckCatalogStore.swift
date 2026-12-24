@@ -123,6 +123,16 @@ final class LagcheckCatalogStore: ObservableObject {
         )
     }
 
+    /// `region_selection` da decisão tomada por `regionDecision` (só analytics).
+    func regionSelection(gameID: String, source: String, testChoice: String?, settingsRegion: String?) -> String {
+        RegionSelectionOrigin.classify(
+            source: source, testChoice: testChoice, settingsRegion: settingsRegion,
+            remembered: rememberedRegion(gameID),
+            available: payload?.regions.map(\.id) ?? [],
+            suggested: mapping?.suggestedRegions(gameID) ?? []
+        )
+    }
+
     /// Sugerida (quando há estimativa que pode ser sugerida) e depois as regiões por continente.
     func regionChoices(gameID: String, language: String) -> [RegionChoice] {
         guard let payload else { return [] }

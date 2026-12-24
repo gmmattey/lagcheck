@@ -53,9 +53,9 @@ class PreMatchReminderReceiver : BroadcastReceiver() {
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(NotificationChannel(PreMatchReminder.CHANNEL_ID, "Pre-match reminder", NotificationManager.IMPORTANCE_DEFAULT))
         val copy = when {
-            reminder.language.startsWith("English") -> "Playing now? Run a Check first."
-            reminder.language.startsWith("Español") -> "¿Vas a jugar? Haz un Check antes."
-            else -> "Vai jogar agora? Faça um Check antes."
+            reminder.language.startsWith("English") -> "Playing now? Run a test first."
+            reminder.language.startsWith("Español") -> "¿Vas a jugar? Haz una prueba antes."
+            else -> "Vai jogar agora? Faça um teste antes."
         }
         notifications.notify(PreMatchReminder.REQUEST_CODE, NotificationCompat.Builder(context, PreMatchReminder.CHANNEL_ID).setSmallIcon(R.mipmap.ic_launcher).setContentTitle("LagCheck").setContentText(copy).setAutoCancel(true).setContentIntent(openApp).build())
         if (reminder.enabled) reminder.schedule(gameId, reminder.hour, reminder.minute)

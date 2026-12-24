@@ -47,6 +47,8 @@ struct QuickCheckFeatureView: View {
     /// ou reteste). Sem escolha explícita e com histórico, a Home não define
     /// um jogo "pronto para medir" sozinha — ver `effectiveGameID`.
     @State var selectedGameID: String?
+    /// Jogo do lembrete recém-aberto: o próximo teste dele tem origem `reminder`.
+    @State var reminderEntryGameID: String?
     @State var selectedRegionalContext: ResolvedMeasurementContext?
     @State var gameQuery = ""
     @State var isGameSearchExpanded = false
@@ -474,7 +476,8 @@ struct QuickCheckFeatureView: View {
                         completedEntry = entry
                     }
                 },
-                mode: destination.mode
+                mode: destination.mode,
+                entryOrigin: destination.entryOrigin
             )
         }
         .sheet(item: $pendingCatalogGame, onDismiss: startConfirmedCheck) { game in
@@ -484,7 +487,7 @@ struct QuickCheckFeatureView: View {
             }
         }
         .sheet(isPresented: $showingCockpit) {
-            NetworkCockpitView()
+            NetworkCockpitView(analyticsTracker: analyticsTracker)
                 .onAppear {
                     analyticsTracker.track(.screenViewed(screenName: "network_cockpit"))
                 }
@@ -514,6 +517,7 @@ struct QuickCheckFeatureView: View {
                   let game = availableGames.first(where: { $0.id == gameID }) else { return }
             UserDefaults.standard.removeObject(forKey: "pendingPreMatchReminderGameID")
             analyticsTracker.track(.preMatchReminderTriggered(gameID: gameID))
+            reminderEntryGameID = gameID
             selectedTab = .home
             selectedGameID = game.id
             presentation = .context
@@ -556,7 +560,8 @@ struct QuickCheckFeatureView: View {
                         analyticsTracker.track(.checkSetupInconclusive(
                             gameID: gameID,
                             platform: (platform ?? .iphone).rawValue,
-                            reason: "catalog_unavailable"
+                            reason: "catalog_unavailable",
+                            entryOrigin: EntryOrigin.widget.rawValue
                         ))
                     }
                     return
@@ -592,7 +597,8 @@ struct QuickCheckFeatureView: View {
                         analyticsTracker.track(.checkSetupInconclusive(
                             gameID: GameContext.genericGamingID,
                             platform: Platform.iphone.rawValue,
-                            reason: "catalog_unavailable"
+                            reason: "catalog_unavailable",
+                            entryOrigin: EntryOrigin.widget.rawValue
                         ))
                     }
                     return
@@ -623,6 +629,7 @@ struct QuickCheckFeatureView: View {
               let game = availableGames.first(where: { $0.id == gameID }) else { return }
         UserDefaults.standard.removeObject(forKey: "pendingPreMatchReminderGameID")
         analyticsTracker.track(.preMatchReminderTriggered(gameID: gameID))
+        reminderEntryGameID = gameID
         selectedTab = .home; selectedGameID = game.id; presentation = .context
     }
 
@@ -862,9 +869,11 @@ struct QuickCheckFeatureView: View {
         platform: Platform? = nil,
         declaredExternalLink: ExternalEquipmentLink? = nil,
         mode: CheckMode? = nil,
-        fromWidget: Bool = false
+        fromWidget: Bool = false,
+        entryOrigin: EntryOrigin? = nil
     ) {
         analyticsTracker.track(.gameSelected(gameID: game.id))
+        let entryOrigin = fromWidget ? .widget : entryOrigin
         if let resolved = resolveGameContext(game, platform: platform, declaredExternalLink: declaredExternalLink) {
             if fromWidget {
                 analyticsTracker.track(.widgetCheckStarted(
@@ -872,9 +881,9 @@ struct QuickCheckFeatureView: View {
                     platform: resolved.context.platform.rawValue
                 ))
             }
-            openDeepCheck(resolvedContext: resolved, mode: mode)
+            openDeepCheck(resolvedContext: resolved, mode: mode, entryOrigin: entryOrigin)
         } else if game.id != GameContext.genericGamingID {
-            startGeneralGamingCheckDirectly(mode: mode, fromWidget: fromWidget)
+            startGeneralGamingCheckDirectly(mode: mode, fromWidget: fromWidget, entryOrigin: entryOrigin)
         }
     }
 
@@ -894,7 +903,7 @@ struct QuickCheckFeatureView: View {
                 platform: resolved.context.platform.rawValue
             ))
         }
-        openDeepCheck(resolvedContext: resolved, mode: mode)
+        openDeepCheck(resolvedContext: resolved, mode: mode, entryOrigin: fromWidget ? .widget : nil)
     }
 
     /// Use somente em capas, linhas e resultados de busca. CTAs nomeados
@@ -923,7 +932,8 @@ struct QuickCheckFeatureView: View {
         platform: Platform = .iphone,
         declaredExternalLink: ExternalEquipmentLink? = nil,
         mode: CheckMode? = nil,
-        fromWidget: Bool = false
+        fromWidget: Bool = false,
+        entryOrigin: EntryOrigin? = nil
     ) {
         let market = remoteCatalog.map { CatalogMeasurementJourney.resolvedMarket(in: $0) } ?? "BR"
         let genericGame = CatalogMeasurementJourney.genericGamingGame(
@@ -937,7 +947,8 @@ struct QuickCheckFeatureView: View {
             platform: platform,
             declaredExternalLink: declaredExternalLink,
             mode: mode,
-            fromWidget: fromWidget
+            fromWidget: fromWidget,
+            entryOrigin: entryOrigin
         )
     }
 
@@ -971,6 +982,7 @@ struct DeepCheckDestination: Identifiable {
     let routeMap: RouteMapController?
     /// Candidatos para a pré-leitura regional feita dentro do Check.
     let regionalGate: RegionalGate?
+    let entryOrigin: EntryOrigin
 
     init(
         resolvedContext: ResolvedMeasurementContext,
@@ -979,8 +991,10 @@ struct DeepCheckDestination: Identifiable {
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
         regionalGate: RegionalGate? = nil,
-        mode: CheckMode
+        mode: CheckMode,
+        entryOrigin: EntryOrigin = .home
     ) {
+        self.entryOrigin = entryOrigin
         self.mode = mode
         self.routeMap = routeMap
         self.regionalGate = regionalGate

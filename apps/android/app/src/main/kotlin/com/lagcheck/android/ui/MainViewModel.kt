@@ -6,6 +6,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lagcheck.android.BuildConfig
 import com.lagcheck.android.analytics.AnalyticsCollectionPreference
+import com.lagcheck.android.analytics.AnalyticsJourney
+import com.lagcheck.android.analytics.EntryOrigin
+import com.lagcheck.android.analytics.ShareAttempt
+import com.lagcheck.android.analytics.ShareSignal
+import com.lagcheck.android.analytics.events
+import com.lagcheck.android.analytics.regionSelectionOf
 import com.lagcheck.android.analytics.CollectionGatedProductAnalyticsTracker
 import com.lagcheck.android.analytics.FirebaseAnalyticsRuntime
 import com.lagcheck.android.analytics.FirebaseProductAnalyticsTracker
@@ -161,11 +167,14 @@ sealed class Screen {
         val routeReading: CheckReadingResult? = null,
         val wifiReading: CheckReadingResult? = null,
         val isWiFi: Boolean = false,
+        val regionIsGameScope: Boolean = false,
     ) : Screen()
     data class HostDuelVersus(
         val challenger: com.lagcheck.domain.model.HostDuelPayload,
         val opponent: com.lagcheck.domain.model.HostDuelPayload,
-        val gameTitle: String
+        val gameTitle: String,
+        /** Presente quando o confronto abre direto do teste: é onde o resultado é visto. */
+        val measured: Pair<com.lagcheck.domain.model.CatalogGame, com.lagcheck.domain.model.GameReadinessEvaluation>? = null
     ) : Screen()
     data class TechnicalDetails(
         val game: CatalogGame,
@@ -234,11 +243,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         })
     )
     private val pathWatcher = NetworkPathWatcher(application)
-    private val telemetry = TelemetryReporter(viewModelScope, PrefsInstallationIdStore(application))
     private val analyticsCollectionPreference = AnalyticsCollectionPreference.from(
         application,
         buildAllowsCollection = BuildConfig.FIREBASE_ANALYTICS_ENABLED
     )
+    // A telemetria do Worker obedece à mesma escolha de coleta do Firebase (paridade com o iOS).
+    private val telemetryClient = com.lagcheck.network.worker.TelemetryClient()
+    private val telemetry = TelemetryReporter(viewModelScope, PrefsInstallationIdStore(application)) { id, event, game, platform, verdict ->
+        analyticsCollectionPreference.isCollectionEnabled && telemetryClient.send(id, event, game, platform, verdict)
+    }
     private val productAnalytics: ProductAnalyticsTracker = if (BuildConfig.FIREBASE_ANALYTICS_ENABLED) {
         val firebase = FirebaseAnalyticsRuntime.configure(
             application,
@@ -461,7 +474,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: games.value.firstOrNull() ?: _selectedGame.value
 
         activeDuelChallenger = payload
-        startCheck(targetGame = targetGame, mode = CheckMode.COMPLETE)
+        startCheck(targetGame = targetGame, mode = CheckMode.COMPLETE, origin = EntryOrigin.DUEL)
     }
 
     private var measurementJob: Job? = null
@@ -473,6 +486,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var hasConsentedMobileData: Boolean = false
     private var nextStartIsRetest: Boolean = false
     private var activeAnalyticsMeasurement: ActiveAnalyticsMeasurement? = null
+    private var entryOrigin = EntryOrigin.HOME
+    private var regionSelection: String? = null
+    private var pendingReminderEntry: String? = null
+    /** Tentativa do resultado exibido e a que o reteste repete; só em memória (Decisão 182). */
+    private var resultAttempt: AnalyticsJourney.Attempt? = null
+    private var retestedAttempt: AnalyticsJourney.Attempt? = null
 
     private data class ActiveDxAnalytics(
         val targetKind: String,
@@ -688,6 +707,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         productAnalytics.track(ProductAnalyticsEvent.GameSelected(game.id))
     }
 
+    /** Início direto (Home, Histórico ou teste geral) também conta como jogo escolhido, como no iOS. */
+    fun onGameStartedFromHome(game: CatalogGame) {
+        productAnalytics.track(ProductAnalyticsEvent.GameSelected(game.id))
+    }
+
     val defaultCheckMode: StateFlow<CheckMode> = preferencesRepository.checkMode
 
     fun setDefaultCheckMode(mode: CheckMode) {
@@ -737,6 +761,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun openReminderGame(gameId: String) {
         val game = games.value.firstOrNull { it.id == gameId }
+        pendingReminderEntry = gameId
         if (game == null) pendingReminderGameID = gameId else { chooseGame(game); navigateTo(Screen.Home) }
     }
 
@@ -776,11 +801,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         platform = resolution.platform,
                         connectionType = _selectedConnectionType.value,
                         declaredExternalLink = resolution.declaredExternalLink,
-                        mode = resolution.mode
+                        mode = resolution.mode,
+                        origin = EntryOrigin.WIDGET
                     )
                 }
                 WidgetLaunchResolution.CatalogUnavailable -> {
                     interruptActiveMeasurementForWidget()
+                    entryOrigin = EntryOrigin.WIDGET
                     trackCheckSetupInconclusive(
                         CatalogGame(gameId, gameId, "", listOf(platform), drawableResName = ""),
                         platform,
@@ -825,7 +852,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 platform = resolution.platform,
                 connectionType = _selectedConnectionType.value,
                 declaredExternalLink = resolution.declaredExternalLink,
-                mode = resolution.mode
+                mode = resolution.mode,
+                origin = EntryOrigin.WIDGET
             )
         }
     }
@@ -868,18 +896,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Inicia medição da Conexão Geral na melhor rota regional (Decisão 113). */
-    fun startGeneralCheck(mode: CheckMode = defaultCheckMode.value) {
-        startCheck(targetGame = OfficialGameCatalog.genericGaming, mode = mode)
+    fun startGeneralCheck(mode: CheckMode = defaultCheckMode.value, origin: EntryOrigin = EntryOrigin.HOME) {
+        onGameStartedFromHome(OfficialGameCatalog.genericGaming)
+        startCheck(targetGame = OfficialGameCatalog.genericGaming, mode = mode, origin = origin)
     }
 
     /** Inicia uma nova sessão completa (com consentimento em dados móveis, se necessário). */
     fun startCompleteCheck(targetGame: CatalogGame, platform: String) {
+        // Do Rápido para o Completo conta como reteste, como no iOS.
+        retestedAttempt = resultAttempt.takeIf { _currentScreen.value is Screen.QuickResult }
         startCheck(
             targetGame = targetGame,
             platform = platform,
             connectionType = _selectedConnectionType.value,
             declaredExternalLink = _declaredExternalLink.value,
-            mode = CheckMode.COMPLETE
+            mode = CheckMode.COMPLETE,
+            origin = EntryOrigin.RETEST
         )
     }
 
@@ -888,9 +920,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         platform: String = _selectedPlatform.value,
         connectionType: String = _selectedConnectionType.value,
         declaredExternalLink: com.lagcheck.domain.model.ExternalEquipmentLink? = _declaredExternalLink.value,
-        mode: CheckMode = defaultCheckMode.value
+        mode: CheckMode = defaultCheckMode.value,
+        /** `null` continua a entrada em andamento (troca de região, teste completo depois do rápido). */
+        origin: EntryOrigin? = EntryOrigin.HOME
     ) {
         interruptActiveMeasurementForWidget()
+        // O confronto pertence ao resultado que o gerou.
+        _lastDuelResolution.value = null
+        if (origin != null) {
+            val reminded = pendingReminderEntry
+            pendingReminderEntry = null
+            entryOrigin = if (origin == EntryOrigin.HOME && reminded == targetGame.id) EntryOrigin.REMINDER else origin
+            // Toda entrada nova redefine a marca: um reteste que não chegou a iniciar não vaza para o teste seguinte.
+            nextStartIsRetest = origin == EntryOrigin.RETEST
+            if (origin != EntryOrigin.RETEST) retestedAttempt = null
+        }
         // Jogo iniciado direto da Home (ex.: CS2 em POPULARES) não pode herdar plataforma incompatível do check anterior.
         val resolvedPlatform = when {
             com.lagcheck.session.PlatformLabels.isGenericGameId(targetGame.id) ->
@@ -1011,6 +1055,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return if (generic && decision.ask) decision.copy(ask = false, regionIds = payload.regions.map { it.id }) else decision
     }
 
+    private fun regionSelectionFor(payload: CatalogPayload, game: CatalogGame, source: String): String = regionSelectionOf(
+        source = source,
+        testChoice = testRegion?.takeIf { it.first == game.id }?.second,
+        settingsRegion = preferencesRepository.manualRegionId.value,
+        remembered = preferencesRepository.rememberedRegion(game.id),
+        available = payload.regions.map { it.id },
+        suggested = remoteGames[game.id]?.suggestedRegions.orEmpty()
+    )
+
     /** Sugerida (quando há estimativa que pode ser sugerida) e depois as regiões por continente. */
     fun regionChoices(payload: CatalogPayload, gameId: String): List<RegionCandidate> {
         val language = readinessLanguage().catalogLabelKey()
@@ -1037,7 +1090,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferencesRepository.setRememberedRegion(screen.game.id, choiceId)
         // Quem chegou aqui no modo completo já passou pelo aviso de dados móveis.
         hasConsentedMobileData = screen.mode == CheckMode.COMPLETE
-        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode)
+        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode, origin = null)
     }
 
     /** Troca durante o teste: cancela a sessão atual e começa outra na região escolhida. */
@@ -1048,7 +1101,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!PlatformLabels.isGenericGameId(screen.game.id)) preferencesRepository.setRememberedRegion(screen.game.id, choiceId)
         trackCancellation("region_changed")
         hasConsentedMobileData = screen.mode == CheckMode.COMPLETE
-        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode)
+        startCheck(screen.game, screen.platform, _selectedConnectionType.value, _declaredExternalLink.value, mode = screen.mode, origin = null)
     }
 
     private fun runCheck(
@@ -1096,6 +1149,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val isGameOwnedRoute = false
             val regionalSnapshot = regionDecision(payload, targetGame)?.takeIf { !it.ask }?.let { decision ->
+                regionSelection = regionSelectionFor(payload, targetGame, decision.source)
                 MeasurementPlanner.planRegional(
                     payload, targetGame.id, platform, regionIds = decision.regionIds.toSet(),
                     regionScopeVersion = com.lagcheck.domain.catalog.RemoteRegionRule.VERSION.takeIf { decision.source == "confirmed" }
@@ -1369,7 +1423,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     _lastDuelResolution.value = duelChallenger to opponent
                     activeDuelChallenger = null
-                    _currentScreen.value = Screen.HostDuelVersus(duelChallenger, opponent, targetGame.name)
+                    _currentScreen.value = Screen.HostDuelVersus(duelChallenger, opponent, targetGame.name,
+                        measured = targetGame to evaluation)
                 } else {
                     activeDuelChallenger = null
                     _currentScreen.value = Screen.Verdict(
@@ -1478,6 +1533,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val isGameOwnedRoute = false
                         val regionalSnapshot = regionDecision(payload, targetGame)?.takeIf { !it.ask }?.let { decision ->
+                            regionSelection = regionSelectionFor(payload, targetGame, decision.source)
                             MeasurementPlanner.planRegional(
                                 payload, targetGame.id, platform, regionIds = decision.regionIds.toSet(),
                                 regionScopeVersion = com.lagcheck.domain.catalog.RemoteRegionRule.VERSION
@@ -1497,6 +1553,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                         if (decision is com.lagcheck.domain.rules.RegionalSelectionDecision.Inconclusive) {
+                            trackCheckSetupInconclusive(targetGame, platform, "regional_selection_inconclusive")
                             return@prepare null
                         }
                         val selectedContext = (decision as com.lagcheck.domain.rules.RegionalSelectionDecision.Selected).result.selected.resolvedContext
@@ -1605,6 +1662,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     routeReading = quickResult.routeReading,
                     wifiReading = quickResult.wifiReading,
                     isWiFi = env.isWiFi,
+                    regionIsGameScope = quickResult.context?.regionScopeVersion != null,
                 )
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -1690,9 +1748,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retryCheck() {
-        val mode = (_currentScreen.value as? Screen.Measurement)?.mode ?: defaultCheckMode.value
-        nextStartIsRetest = true
-        startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value, mode = mode)
+        val mode = when (val screen = _currentScreen.value) {
+            is Screen.Measurement -> screen.mode
+            is Screen.QuickResult -> CheckMode.QUICK
+            else -> defaultCheckMode.value
+        }
+        // Depois de um resultado, o reteste aponta para ele; depois de um cancelamento, para a tentativa atual.
+        retestedAttempt = resultAttempt.takeIf { _currentScreen.value is Screen.Verdict || _currentScreen.value is Screen.QuickResult }
+        startCheck(_selectedGame.value, _selectedPlatform.value, _selectedConnectionType.value, _declaredExternalLink.value,
+            mode = mode, origin = EntryOrigin.RETEST)
     }
 
     fun onQuickResultViewed(game: CatalogGame, platform: String, hasReading: Boolean) {
@@ -1705,6 +1769,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Chamado pela tela já composta: não confunde navegar com resultado visto. */
     fun onResultViewed(game: CatalogGame, evaluation: GameReadinessEvaluation) {
+        AnalyticsJourney.shared.resume(resultAttempt)
         productAnalytics.track(
             ProductAnalyticsEvent.ResultViewed(
                 gameId = game.id,
@@ -1725,8 +1790,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val measurement = ActiveAnalyticsMeasurement(gameId, platform, networkType, regionId, SystemClock.elapsedRealtime())
         activeAnalyticsMeasurement = measurement
         // Antes do início: o reteste aponta para a tentativa que está sendo repetida.
-        if (isRetest) productAnalytics.track(ProductAnalyticsEvent.RetestStarted(gameId, platform))
-        productAnalytics.track(ProductAnalyticsEvent.LagcheckStarted(gameId, platform, networkType, regionId, mode))
+        if (isRetest) {
+            AnalyticsJourney.shared.resume(retestedAttempt)
+            productAnalytics.track(ProductAnalyticsEvent.RetestStarted(gameId, platform))
+        }
+        retestedAttempt = null
+        productAnalytics.track(ProductAnalyticsEvent.LagcheckStarted(
+            gameId, platform, networkType, regionId, mode, regionSelection, entryOrigin.value
+        ))
     }
 
     private fun trackCompletion(resultClass: String) {
@@ -1742,6 +1813,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 (SystemClock.elapsedRealtime() - measurement.startedAtElapsedRealtime) / 1_000
             )
         )
+        resultAttempt = AnalyticsJourney.shared.currentCheck()
     }
 
     private fun trackInconclusive(reason: String) {
@@ -1750,11 +1822,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         productAnalytics.track(ProductAnalyticsEvent.LagcheckInconclusive(
             measurement.gameId, measurement.gamePlatform, measurement.networkType, measurement.regionId, reason
         ))
+        resultAttempt = AnalyticsJourney.shared.currentCheck()
     }
 
     private fun trackCheckSetupInconclusive(game: CatalogGame, platform: String, reason: String) {
+        // Sem tentativa nova: o próximo reteste não pode apontar para o resultado anterior.
+        resultAttempt = null
         productAnalytics.track(
-            ProductAnalyticsEvent.CheckSetupInconclusive(game.id, analyticsPlatform(platform), reason)
+            ProductAnalyticsEvent.CheckSetupInconclusive(game.id, analyticsPlatform(platform), reason, entryOrigin.value)
         )
     }
 
@@ -1778,6 +1853,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onDetailsViewed(game: CatalogGame, evaluation: GameReadinessEvaluation) {
         val platform = analyticsPlatform(evaluation.platform)
+        AnalyticsJourney.shared.resume(resultAttempt)
         productAnalytics.track(
             ProductAnalyticsEvent.DetailsViewed(game.id, platform, evaluation.verdict.name.lowercase())
         )
@@ -1788,10 +1864,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun onResultShared(game: CatalogGame, platform: String, channel: String) {
-        productAnalytics.track(
-            ProductAnalyticsEvent.ResultShared(game.id, analyticsPlatform(platform), channel)
-        )
+    fun onShare(gameId: String, platform: String, attempt: ShareAttempt, signal: ShareSignal) {
+        AnalyticsJourney.shared.resume(resultAttempt)
+        attempt.events(signal, gameId, analyticsPlatform(platform)).forEach(productAnalytics::track)
     }
 
     fun onReviewPromptRequested() {

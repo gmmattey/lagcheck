@@ -23,19 +23,23 @@ O Firebase registra o funil agregado do LagCheck. Ele não participa da mediçã
 | `review_prompt_launched` | Quando o fluxo de avaliação é apresentado. | — |
 | `mobile_data_consent_shown` | Quando o Check apresenta o aviso de uso de dados móveis. | `game_id`, `game_platform` |
 | `mobile_data_consent_action` | Ao aceitar ou recusar o aviso de dados móveis. | `game_id`, `game_platform`, `action` |
-| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason` |
+| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason`, `entry_origin` |
 | `platform_selected` | Definido no contrato do evento; não há chamada de disparo nos pontos de UI listados. | `game_platform` |
-| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `platform`, `network_type`, `region_id` |
-| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `platform`, `network_type`, `region_id`, `result_class`, `duration_seconds` |
-| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `platform`, `network_type`, `region_id`, `inconclusive_reason` |
-| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage` |
+| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `game_platform`, `network_type`, `region_id`, `test_mode`, `entry_origin`, `region_selection` |
+| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `duration_seconds`, `region_selection` |
+| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `game_platform`, `network_type`, `region_id`, `inconclusive_reason`, `region_selection` |
+| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `game_platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage`, `region_selection` |
 | `result_viewed` | Ao exibir o resultado do Check. | `game_id`, `game_platform`, `result_class` |
 | `retest_started` | Ao iniciar nova tentativa a partir de um resultado. | `game_id`, `game_platform` |
 | `details_viewed` | Ao abrir os detalhes técnicos do resultado. | `game_id`, `game_platform` |
 | `recommendations_viewed` | Ao exibir recomendações disponíveis nos detalhes. | `game_id`, `game_platform`, `recommendation_count` |
-| `result_shared` | Ao acionar compartilhamento do resultado ou exportação de PDF; registra a tentativa, pois `UIActivityViewController` não confirma a conclusão externa. | `game_id`, `game_platform`, `share_channel` |
+| `result_shared` | Ao acionar compartilhamento do resultado ou exportação de PDF; registra a tentativa, pois `UIActivityViewController` não confirma a conclusão externa. | `game_id`, `game_platform`, `share_channel`, `share_attempt_id`, `share_origin`, `share_channel_group` |
+| `share_flow` | No toque (`opened`) e no desfecho (`finished`) de redes, PDF do resultado, prévia do cartão, duelo, PDF do Diagnóstico, convite de duelo (Decisão 198). | `game_id`, `game_platform`, `share_channel`, `share_attempt_id`, `share_origin`, `share_channel_group`, `share_stage`, `share_status` |
 
-Nos três eventos `lagcheck_*`, o parâmetro se chama `platform`; nos demais eventos de jogo, `game_platform`. `cancellation_stage` informa `consent`, `preread`, `rest`, `load` ou `unknown`. O evento `app_open` é declarado no contrato, mas o adaptador Firebase o descarta; não é enviado.
+Nos eventos de jogo, o Firebase recebe `game_platform`. `cancellation_stage` informa `consent`, `preread`, `rest`, `load` ou `unknown`. O evento `app_open` é declarado no contrato, mas o adaptador Firebase o descarta; não é enviado.
+
+
+`share_status` só registra `completed`, `cancelled` ou `failed` quando o sistema informa; o resto é `not_observed`. `completed` não comprova publicação.
 
 ## Propriedades de usuário
 
@@ -77,6 +81,6 @@ O Firebase é configurado com coleta inicialmente desligada e recebe a preferên
 
 ## Configuração manual no Firebase e na loja
 
-No Firebase/GA4, registre como dimensões personalizadas os parâmetros `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `inconclusive_reason`, `cancellation_reason`, `cancellation_stage` e `share_channel`; registre `duration_seconds` e `recommendation_count` como métricas. Isso permite montar aquisição, ativação, conclusão, desfechos e repetição sem dashboard próprio. D1, D7 e D30 vêm dos relatórios de retenção do GA4 quando houver volume.
+No Firebase/GA4, registre como dimensões personalizadas os parâmetros `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `inconclusive_reason`, `cancellation_reason`, `cancellation_stage`, `share_channel`, `entry_origin`, `region_selection`, `share_origin`, `share_channel_group`, `share_stage` e `share_status`; registre `duration_seconds` e `recommendation_count` como métricas. Isso permite montar aquisição, ativação, conclusão, desfechos e repetição sem dashboard próprio. D1, D7 e D30 vêm dos relatórios de retenção do GA4 quando houver volume.
 
 Antes de enviar um archive, confronte o binário com a App Privacy no App Store Connect e com a política em `~/Projetos/web/landings/sites/lagcheck/`: Firebase Analytics adiciona coleta de dados de uso e identificadores conforme o SDK efetivamente distribuído. Mantenha o campo de rastreamento como não usado se não houver rastreamento entre apps/sites, e não declare ATT por causa do Analytics sozinho. UMP continua sendo o gate de consentimento dos anúncios; esta integração não altera AdMob, UMP ou os seus pedidos de anúncio.

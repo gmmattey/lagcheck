@@ -90,7 +90,7 @@ internal object ReadinessCopyTable {
         "game_readiness.verdict.inconclusive.subtitle" to "We didn't receive enough valid responses to evaluate your route reliably.",
         "game_readiness.verdict.not_ready" to "I'd avoid ranked right now",
         "game_readiness.verdict.not_ready.headline" to "I'D AVOID RANKED RIGHT NOW",
-        "game_readiness.verdict.not_ready.high_latency" to "Latency was above the competitive target in this check. You may notice delayed inputs.",
+        "game_readiness.verdict.not_ready.high_latency" to "Latency was above the competitive target in this test. You may notice delayed inputs.",
         "game_readiness.verdict.not_ready.load" to "Critical saturation under concurrent use. Latency spiked heavily under load.",
         "game_readiness.verdict.not_ready.packet_loss" to "High packet loss detected. Risk of unregistered hits and match freezes.",
         "game_readiness.verdict.not_ready.risk" to "Critical network instability. Unfit for competitive play right now.",

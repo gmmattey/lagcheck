@@ -13,7 +13,7 @@ Versão de 12/12/2026. Decisão 182. Documento autossuficiente: quem executa nã
 - arquivar, excluir ou renomear algo que já exista;
 - publicar app ou site, ou alterar código.
 
-**Nunca:** registrar `attempt_id`, `journey_id`, `destination_url`, `best_isp`, `worst_isp` ou `viewer_isp` como dimensão; digitar senha; criar dado pessoal.
+**Nunca:** registrar `attempt_id`, `share_attempt_id`, `journey_id`, `destination_url`, `best_isp`, `worst_isp` ou `viewer_isp` como dimensão; digitar senha; criar dado pessoal.
 
 Se uma tela divergir deste documento, pare naquele item e anote. Não improvise nome: os nomes diferenciam maiúsculas e precisam ser idênticos.
 
@@ -54,6 +54,12 @@ Administrador → Definições personalizadas → Criar dimensão. Antes, liste 
 | Raio-X: método pedido | `requested_protocol` | mesmos de `protocol` | apps |
 | Raio-X: estado | `outcome_status` | `completed`, `insufficient_samples`, `no_response`, `unobservable`, `cancelled`, `dns_failed` | apps |
 | Canal de compartilhamento | `share_channel` | web: `discord_copy`, `host_duel_copy`, `host_duel_open`, `copy`, `native`, `card_story`, `card_preview`, `video_tiktok`; apps: canal nativo | apps, web |
+| Origem da entrada | `entry_origin` | `home`, `game`, `history`, `retest`, `widget`, `reminder`, `duel` | apps |
+| Escolha da região | `region_selection` | `auto`, `manual`, `fallback` | apps |
+| Origem do compartilhamento | `share_origin` | `result_network`, `result_pdf`, `card_preview`, `duel_versus`, `duel_invite` (iOS), `diagnostics_pdf` (iOS) | apps |
+| Grupo do canal | `share_channel_group` | `message`, `social`, `copy`, `save`, `other`, `unknown` | apps |
+| Etapa do compartilhamento | `share_stage` | `opened`, `finished` | apps |
+| Desfecho do compartilhamento | `share_status` | `completed`, `cancelled`, `failed`, `not_observed` | apps |
 
 ### Prioridade 1 (jornada e web)
 
@@ -123,15 +129,16 @@ Apps: todo evento leva `journey_id`; os de um teste levam `attempt_id`.
 | `game_selected` | jogo escolhido | `game_id` |
 | `mobile_data_consent_shown` | aviso de dados móveis exibido | `game_id`, `game_platform` |
 | `mobile_data_consent_action` | aceitou ou recusou | `game_id`, `game_platform`, `action` |
-| `check_setup_inconclusive` | não chegou a iniciar | `game_id`, `game_platform`, `reason` |
-| `lagcheck_started` | medição começa | `game_id`, `game_platform`, `network_type`, `region_id`, `test_mode` |
-| `lagcheck_completed` | resultado válido | contexto do início, `result_class`, `test_mode`, `duration_seconds`, `duration_ms`, `outcome` |
-| `lagcheck_inconclusive` | sem dados suficientes ou erro | contexto, `inconclusive_reason`, `test_mode`, `duration_ms`, `outcome` |
-| `lagcheck_cancelled` | cancelado ou interrompido | contexto, `cancellation_reason`, `cancellation_stage`, `test_mode`, `duration_ms`, `outcome` |
+| `check_setup_inconclusive` | não chegou a iniciar | `game_id`, `game_platform`, `reason`, `entry_origin` |
+| `lagcheck_started` | medição começa | `game_id`, `game_platform`, `network_type`, `region_id`, `test_mode`, `entry_origin`, `region_selection` |
+| `lagcheck_completed` | resultado válido | contexto do início, `result_class`, `test_mode`, `region_selection`, `duration_seconds`, `duration_ms`, `outcome` |
+| `lagcheck_inconclusive` | sem dados suficientes ou erro | contexto, `inconclusive_reason`, `test_mode`, `region_selection`, `duration_ms`, `outcome` |
+| `lagcheck_cancelled` | cancelado ou interrompido | contexto, `cancellation_reason`, `cancellation_stage`, `test_mode`, `region_selection`, `duration_ms`, `outcome` |
 | `result_viewed` | resultado na tela (1 por tentativa) | `game_id`, `game_platform`, `result_class`, `test_mode` |
 | `details_viewed` | detalhes abertos | `game_id`, `game_platform` (`result_class` só Android) |
 | `recommendations_viewed` | recomendações exibidas | `game_id`, `game_platform`, `recommendation_count` |
-| `result_shared` | **intenção** de compartilhar | `game_id`, `game_platform`, `share_channel` |
+| `result_shared` | **intenção** de compartilhar (redes e PDF do resultado) | `game_id`, `game_platform`, `share_channel`, `share_attempt_id`, `share_origin`, `share_channel_group` |
+| `share_flow` | toque e desfecho de qualquer compartilhamento | `game_id`, `game_platform` (fora do PDF do Diagnóstico), `share_channel` (quando há), `share_attempt_id`, `share_origin`, `share_channel_group`, `share_stage`, `share_status` |
 | `retest_started` | repetir teste | `game_id`, `game_platform` |
 
 ### 6.2 Raio-X (iOS e Android)

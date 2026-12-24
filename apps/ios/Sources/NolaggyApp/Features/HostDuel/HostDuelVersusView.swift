@@ -1,4 +1,5 @@
 import SwiftUI
+import NolaggyApplication
 import NolaggyDomain
 import NolaggyDesign
 
@@ -9,13 +10,14 @@ public struct HostDuelVersusView: View {
     public let opponent: HostDuelPayload
     public let gameTitle: String
     public let onDismiss: () -> Void
+    public let onShare: (ShareSignal) -> Void
 
     @State private var copiedNotice: Bool = false
     @State private var activeShareDestination: ShareDestination? = nil
 
     private enum ShareDestination: Identifiable {
         case text(String)
-        case image(UIImage)
+        case image(UIImage, ShareAttempt)
         var id: String {
             switch self {
             case .text: return "text"
@@ -28,12 +30,14 @@ public struct HostDuelVersusView: View {
         challenger: HostDuelPayload,
         opponent: HostDuelPayload,
         gameTitle: String,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        onShare: @escaping (ShareSignal) -> Void = { _ in }
     ) {
         self.challenger = challenger
         self.opponent = opponent
         self.gameTitle = gameTitle
         self.onDismiss = onDismiss
+        self.onShare = onShare
     }
 
     public var body: some View {
@@ -165,8 +169,8 @@ public struct HostDuelVersusView: View {
             switch dest {
             case let .text(txt):
                 ShareSheet(items: [txt])
-            case let .image(img):
-                ShareSheet(items: [img])
+            case let .image(img, share):
+                ShareSheet(items: [img]) { status, group in onShare(.finished(share, status, group)) }
             }
         }
     }
@@ -264,7 +268,10 @@ public struct HostDuelVersusView: View {
             localizedSubheadline(for: resolution)
         )
 
+        let share = ShareAttempt(origin: .duelVersus, group: .copy)
+        onShare(.opened(share))
         UIPasteboard.general.string = text
+        onShare(.finished(share, .completed))
         copiedNotice = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             copiedNotice = false
@@ -326,8 +333,12 @@ public struct HostDuelVersusView: View {
 
         let renderer = ImageRenderer(content: renderView)
         renderer.scale = UIScreen.main.scale
+        let share = ShareAttempt(origin: .duelVersus)
+        onShare(.opened(share))
         if let uiImage = renderer.uiImage {
-            activeShareDestination = .image(uiImage)
+            activeShareDestination = .image(uiImage, share)
+        } else {
+            onShare(.finished(share, .failed))
         }
     }
 }

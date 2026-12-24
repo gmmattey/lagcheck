@@ -34,7 +34,8 @@ extension QuickCheckFeatureView {
         incomingDuel: HostDuelPayload? = nil,
         routeMap: RouteMapController? = nil,
         runsRegionalPreRead: Bool = true,
-        mode: CheckMode? = nil
+        mode: CheckMode? = nil,
+        entryOrigin: EntryOrigin? = nil
     ) {
         guard let baseContext = resolvedContext ?? selectedRegionalContext ?? completedEntry?.resolvedContext else {
             return
@@ -73,7 +74,8 @@ extension QuickCheckFeatureView {
             // A varredura só continua no Check quando a região é a mesma escolhida nela.
             routeMap: routeMap?.selectedId == context.regionID ? routeMap : nil,
             regionalGate: runsRegionalPreRead ? regionalGate(for: context.context) : nil,
-            mode: incomingDuel == nil ? (mode ?? preferredMode) : .complete
+            mode: incomingDuel == nil ? (mode ?? preferredMode) : .complete,
+            entryOrigin: incomingDuel == nil ? consumeEntryOrigin(entryOrigin, gameID: context.context.gameID) : .duel
         )
     }
 
@@ -114,9 +116,23 @@ extension QuickCheckFeatureView {
                         candidateProfileIds: store.candidateProfileIDs(gameID),
                         regionScopeVersion: decision.source == "confirmed" ? LagcheckCatalogStore.regionScopeVersion : nil
                       ) else { return .unavailable }
-                return .measure(RegionalSnapshotRequest(snapshot: snapshot, manualRegionID: nil))
+                return .measure(RegionalSnapshotRequest(
+                    selection: store.regionSelection(
+                        gameID: gameID, source: decision.source, testChoice: testChoice, settingsRegion: settingsRegion
+                    ),
+                    snapshot: snapshot, manualRegionID: nil
+                ))
             }
         )
+    }
+
+    /// Origem do teste (analytics): a explícita; senão o lembrete pendente do mesmo jogo; senão a aba atual.
+    func consumeEntryOrigin(_ explicit: EntryOrigin?, gameID: String) -> EntryOrigin {
+        let reminded = reminderEntryGameID
+        reminderEntryGameID = nil
+        if let explicit { return explicit }
+        if reminded == gameID { return .reminder }
+        return selectedTab == .games ? .game : .home
     }
 
     func back() {
@@ -191,14 +207,14 @@ extension QuickCheckFeatureView {
         selectedTab = .home
         if entry.resolvedContext.context.gameID == GameContext.genericGamingID {
             selectedGameID = nil
-            startGeneralGamingCheckDirectly()
+            startGeneralGamingCheckDirectly(entryOrigin: .history)
             return
         }
         selectedGameID = entry.resolvedContext.context.gameID
         if let game = availableGames.first(where: { $0.id == entry.resolvedContext.context.gameID }) {
-            startCheckDirectly(for: game)
+            startCheckDirectly(for: game, entryOrigin: .history)
         } else {
-            startGeneralGamingCheckDirectly()
+            startGeneralGamingCheckDirectly(entryOrigin: .history)
         }
     }
 

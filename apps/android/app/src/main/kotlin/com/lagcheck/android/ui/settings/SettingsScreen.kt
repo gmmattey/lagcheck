@@ -237,7 +237,7 @@ fun SettingsScreen(
 
             SettingRowDestructive(
                 title = tr("Apagar histórico"),
-                subtext = tr("Remove todos os checks salvos neste dispositivo"),
+                subtext = tr("Remove todos os testes salvos neste dispositivo"),
                 onClick = { showDeleteConfirmSheet = true }
             )
             }

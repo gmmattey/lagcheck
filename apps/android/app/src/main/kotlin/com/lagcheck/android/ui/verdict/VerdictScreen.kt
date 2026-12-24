@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,8 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -66,16 +62,17 @@ import com.lagcheck.android.share.PreparedShareCardSnapshot
 import com.lagcheck.android.share.ShareMediaScene
 import com.lagcheck.android.share.ShareNetworkBar
 import com.lagcheck.android.share.openCardChooser
+import com.lagcheck.android.analytics.ShareAttempt
+import com.lagcheck.android.analytics.ShareOrigin
+import com.lagcheck.android.analytics.ShareSignal
+import com.lagcheck.android.analytics.ShareStatus
 import com.lagcheck.android.data.GameCover
 import com.lagcheck.android.ui.AppLocale
-import com.lagcheck.android.ui.components.LagCheckRouteMap
-import com.lagcheck.android.ui.components.RouteMapSupport
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.core.designsystem.components.PdfDocumentIcon
 import com.lagcheck.core.designsystem.components.PrimaryButton
 import com.lagcheck.core.designsystem.components.VerdictIndicatorBadge
-import com.lagcheck.core.designsystem.components.map.RouteMapController
 import com.lagcheck.core.designsystem.theme.LagCheckColors
 import com.lagcheck.core.designsystem.theme.LagCheckRadius
 import com.lagcheck.core.designsystem.theme.LagCheckSpacing
@@ -122,7 +119,7 @@ fun VerdictScreen(
     onSaveGamerNick: (String) -> Unit = {},
     lastDuelResolution: Pair<com.lagcheck.domain.model.HostDuelPayload, com.lagcheck.domain.model.HostDuelPayload>? = null,
     onViewDuelVersus: (() -> Unit)? = null,
-    onShareChannel: (String) -> Unit = {},
+    onShare: (ShareAttempt, ShareSignal) -> Unit = { _, _ -> },
     wifiReading: CheckReadingResult? = null,
     isWiFiConnection: Boolean = evaluation.connectionType.contains("Wi-Fi", ignoreCase = true),
     modifier: Modifier = Modifier
@@ -198,13 +195,16 @@ fun VerdictScreen(
     }
 
     fun exportPDF() {
-        onShareChannel("pdf")
+        val share = ShareAttempt(ShareOrigin.RESULT_PDF, "pdf")
+        onShare(share, ShareSignal.Opened)
+        onShare(share, ShareSignal.Delivered)
         val stamp = AppLocale.dateTime(evaluation.timestamp)
         val document = RouteReport.build(evaluation, game.name, trf("Gerado em %s", stamp), AppLocale.language)
         val fileName = "lagcheck-${game.id}-${java.text.SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(java.util.Date(evaluation.timestamp))}"
         val file = RouteReportPdfExporter.export(context, document, fileName)
         if (file == null) {
             Toast.makeText(context, tr("Não deu para gerar o relatório."), Toast.LENGTH_SHORT).show()
+            onShare(share, ShareSignal.Finished(ShareStatus.FAILED))
             return
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -266,7 +266,10 @@ fun VerdictScreen(
                             when {
                                 previewBitmap != null && preparedLinkCard != null -> Modifier.clickable(
                                     onClickLabel = tr("Abrir opções de compartilhamento")
-                                ) { openCardChooser(context, preparedLinkCard!!, game.name) }
+                                ) {
+                                    onShare(ShareAttempt(ShareOrigin.CARD_PREVIEW), ShareSignal.Opened)
+                                    openCardChooser(context, preparedLinkCard!!, game.name)
+                                }
                                 sharePreparationFailed -> Modifier.clickable(
                                     onClickLabel = retryLabel
                                 ) { sharePreparationAttempt += 1 }
@@ -295,7 +298,7 @@ fun VerdictScreen(
                 ShareNetworkBar(
                     scene = shareScene,
                     preparedLinkCard = preparedLinkCard,
-                    onShare = onShareChannel,
+                    onShare = onShare,
                     modifier = Modifier.widthIn(max = 360.dp)
                 )
 
@@ -336,39 +339,10 @@ fun VerdictScreen(
             .verticalScroll(rememberScrollState())
     ) {
         // 1. Top bar: Voltar e Contexto
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(LagCheckRadius.sm))
-                    .clickable { onClose() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = tr("Voltar"),
-                    tint = LagCheckColors.TextPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.width(LagCheckSpacing.space2))
-
-            Text(
-                text = listOf(game.name, platform, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
-                style = LagCheckTypography.MonoData,
-                color = LagCheckColors.TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        ResultTopBar(
+            context = listOf(game.name, platform, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
+            onClose = onClose
+        )
 
         if (evaluation.verdict == GameReadinessVerdict.INCONCLUSIVE) {
             // --- INCONCLUSIVO HONESTO ---
@@ -460,7 +434,7 @@ fun VerdictScreen(
         // --- RESULTADO VÁLIDO (NOVA ORDEM) ---
         Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
-        // 1. Veredito protagonista (sem kicker "RESULTADO DO CHECK")
+        // 1. Veredito protagonista (sem kicker "RESULTADO DO TESTE")
         VerdictIndicatorBadge(
             verdict = evaluation.verdict,
             size = 18.dp
@@ -570,22 +544,7 @@ fun VerdictScreen(
             Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
             Column(verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2_5)) {
                 shortFindings.forEach { (text, dotColor) ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(LagCheckSpacing.space2_5)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                        )
-                        Text(
-                            text = text,
-                            style = LagCheckTypography.BodyMedium.copy(fontSize = 16.sp),
-                            color = LagCheckColors.TextPrimary
-                        )
-                    }
+                    ResultFindingRow(text = text, dotColor = dotColor)
                 }
             }
         }
@@ -593,69 +552,11 @@ fun VerdictScreen(
         Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
 
         // 6. Bloco curto do limite da medição
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(LagCheckRadius.md))
-                .background(LagCheckColors.Surface)
-                .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3_5),
-            verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
-        ) {
-            Text(
-                text = if (evaluation.regionIsGameScope) trf("Região do jogo (estimativa) · %s", effectiveRegion)
-                else trf("Rota de referência · %s", effectiveRegion),
-                style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
-                color = LagCheckColors.TextPrimary
-            )
-            Text(
-                text = tr("Mede o caminho do seu celular até a região. Não é o servidor da partida."),
-                style = LagCheckTypography.Subtext,
-                color = LagCheckColors.TextSecondary
-            )
-        }
+        RouteLimitCard(evaluation.regionIsGameScope, effectiveRegion)
 
         if (isWiFiConnection) {
             Spacer(modifier = Modifier.height(LagCheckSpacing.space3))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(LagCheckRadius.md))
-                    .background(LagCheckColors.Surface)
-                    .padding(horizontal = LagCheckSpacing.space4, vertical = LagCheckSpacing.space3_5),
-                verticalArrangement = Arrangement.spacedBy(LagCheckSpacing.space1)
-            ) {
-                Text(
-                    text = "Wi-Fi",
-                    style = LagCheckTypography.MonoSmall,
-                    color = LagCheckColors.TextMuted
-                )
-                if (wifiReading != null) {
-                    val minMs = wifiReading.minimum.roundToInt()
-                    val peakMs = wifiReading.peak.roundToInt()
-                    val variationMs = (wifiReading.peak - wifiReading.minimum).coerceAtLeast(0.0).roundToInt()
-                    Text(
-                        text = trf("Faixa observada: %d–%d ms", minMs, peakMs),
-                        style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
-                        color = LagCheckColors.TextPrimary
-                    )
-                    Text(
-                        text = trf("Variação de %d ms em %d consultas locais, separada do ping da rota.", variationMs, wifiReading.count),
-                        style = LagCheckTypography.Subtext,
-                        color = LagCheckColors.TextSecondary
-                    )
-                } else {
-                    Text(
-                        text = tr("Sem respostas locais suficientes"),
-                        style = LagCheckTypography.BodySemibold.copy(fontSize = 13.sp),
-                        color = LagCheckColors.TextPrimary
-                    )
-                    Text(
-                        text = tr("Não foi possível avaliar o Wi-Fi."),
-                        style = LagCheckTypography.Subtext,
-                        color = LagCheckColors.TextSecondary
-                    )
-                }
-            }
+            WifiReadingCard(wifiReading)
         }
 
         Spacer(modifier = Modifier.height(LagCheckSpacing.space6))
@@ -674,21 +575,7 @@ fun VerdictScreen(
             )
 
             // 8. Ver detalhes
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(secondaryShape)
-                    .background(LagCheckColors.Surface)
-                    .clickable { onDetails() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tr("Ver detalhes"),
-                    style = LagCheckTypography.CtaPrimary,
-                    color = LagCheckColors.TextPrimary
-                )
-            }
+            ResultSecondaryButton(text = tr("Ver detalhes"), onClick = onDetails)
 
             // 9. Botão secundário: Mandar pro squad (abre sheet com card + redes)
             Box(
@@ -744,22 +631,7 @@ fun VerdictScreen(
         }
 
         // 9b. Mapa da rota medida abaixo de "Ver detalhes"
-        if (RouteMapSupport.canDraw(routeRegionId)) {
-            val regionId = routeRegionId!!
-            val resultMap = remember(regionId) { RouteMapController() }
-            LaunchedEffect(resultMap, evaluation.pingMs) {
-                RouteMapSupport.ensureUser(resultMap)
-                resultMap.selectRegion(regionId, evaluation.pingMs)
-            }
-            Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
-            LagCheckRouteMap(
-                controller = resultMap,
-                regionName = { effectiveRegion },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 10f)
-            )
-        }
+        ResultRouteMap(routeRegionId, effectiveRegion, evaluation.pingMs)
 
         // 10. Anúncio nativo (somente resultado válido, depois das ações)
         if (nativeAd != null) {
@@ -799,48 +671,6 @@ private fun HeroMetricsRow(
             unit = "%",
             label = tr("PERDA"),
             modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun HeroMetricColumn(
-    value: String,
-    unit: String,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = value,
-                style = LagCheckTypography.MetricHero,
-                color = if (value == "—") LagCheckColors.TextMuted else LagCheckColors.TextPrimary,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (value != "—") {
-                Text(
-                    text = unit,
-                    style = LagCheckTypography.MonoData.copy(fontSize = 15.sp, lineHeight = 18.sp),
-                    color = LagCheckColors.TextSecondary,
-                    maxLines = 1,
-                    modifier = Modifier.padding(bottom = 5.dp)
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = LagCheckTypography.MonoKicker.copy(fontSize = 11.sp),
-            color = LagCheckColors.TextMuted,
-            maxLines = 1
         )
     }
 }

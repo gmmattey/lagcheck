@@ -31,7 +31,7 @@ public struct CheckCompletoResultView: View {
     public let showDetails: () -> Void
     public let retry: () -> Void
     public let exit: () -> Void
-    public let onShareChannel: (String) -> Void
+    public let onShare: (ShareSignal) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var resultMap = RouteMapController()
@@ -39,8 +39,8 @@ public struct CheckCompletoResultView: View {
     private enum ShareDestination: Identifiable {
         case discord(items: [Any])
         case whatsApp(items: [Any])
-        case link(items: [Any])
-        case pdf(items: [Any])
+        case link(items: [Any], share: ShareAttempt)
+        case pdf(items: [Any], share: ShareAttempt)
 
         var id: String {
             switch self {
@@ -53,8 +53,15 @@ public struct CheckCompletoResultView: View {
 
         var items: [Any] {
             switch self {
-            case .discord(let items), .whatsApp(let items), .link(let items), .pdf(let items):
+            case .discord(let items), .whatsApp(let items), .link(let items, _), .pdf(let items, _):
                 return items
+            }
+        }
+
+        var share: ShareAttempt? {
+            switch self {
+            case .link(_, let share), .pdf(_, let share): return share
+            case .discord, .whatsApp: return nil
             }
         }
     }
@@ -93,7 +100,7 @@ public struct CheckCompletoResultView: View {
         retry: @escaping () -> Void,
         exit: @escaping () -> Void = {},
         incomingDuel: HostDuelPayload? = nil,
-        onShareChannel: @escaping (String) -> Void = { _ in }
+        onShare: @escaping (ShareSignal) -> Void = { _ in }
     ) {
         self.localResponse = localResponse
         self.result = result
@@ -113,7 +120,7 @@ public struct CheckCompletoResultView: View {
         self.retry = retry
         self.exit = exit
         self.incomingDuel = incomingDuel
-        self.onShareChannel = onShareChannel
+        self.onShare = onShare
     }
 
     /// A reavaliação serializa a série inteira e roda o motor: faz uma vez por resultado, não a cada desenho.
@@ -138,13 +145,6 @@ public struct CheckCompletoResultView: View {
             )
         }
         return GameReadinessEvaluator.evaluate(deepCheckResult: result, profile: profileID)
-    }
-
-    /// Decisão 177: o resultado de um jogo mostra a região do jogo (estimativa); só o Check Geral, sem jogo, segue como
-    /// rota de referência. Nunca "o servidor da partida".
-    private var routeLimitFormatKey: String {
-        guard let gameID, gameID != GameContext.genericGamingID else { return "result.limit.route_format %@" }
-        return "result.limit.game_region_format %@"
     }
 
     private var effectiveRegionName: String {
@@ -216,7 +216,9 @@ public struct CheckCompletoResultView: View {
             squadShareSheet(evaluation: evaluation)
         }
         .sheet(item: $activeShareDestination) { destination in
-            ShareSheet(items: destination.items)
+            ShareSheet(items: destination.items) { status, group in
+                if let share = destination.share { onShare(.finished(share, status, group)) }
+            }
         }
         .sheet(isPresented: $showingNickSheet) {
             HostDuelNickSheet { nick in
@@ -238,7 +240,8 @@ public struct CheckCompletoResultView: View {
                     challenger: incoming,
                     opponent: myPayload,
                     gameTitle: gameName,
-                    onDismiss: { showingVersusScreen = false }
+                    onDismiss: { showingVersusScreen = false },
+                    onShare: onShare
                 )
             }
         }
@@ -351,7 +354,7 @@ public struct CheckCompletoResultView: View {
 
         // 6. Bloco curto do limite da medição
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: AppLocalization.format(routeLimitFormatKey, effectiveRegionName))
+            Text(verbatim: AppLocalization.format(ResultRouteLimit.formatKey(gameID: gameID), effectiveRegionName))
                 .font(NLTypography.captionStrong)
                 .foregroundStyle(NLColor.textPrimary)
 
@@ -360,10 +363,7 @@ public struct CheckCompletoResultView: View {
                 .foregroundStyle(NLColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+        .resultLimitCard()
         .padding(.top, 24)
 
         // 7 & 8 & 9. Ações (TESTAR DE NOVO -> Mandar pro squad -> Ver detalhes)
@@ -426,10 +426,7 @@ public struct CheckCompletoResultView: View {
                 .font(NLTypography.footnote)
                 .foregroundStyle(NLColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+                .resultLimitCard()
                 .padding(.top, 20)
 
             // CTA único: TESTAR DE NOVO
@@ -446,17 +443,17 @@ public struct CheckCompletoResultView: View {
 
     private func heroMetricsRow(pingValue: String, jitterValue: String, lossValue: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            heroMetricColumn(
+            ResultMetricColumn(
                 value: pingValue,
                 unit: "ms",
                 label: LocalizedStringKey("game_readiness.telemetry.ping")
             )
-            heroMetricColumn(
+            ResultMetricColumn(
                 value: jitterValue,
                 unit: "ms",
                 label: LocalizedStringKey("game_readiness.telemetry.jitter")
             )
-            heroMetricColumn(
+            ResultMetricColumn(
                 value: lossValue,
                 unit: "%",
                 label: LocalizedStringKey("game_readiness.telemetry.loss")
@@ -465,38 +462,10 @@ public struct CheckCompletoResultView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func heroMetricColumn(value: String, unit: String, label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(verbatim: value)
-                    .font(NLTypography.metricsNumberHero)
-                    .foregroundStyle(value == "—" ? NLColor.textTertiary : NLColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-
-                if value != "—" {
-                    Text(verbatim: unit)
-                        .font(.custom("ChakraPetch-SemiBold", size: 15, relativeTo: .subheadline))
-                        .foregroundStyle(NLColor.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-
-            Text(label)
-                .font(NLTypography.metricsLabel)
-                .tracking(NLTypography.metricsLabelTracking)
-                .foregroundStyle(NLColor.textTertiary)
-                .textCase(.uppercase)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: - Ações do Resultado Válido
 
     private func validActionsSection(evaluation: GameReadinessEvaluation) -> some View {
-        let secondaryShape = RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous)
-        return VStack(spacing: 12) {
+        VStack(spacing: 12) {
             // 7. CTA primário roxo: TESTAR DE NOVO
             PrimaryButton(
                 title: LocalizedStringKey("result.retest_button"),
@@ -512,10 +481,7 @@ public struct CheckCompletoResultView: View {
                         Text(LocalizedStringKey("result.duel_scoreboard"))
                             .font(NLTypography.ctaButton)
                     }
-                    .foregroundStyle(NLColor.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(NLColor.surface, in: secondaryShape)
+                    .resultSecondaryButtonLabel()
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("check-completo-versus-replay")
@@ -525,10 +491,7 @@ public struct CheckCompletoResultView: View {
             Button(action: showDetails) {
                 Text(LocalizedStringKey("result.details_button"))
                     .font(NLTypography.ctaButton)
-                    .foregroundStyle(NLColor.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(NLColor.surface, in: secondaryShape)
+                    .resultSecondaryButtonLabel()
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("check-completo-details")
@@ -542,10 +505,7 @@ public struct CheckCompletoResultView: View {
                     Text(LocalizedStringKey("result.send_to_squad"))
                         .font(NLTypography.ctaButton)
                 }
-                .foregroundStyle(NLColor.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 54)
-                .background(NLColor.surface, in: secondaryShape)
+                .resultSecondaryButtonLabel()
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("check-completo-send-squad")
@@ -565,13 +525,14 @@ public struct CheckCompletoResultView: View {
                             scene: scene,
                             linkCardURL: preparedShareCardURL,
                             coverData: preparedCoverData,
-                            onDeliver: { items in
+                            onDeliver: { items, share in
                                 showingShareSheet = false
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                    activeShareDestination = .link(items: items)
+                                    activeShareDestination = .link(items: items, share: share)
                                 }
                             },
-                            onShare: onShareChannel
+                            onShare: { onShare(.opened($0)) },
+                            onFinish: { onShare(.finished($0, $1)) }
                         )
                         .frame(maxWidth: 360)
                     }
@@ -651,8 +612,10 @@ public struct CheckCompletoResultView: View {
                 Button {
                     if let preparedSharePreview {
                         showingShareSheet = false
+                        let share = ShareAttempt(origin: .cardPreview)
+                        onShare(.opened(share))
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            activeShareDestination = .link(items: [preparedSharePreview, ShareCaption.card(gameName: gameName)])
+                            activeShareDestination = .link(items: [preparedSharePreview, ShareCaption.card(gameName: gameName)], share: share)
                         }
                     }
                 } label: {
@@ -780,7 +743,8 @@ public struct CheckCompletoResultView: View {
     // MARK: - Exportação PDF & Duelo
 
     private func exportResultPDF(evaluation: GameReadinessEvaluation) {
-        onShareChannel("pdf")
+        let share = ShareAttempt(origin: .resultPDF, channel: "pdf")
+        onShare(.opened(share))
         let topOpt = HighImpactOptimizationEvaluator.evaluateSingleTopOptimization(
             targetPlatform: .iphone,
             evaluation: evaluation,
@@ -812,7 +776,9 @@ public struct CheckCompletoResultView: View {
             topOptimization: topOpt.instruction,
             optimizationSeverity: topOpt.impactBadge
         ) {
-            self.activeShareDestination = .pdf(items: [pdfURL])
+            self.activeShareDestination = .pdf(items: [pdfURL], share: share)
+        } else {
+            onShare(.finished(share, .failed))
         }
     }
 
@@ -835,7 +801,9 @@ public struct CheckCompletoResultView: View {
             Int(payload.packetLossPercent.rounded()),
             payload.toWebURL()?.absoluteString ?? "https://lagcheck.signallq.com/vs"
         )
-        activeShareDestination = .link(items: [shareText])
+        let share = ShareAttempt(origin: .duelInvite)
+        onShare(.opened(share))
+        activeShareDestination = .link(items: [shareText], share: share)
     }
 
     // MARK: - Helpers & Formatação
@@ -911,5 +879,68 @@ public struct CheckCompletoResultView: View {
         case .negative: return NLColor.notReadyRed
         case .neutral: return NLColor.textTertiary
         }
+    }
+}
+
+// MARK: - Peças compartilhadas entre os resultados do Completo e do Rápido
+
+/// Métrica grande do resultado. Sem dado ("—") não mostra unidade.
+struct ResultMetricColumn: View {
+    let value: String
+    let unit: String
+    let label: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(verbatim: value)
+                    .font(NLTypography.metricsNumberHero)
+                    .foregroundStyle(value == "—" ? NLColor.textTertiary : NLColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+
+                if value != "—" {
+                    Text(verbatim: unit)
+                        .font(.custom("ChakraPetch-SemiBold", size: 15, relativeTo: .subheadline))
+                        .foregroundStyle(NLColor.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Text(label)
+                .font(NLTypography.metricsLabel)
+                .tracking(NLTypography.metricsLabelTracking)
+                .foregroundStyle(NLColor.textTertiary)
+                .textCase(.uppercase)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Decisão 177: o resultado de um jogo mostra a região do jogo (estimativa); só o Check Geral, sem jogo, segue como
+/// rota de referência. Nunca "o servidor da partida".
+enum ResultRouteLimit {
+    static func formatKey(gameID: String?) -> String {
+        guard let gameID, gameID != GameContext.genericGamingID else { return "result.limit.route_format %@" }
+        return "result.limit.game_region_format %@"
+    }
+}
+
+extension View {
+    /// Card do limite da medição.
+    func resultLimitCard() -> some View {
+        padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
+    }
+
+    /// Rótulo de botão secundário do resultado.
+    func resultSecondaryButtonLabel() -> some View {
+        foregroundStyle(NLColor.textPrimary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(NLColor.surface, in: RoundedRectangle(cornerRadius: NLRadius.md, style: .continuous))
     }
 }

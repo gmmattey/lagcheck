@@ -1036,7 +1036,7 @@ private fun SeeAllToggleRow(
 private fun HistoryFooterNote(hasAdBelow: Boolean) {
     Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
     Text(
-        text = tr("Histórico salvo neste dispositivo · até 100 checks"),
+        text = tr("Histórico salvo neste dispositivo · até 100 testes"),
         style = LagCheckTypography.MonoSmall,
         color = LagCheckColors.TextMuted,
         textAlign = TextAlign.Center,

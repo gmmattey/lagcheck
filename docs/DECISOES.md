@@ -199,6 +199,8 @@
 | [194](#decisão-194) | Protótipo Compose Desktop do Windows aposentado; fica o WinUI | **Aprovada; no código (PR #118), não homologada no Windows** | Substitui o que as 114 a 116 mantinham para o Compose | Luiz |
 | [195](#decisão-195) | Telemetria do Windows nasce ligada; só a pessoa desliga, em Ajustes | **Aprovada; no código (PR #118), não homologada no Windows** | Confirma a 116 para o WinUI | Luiz |
 | [196](#decisão-196) | Login opcional com Google no site | **Aprovada; publicada no site** | Refina o “sem conta” do site; apps e telemetria não mudam | Luiz |
+| [197](#decisão-197) | Resposta local do Wi-Fi consulta `localhost` | **Aprovada; falta prova em aparelho** | Corrige a sonda DNS das Decisões 69 e 168 em iOS e Android | Luiz |
+| [198](#decisão-198) | Telemetria 2.2: correlação por tentativa, origem, região e compartilhamento | **No código, pendente de DebugView** | Refina a 182 | Luiz |
 
 
 
@@ -2424,3 +2426,25 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Chave da conta.** Todo dado futuro por conta usa o `uid` do Firebase, igual em web, Android e iOS. Nunca o e-mail.
 - **Próxima etapa, não implementada.** Histórico no site atrelado à conta. Quem está logado não depende do navegador e, quando os apps tiverem login, vê também as medições feitas no Android e no iOS. Onde guardar, retenção, exclusão e custo zero são decididos antes dessa etapa.
 - **Publicação.** Só com autorização expressa do Luiz. Textos de privacidade aprovados e publicação autorizada por ele em 22/12/2026. Falta conferir no Safari e no iPhone.
+
+#### Decisão 197
+
+**23/12/2026 · Aprovada por Luiz · Android e iOS.** A sonda da "resposta local" do Wi-Fi passa a consultar o nome `localhost` no roteador, no lugar de `local`.
+
+- **Problema.** O roteador não conhece `local` e encaminha a consulta à internet. Num Mac, na mesma sonda: ping ao roteador de 3 a 7 ms, `local` de 62 a 117 ms, `localhost` de 3 a 11 ms.
+- **Limite.** Continua sendo uma resposta DNS do roteador: não comprova o trecho Wi-Fi nem permite atribuir causa (Decisão 148). Nem todo roteador responde `localhost` sozinho.
+- **Alcance.** O motor do Windows usa a mesma sonda (`core:network`), então também passa a consultar `localhost`.
+- **Antes de distribuir.** Prova em iPhone e Android físicos e no Windows, em mais de um roteador.
+
+#### Decisão 198
+
+**23/12/2026 · Incluída na 2.2 a pedido do Luiz; detalhes definidos pela squad · No código, pendente de DebugView · Android e iOS.** Fecha na 2.2 as lacunas do funil. Refina a 182 sem mudar consentimento, gatilho nem `share_channel` de `result_shared`.
+
+- **Rápido → Completo** conta como reteste (`retest_started`, `entry_origin=retest`) nas duas plataformas. Preparação inconclusiva não herda a tentativa anterior.
+- **Funil.** `lagcheck_started` e `check_setup_inconclusive` levam `entry_origin` (`home`, `game`, `history`, `retest`, `widget`, `reminder`, `duel`). O início e os três desfechos levam `region_selection` (`auto`, `manual`, `fallback`). `fallback` é uma região salva que não pôde ser usada. No iOS, trocar a região durante o teste encerra a tentativa com `region_changed`, e o cancelamento envia o motivo real.
+- **Resultado.** Detalhes, compartilhamento e reteste usam o `attempt_id` do resultado exibido, mesmo depois de outro jogo ou de pausa longa. O confronto do duelo conta `result_viewed` no Android.
+- **Compartilhamento.** `result_shared` segue só nas redes e no PDF do resultado e ganha `share_attempt_id`, `share_origin` e `share_channel_group`. O evento novo `share_flow` cobre redes, PDF, prévia do cartão, duelo e PDF do Diagnóstico (só iOS), com `share_stage` (`opened`, `finished`) e `share_status` (`completed`, `cancelled`, `failed`, `not_observed`). Status só quando o sistema informa; `completed` não comprova publicação. O PDF do Diagnóstico não leva jogo nem `attempt_id`.
+- **Privacidade.** Os ids são aleatórios e só existem em memória. O identificador do app de destino nunca é enviado, só o grupo (`message`, `social`, `copy`, `save`, `other`, `unknown`).
+- **Android.** A telemetria própria (Worker) passa a respeitar a exclusão e fica desligada em Debug. Início pela Home e pelo Histórico registra `game_selected`.
+- **Séries.** `game_selected` e `result_viewed` sobem no Android; `cancellation_reason` muda de distribuição no iOS; os eventos do Worker caem no Android. Comparar a partir do build de corte.
+- **Adiado.** Guardar o `attempt_id` no Histórico.

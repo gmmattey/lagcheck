@@ -946,7 +946,7 @@ internal fun GameCard(
     Box(modifier) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(LagCheckRadius.sm)).clickable { onClick(game) }
-                .semantics { contentDescription = trf("Fazer Check de %s", game.name) }
+                .semantics { contentDescription = trf("Fazer teste de %s", game.name) }
         ) {
             // Capa é mídia: raio sm (8), igual à linha de busca e ao GameArtwork do iOS.
             Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(LagCheckRadius.sm)).background(LagCheckColors.Panel)) {
@@ -977,7 +977,7 @@ private fun GameRow(
         Row(
             Modifier.weight(1f).defaultMinSize(minHeight = 64.dp).clip(RoundedCornerShape(LagCheckRadius.md))
                 .clickable { onClick(game) }
-                .semantics { contentDescription = trf("Fazer Check de %s", game.name) },
+                .semantics { contentDescription = trf("Fazer teste de %s", game.name) },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(LagCheckRadius.sm)).background(LagCheckColors.Panel)) {
@@ -1020,7 +1020,7 @@ private fun EmptySearch(onStartGeneralCheck: () -> Unit) {
         )
         Spacer(Modifier.height(LagCheckSpacing.space4))
         PrimaryButton(
-            text = tr("Fazer Check Geral"),
+            text = tr("Fazer Teste Geral"),
             onClick = onStartGeneralCheck,
             modifier = Modifier.fillMaxWidth().widthIn(max = 260.dp),
             height = 52.dp

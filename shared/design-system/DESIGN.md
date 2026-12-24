@@ -44,7 +44,7 @@ As fontes empacotadas e suas licenças OFL ficam em `apps/android/core/designsys
 
 ## Mapa de medição
 
-O mapa de medição mostra de onde o check sai e até qual região ele foi medido, espelhando a implementação web (`pages/lagcheck/src/lib/map/`):
+O mapa de medição mostra de onde o teste sai e até qual região ele foi medido, espelhando a implementação web (`pages/lagcheck/src/lib/map/`):
 
 - **Base e projeção:** grade de pontos Natural Earth 110m (1,5° por célula) em projeção equiretangular, fundo `--bg` (`#0B0D10`), pontos de terra em `--text-secondary` a 34% de opacidade. Plano, sem gradiente, brilho, halo ou onda expansiva.
 - **Câmera e enquadramento:** `WORLD_CAMERA` (`lon = 0`, `lat = 12`, `zoom = 1`) durante a varredura e `fitCamera` com teto de `zoom <= 3.4` quando a rota é fechada (acima disso a grade de 1,5° perde o contorno dos continentes), garantindo que pinos e rótulos caibam sem corte.
@@ -63,7 +63,7 @@ No mobile (iOS e Android), a navegação tem **4 destinos** (`Início`, `Jogos`,
 
 - **Início (Decisões 132 e 144):** Hero full-bleed ocupando toda a largura e subindo até o topo atrás da barra de status, com gradiente direto para `#0B0D10` (carrossel com até 3 jogos testados recentemente ou `home_hero_default`) e botão sólido `TESTAR AGORA` (`#7C3AED`, altura 46, raio 12). Logo abaixo do Hero fica a barra de busca padronizada; em seguida `SEUS FAVORITOS` e `POPULARES` em grade fixa **2 linhas × 3 colunas** (`3:4`, até 6 jogos) com a frase `"Toque no jogo para iniciar o teste"` abaixo do título.
 - **Jogos (Decisão 145):** título `JOGOS` em caixa alta, mesma barra de busca padronizada da Home e catálogo em **grade de 3 colunas** (`3:4`).
-- **Histórico (Decisão 143):** título `HISTÓRICO` em caixa alta, filtros sem `#7C3AED` e bloco único de estabilidade da conexão (curva de ping traçada apenas com `>= 3` checks válidos por segmento de rede/região + 4 anéis `Ping méd`, `Jitter`, `Perda` e `Sob carga` + contagem separada de inconclusivos) acima da lista de sessões.
+- **Histórico (Decisão 143):** título `HISTÓRICO` em caixa alta, filtros sem `#7C3AED` e bloco único de estabilidade da conexão (curva de ping traçada apenas com `>= 3` testes válidos por segmento de rede/região + 4 anéis `Ping méd`, `Jitter`, `Perda` e `Sob carga` + contagem separada de inconclusivos) acima da lista de sessões.
 - **Resultado e Detalhes:** o veredito é o protagonista imediato; em detalhes (`DETALHES` / `DETALHES TÉCNICOS`), entram score, métricas, série temporal, rota e recomendações.
 - **Anúncio nativo (`NativeAdSlot`, Decisão 144):** apenas em `Início`, `Jogos`, `Histórico` e `Resultado` concluído válido, sempre como faixa horizontal compacta (~88–96 px), sem `MediaView` grande e sem contorno.
 
@@ -87,7 +87,7 @@ Os protótipos usam `cubic-bezier(.2, 0, 0, 1)`. Pressão dá escala de até `.9
 
 ## Voice / Voz
 
-Português brasileiro, direto e sem prometer além da leitura: “Pronto para Ranked”, “Eu evitaria Ranked agora”, “Condições instáveis”, “Inconclusivo”. Chamar o teste de **check** e dar motivo quando interrompido. Não inventar banda, rota, perda ou conclusão saudável se a medição não existe.
+Português brasileiro, direto e sem prometer além da leitura: “Pronto para Ranked”, “Eu evitaria Ranked agora”, “Condições instáveis”, “Inconclusivo”. Chamar a medição de **teste** (Decisão 188) e dar motivo quando interrompido. Não inventar banda, rota, perda ou conclusão saudável se a medição não existe.
 
 ## Plataformas
 

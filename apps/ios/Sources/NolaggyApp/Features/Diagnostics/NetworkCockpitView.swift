@@ -23,8 +23,12 @@ public struct NetworkCockpitView: View {
 
     public let showsDismissButton: Bool
 
-    public init(showsDismissButton: Bool = true) {
+    private let analyticsTracker: any AnalyticsTracker
+    @State private var pdfShare: ShareAttempt?
+
+    public init(showsDismissButton: Bool = true, analyticsTracker: any AnalyticsTracker = NoopAnalyticsTracker()) {
         self.showsDismissButton = showsDismissButton
+        self.analyticsTracker = analyticsTracker
     }
 
     public var body: some View {
@@ -90,7 +94,9 @@ public struct NetworkCockpitView: View {
         }
         .sheet(isPresented: $showingPDFShareSheet) {
             if let url = exportPDFURL {
-                ShareSheet(items: [url])
+                ShareSheet(items: [url]) { status, group in
+                    if let pdfShare { trackShare(.finished(pdfShare, status, group)) }
+                }
             }
         }
         .sheet(item: $selectedUseCase) { useCase in
@@ -677,6 +683,9 @@ public struct NetworkCockpitView: View {
             )
         }
 
+        let share = ShareAttempt(origin: .diagnosticsPDF, channel: "pdf")
+        pdfShare = share
+        trackShare(.opened(share))
         if let pdfURL = LagCheckPDFExporter.generateNetworkReportPDF(
             interfaceName: telemetry.connectionKindText,
             isWiFi: telemetry.isWiFi,
@@ -692,7 +701,14 @@ public struct NetworkCockpitView: View {
         ) {
             self.exportPDFURL = pdfURL
             self.showingPDFShareSheet = true
+        } else {
+            trackShare(.finished(share, .failed))
         }
+    }
+
+    /// Sem jogo: o PDF é da rede, não de um teste.
+    private func trackShare(_ signal: ShareSignal) {
+        signal.events(gameID: nil, platform: nil).forEach(analyticsTracker.track)
     }
 
     private func uiColor(for kind: UseCaseAssessment.Kind) -> UIColor {

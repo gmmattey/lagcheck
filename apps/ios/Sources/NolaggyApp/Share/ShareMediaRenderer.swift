@@ -59,7 +59,7 @@ public enum ShareMediaRenderer {
     }
 
     public static func eyebrow(scene: ShareMediaScene) -> String {
-        "CHECK · \(scene.gameName)".uppercased()
+        String(format: AppLocalization.string("share.card.kicker %@", comment: ""), scene.gameName).uppercased()
     }
 
     public struct MetricStyle {
@@ -287,7 +287,7 @@ public enum ShareMediaRenderer {
         ShareCanvas.circle(c: c, cx: side + 13, cy: top + 15, r: 13, color: ShareCanvas.withAlpha(tone, alpha), glow: 28)
         ShareCanvas.draw(
             c: c,
-            text: "CHECK · \(scene.gameName)".uppercased(),
+            text: eyebrow(scene: scene),
             x: side + 54,
             y: top + 26,
             size: 30,

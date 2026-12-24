@@ -195,6 +195,7 @@
 		82DDD37F9E00E0141B53CE6A /* QuickCheckOrchestration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473EFB5CF17AF6DFEEFFABE3 /* QuickCheckOrchestration.swift */; };
 		8388AC8E2A421D78A2E641BF /* DarkCompetitiveHomeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C13B733DC0854BF2E87705DA /* DarkCompetitiveHomeComponents.swift */; };
 		86032A36D170BA5A4EBF2A09 /* HistoryFeatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A53C29BC2B3F7F761921D3D0 /* HistoryFeatureView.swift */; };
+		86CE2BD9FA623783107E9875 /* ShareFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC5C3342345B3F89A451552C /* ShareFlow.swift */; };
 		8727584AE0E99CF581BF4178 /* RegionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B124EE32D3B6694E03C20724 /* RegionPicker.swift */; };
 		87772B2FB8B0FA0BAD4158A9 /* LagCheckClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DFA12FD20AF117B1D92D579 /* LagCheckClip.swift */; };
 		8828D96A8DBBBD3BE5AE109E /* ResultInterpreterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0766344F6FD692F9218E5C13 /* ResultInterpreterTests.swift */; };
@@ -205,6 +206,7 @@
 		89DB9DD4C85F89D85C1B4252 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA69002DCF9E055763C29BF3 /* SettingsView.swift */; };
 		8A22AAB057A9F942F67FB1B4 /* LiveNetworkSignalCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CBBE0C27F4874C8634D27F8 /* LiveNetworkSignalCapsule.swift */; };
 		8ADB1B27F510C7DAB4807F3B /* NLStroke.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A828FE7884262D4FFBAFE0A /* NLStroke.swift */; };
+		8C26ACE69F345533E5D05AAB /* ShareFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE629AF6D2CA294B144FBBD2 /* ShareFlowTests.swift */; };
 		8D4838CE1DA4CF730977E046 /* PlatformHealthBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF5C41F5D89B27DB786B3AA /* PlatformHealthBannerView.swift */; };
 		8E22464D9315F771E7F5FC7B /* LocalNetworkTelemetrySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DC1060C91FAA2456F23ADD /* LocalNetworkTelemetrySnapshot.swift */; };
 		8E30DDC9A3137FF07777F52A /* LagCheckAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1612732F0624BB3DAD32096E /* LagCheckAppIntents.swift */; };
@@ -854,6 +856,7 @@
 		C9E7880A8A3918D259977078 /* SwiftDataMeasurementHistoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataMeasurementHistoryRepository.swift; sourceTree = "<group>"; };
 		CB62150BD806EAABAD9ED0DC /* DeepLinkParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkParserTests.swift; sourceTree = "<group>"; };
 		CC8D72D37FC2C9AC33CC470A /* GamePopularityRanking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePopularityRanking.swift; sourceTree = "<group>"; };
+		CE629AF6D2CA294B144FBBD2 /* ShareFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareFlowTests.swift; sourceTree = "<group>"; };
 		CE867574BCC1C67171FECFF0 /* MeasurementPulse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementPulse.swift; sourceTree = "<group>"; };
 		CF2470B7FC002EA2713ADED6 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		CF4ED2A1679013D53FBD1080 /* GameDetailComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDetailComponents.swift; sourceTree = "<group>"; };
@@ -898,6 +901,7 @@
 		EAB67CB0A5E79F662A101D45 /* NetworkBandAdviceBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkBandAdviceBanner.swift; sourceTree = "<group>"; };
 		EBCF7FDB143021C1133572D2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EBE40653F41DDB4ABB73538A /* SpotlightIndexingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightIndexingModels.swift; sourceTree = "<group>"; };
+		EC5C3342345B3F89A451552C /* ShareFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareFlow.swift; sourceTree = "<group>"; };
 		ECD3A5462D81B3554DEFD4D6 /* ResultFeatureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultFeatureView.swift; sourceTree = "<group>"; };
 		EFBB3CF9C358156CE862B40D /* DeepCheckEvaluatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepCheckEvaluatorTests.swift; sourceTree = "<group>"; };
 		F0B5A05B0B5BAC4E41C7A109 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -1069,6 +1073,7 @@
 				DF1881F5A6FA892575F62F43 /* NativeAdFrequencyTests.swift */,
 				A0448A086E839EE1F107186D /* RegionalPreReadLifecycleTests.swift */,
 				21D307E37EE806A2D56BD3CE /* ReviewPromptCoordinatorTests.swift */,
+				CE629AF6D2CA294B144FBBD2 /* ShareFlowTests.swift */,
 			);
 			name = NolaggyApplicationTests;
 			path = Tests/NolaggyApplicationTests;
@@ -1608,6 +1613,7 @@
 				119D7EDFB4CD7F419F7580D8 /* AnalyticsCollectionPreference.swift */,
 				AE7ACC266CC1D0A65E98BF37 /* AnalyticsEvent.swift */,
 				A27D160D70D3453F6C55D422 /* AnalyticsTracker.swift */,
+				EC5C3342345B3F89A451552C /* ShareFlow.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -2224,6 +2230,7 @@
 				08236BAE8C10F16F79862054 /* NativeAdFrequencyTests.swift in Sources */,
 				20B54E2F916A0FEC4E14A052 /* RegionalPreReadLifecycleTests.swift in Sources */,
 				20CD86FB54DDA7BEDE8DB7E9 /* ReviewPromptCoordinatorTests.swift in Sources */,
+				8C26ACE69F345533E5D05AAB /* ShareFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2410,6 +2417,7 @@
 				19E3590D6C3ACC4C59102541 /* RegionalSelection.swift in Sources */,
 				C07810D7BDA9BD21FC72C6B0 /* ReviewPromptCoordinator.swift in Sources */,
 				7C6ECF02F418213E4A033F81 /* RootCauseCoordinator.swift in Sources */,
+				86CE2BD9FA623783107E9875 /* ShareFlow.swift in Sources */,
 				649D8FABCDF5B561FD7F3C21 /* SpotlightIndexCoordinator.swift in Sources */,
 				43EF4A4C941813F3F4727F45 /* VocabularyGuardrail.swift in Sources */,
 			);

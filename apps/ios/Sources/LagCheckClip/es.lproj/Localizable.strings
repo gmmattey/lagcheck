@@ -15,7 +15,7 @@
 "clip.action.download" = "Descargar app completa";
 "clip.action.test_now" = "PROBAR AHORA";
 "clip.a11y.measuring" = "Lagcheck está probando la ruta.";
-"clip.a11y.empty" = "Lagcheck. Haz un check antes de entrar en cola.";
+"clip.a11y.empty" = "Lagcheck. Haz una prueba antes de entrar en cola.";
 "clip.a11y.inconclusive" = "%1$@. Inconcluso: %2$d de %3$d respuestas hasta %4$@.";
 "clip.a11y.result" = "%1$@. %2$@. Ping %3$@ ms, jitter %4$@ ms, pérdida %5$@ por ciento.";
 

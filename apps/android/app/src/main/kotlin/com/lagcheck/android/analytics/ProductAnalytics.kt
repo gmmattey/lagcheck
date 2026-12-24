@@ -26,13 +26,20 @@ sealed interface ProductAnalyticsEvent {
     data class WidgetCheckStarted(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
     data class MobileDataConsentShown(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
     data class MobileDataConsentAction(val gameId: String, val gamePlatform: String, val action: String) : ProductAnalyticsEvent
-    data class CheckSetupInconclusive(val gameId: String, val gamePlatform: String, val reason: String) : ProductAnalyticsEvent
+    data class CheckSetupInconclusive(
+        val gameId: String,
+        val gamePlatform: String,
+        val reason: String,
+        val entryOrigin: String? = null
+    ) : ProductAnalyticsEvent
     data class LagcheckStarted(
         val gameId: String,
         val gamePlatform: String,
         val networkType: String,
         val regionId: String,
-        val mode: String = "complete"
+        val mode: String = "complete",
+        val regionSelection: String? = null,
+        val entryOrigin: String? = null
     ) : ProductAnalyticsEvent
     data class LagcheckCompleted(
         val gameId: String,
@@ -60,7 +67,20 @@ sealed interface ProductAnalyticsEvent {
     data class ResultViewed(val gameId: String, val gamePlatform: String, val resultClass: String) : ProductAnalyticsEvent
     data class DetailsViewed(val gameId: String, val gamePlatform: String, val resultClass: String) : ProductAnalyticsEvent
     data class RecommendationsViewed(val gameId: String, val gamePlatform: String, val recommendationCount: Int) : ProductAnalyticsEvent
-    data class ResultShared(val gameId: String, val gamePlatform: String, val shareChannel: String) : ProductAnalyticsEvent
+    data class ResultShared(
+        val gameId: String,
+        val gamePlatform: String,
+        val shareChannel: String,
+        val share: ShareParameters? = null
+    ) : ProductAnalyticsEvent
+    data class ShareFlow(
+        val gameId: String,
+        val gamePlatform: String,
+        val share: ShareParameters,
+        val shareChannel: String?,
+        val stage: String,
+        val status: String
+    ) : ProductAnalyticsEvent
     data class RetestStarted(val gameId: String, val gamePlatform: String) : ProductAnalyticsEvent
     data class DxCheckStarted(
         val targetKind: String,
@@ -153,6 +173,14 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
         "region_id" to region
     )
 
+    fun optional(vararg pairs: Pair<String, String?>): Map<String, Any> =
+        pairs.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
+    fun share(value: ShareParameters?) = optional(
+        "share_attempt_id" to value?.attemptId,
+        "share_origin" to value?.origin,
+        "share_channel_group" to value?.channelGroup
+    )
+
     return when (this) {
         is ProductAnalyticsEvent.ScreenViewed -> FirebaseAnalyticsPayload("screen_view", mapOf("screen_name" to screenName))
         is ProductAnalyticsEvent.NavigationTabSelected -> FirebaseAnalyticsPayload("navigation_tab_selected", mapOf("tab_name" to tabName))
@@ -207,8 +235,9 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
             "game_id" to gameId,
             "game_platform" to gamePlatform,
             "reason" to reason
-        ))
-        is ProductAnalyticsEvent.LagcheckStarted -> FirebaseAnalyticsPayload("lagcheck_started", context(gameId, gamePlatform, networkType, regionId) + mapOf("test_mode" to mode))
+        ) + optional("entry_origin" to entryOrigin))
+        is ProductAnalyticsEvent.LagcheckStarted -> FirebaseAnalyticsPayload("lagcheck_started", context(gameId, gamePlatform, networkType, regionId) + mapOf("test_mode" to mode) +
+            optional("region_selection" to regionSelection, "entry_origin" to entryOrigin))
         is ProductAnalyticsEvent.LagcheckCompleted -> FirebaseAnalyticsPayload("lagcheck_completed", context(gameId, gamePlatform, networkType, regionId) + mapOf(
             "result_class" to resultClass,
             "duration_seconds" to durationSeconds.coerceAtLeast(0)
@@ -239,7 +268,13 @@ internal fun ProductAnalyticsEvent.toFirebasePayload(): FirebaseAnalyticsPayload
             "game_id" to gameId,
             "game_platform" to gamePlatform,
             "share_channel" to shareChannel
-        ))
+        ) + share(share))
+        is ProductAnalyticsEvent.ShareFlow -> FirebaseAnalyticsPayload("share_flow", mapOf(
+            "game_id" to gameId,
+            "game_platform" to gamePlatform,
+            "share_stage" to stage,
+            "share_status" to status
+        ) + optional("share_channel" to shareChannel) + share(this.share))
         is ProductAnalyticsEvent.RetestStarted -> FirebaseAnalyticsPayload("retest_started", mapOf(
             "game_id" to gameId,
             "game_platform" to gamePlatform

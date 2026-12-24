@@ -505,7 +505,8 @@ public struct BSDWiFiLocalGatewayProber: WiFiLocalGatewayProbing {
         })
     }
 
-    /// Constrói uma query DNS básica RFC 1035 para "local" ou "a.root-servers.net"
+    /// Constrói uma query DNS básica RFC 1035 para "localhost": o roteador costuma responder sozinho;
+    /// "local" era encaminhado à internet e inflava o tempo.
     private func makeDNSQuery(transactionID: UInt16) -> Data {
         var data = Data()
         // Transaction ID (2 bytes)
@@ -517,9 +518,9 @@ public struct BSDWiFiLocalGatewayProber: WiFiLocalGatewayProbing {
         data.append(contentsOf: [0x00, 0x01])
         // ANCOUNT, NSCOUNT, ARCOUNT: 0
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-        // QNAME: "local" (5 'l' 'o' 'c' 'a' 'l' 0)
-        data.append(0x05)
-        data.append(contentsOf: "local".utf8)
+        // QNAME: "localhost" (9 bytes + 0)
+        data.append(0x09)
+        data.append(contentsOf: "localhost".utf8)
         data.append(0x00)
         // QTYPE: A (0x0001)
         data.append(contentsOf: [0x00, 0x01])

@@ -11,10 +11,12 @@ class AnalyticsJourney(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString().replace("-", "").take(16) }
 ) {
-    private class Attempt(val id: String, val mode: String?, val startedAt: Long) {
-        var finished = false
-        var viewed = false
-        var requestedProtocol: Any? = null
+    /** Tentativa guardada pelo resultado na tela, para detalhes e compartilhamento não herdarem outra. */
+    class Attempt internal constructor(internal val id: String, internal val mode: String?, internal val startedAt: Long) {
+        internal var regionSelection: Any? = null
+        internal var finished = false
+        internal var viewed = false
+        internal var requestedProtocol: Any? = null
     }
 
     private var journeyId = newId()
@@ -22,23 +24,40 @@ class AnalyticsJourney(
     private var check: Attempt? = null
     private var dx: Attempt? = null
 
+    @Synchronized
+    fun currentCheck(): Attempt? = check
+
+    /** Volta a correlacionar com a tentativa do resultado exibido (seleção de jogo, Histórico ou pausa longa). */
+    @Synchronized
+    fun resume(attempt: Attempt?) {
+        if (attempt == null) return
+        val now = nowMillis()
+        expireIfIdle(now)
+        lastEventAt = now
+        check = attempt
+    }
+
+    private fun expireIfIdle(now: Long) {
+        val last = lastEventAt ?: return
+        if (now - last <= IDLE_LIMIT_MILLIS) return
+        journeyId = newId()
+        check = null
+        dx = null
+    }
+
     /** Devolve o evento com a correlação, ou `null` para desfecho ou resultado visto repetido. */
     @Synchronized
     fun enrich(payload: FirebaseAnalyticsPayload): FirebaseAnalyticsPayload? {
         val now = nowMillis()
-        lastEventAt?.let {
-            if (now - it > IDLE_LIMIT_MILLIS) {
-                journeyId = newId()
-                check = null
-                dx = null
-            }
-        }
+        expireIfIdle(now)
         lastEventAt = now
 
         val name = payload.name
         when (name) {
-            "game_selected", "history_check_opened" -> check = null
-            "lagcheck_started" -> check = Attempt(newId(), payload.parameters["test_mode"] as? String, now)
+            "game_selected", "history_check_opened", "check_setup_inconclusive" -> check = null
+            "lagcheck_started" -> check = Attempt(newId(), payload.parameters["test_mode"] as? String, now).also {
+                it.regionSelection = payload.parameters["region_selection"]
+            }
             "dx_check_started" -> dx = Attempt(newId(), null, now).also {
                 it.requestedProtocol = payload.parameters["protocol"]
             }
@@ -60,6 +79,7 @@ class AnalyticsJourney(
             if (name in TERMINAL_EVENTS) {
                 if (attempt.finished) return null
                 attempt.finished = true
+                attempt.regionSelection?.let { extra["region_selection"] = it }
                 extra["duration_ms"] = (now - attempt.startedAt).coerceAtLeast(0)
                 extra["outcome"] = outcomeOf(payload)
                 attempt.requestedProtocol?.let { extra["requested_protocol"] = it }
@@ -92,7 +112,7 @@ class AnalyticsJourney(
             setOf("lagcheck_completed", "lagcheck_inconclusive", "lagcheck_cancelled", "dx_check_completed")
         private val CHECK_EVENTS = setOf(
             "lagcheck_started", "lagcheck_completed", "lagcheck_inconclusive", "lagcheck_cancelled",
-            "result_viewed", "details_viewed", "recommendations_viewed", "result_shared", "retest_started"
+            "result_viewed", "details_viewed", "recommendations_viewed", "result_shared", "retest_started", "share_flow"
         )
 
         /** Uma jornada por processo, compartilhada com o receiver do lembrete. */
