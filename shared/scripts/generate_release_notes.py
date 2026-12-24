@@ -566,9 +566,9 @@ def main(argv: list[str] | None = None) -> int:
         appstore_dir = Path(args.out_appstore_dir)
         appstore_dir.mkdir(parents=True, exist_ok=True)
         appstore_footers = {
-            "pt-BR": "Sem conta nem login. Antes de entrar na fila, faça um Check.",
-            "en-US": "No account or sign-in needed. Run a Check before you queue.",
-            "es-ES": "Sin cuenta ni registro. Antes de entrar a la cola, haz un Check.",
+            "pt-BR": "Sem conta nem login. Antes de entrar na fila, faça um Teste.",
+            "en-US": "No account or sign-in needed. Run a test before you queue.",
+            "es-ES": "Sin cuenta ni registro. Antes de entrar a la cola, haz una prueba.",
         }
         for lang in ("pt-BR", "en-US", "es-ES"):
             content = fit_bullets_to_limit(

@@ -1,0 +1,10 @@
+NUEVO: Radiografía de la conexión. Prueba tu Wi-Fi, tu internet o un servidor sin elegir juego.
+
+• Resultado de la prueba rápida más claro, con el mismo formato que la completa.
+• Prueba completa más corta, con la medición bajo carga corregida.
+• El catálogo de juegos ahora está en línea. Si el juego no indica su servidor, eliges la región en el mapa.
+• Widgets rediseñados, en más tamaños y en la pantalla bloqueada.
+• La pantalla sigue encendida mientras la prueba mide.
+• La respuesta del router ahora se mide correctamente.
+• Menos pruebas interrumpidas por un falso cambio de red.
+• “Check” ahora se llama “Prueba”.
