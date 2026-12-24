@@ -2460,3 +2460,4 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Verificar atualização (Android):** a consulta manual sempre responde: há versão nova, já está atualizado ou não deu para verificar.
 - **Plataforma (complemento):** a pessoa não escolhe plataforma, então ela não aparece em nenhum lugar: resultado, detalhes, histórico, filtro de jogos, início, widgets e PDF. Fica só como critério interno de busca e medição.
 - **Anúncio do Raio-X:** o anúncio pedido fica guardado e aparece em qualquer aba com resultado, sem pedidos a mais (um a cada 5 minutos).
+- **VPN no Raio-X (iOS):** o selo só aparece quando há túnel na configuração de rede do sistema; interfaces internas do iOS deixam de contar como VPN.

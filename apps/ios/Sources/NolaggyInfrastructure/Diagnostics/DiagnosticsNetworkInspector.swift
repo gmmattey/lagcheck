@@ -1,9 +1,7 @@
+import CFNetwork
 import Foundation
 import Network
 import NolaggyApplication
-#if canImport(Darwin)
-import Darwin
-#endif
 
 public protocol VPNInterfaceDetecting: Sendable {
     func hasActiveVPNInterface() -> Bool
@@ -12,40 +10,18 @@ public protocol VPNInterfaceDetecting: Sendable {
 public struct DarwinVPNInterfaceDetector: VPNInterfaceDetecting {
     public init() {}
 
+    /// Só conta túnel que aparece na configuração de rede do sistema (VPN conectada). Listar as
+    /// interfaces não serve: o iOS mantém `utun`/`ipsec` próprios sem VPN nenhuma.
     public func hasActiveVPNInterface() -> Bool {
-        #if canImport(Darwin)
-        var ifaddr: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else {
-            return false
+        let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]
+        let scoped = settings?["__SCOPED__"] as? [String: Any]
+        return Self.containsTunnel(scoped.map { Array($0.keys) } ?? [])
+    }
+
+    static func containsTunnel(_ interfaceNames: [String]) -> Bool {
+        interfaceNames.contains { name in
+            ["utun", "tun", "tap", "ppp", "ipsec"].contains { name.lowercased().hasPrefix($0) }
         }
-        defer { freeifaddrs(ifaddr) }
-
-        for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
-            let flags = Int32(ptr.pointee.ifa_flags)
-            let isUp = (flags & IFF_UP) == IFF_UP
-            let isRunning = (flags & IFF_RUNNING) == IFF_RUNNING
-            let isLoopback = (flags & IFF_LOOPBACK) == IFF_LOOPBACK
-            guard isUp, isRunning, !isLoopback else { continue }
-
-            let name = String(cString: ptr.pointee.ifa_name).lowercased()
-            let isVPNName = name.hasPrefix("utun") || name.hasPrefix("ppp") || name.hasPrefix("ipsec")
-            guard isVPNName, let addr = ptr.pointee.ifa_addr else { continue }
-
-            let family = addr.pointee.sa_family
-            if family == UInt8(AF_INET) {
-                return true
-            }
-            if family == UInt8(AF_INET6) {
-                let sin6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
-                // Ignora endereços link-local (fe80::/10) criados pelo sistema sem túnel ativo
-                let isLinkLocal = sin6.__u6_addr.__u6_addr8.0 == 0xFE && (sin6.__u6_addr.__u6_addr8.1 & 0xC0) == 0x80
-                if !isLinkLocal {
-                    return true
-                }
-            }
-        }
-        #endif
-        return false
     }
 }
 
@@ -60,7 +36,7 @@ public struct DiagnosticsNetworkSnapshotProvider: DiagnosticsNetworkInspecting {
         let monitor = NWPathMonitor()
         let queue = DispatchQueue(label: "com.lagcheck.diagnostics.network-inspector")
 
-        let pathResult: (interface: DiagnosticsNetworkInterface, pathImpliesVPN: Bool) = await withTaskCancellationHandler(operation: {
+        let interface: DiagnosticsNetworkInterface = await withTaskCancellationHandler(operation: {
             await withCheckedContinuation { continuation in
                 let gate = ContinuationGate()
                 monitor.pathUpdateHandler = { path in
@@ -74,13 +50,12 @@ public struct DiagnosticsNetworkSnapshotProvider: DiagnosticsNetworkInspecting {
             monitor.cancel()
         })
 
-        let vpnActive = pathResult.pathImpliesVPN || vpnDetector.hasActiveVPNInterface()
-        return DiagnosticsNetworkSnapshot(interface: pathResult.interface, isVPNActive: vpnActive)
+        return DiagnosticsNetworkSnapshot(interface: interface, isVPNActive: vpnDetector.hasActiveVPNInterface())
     }
 
-    static func classify(path: NWPath) -> (interface: DiagnosticsNetworkInterface, pathImpliesVPN: Bool) {
+    static func classify(path: NWPath) -> DiagnosticsNetworkInterface {
         guard path.status == .satisfied else {
-            return (.offline, false)
+            return .offline
         }
 
         let hasWiFi = path.usesInterfaceType(.wifi)
@@ -88,29 +63,27 @@ public struct DiagnosticsNetworkSnapshotProvider: DiagnosticsNetworkInspecting {
         let hasEthernet = path.usesInterfaceType(.wiredEthernet)
 
         if hasEthernet && !hasWiFi && !hasCellular {
-            return (.ethernet, false)
+            return .ethernet
         }
         if hasWiFi {
-            let hasOtherTunnel = path.usesInterfaceType(.other)
-            return (.wifi, hasOtherTunnel)
+            return .wifi
         }
         if hasCellular {
-            let hasOtherTunnel = path.usesInterfaceType(.other)
-            return (.cellular, hasOtherTunnel)
+            return .cellular
         }
         if path.usesInterfaceType(.other) {
             if path.availableInterfaces.contains(where: { $0.type == .wiredEthernet }) {
-                return (.ethernet, false)
+                return .ethernet
             }
             if path.availableInterfaces.contains(where: { $0.type == .wifi }) {
-                return (.wifi, true)
+                return .wifi
             }
             if path.availableInterfaces.contains(where: { $0.type == .cellular }) {
-                return (.cellular, true)
+                return .cellular
             }
-            return (.wifi, true)
+            return .wifi
         }
-        return (.offline, false)
+        return .offline
     }
 
     private final class ContinuationGate: @unchecked Sendable {
