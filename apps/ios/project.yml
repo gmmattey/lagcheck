@@ -178,6 +178,8 @@ targets:
               - lagcheck
         GADApplicationIdentifier: "$(LAGCHECK_ADMOB_APP_ID)"
         LagCheckAdsEnabled: "$(LAGCHECK_ADS_ENABLED)"
+        # Só criptografia isenta (HTTPS do sistema, hash e verificação de assinatura do CryptoKit).
+        ITSAppUsesNonExemptEncryption: false
         LagCheckPrivacyPolicyURL: "$(LAGCHECK_PRIVACY_POLICY_URL)"
         LagCheckSupportURL: "$(LAGCHECK_SUPPORT_URL)"
         # A coleta começa desligada no bundle. Depois de ler a preferência

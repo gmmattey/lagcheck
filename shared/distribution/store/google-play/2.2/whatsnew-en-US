@@ -4,3 +4,4 @@
 • The screen stays on while a test is measuring.
 • Router response is now measured correctly.
 • "Check" is now called "Test".
+• Fixes to Connection X-ray, the server test and results.

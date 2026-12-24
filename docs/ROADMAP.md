@@ -1,5 +1,7 @@
 # Lagcheck — Roadmap, Backlog e Estado Atual
 
+**2.2 com os ajustes do teste (iOS build 26, Android build 20) · 24/12/2026** · Plataforma fora do app, porta opcional, aviso de atualização, anúncio do Raio-X, VPN falsa no iOS e declaração de criptografia isenta. Validar em aparelho antes de promover.
+
 **iOS 2.2 (25) enviado ao TestFlight em 23/12/2026** · Build de distribuição, sem a marca de teste interno. Upload confirmado pelo Xcode; processamento na Apple não conferido. **Antes de promover:** teste em iPhone, DebugView, dimensões no GA4, notas e capturas na ficha.
 
 **Resultado rápido, resposta local e tela acesa em 23/12/2026** · [Decisão 197](DECISOES.md#decisão-197) · Handoff [ios-resultado-rapido.md](../.agents/handoffs/ios-resultado-rapido.md), branch `fix/ios-resultado-rapido`. O resultado do Rápido no iOS e no Android segue a estrutura do Completo; iOS e Android consultam `localhost` na sonda do roteador e mantêm a tela acesa só enquanto medem. Testado no simulador e em testes unitários; aprovado pelo Renan no código. **Falta:** aparelho físico, mais de um roteador (inclusive Windows), tela acesa no App Clip e investigar 21 testes de UI antigos que falham. Na mesma entrega: telemetria 2.2 ([Decisão 198](DECISOES.md#decisão-198)), falta DebugView e registrar as dimensões no GA4; e “Check” virou “Teste” na interface (Decisão 188).
