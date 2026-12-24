@@ -44,6 +44,7 @@ struct DeepCheckFeatureView: View {
     @State private var quickReadingSamples: [ProbeSample] = []
     @State private var showingDetails = false
     @State private var hasCellularConsent = false
+    @State private var consentForLimitedWiFi = false
     @State private var hasTrackedCellularConsentShown = false
     @State private var measurementStartTime: Date?
     @State private var hasTrackedTerminalEvent = false
@@ -391,6 +392,7 @@ struct DeepCheckFeatureView: View {
 
     private var cellularConsentView: some View {
         CellularDataConsentSheet(
+            limitedWiFi: consentForLimitedWiFi,
             onConfirm: {
                 analyticsTracker.track(.mobileDataConsentAction(
                     gameID: activeContext.context.gameID,
@@ -561,7 +563,7 @@ struct DeepCheckFeatureView: View {
     private func quickReadingResultView(reading: CheckReadingResult?) -> some View {
         let region = friendlyRegion.isEmpty
             ? AppLocalization.string("quick_check.region.reference") : friendlyRegion
-        let context = [gameName, Platform.iphone.displayName, friendlyRegion]
+        let context = [gameName, friendlyRegion]
             .filter { !$0.isEmpty }.joined(separator: " · ")
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -1574,6 +1576,7 @@ struct DeepCheckFeatureView: View {
     }
 
     private func presentCellularConsent() {
+        Task { @MainActor in consentForLimitedWiFi = await NWPathWiFiAvailability().isLimitedWiFi() }
         presentation = .cellularConsent
         guard !hasTrackedCellularConsentShown else { return }
         hasTrackedCellularConsentShown = true

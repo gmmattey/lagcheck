@@ -61,7 +61,7 @@ fun QuickResultScreen(
             .verticalScroll(rememberScrollState())
     ) {
         ResultTopBar(
-            context = listOf(game.name, platform, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
+            context = listOf(game.name, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
             onClose = onClose
         )
 

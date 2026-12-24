@@ -150,7 +150,7 @@ fun TechnicalDetailsScreen(
                 }
                 Spacer(modifier = Modifier.height(LagCheckSpacing.space1_5))
                 Text(
-                    text = "${game.name} · $platform · $dateFormatted",
+                    text = "${game.name} · $dateFormatted",
                     style = LagCheckTypography.Subtext,
                     color = LagCheckColors.TextMuted
                 )

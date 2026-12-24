@@ -1435,14 +1435,7 @@ private fun buildAccessibilityLabel(
         )
     }
     val title = WidgetPresentation.displayGameTitle(state.gameId, state.gameName, language)
-    val platformEstimate = if (WidgetPresentation.isMobilePlatform(state.platform)) {
-        ""
-    } else {
-        localized.getString(
-            R.string.widget_a11y_estimated_for,
-            WidgetPresentation.estimatedPlatformLongLabel(state.platform)
-        )
-    }
+    val platformEstimate = ""
     val unavailable = localized.getString(R.string.widget_a11y_unavailable)
     val jitterReadable = state.jitterMs?.takeIf { it.isFinite() && it >= 0.0 }?.let { "${it.roundToInt()} ms" } ?: unavailable
     val lossReadable = state.packetLossPercent?.takeIf { it.isFinite() && it >= 0.0 }?.let {

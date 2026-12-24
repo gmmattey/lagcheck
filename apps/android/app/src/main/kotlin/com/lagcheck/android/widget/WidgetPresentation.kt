@@ -24,33 +24,6 @@ internal object WidgetPresentation {
         return gameName
     }
 
-    fun estimatedPlatformShortLabel(platform: String?): String? {
-        return when (normalizedPlatformKey(platform)) {
-            "mobile", "iphone", "android" -> null
-            "playstation" -> "PS (est.)"
-            "xbox" -> "Xbox (est.)"
-            "pc" -> "PC (est.)"
-            "nintendo" -> "Switch (est.)"
-            else -> null
-        }
-    }
-
-    fun estimatedPlatformLongLabel(platform: String?): String {
-        return when (normalizedPlatformKey(platform)) {
-            "mobile", "iphone", "android" -> "Android"
-            "playstation" -> "PlayStation (est.)"
-            "xbox" -> "Xbox (est.)"
-            "pc" -> "PC (est.)"
-            "nintendo" -> "Switch (est.)"
-            else -> "Android"
-        }
-    }
-
-    fun isMobilePlatform(platform: String?): Boolean {
-        val key = normalizedPlatformKey(platform)
-        return key == "mobile" || key == "iphone" || key == "android" || key.isEmpty()
-    }
-
     fun formattedClockTime(capturedAtMillis: Long, language: ReadinessLanguage): String {
         val locale = javaLocaleFor(language)
         return DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(capturedAtMillis))
@@ -71,20 +44,11 @@ internal object WidgetPresentation {
         return String.format(javaLocaleFor(language), "%.1f%%", rounded)
     }
 
-    fun metaLineShort(state: WidgetSnapshotState, language: ReadinessLanguage): String {
-        val time = formattedClockTime(state.capturedAt, language)
-        val est = estimatedPlatformShortLabel(state.platform)
-        return if (est != null) "$est · $time" else "${state.regionLabel} · $time"
-    }
+    fun metaLineShort(state: WidgetSnapshotState, language: ReadinessLanguage): String =
+        "${state.regionLabel} · ${formattedClockTime(state.capturedAt, language)}"
 
     fun metaLineLong(state: WidgetSnapshotState, language: ReadinessLanguage, withRefreshGlyph: Boolean = false): String {
-        val time = formattedClockTime(state.capturedAt, language)
-        val platformLabel = estimatedPlatformLongLabel(state.platform)
-        val base = if (isMobilePlatform(state.platform)) {
-            "${state.regionLabel} · $platformLabel · $time"
-        } else {
-            "$platformLabel · ${state.regionLabel} · $time"
-        }
+        val base = metaLineShort(state, language)
         return if (withRefreshGlyph) "$base · ↻" else base
     }
 

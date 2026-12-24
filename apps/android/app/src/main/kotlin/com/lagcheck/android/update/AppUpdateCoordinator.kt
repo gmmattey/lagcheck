@@ -41,6 +41,8 @@ sealed interface AppUpdateUiState {
         val apkFile: File
     ) : AppUpdateUiState
     data class UpToDate(val version: String) : AppUpdateUiState
+    /** A consulta manual não conseguiu falar com a origem: não dá para afirmar que está atualizado. */
+    data object CheckFailed : AppUpdateUiState
     data class Error(val message: String) : AppUpdateUiState
 }
 
@@ -126,7 +128,8 @@ class AppUpdateCoordinator(
                 }
             } else {
                 // Fluxo principal para APK direto / Sideload
-                val feedRelease = runCatching { releaseFeed.fetchLatestRelease() }.getOrNull()
+                val feed = runCatching { releaseFeed.fetchLatestRelease() }
+                val feedRelease = feed.getOrNull()
                 if (feedRelease != null) {
                     cachedRelease = feedRelease
                     _uiState.value = AppUpdateUiState.UpdateAvailable(
@@ -139,7 +142,11 @@ class AppUpdateCoordinator(
                         canAutoDownload = feedRelease.isApkAsset
                     )
                 } else {
-                    _uiState.value = if (manual) AppUpdateUiState.UpToDate(installedVersionName) else AppUpdateUiState.Idle
+                    _uiState.value = when {
+                        !manual -> AppUpdateUiState.Idle
+                        feed.isFailure -> AppUpdateUiState.CheckFailed
+                        else -> AppUpdateUiState.UpToDate(installedVersionName)
+                    }
                 }
             }
         }

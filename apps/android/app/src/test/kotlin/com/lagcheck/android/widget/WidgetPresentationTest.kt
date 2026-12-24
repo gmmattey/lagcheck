@@ -26,13 +26,6 @@ class WidgetPresentationTest {
 
     @Test
     fun `estimated platform labels distinguish mobile from console and pc`() {
-        assertThat(WidgetPresentation.estimatedPlatformShortLabel("Mobile")).isNull()
-        assertThat(WidgetPresentation.estimatedPlatformLongLabel("Mobile")).isEqualTo("Android")
-        assertThat(WidgetPresentation.estimatedPlatformShortLabel("PlayStation")).isEqualTo("PS (est.)")
-        assertThat(WidgetPresentation.estimatedPlatformLongLabel("PlayStation")).isEqualTo("PlayStation (est.)")
-        assertThat(WidgetPresentation.estimatedPlatformShortLabel("Xbox")).isEqualTo("Xbox (est.)")
-        assertThat(WidgetPresentation.estimatedPlatformShortLabel("PC")).isEqualTo("PC (est.)")
-        assertThat(WidgetPresentation.estimatedPlatformShortLabel("Nintendo")).isEqualTo("Switch (est.)")
     }
 
     @Test

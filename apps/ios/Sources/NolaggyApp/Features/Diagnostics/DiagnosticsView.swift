@@ -37,7 +37,7 @@ final class DiagnosticsViewModel: ObservableObject {
 
     // DX-01 Servidor
     @Published var serverHostInput: String = ""
-    @Published var serverPortInput: String = "27015"
+    @Published var serverPortInput: String = ""
     @Published private(set) var validationError: DiagnosticsTargetError?
     @Published private(set) var serverStage: DiagnosticsCustomServerStage?
     @Published private(set) var liveResolvedIPs: [String] = []
@@ -255,11 +255,19 @@ final class DiagnosticsViewModel: ObservableObject {
     }
 
     func validateCurrentServerTarget() -> DiagnosticsTarget? {
-        let result = DiagnosticsReadingBridge.validateTarget(
+        // Sem porta informada: site responde em 443; IP de servidor de jogo, em 27015 (Decisão 199).
+        var result = DiagnosticsReadingBridge.validateTarget(
             host: serverHostInput,
             port: serverPortInput,
-            defaultPort: 27015
+            defaultPort: 443
         )
+        if result.target?.kind != .hostname {
+            result = DiagnosticsReadingBridge.validateTarget(
+                host: serverHostInput,
+                port: serverPortInput,
+                defaultPort: 27015
+            )
+        }
         guard result.valid, let target = result.target else {
             validationError = result.error ?? .invalidHost
             return nil
@@ -950,7 +958,7 @@ struct DiagnosticsView: View {
                 TextField(
                     "",
                     text: $viewModel.serverPortInput,
-                    prompt: Text(verbatim: "27015").foregroundStyle(NLColor.textTertiary)
+                    prompt: Text(LocalizedStringKey("dx.server.port_optional")).foregroundStyle(NLColor.textTertiary)
                 )
                 .font(NLTypography.statusLine)
                 .foregroundStyle(NLColor.textPrimary)

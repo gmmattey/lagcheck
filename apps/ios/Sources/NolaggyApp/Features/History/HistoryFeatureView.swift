@@ -125,7 +125,7 @@ struct HistoryView: View {
         return VStack(alignment: .leading, spacing: NLSpacing.space3) {
             if let context {
                 Text([context.observedPhoneNetwork.map { localizedNetworkLabel($0.rawValue) },
-                      AppLocalization.regionName(context.regionID), context.context.platform.displayName]
+                      AppLocalization.regionName(context.regionID)]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(NLTypography.footnote).foregroundStyle(NLColor.textSecondary)
             }

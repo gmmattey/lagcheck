@@ -128,8 +128,7 @@ fun HistoryScreen(
     val contextLabel = remember(state.contextNetwork, state.contextRegionId, state.contextPlatform, AppLocale.language) {
         listOfNotNull(
             networkDisplayLabel(state.contextNetwork),
-            state.contextRegionId?.takeIf { it.isNotBlank() }?.let(routeRegionName)?.takeIf { it.isNotBlank() },
-            platformDisplayLabel(state.contextPlatform)
+            state.contextRegionId?.takeIf { it.isNotBlank() }?.let(routeRegionName)?.takeIf { it.isNotBlank() }
         ).joinToString(" · ").takeIf { it.isNotBlank() }
     }
 

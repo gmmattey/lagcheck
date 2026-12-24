@@ -235,21 +235,8 @@ struct LagCheckWidgetEntryView: View {
         return WidgetPresentationFormatter.formattedClockTime(targetDate, locale: WidgetLocalization.locale)
     }
 
-    private func metaPrefixOnly(for snapshot: WidgetTelemetrySnapshot, long: Bool) -> String {
-        if long {
-            let platformLabel = WidgetPresentationFormatter.estimatedPlatformLongLabel(
-                for: snapshot.platform,
-                languageCode: langCode
-            )
-            if snapshot.platform == nil || snapshot.platform == .iphone {
-                return "\(snapshot.regionLabel) · \(platformLabel)"
-            }
-            return "\(platformLabel) · \(snapshot.regionLabel)"
-        }
-        return WidgetPresentationFormatter.estimatedPlatformShortLabel(
-            for: snapshot.platform,
-            languageCode: langCode
-        ) ?? snapshot.regionLabel
+    private func metaPrefixOnly(for snapshot: WidgetTelemetrySnapshot) -> String {
+        snapshot.regionLabel
     }
 
     @ViewBuilder
@@ -260,7 +247,7 @@ struct LagCheckWidgetEntryView: View {
         overCover: Bool = false
     ) -> some View {
         HStack(spacing: 3) {
-            Text(verbatim: metaPrefixOnly(for: snapshot, long: long))
+            Text(verbatim: metaPrefixOnly(for: snapshot))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(0)
@@ -952,16 +939,6 @@ struct LagCheckWidgetEntryView: View {
             gameName: snapshot.gameName,
             languageCode: langCode
         )
-        let platformEstimate: String
-        if let platform = snapshot.platform, platform != .iphone {
-            let platformName = WidgetPresentationFormatter.estimatedPlatformLongLabel(
-                for: platform,
-                languageCode: langCode
-            )
-            platformEstimate = WidgetLocalization.format("widget.a11y.estimated_for", platformName)
-        } else {
-            platformEstimate = ""
-        }
         let jitterReadable = snapshot.jitterMs.flatMap { val -> String? in
             guard val.isFinite, val >= 0 else { return nil }
             return "\(Int(val.rounded())) ms"
@@ -973,7 +950,7 @@ struct LagCheckWidgetEntryView: View {
         return WidgetLocalization.format(
             "widget.a11y.result_full",
             title,
-            platformEstimate,
+            "",
             snapshot.regionLabel,
             snapshot.verdict.widgetHeadline,
             Int(snapshot.rttMedianMs.rounded()),

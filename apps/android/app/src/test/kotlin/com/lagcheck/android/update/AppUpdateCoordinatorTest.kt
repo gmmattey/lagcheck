@@ -94,6 +94,27 @@ class AppUpdateCoordinatorTest {
     }
 
     @Test
+    fun whenFeedFailsManualCheckDoesNotClaimUpToDate() = testScope.runTest {
+        val coordinator = AppUpdateCoordinator(
+            context = null,
+            scope = this,
+            installedVersionName = "1.0",
+            installedVersionCode = 1,
+            isStoreInstall = false,
+            releaseFeed = object : ReleaseFeed {
+                override suspend fun fetchLatestRelease(): AppRelease? = throw java.io.IOException("offline")
+            },
+            downloader = ApkDownloader(File(System.getProperty("java.io.tmpdir"), "lagcheck_offline")),
+            ioDispatcher = testDispatcher
+        )
+
+        coordinator.checkForUpdates(manual = true)
+        advanceUntilIdle()
+
+        assertThat(coordinator.uiState.value).isEqualTo(AppUpdateUiState.CheckFailed)
+    }
+
+    @Test
     fun whenInstallPermissionMissingInManifestEmitsErrorInsteadOfCrashing() = testScope.runTest {
         val tempDir = File.createTempFile("lagcheck_test", "dir3").apply {
             delete()
