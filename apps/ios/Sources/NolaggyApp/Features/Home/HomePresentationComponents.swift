@@ -1300,20 +1300,6 @@ struct HomeCatalogView: View {
     @ViewBuilder private var catalogControls: some View {
         HStack(spacing: NLSpacing.sm) {
             Menu {
-                Section(LocalizedStringKey("games.filter.platform")) {
-                    ForEach(PlatformFilter.allCases) { option in
-                        Button {
-                            platformFilter = option
-                        } label: {
-                            if platformFilter == option {
-                                Label(LocalizedStringKey(option.localizationKey), systemImage: "checkmark")
-                            } else {
-                                Text(LocalizedStringKey(option.localizationKey))
-                            }
-                        }
-                        .accessibilityIdentifier("catalog-platform-filter-\(option.rawValue)")
-                    }
-                }
                 Section(LocalizedStringKey("games.filter.history")) {
                     ForEach(HistoryFilter.allCases) { option in
                         Button {

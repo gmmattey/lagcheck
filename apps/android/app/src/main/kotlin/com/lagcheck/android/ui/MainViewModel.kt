@@ -138,6 +138,8 @@ sealed class Screen {
         val isPhaseRest: Boolean = true,
         val isCancelled: Boolean = false,
         val showMobileDataConsent: Boolean = false,
+        /** O consentimento veio de um Wi-Fi que o sistema trata como rede com franquia. */
+        val limitedWiFi: Boolean = false,
         val cancelReason: CancelReason? = null,
         val destinationName: String = "",
         /** Região medida (id do catálogo); o mapa em si vive em [MainViewModel.routeMap]. */
@@ -969,6 +971,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 platform = resolvedPlatform,
                 connectionType = observedConnection,
                 showMobileDataConsent = true,
+                limitedWiFi = radioSnapshot?.transportType == RadioTelemetrySnapshot.TransportType.WIFI,
                 mode = CheckMode.COMPLETE
             )
             return
@@ -2190,7 +2193,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val validation = DiagnosticsTargetValidator.validate(
             rawHost = current.serverHostInput,
             rawPort = current.serverPortInput,
-            defaultPort = null
+            defaultPort = DiagnosticsTargetValidator.suggestedPort(current.serverHostInput)
         )
         val target = validation.target
         if (!validation.valid || target == null) {
@@ -2229,7 +2232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val validation = DiagnosticsTargetValidator.validate(
             rawHost = current.serverHostInput,
             rawPort = current.serverPortInput,
-            defaultPort = null
+            defaultPort = DiagnosticsTargetValidator.suggestedPort(current.serverHostInput)
         )
         val target = validation.target
         if (!validation.valid || target == null) {

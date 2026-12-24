@@ -88,6 +88,7 @@ fun CheckCockpitScreen(
     wifiStageStatus: WifiStageStatus = WifiStageStatus.NOT_WIFI,
     wifiReading: CheckReadingResult? = null,
     showMobileDataConsent: Boolean = false,
+    limitedWiFi: Boolean = false,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onConfirmMobileData: () -> Unit,
@@ -238,21 +239,21 @@ fun CheckCockpitScreen(
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space4))
 
                     Text(
-                        text = tr("Uso de dados móveis"),
+                        text = if (limitedWiFi) tr("Este Wi-Fi está limitado") else tr("Uso de dados móveis"),
                         style = LagCheckTypography.SectionHeader.copy(fontSize = 24.sp),
                         color = LagCheckColors.TextPrimary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
                     Text(
-                        text = tr("O teste usa dados móveis para avaliar sua conexão sob carga."),
+                        text = if (limitedWiFi) tr("O sistema trata este Wi-Fi como rede com franquia: roteado do celular ou economia de dados.") else tr("O teste usa dados móveis para avaliar sua conexão sob carga."),
                         style = LagCheckTypography.BodyMedium,
                         color = LagCheckColors.TextMuted,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(LagCheckSpacing.space2))
                     Text(
-                        text = tr("O teste usa até 50 MB de dados móveis."),
+                        text = if (limitedWiFi) tr("O teste usa até 50 MB.") else tr("O teste usa até 50 MB de dados móveis."),
                         style = LagCheckTypography.Subtext,
                         color = LagCheckColors.TextSecondary,
                         textAlign = TextAlign.Center
@@ -274,7 +275,7 @@ fun CheckCockpitScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = tr("Continuar com dados móveis"),
+                                text = if (limitedWiFi) tr("Continuar") else tr("Continuar com dados móveis"),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

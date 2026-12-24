@@ -130,6 +130,8 @@ final class IOSAdConsent: ObservableObject {
 @MainActor
 private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoaderDelegate {
     private static let frequency = NativeAdFrequency()
+    /// Um só no Raio-X: trocar de aba ou medir de novo não joga fora o anúncio já pedido.
+    static let xray = IOSNativeAdLoader()
     @Published private(set) var loading = false
     @Published private(set) var ad: NativeAd?
     private var loader: AdLoader?
@@ -137,7 +139,8 @@ private final class IOSNativeAdLoader: NSObject, ObservableObject, NativeAdLoade
     private var label = ""
 
     func load(_ placement: NativeAdFrequency.Placement) {
-        guard loader == nil, ad == nil, Self.frequency.claim(placement) else { return }
+        guard loader == nil, ad == nil || self === Self.xray, Self.frequency.claim(placement) else { return }
+        ad = nil
         loading = true
         let label = String(describing: placement)
         self.label = label
@@ -182,7 +185,12 @@ struct NativeAdSlot: View {
     let placement: NativeAdFrequency.Placement
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var consent = IOSAdConsent.shared
-    @StateObject private var loader = IOSNativeAdLoader()
+    @StateObject private var loader: IOSNativeAdLoader
+
+    init(placement: NativeAdFrequency.Placement) {
+        self.placement = placement
+        _loader = StateObject(wrappedValue: placement == .xray ? .xray : IOSNativeAdLoader())
+    }
 
     private var eligible: Bool { consent.canRequestAds && scenePhase == .active }
 
@@ -205,7 +213,8 @@ struct NativeAdSlot: View {
         .task(id: eligible) {
             guard !Task.isCancelled else { return }
             guard eligible else {
-                loader.discard()
+                // No Raio-X o anúncio só é descartado quando o consentimento cai; fora disso apenas some.
+                if placement != .xray || !consent.canRequestAds { loader.discard() }
                 return
             }
             loader.load(placement)

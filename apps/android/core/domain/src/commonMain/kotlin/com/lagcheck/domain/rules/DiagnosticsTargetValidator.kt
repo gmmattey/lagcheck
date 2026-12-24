@@ -41,6 +41,10 @@ data class DiagnosticsTargetValidationResult(
  */
 object DiagnosticsTargetValidator {
 
+    /** Porta usada quando a pessoa não informa: site responde em 443; IP de servidor de jogo, em 27015 (Decisão 199). */
+    fun suggestedPort(rawHost: String): Int =
+        if (validate(rawHost, defaultPort = 443).target?.kind == DiagnosticsHostKind.HOSTNAME) 443 else 27015
+
     fun validate(
         rawHost: String,
         rawPort: String? = null,

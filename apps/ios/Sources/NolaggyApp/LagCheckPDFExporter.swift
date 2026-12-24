@@ -80,7 +80,6 @@ public enum LagCheckPDFExporter {
     // MARK: - PDF 2: Relatório do Veredito da Medição (Resultado)
     public static func generateMeasurementResultPDF(
         gameName: String,
-        platformName: String,
         regionName: String,
         verdictHeadline: String,
         verdictColor: UIColor,
@@ -112,7 +111,7 @@ public enum LagCheckPDFExporter {
                 var currentY: CGFloat = 40
 
                 // 1. Cabeçalho LagCheck
-                drawHeader(ctx: ctx, title: "ATESTADO DE PRONTIDÃO PARA JOGOS", subtitle: "\(gameName.uppercased()) · \(platformName.uppercased()) · \(regionName.uppercased())", currentY: &currentY, pageWidth: pageWidth)
+                drawHeader(ctx: ctx, title: "ATESTADO DE PRONTIDÃO PARA JOGOS", subtitle: "\(gameName.uppercased()) · \(regionName.uppercased())", currentY: &currentY, pageWidth: pageWidth)
 
                 // 2. Card Heroico de Veredito
                 drawVerdictCard(ctx: ctx, headline: verdictHeadline, subtitle: verdictSubtitle, color: verdictColor, scoreText: scoreText, currentY: &currentY, pageWidth: pageWidth)

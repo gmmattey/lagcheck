@@ -785,14 +785,6 @@ private fun FilterGamesBottomSheet(
             }
 
             FilterOptionGroup(
-                title = tr("PLATAFORMA"),
-                options = PlatformFilter.entries,
-                selectedOption = platformFilter,
-                labelFor = { tr(it.label) },
-                onSelected = onPlatformSelected
-            )
-
-            FilterOptionGroup(
                 title = tr("HISTÓRICO"),
                 options = HistoryFilter.entries,
                 selectedOption = historyFilter,

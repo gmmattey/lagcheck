@@ -340,7 +340,7 @@ fun VerdictScreen(
     ) {
         // 1. Top bar: Voltar e Contexto
         ResultTopBar(
-            context = listOf(game.name, platform, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
+            context = listOf(game.name, regionLabel).filter { it.isNotBlank() }.joinToString(" · "),
             onClose = onClose
         )
 

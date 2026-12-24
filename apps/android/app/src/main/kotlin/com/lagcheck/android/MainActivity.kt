@@ -518,6 +518,7 @@ class MainActivity : ComponentActivity() {
                             wifiStageStatus = screen.wifiStageStatus,
                             wifiReading = screen.wifiReading,
                             showMobileDataConsent = screen.showMobileDataConsent,
+                            limitedWiFi = screen.limitedWiFi,
                             onCancel = {
                                 viewModel.cancelCheck()
                             },

@@ -4,6 +4,7 @@ import NolaggyDesign
 /// Sheet canônica de consentimento de franquia de dados móveis (Decisão 36).
 /// Exibida antes do início do Check Completo em conexões de rede móvel (celular).
 struct CellularDataConsentSheet: View {
+    var limitedWiFi = false
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
@@ -19,18 +20,18 @@ struct CellularDataConsentSheet: View {
                     .background(NLColor.accentPrimarySubtle, in: Circle())
                     .accessibilityHidden(true)
 
-                Text("deep_check.cellular_consent.title")
+                Text(LocalizedStringKey(limitedWiFi ? "deep_check.limited_wifi_consent.title" : "deep_check.cellular_consent.title"))
                     .font(NLTypography.headline)
                     .foregroundStyle(NLColor.textPrimary)
                     .multilineTextAlignment(.center)
 
-                Text("deep_check.cellular_consent.message")
+                Text(LocalizedStringKey(limitedWiFi ? "deep_check.limited_wifi_consent.message" : "deep_check.cellular_consent.message"))
                     .font(NLTypography.body)
                     .foregroundStyle(NLColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("deep_check.cellular_consent.limit")
+                Text(LocalizedStringKey(limitedWiFi ? "deep_check.limited_wifi_consent.limit" : "deep_check.cellular_consent.limit"))
                     .font(NLTypography.footnote)
                     .foregroundStyle(NLColor.textSecondary)
                     .multilineTextAlignment(.center)
@@ -41,7 +42,7 @@ struct CellularDataConsentSheet: View {
 
             VStack(spacing: NLSpacing.sm) {
                 PrimaryButton(
-                    title: "deep_check.cellular_consent.confirm",
+                    title: limitedWiFi ? "deep_check.limited_wifi_consent.confirm" : "deep_check.cellular_consent.confirm",
                     action: onConfirm
                 )
                 .accessibilityIdentifier("cellular-consent-confirm")

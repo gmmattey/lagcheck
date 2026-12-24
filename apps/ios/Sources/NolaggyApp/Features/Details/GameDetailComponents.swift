@@ -74,35 +74,14 @@ struct GameDetailMeasurementScope: View {
     }
 
     private var iconName: String {
-        switch platform {
-        case .iphone: return "iphone"
-        case .playstation: return "playstation.logo"
-        case .xbox: return "xbox.logo"
-        case .pc: return "display"
-        case .nintendo: return "gamecontroller.fill"
-        }
+        if platform == .iphone { return "iphone" }
+        return externalLink == .wifi ? "wifi" : "cable.connector"
     }
 
     private var scopeText: String {
-        switch platform {
-        case .iphone:
-            return AppLocalization.string("game_detail.scope.iphone", comment: "")
-        case .playstation:
-            return externalScope(for: "PlayStation")
-        case .xbox:
-            return externalScope(for: "Xbox")
-        case .nintendo:
-            return externalScope(for: "Nintendo Switch")
-        case .pc:
-            return externalScope(for: "PC")
-        }
-    }
-
-    private func externalScope(for platformName: String) -> String {
-        let connectionKey = externalLink == .wifi
-            ? "game_detail.scope.external_wifi %@"
-            : "game_detail.scope.external_cable %@"
-        return String(format: AppLocalization.string(connectionKey, comment: ""), platformName)
+        let key = platform == .iphone ? "game_detail.scope.iphone"
+            : externalLink == .wifi ? "game_detail.scope.other_wifi" : "game_detail.scope.other_cable"
+        return AppLocalization.string(key, comment: "")
     }
 }
 

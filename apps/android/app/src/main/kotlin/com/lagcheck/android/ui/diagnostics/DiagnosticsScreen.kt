@@ -123,7 +123,7 @@ data class DiagnosticsUiState(
     val resolvedInternetRegionId: String? = null,
     val internetReading: DiagnosticsReadingResult? = null,
     val serverHostInput: String = "",
-    val serverPortInput: String = "27015",
+    val serverPortInput: String = "",
     val validationError: DiagnosticsTargetError? = null,
     val dnsFailed: Boolean = false,
     val resolvedIps: List<ResolvedIp> = emptyList(),
@@ -641,7 +641,11 @@ private fun ServerContent(
 ) {
     val focusManager = LocalFocusManager.current
     val validationPreview = remember(state.serverHostInput, state.serverPortInput) {
-        DiagnosticsTargetValidator.validate(state.serverHostInput, state.serverPortInput, defaultPort = null)
+        DiagnosticsTargetValidator.validate(
+            state.serverHostInput,
+            state.serverPortInput,
+            defaultPort = DiagnosticsTargetValidator.suggestedPort(state.serverHostInput)
+        )
     }
     val currentTargetKey = validationPreview.target?.toTargetKey()
     val isCurrentTargetSaved = currentTargetKey != null && savedTargets.any { it.targetKey == currentTargetKey }
@@ -687,7 +691,7 @@ private fun ServerContent(
             DiagnosticsTextField(
                 value = state.serverPortInput,
                 onValueChange = onPortChange,
-                placeholder = "27015",
+                placeholder = tr("Opcional"),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done
