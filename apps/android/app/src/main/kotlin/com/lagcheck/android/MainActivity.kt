@@ -287,6 +287,17 @@ class MainActivity : ComponentActivity() {
             val isMeasuring = currentScreen is Screen.Measurement ||
                 currentScreen is Screen.RegionalSelection ||
                 (currentScreen is Screen.Diagnostics && diagnosticsState.isRunning)
+
+            // Tela acesa só enquanto mede: apagar leva o app a segundo plano e descarta o teste.
+            val hostView = androidx.compose.ui.platform.LocalView.current
+            // Esperando a pessoa (seletor, cancelado, falha, dados móveis): a tela pode apagar.
+            val waitingUser = (currentScreen as? Screen.RegionalSelection)?.isConfirming == false ||
+                (currentScreen as? Screen.Measurement)?.let { it.isCancelled || it.showMobileDataConsent } == true
+            val keepAwake = isMeasuring && !waitingUser
+            androidx.compose.runtime.DisposableEffect(hostView, keepAwake) {
+                hostView.keepScreenOn = keepAwake
+                onDispose { hostView.keepScreenOn = false }
+            }
             val isNeedsInstallPerm = updateState is com.lagcheck.android.update.AppUpdateUiState.NeedsInstallPermission
             androidx.compose.runtime.DisposableEffect(isNeedsInstallPerm, updateState) {
                 val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -412,9 +423,11 @@ class MainActivity : ComponentActivity() {
                                 viewModel.startGeneralCheck()
                             },
                             onStartGameCheck = { game ->
+                                viewModel.onGameStartedFromHome(game)
                                 viewModel.startCheck(targetGame = game)
                             },
                             onStartGameCheckWithMode = { game, mode ->
+                                viewModel.onGameStartedFromHome(game)
                                 viewModel.startCheck(targetGame = game, mode = mode)
                             },
                             defaultCheckMode = defaultCheckMode,
@@ -458,11 +471,11 @@ class MainActivity : ComponentActivity() {
                             onGameSelected = { game, mode ->
                                 viewModel.chooseGame(game)
                                 gamesOpenedFromHome = false
-                                viewModel.startCheck(targetGame = game, mode = mode)
+                                viewModel.startCheck(targetGame = game, mode = mode, origin = com.lagcheck.android.analytics.EntryOrigin.GAME)
                             },
                             onStartGeneralCheck = {
                                 gamesOpenedFromHome = false
-                                viewModel.startGeneralCheck()
+                                viewModel.startGeneralCheck(origin = com.lagcheck.android.analytics.EntryOrigin.GAME)
                             },
                             defaultCheckMode = defaultCheckMode,
                             showNativeAd = showNativeAd,
@@ -558,8 +571,8 @@ class MainActivity : ComponentActivity() {
                                     viewModel.navigateTo(Screen.HostDuelVersus(res.first, res.second, screen.game.name))
                                 }
                             },
-                            onShareChannel = { channel ->
-                                viewModel.onResultShared(screen.game, screen.evaluation.platform, channel)
+                            onShare = { attempt, signal ->
+                                viewModel.onShare(screen.game.id, screen.evaluation.platform, attempt, signal)
                             },
                             wifiReading = screen.wifiReading,
                             isWiFiConnection = screen.isWiFiConnection
@@ -572,6 +585,8 @@ class MainActivity : ComponentActivity() {
                         }
                         QuickResultScreen(
                             game = screen.game,
+                            platform = screen.platform,
+                            regionIsGameScope = screen.regionIsGameScope,
                             routeRegionId = screen.routeRegionId,
                             regionLabel = screen.regionLabel,
                             routeReading = screen.routeReading,
@@ -580,6 +595,9 @@ class MainActivity : ComponentActivity() {
                             onStartCompleteCheck = {
                                 viewModel.startCompleteCheck(screen.game, screen.platform)
                             },
+                            onRetry = {
+                                viewModel.retryCheck()
+                            },
                             onClose = {
                                 viewModel.navigateTo(Screen.Home)
                             }
@@ -587,10 +605,18 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is Screen.HostDuelVersus -> {
+                        screen.measured?.let { (game, evaluation) ->
+                            androidx.compose.runtime.LaunchedEffect(screen) {
+                                viewModel.onResultViewed(game, evaluation)
+                            }
+                        }
                         com.lagcheck.android.ui.duel.HostDuelVersusScreen(
                             challenger = screen.challenger,
                             opponent = screen.opponent,
                             gameTitle = screen.gameTitle,
+                            onShare = { attempt, signal ->
+                                viewModel.onShare(screen.opponent.gameId, selectedPlatform, attempt, signal)
+                            },
                             onDismiss = {
                                 viewModel.navigateTo(Screen.Home)
                             }
@@ -634,9 +660,10 @@ class MainActivity : ComponentActivity() {
                             regionName = itemRegion,
                             onRetry = {
                                 if (com.lagcheck.session.PlatformLabels.isGenericGameId(screen.item.gameId)) {
-                                    viewModel.startGeneralCheck()
+                                    viewModel.startGeneralCheck(origin = com.lagcheck.android.analytics.EntryOrigin.HISTORY)
                                 } else {
-                                    viewModel.startCheck(targetGame = itemGame)
+                                    viewModel.onGameStartedFromHome(itemGame)
+                                    viewModel.startCheck(targetGame = itemGame, origin = com.lagcheck.android.analytics.EntryOrigin.HISTORY)
                                 }
                             },
                             onClose = {

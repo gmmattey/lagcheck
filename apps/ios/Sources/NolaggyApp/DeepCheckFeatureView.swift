@@ -8,6 +8,8 @@ import NolaggyInfrastructure
 /// Snapshot assinado dos servidores candidatos para a pré-leitura regional
 /// (Decisão 90), com a preferência manual salva em Ajustes.
 struct RegionalSnapshotRequest {
+    /// `region_selection` da regra que escolheu as regiões (analytics).
+    var selection: String? = nil
     let snapshot: RegionalSelectionSnapshot
     let manualRegionID: String?
 }
@@ -32,6 +34,7 @@ struct DeepCheckFeatureView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var presentation: Presentation = .intro
     @State private var navigationPath: [NavigationScreen] = []
     @State private var samples: [ProbeSample] = []
@@ -46,12 +49,17 @@ struct DeepCheckFeatureView: View {
     @State private var hasTrackedTerminalEvent = false
     @State private var hasTrackedStart = false
     @State private var cancellationReason: MeasurementCancellationReason?
+    @State private var entryOrigin: EntryOrigin
+    @State private var regionSelection: String?
+    /// Tentativa do resultado exibido, só em memória (Decisão 182).
+    @State private var attemptRef: AnalyticsJourney.AttemptRef?
     @State private var reviewPromptTask: Task<Void, Never>?
     @State private var displayProgress: Double = 0.04
     @State private var loadFraction: Double = 0
     /// Mapa de medição (comportamento do site): recebe a região escolhida e uma
     /// sonda por resposta UDP real lida do coordenador.
     @State private var routeMap: RouteMapController
+    @State private var quickResultMap = RouteMapController()
     /// Pré-leitura regional antes do Check (Decisão 90, paridade com o Android).
     private let regionalGate: RegionalGate?
     @State private var testRegionChoice: String?
@@ -96,8 +104,10 @@ struct DeepCheckFeatureView: View {
         routeMap: RouteMapController? = nil,
         regionalGate: RegionalGate? = nil,
         onMeasurementCompleted: (([ProbeSample], MeasurementHistoryEntry?) -> Void)? = nil,
-        mode: CheckMode = .complete
+        mode: CheckMode = .complete,
+        entryOrigin: EntryOrigin = .home
     ) {
+        _entryOrigin = State(initialValue: entryOrigin)
         self.regionalGate = regionalGate
         _activeContext = State(initialValue: resolvedContext)
         _routeMap = State(initialValue: routeMap ?? RouteMapController())
@@ -109,12 +119,20 @@ struct DeepCheckFeatureView: View {
         self.autoStart = autoStart
         self.incomingDuel = incomingDuel
         self.onMeasurementCompleted = onMeasurementCompleted
-        _mode = State(initialValue: mode)
-        usesFixture = UITestFixtures.isEnabled("-ui-fixture-deep-result") || UITestFixtures.isEnabled("-ui-fixture-deep-inconclusive")
+        let quickFixture = UITestFixtures.quickResultFixture
+        _mode = State(initialValue: quickFixture == nil ? mode : .quick)
+        if quickFixture != nil {
+            _onWiFi = State(initialValue: true)
+            _gatewayProbeSamples = State(initialValue: UITestFixtures.gatewaySamples)
+            _hasCompletedGatewayProbe = State(initialValue: true)
+        }
+        usesFixture = quickFixture != nil || UITestFixtures.isEnabled("-ui-fixture-deep-result") || UITestFixtures.isEnabled("-ui-fixture-deep-inconclusive")
         _coordinator = State(initialValue: MeasurementTransportFactory.deepCheckCoordinator(historyRepository: historyRepository))
         _quickReadingCoordinator = State(initialValue: MeasurementTransportFactory.quickReadingCoordinator())
         let initialPresentation: Presentation
-        if UITestFixtures.isEnabled("-ui-fixture-deep-inconclusive") {
+        if let quickFixture {
+            initialPresentation = .quickResult(quickFixture.reading)
+        } else if UITestFixtures.isEnabled("-ui-fixture-deep-inconclusive") {
             initialPresentation = .inconclusive
         } else if usesFixture {
             initialPresentation = .result(UITestFixtures.validDeepResult, .measured)
@@ -171,6 +189,10 @@ struct DeepCheckFeatureView: View {
                 start()
             }
         }
+        // Tela acesa só enquanto mede: apagar leva o app a segundo plano e descarta o teste.
+        .onChange(of: keepsScreenAwake, initial: true) { _, keepAwake in
+            UIApplication.shared.isIdleTimerDisabled = keepAwake
+        }
         .onChange(of: isMeasurementHapticsActive) { _, isActive in
             if !isActive {
                 MeasurementHaptics.stop()
@@ -207,6 +229,7 @@ struct DeepCheckFeatureView: View {
             }
         }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             trackCancelledIfActive(reason: "interrupted")
             reviewPromptTask?.cancel()
             reviewPromptTask = nil
@@ -412,15 +435,6 @@ struct DeepCheckFeatureView: View {
         return AppLocalization.format("check_mode.wifi.range", Int(local.minimum.rounded()), Int(local.peak.rounded()))
     }
 
-    @ViewBuilder private var wifiStatus: some View {
-        if let localResponse {
-            Text(verbatim: localResponse)
-            .font(NLTypography.statusLine)
-            .foregroundStyle(NLColor.textSecondary)
-            .accessibilityIdentifier("measurement-wifi")
-        }
-    }
-
     private func serverMeasurementView(_ phase: DeepCheckPhase) -> some View {
         measurementLayout(underLoad: phase == .load)
     }
@@ -542,35 +556,155 @@ struct DeepCheckFeatureView: View {
         ))
     }
 
+    /// Mesma estrutura do resultado do Completo, só com o que o Rápido mede (Decisão 168):
+    /// sem veredito, nota, cor de status, anúncio ou Histórico.
     private func quickReadingResultView(reading: CheckReadingResult?) -> some View {
-        ScrollView {
-            VStack(spacing: NLSpacing.lg) {
-                Text("check_mode.quick.title").font(NLTypography.headline)
-                Text(gameName).font(NLTypography.subheadline)
-                if let reading {
-                    Text(friendlyRegion).font(NLTypography.statusLine)
-                    Text(verbatim: AppLocalization.format("check_mode.quick.typical", Int(reading.typical.rounded())))
-                        .font(NLTypography.headline).accessibilityIdentifier("quick-reading-ping")
-                    Text(verbatim: AppLocalization.format("check_mode.quick.peak", Int(reading.peak.rounded())))
-                        .font(NLTypography.statusLine)
-                } else {
-                    Text("check_mode.quick.no_data").font(NLTypography.headline)
-                }
-                wifiStatus
-                Text("check_mode.quick.limit").font(NLTypography.body)
-                    .foregroundStyle(NLColor.textSecondary)
-                PrimaryButton(title: "check_mode.quick.complete", accessibilityIdentifier: "quick-reading-complete") {
-                    mode = .complete
-                    restart()
-                }
-                Button("common.close") { dismiss() }.frame(minHeight: 44)
+        let region = friendlyRegion.isEmpty
+            ? AppLocalization.string("quick_check.region.reference") : friendlyRegion
+        let context = [gameName, Platform.iphone.displayName, friendlyRegion]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(NLColor.textPrimary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
                     .accessibilityIdentifier("quick-reading-close")
+                    .accessibilityLabel(Text("quick_check.back"))
+
+                    Spacer()
+
+                    Text(verbatim: context)
+                        .font(NLTypography.statusLine)
+                        .foregroundStyle(NLColor.textTertiary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(height: 52)
+
+                Text(reading == nil ? "check_mode.quick.no_data_headline" : "check_mode.quick.title")
+                    .font(NLTypography.verdictHeroHeadline)
+                    .tracking(NLTypography.verdictTracking)
+                    .foregroundStyle(reading == nil ? NLColor.textSecondary : NLColor.textPrimary)
+                    .textCase(.uppercase)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 28)
+
+                Text(verbatim: reading == nil
+                     ? AppLocalization.string("check_mode.quick.no_data")
+                     : AppLocalization.format("check_mode.quick.observed %@", region))
+                    .font(NLTypography.bodyEmphasis)
+                    .foregroundStyle(NLColor.textPrimary)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, reading == nil ? 14 : 12)
+
+                quickMetrics(reading)
+                    .padding(.top, 28)
+
+                if let localResponse {
+                    Text(verbatim: localResponse)
+                        .font(NLTypography.statusLine)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, NLSpacing.md)
+                        .accessibilityIdentifier("measurement-wifi")
+                }
+
+                if reading != nil {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(NLColor.textTertiary)
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                        Text("check_mode.quick.limit")
+                            .font(NLTypography.body)
+                            .foregroundStyle(NLColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 24)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: AppLocalization.format(
+                            ResultRouteLimit.formatKey(gameID: activeContext.context.gameID), region))
+                            .font(NLTypography.captionStrong)
+                            .foregroundStyle(NLColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("result.limit.body")
+                            .font(NLTypography.footnote)
+                            .foregroundStyle(NLColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .resultLimitCard()
+                    .padding(.top, 24)
+                } else {
+                    Text("result.inconclusive.limit")
+                        .font(NLTypography.footnote)
+                        .foregroundStyle(NLColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .resultLimitCard()
+                        .padding(.top, 20)
+                }
+
+                VStack(spacing: 12) {
+                    PrimaryButton(title: "check_mode.quick.complete", accessibilityIdentifier: "quick-reading-complete") {
+                        mode = .complete
+                        restart()
+                    }
+                    Button(action: restart) {
+                        Text("check_mode.quick.retry")
+                            .font(NLTypography.ctaButton)
+                            .resultSecondaryButtonLabel()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("quick-reading-retry")
+                }
+                .padding(.top, 24)
+
+                if let reading, RouteMapPresentation.canDraw(regionID: activeContext.regionID) {
+                    RouteMapPresentation.mapView(quickResultMap)
+                        .aspectRatio(16 / 10, contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 20)
+                        .accessibilityIdentifier("quick-reading-map")
+                        .onAppear {
+                            RouteMapPresentation.ensureUser(quickResultMap)
+                            quickResultMap.selectRegion(activeContext.regionID, ms: reading.typical)
+                        }
+                }
             }
-            .foregroundStyle(NLColor.textPrimary)
-            .multilineTextAlignment(.center)
-            .padding(NLSpacing.screenMarginHorizontal)
+            .padding(.horizontal, NLSpacing.md)
+            .padding(.bottom, NLSpacing.xl)
         }
+        .background(NLColor.deep.ignoresSafeArea())
         .accessibilityIdentifier("quick-reading-result")
+    }
+
+    /// Só ping típico e maior ping: o Rápido não mede jitter nem perda.
+    private func quickMetrics(_ reading: CheckReadingResult?) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            quickMetric(reading?.typical, label: "check_mode.quick.metric.typical")
+                .accessibilityIdentifier(reading == nil ? "quick-reading-no-ping" : "quick-reading-ping")
+            quickMetric(reading?.peak, label: "check_mode.quick.metric.peak")
+                .accessibilityIdentifier("quick-reading-peak")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func quickMetric(_ milliseconds: Double?, label: String) -> some View {
+        let value = milliseconds.map { String(Int($0.rounded())) }
+        let spoken = value.map { "\($0) ms" } ?? AppLocalization.string("check_mode.quick.no_value")
+        return ResultMetricColumn(value: value ?? "—", unit: "ms", label: LocalizedStringKey(label))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: "\(AppLocalization.string(label)), \(spoken)"))
     }
 
     private var noViableRegionView: some View {
@@ -616,12 +750,12 @@ struct DeepCheckFeatureView: View {
             totalResponseCount: restTotal > 0 ? restTotal : ProbeAcceptancePolicy.plannedProbeCount,
             showDetails: {
                 let evaluation = readinessEvaluation(for: result)
-                analyticsTracker.track(.detailsViewed(
+                trackForResult(.detailsViewed(
                     gameID: activeContext.context.gameID,
                     platform: activeContext.context.platform.rawValue
                 ))
                 if !evaluation.findings.isEmpty {
-                    analyticsTracker.track(.recommendationsViewed(
+                    trackForResult(.recommendationsViewed(
                         gameID: activeContext.context.gameID,
                         platform: activeContext.context.platform.rawValue,
                         count: evaluation.findings.count
@@ -632,17 +766,16 @@ struct DeepCheckFeatureView: View {
             retry: restart,
             exit: cancelOrDismiss,
             incomingDuel: incomingDuel,
-            onShareChannel: { channel in
-                analyticsTracker.track(.resultShared(
+            onShare: { signal in
+                signal.events(
                     gameID: activeContext.context.gameID,
-                    platform: activeContext.context.platform.rawValue,
-                    channel: channel
-                ))
+                    platform: activeContext.context.platform.rawValue
+                ).forEach(trackForResult)
             }
         )
         .onAppear {
             let evaluation = readinessEvaluation(for: result)
-            analyticsTracker.track(.resultViewed(
+            trackForResult(.resultViewed(
                 gameID: activeContext.context.gameID,
                 platform: activeContext.context.platform.rawValue,
                 resultClass: evaluation.verdict.rawValue
@@ -780,6 +913,12 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    /// Inclui a escolha automática do servidor, que já sonda a rede; o seletor aberto não.
+    private var keepsScreenAwake: Bool {
+        if case .selectingRegion = presentation { return !awaitingRegionChoice }
+        return isMeasurementHapticsActive
+    }
+
     private var isMeasurementHapticsActive: Bool {
         if case .measuring = presentation { return true }
         if case .quickMeasuring = presentation {
@@ -880,8 +1019,11 @@ struct DeepCheckFeatureView: View {
                     gameID: activeContext.context.gameID,
                     platform: activeContext.context.platform.rawValue,
                     networkType: networkType,
-                    regionID: activeContext.regionID
+                    regionID: activeContext.regionID,
+                    regionSelection: regionSelection,
+                    entryOrigin: entryOrigin.rawValue
                 ))
+                attemptRef = AnalyticsJourney.shared.currentCheck()
                 await refreshState()
                 await waitForTerminalState()
             } catch DeepCheckSessionError.requiresCellularConsent {
@@ -943,7 +1085,7 @@ struct DeepCheckFeatureView: View {
                     displayProgress = min(1, 1 - (Double(left.seconds) + Double(left.attoseconds) / 1e18) / CheckReading.durationSeconds)
                     try await Task.sleep(for: .milliseconds(100))
                 case let .cancelled(_, reason):
-                    trackCancelledIfActive(reason: "cancelled")
+                    trackCancelledIfActive(reason: Self.analyticsReason(reason))
                     cancellationReason = reason
                     cancelGatewayMeasurement()
                     presentation = .cancelled
@@ -995,6 +1137,7 @@ struct DeepCheckFeatureView: View {
             case let .measure(value):
                 request = value
             }
+            regionSelection = request.selection
             let outcome = await runRegionalPreRead(request)
             guard !Task.isCancelled, case .selectingRegion = presentation else { return }
             switch outcome {
@@ -1050,6 +1193,7 @@ struct DeepCheckFeatureView: View {
             if case let .selected(selection) = decision { return .selected(selection.selected.resolvedContext) }
             return .noViable
         } catch RegionalSelectionError.manualCandidateNotAllowed where request.manualRegionID != nil {
+            regionSelection = "fallback"
             return await runRegionalPreRead(RegionalSnapshotRequest(snapshot: request.snapshot, manualRegionID: nil))
         } catch {
             return interruption.isMarked || Task.isCancelled ? .interrupted : .noViable
@@ -1064,6 +1208,10 @@ struct DeepCheckFeatureView: View {
 
     /// Escolha no seletor. Durante o teste, a sessão atual é cancelada e outra começa na região nova.
     private func chooseRegion(_ choice: String) {
+        // A tentativa em andamento termina aqui; a seguinte nasce com outro id.
+        trackCancelledIfActive(reason: "region_changed")
+        hasTrackedStart = false
+        regionSelection = nil
         regionalGate?.remember(choice)
         testRegionChoice = choice
         awaitingRegionChoice = false
@@ -1288,7 +1436,7 @@ struct DeepCheckFeatureView: View {
                         platform: activeContext.context.platform.rawValue,
                         networkType: activeContext.observedPhoneNetwork?.rawValue ?? "unknown",
                         regionID: activeContext.regionID,
-                        reason: "cancelled",
+                        reason: Self.analyticsReason(reason),
                         stage: currentCancellationStage
                     ))
                 }
@@ -1296,11 +1444,28 @@ struct DeepCheckFeatureView: View {
         }
     }
 
+    private static func analyticsReason(_ reason: MeasurementCancellationReason) -> String {
+        switch reason {
+        case .userInitiated: "user_cancelled"
+        case .appEnteredBackground: "background"
+        case .networkPathChanged: "network_changed"
+        case .poorSampleQuality: "cancelled"
+        }
+    }
+
+    /// Detalhes, compartilhamento e reteste apontam para a tentativa deste resultado.
+    private func trackForResult(_ event: AnalyticsEvent) {
+        AnalyticsJourney.shared.resume(attemptRef)
+        analyticsTracker.track(event)
+    }
+
     private func trackQuickSetupInconclusive() {
+        attemptRef = nil
         analyticsTracker.track(.checkSetupInconclusive(
             gameID: activeContext.context.gameID,
             platform: activeContext.context.platform.rawValue,
-            reason: "regional_selection_inconclusive"
+            reason: "regional_selection_inconclusive",
+            entryOrigin: entryOrigin.rawValue
         ))
     }
 
@@ -1317,8 +1482,11 @@ struct DeepCheckFeatureView: View {
             platform: activeContext.context.platform.rawValue,
             networkType: quickNetworkType,
             regionID: activeContext.regionID,
-            mode: "quick"
+            mode: "quick",
+            regionSelection: regionSelection,
+            entryOrigin: entryOrigin.rawValue
         ))
+        attemptRef = AnalyticsJourney.shared.currentCheck()
     }
 
     private func trackQuickEnd(hasReading: Bool, failure: String = "no_samples") {
@@ -1361,10 +1529,13 @@ struct DeepCheckFeatureView: View {
         quickReadingSamples = []
         displayProgress = 0.04
 
-        analyticsTracker.track(.retestStarted(
+        trackForResult(.retestStarted(
             gameID: activeContext.context.gameID,
             platform: activeContext.context.platform.rawValue
         ))
+        attemptRef = nil
+        entryOrigin = .retest
+        regionSelection = nil
         samples = []
         restSamples = []
         hasTrackedTerminalEvent = false
@@ -1379,7 +1550,7 @@ struct DeepCheckFeatureView: View {
         hasSelectedRegion = false
         cancelRegionalSelection()
         if autoStart {
-            presentation = .measuring(.rest)
+            presentation = mode == .quick ? .quickMeasuring : .measuring(.rest)
             start(withConsent: hasCellularConsent)
         } else {
             presentation = .intro
@@ -1420,10 +1591,12 @@ struct DeepCheckFeatureView: View {
     }
 
     private func presentSetupInconclusive(reason: String) {
+        attemptRef = nil
         analyticsTracker.track(.checkSetupInconclusive(
             gameID: activeContext.context.gameID,
             platform: activeContext.context.platform.rawValue,
-            reason: reason
+            reason: reason,
+            entryOrigin: entryOrigin.rawValue
         ))
     }
 

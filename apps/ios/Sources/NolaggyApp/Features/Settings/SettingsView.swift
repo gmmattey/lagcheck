@@ -578,7 +578,7 @@ struct PreMatchReminderValue: Equatable {
     }
     func reschedule(hour: Int, minute: Int, language: AppLanguage) -> PreMatchReminderValue {
         guard let gameID = value.gameID else { return value }; center.removePendingNotificationRequests(withIdentifiers: [id]); defaults.set(hour, forKey: "preMatchReminderHour"); defaults.set(minute, forKey: "preMatchReminderMinute")
-        let content = UNMutableNotificationContent(); content.title = "LagCheck"; content.body = language == .en ? "Playing now? Run a Check first." : language == .es ? "¿Vas a jugar? Haz un Check antes." : "Vai jogar agora? Faça um Check antes."; content.sound = .default; content.userInfo = ["gameID": gameID]
+        let content = UNMutableNotificationContent(); content.title = "LagCheck"; content.body = language == .en ? "Playing now? Run a test first." : language == .es ? "¿Vas a jugar? Haz una prueba antes." : "Vai jogar agora? Faça um teste antes."; content.sound = .default; content.userInfo = ["gameID": gameID]
         var date = DateComponents(); date.hour = hour; date.minute = minute; center.add(UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: date, repeats: true))); return value
     }
     func disable() { center.removePendingNotificationRequests(withIdentifiers: [id]); defaults.set(false, forKey: "preMatchReminderEnabled"); defaults.removeObject(forKey: "preMatchReminderGame") }

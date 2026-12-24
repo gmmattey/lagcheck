@@ -49,7 +49,7 @@ Os exemplos orientam a redação. Mantenha os rótulos aprovados por estado e ca
 | Decisão | pronto para jogar, vale investigar, tente novamente |
 | Medição | conexão, rede, região selecionada, medição, resultado |
 | Impacto | pode causar lag, ficou instável, piorou durante o uso da rede |
-| Ação | testar de novo, ver detalhes, fazer Deep Check |
+| Ação | testar de novo, ver detalhes, fazer Teste Completo |
 | Precisão | estimativa, região de referência, dados suficientes, não foi possível medir |
 
 ### Evitar
@@ -112,8 +112,8 @@ Nunca mostrar score, “pronto para jogar” ou recomendação de partida em um 
 | Situação | PT-BR | Inglês | Espanhol |
 | --- | --- | --- | --- |
 | Home (Headline) | PRONTO PRA JOGAR? | READY TO PLAY? | ¿LISTO PARA JUGAR? |
-| CTA Principal (Check) | FAZER CHECK | RUN CHECK | HACER CHECK |
-| Check em andamento | VERIFICANDO SUA ROTA | CHECKING YOUR ROUTE | COMPROBANDO TU RUTA |
+| CTA Principal (Teste) | FAZER TESTE | RUN TEST | HACER PRUEBA |
+| Teste em andamento | VERIFICANDO SUA ROTA | CHECKING YOUR ROUTE | COMPROBANDO TU RUTA |
 | Micro-telemetria 1 | Verificando estabilidade… | Checking stability… | Verificando estabilidad… |
 | Micro-telemetria 2 | Procurando perda de pacotes… | Looking for packet loss… | Buscando pérdida de paquetes… |
 | Micro-telemetria 3 | Testando a conexão sob uso… | Testing connection under load… | Probando conexión bajo uso… |
@@ -125,22 +125,22 @@ Nunca mostrar score, “pronto para jogar” ou recomendação de partida em um 
 | Reteste | TESTAR NOVAMENTE | RETEST | PROBAR DE NUEVO |
 | Entender conexão (Ready) | Entender minha conexão > | Understand my connection > | Entender mi conexión > |
 | Entender problema (Not Ready) | Entender o problema > | Understand the problem > | Entender el problema > |
-| Fallback busca vazia | Não encontrou seu jogo? Fazer Check Geral | Didn’t find your game? Run General Check | ¿No encontraste tu juego? Hacer Check General |
-| Histórico contextual | Último check | Recent check | Último check |
+| Fallback busca vazia | Não encontrou seu jogo? Fazer Teste Geral | Didn’t find your game? Run General Test | ¿No encontraste tu juego? Hacer Prueba General |
+| Histórico contextual | Último teste | Recent test | Última prueba |
 | Trilho rápido | SEUS JOGOS | YOUR GAMES | TUS JUEGOS |
-| Widget sem leitura atual | FAÇA UM CHECK | RUN A CHECK | HAZ UN CHECK |
-| Widget sem jogo/arte válida | SEM CHECK RECENTE | NO RECENT CHECK | SIN CHECK RECIENTE |
-| Ação de atalho do widget | MEDIR [JOGO] | CHECK [GAME] | MEDIR [JUEGO] |
+| Widget sem leitura atual | FAÇA UM TESTE | RUN A TEST | HAZ UNA PRUEBA |
+| Widget sem jogo/arte válida | SEM TESTE RECENTE | NO RECENT TEST | SIN PRUEBA RECIENTE |
+| Ação de atalho do widget | MEDIR [JOGO] | TEST [GAME] | MEDIR [JUEGO] |
 
 ## 6. Regras de localização
 
 - PT-BR é a referência de intenção e precisa soar natural no Brasil; inglês e espanhol são escritos para soar naturais, não espelhados literalmente. O espanhol é pan-hispânico, claro e formal sem rigidez.
 - O idioma efetivo é o idioma do sistema, salvo escolha explícita e ativa da pessoa no Lagcheck. Nenhum texto apresentado, inclusive VoiceOver, erro, formatação textual e retorno da IA, pode consultar outro locale.
-- Nomes de produto permanecem: `Lagcheck Score` e `Deep Check`. `Quick Check` pode existir somente como nome técnico interno, nunca em copy para a pessoa.
+- Nome de produto permanece: `Lagcheck Score`. Na copy, a medição é **teste** (em inglês *test*, em espanhol *prueba*): `Teste Rápido`, `Teste Completo`, `Teste Geral` (Decisão 188). `Check`, `Quick Check` e `Deep Check` existem só como nomes técnicos internos. Em inglês, *check* como verbo comum (“Check your connection”) continua valendo.
 - Unidade e número seguem a localidade do sistema quando aplicável. Siglas técnicas, como `ms` e `%`, permanecem estáveis.
 - Texto de ação é curto. A interface deve acomodar PT-BR como caso de expansão, mas a copy não pode depender de truncamento.
 - Davi define o texto. Se mudar o sentido de uma conclusão, risco, recomendação, consentimento ou promessa, Lucas avalia o impacto de produto e Renan verifica a correspondência com o comportamento entregue.
-- No widget, a capa identifica o contexto do jogo; ela nunca substitui a frase de veredito e não autoriza copy como “ping do jogo”. Para leitura vencida, a copy pede novo Check, sem sugerir que a condição antiga ainda vale.
+- No widget, a capa identifica o contexto do jogo; ela nunca substitui a frase de veredito e não autoriza copy como “ping do jogo”. Para leitura vencida, a copy pede novo teste, sem sugerir que a condição antiga ainda vale.
 
 ## 7. Checklist de aprovação de copy
 

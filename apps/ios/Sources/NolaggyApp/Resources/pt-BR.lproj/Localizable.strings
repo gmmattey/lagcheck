@@ -133,7 +133,8 @@
 "share.card.preparing" = "Preparando card";
 "share.card.failed" = "Falha ao preparar o card";
 "share.card.open_hint" = "Abre as opções de compartilhamento";
-"share.card.kicker %@" = "CHECK · %@";
+"share.card.kicker %@" = "TESTE · %@";
+"share.video.kicker" = "TESTE";
 "share.card.metric.response" = "PING";
 "share.card.metric.jitter" = "JITTER";
 "share.card.metric.loss" = "PERDA";
@@ -376,7 +377,7 @@
 "home.decision.stale.title" = "Faça uma nova medição antes de jogar";
 "home.decision.stale.message" = "A estabilidade da rede oscila ao longo do dia. Confirme sua rota agora.";
 "home.decision.retest" = "Testar de novo";
-"home.decision.new_check" = "Fazer novo check";
+"home.decision.new_check" = "Fazer novo teste";
 "home.decision.history" = "Ver Histórico";
 "home.decision.games.title" = "Jogos";
 
@@ -391,7 +392,7 @@
 
 /* Detalhes do Jogo - Estilo Netflix Cinema Hero */
 "game_detail.section.history" = "Seus Testes neste Jogo";
-"game_detail.section.latest_measurement" = "Último check deste jogo";
+"game_detail.section.latest_measurement" = "Último teste deste jogo";
 "game_detail.section.open_history" = "Ver histórico";
 "game_detail.section.latest_empty" = "Ainda não há uma medição válida para esta plataforma e conexão.";
 "game_detail.section.history_count %lld" = "%lld medições";
@@ -545,11 +546,11 @@
 "home.test_game_cta %@" = "TESTAR %@";
 "home.hero.metrics_summary %lld %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld/%lld perda";
 "home.hero.metrics_summary_pct %lld %lld %lld" = "%lld ms · %lld ms jitter · %lld%% perda";
-"home.cta.start_check" = "FAZER CHECK";
+"home.cta.start_check" = "FAZER TESTE";
 "home.quick_rail.title" = "Seus Jogos";
 "home.quick_rail.see_all" = "Ver todos";
 "home.quick_rail.more" = "Mais";
-"home.last_check.empty" = "Nenhum check ainda";
+"home.last_check.empty" = "Nenhum teste ainda";
 
 "game_readiness.verdict.ready.headline" = "PRONTO PARA RANKED";
 "game_readiness.verdict.caution.headline" = "CONDIÇÕES INSTÁVEIS";
@@ -676,7 +677,7 @@
 "network_cockpit.use_case.scope_limit" = "Esta leitura avalia condições locais observadas no iPhone. Ela não mede a rota até um serviço, servidor ou partida.";
 
 /* Mockup Canônico - Modo Pronto */
-"home.cta.check_now" = "Checar agora";
+"home.cta.check_now" = "Testar agora";
 "home.shortcuts.change_game" = "Trocar jogo";
 "home.shortcuts.history" = "Histórico";
 "games.title" = "Jogos";
@@ -686,16 +687,16 @@
 "games.all.title" = "Todos os jogos A–Z";
 "games.results" = "Resultados (%d)";
 "games.igdb_searching" = "Procurando no catálogo online...";
-"games.empty.cta" = "Fazer Check Geral";
+"games.empty.cta" = "Fazer Teste Geral";
 "games.favorite.add" = "Adicionar ao Acesso Rápido";
 "games.favorite.remove" = "Remover do Acesso Rápido";
-"games.select.accessibility_hint" = "Inicia o Check no iPhone";
+"games.select.accessibility_hint" = "Inicia o teste no iPhone";
 "games.catalog_title" = "Mais jogados no Brasil";
 "games.assist.title" = "Não encontrou o jogo?";
-"games.assist.subtitle" = "Faça um Check Geral com rota regional de referência";
-"games.assist.button" = "Fazer Check Geral";
+"games.assist.subtitle" = "Faça um Teste Geral com rota regional de referência";
+"games.assist.button" = "Fazer Teste Geral";
 "games.sheet.connection_question" = "Como está conectado?";
-"games.sheet.start_check" = "Iniciar Check";
+"games.sheet.start_check" = "Iniciar teste";
 "games.connection.wifi" = "Wi-Fi";
 "games.connection.ethernet" = "Ethernet";
 "measurement.node.iphone" = "Seu iPhone";
@@ -716,7 +717,7 @@
 "measurement.alert.retry" = "Tentar novamente";
 "measurement.cellular.title" = "Usar dados móveis?";
 "measurement.cellular.copy" = "Este teste pode consumir até 50 MB.";
-"result.kicker" = "Resultado do Check";
+"result.kicker" = "Resultado do teste";
 "result.weight.title" = "O que mais pesou";
 "result.weight.stable_route" = "Rota estável sob carga";
 "result.weight.packet_loss" = "Perda de pacotes sob carga";
@@ -729,7 +730,7 @@
 "details.metric.jitter" = "Jitter";
 "details.metric.loss" = "Perda";
 "details.metric.worst_spike" = "Maior pico";
-"details.chart.title" = "Latência durante o Check";
+"details.chart.title" = "Latência durante o teste";
 "details.chart.rest" = "Repouso";
 "details.chart.load" = "Sob carga";
 "details.evidence.title" = "Origem da evidência";
@@ -751,12 +752,12 @@
 "history.clear" = "Limpar";
 "history.game_last_platform %@" = "%@ · última plataforma";
 "history.last_platform" = "última plataforma";
-"history.local_note" = "Histórico salvo neste dispositivo · até 100 checks por jogo";
+"history.local_note" = "Histórico salvo neste dispositivo · até 100 testes por jogo";
 "history.empty.title" = "Nenhum teste ainda";
 "history.empty.copy" = "Seus testes vão aparecer aqui.";
 "history.empty.button" = "Ir para o Início";
 "history.error.title" = "Não foi possível carregar o histórico.";
-"history.error.copy" = "Seus checks permanecem no dispositivo.";
+"history.error.copy" = "Seus testes permanecem no dispositivo.";
 "history.loading.copy" = "Carregando histórico…";
 "history.clear.title" = "Apagar todo o histórico?";
 "history.clear.copy" = "Esta ação não pode ser desfeita.";
@@ -766,7 +767,7 @@
 "settings.language.title" = "Idioma";
 "settings.history.title" = "Histórico";
 "settings.history.delete" = "Apagar histórico";
-"settings.history.delete_subtext" = "Remove todos os checks salvos neste iPhone";
+"settings.history.delete_subtext" = "Remove todos os testes salvos neste iPhone";
 "settings.history.empty_subtext" = "Nenhum histórico para apagar";
 "settings.about.title" = "Sobre o Lagcheck";
 "settings.about.version" = "Versão";
@@ -820,13 +821,13 @@
 "history.ritual.window_7" = "7 dias";
 "history.ritual.window_14" = "14 dias";
 "history.ritual.window_30" = "30 dias";
-"history.ritual.ready_count" = "Pronto em %d de %d checks";
+"history.ritual.ready_count" = "Pronto em %d de %d testes";
 "history.ritual.breakdown" = "Instável: %d · Evitaria: %d · Inconclusivos: %d";
-"history.overview.checks" = "checks";
+"history.overview.checks" = "testes";
 "history.overview.ready" = "prontos p/ Ranked";
 "history.overview.games" = "jogos";
-"history.check.singular" = "%d check";
-"history.check.plural" = "%d checks";
+"history.check.singular" = "%d teste";
+"history.check.plural" = "%d testes";
 "catalog.generic_gaming_card.subtitle" = "Rota regional neutra de referência";
 "network.offline" = "Sem conexão";
 "network.cellular" = "Rede móvel";
@@ -944,22 +945,22 @@
 "history.stability.title_overview" = "ESTABILIDADE DA REDE";
 "history.stability.title_game" = "ESTABILIDADE NO JOGO";
 "history.stability.headline.stable" = "Rede estável";
-"history.stability.headline.never_ready" = "Instável em todos os checks";
+"history.stability.headline.never_ready" = "Instável em todos os testes";
 "history.stability.headline.moderate" = "Condições instáveis";
 "history.stability.headline.unstable" = "Rede instável";
 "history.stability.headline.insufficient" = "Poucas medições ainda";
 "history.stability.headline.empty" = "Sem medições";
-"history.stability.minimum_checks" = "Faça pelo menos 3 checks na mesma rede para ver a evolução.";
+"history.stability.minimum_checks" = "Faça pelo menos 3 testes na mesma rede para ver a evolução.";
 "history.stability.ring.ping" = "PING MÉD";
 "history.stability.ring.jitter" = "JITTER";
 "history.stability.ring.loss" = "PERDA";
 "history.stability.ring.load" = "SOB CARGA";
 "history.stability.inconclusive.singular" = "1 inconclusivo";
 "history.stability.inconclusive.plural %d" = "%d inconclusivos";
-"history.stability.latest_check" = "Último check";
+"history.stability.latest_check" = "Último teste";
 "history.stability.chart_a11y %@" = "Gráfico de estabilidade: %@";
-"history.stability.minimum_checks_remaining_one" = "Mais 1 check nesta rede e o gráfico aparece.";
-"history.stability.minimum_checks_remaining %d" = "Mais %d checks nesta rede e o gráfico aparece.";
+"history.stability.minimum_checks_remaining_one" = "Mais 1 teste nesta rede e o gráfico aparece.";
+"history.stability.minimum_checks_remaining %d" = "Mais %d testes nesta rede e o gráfico aparece.";
 "home.favorite_games.add_favorite" = "Adicionar jogo";
 "deep_check.server.measuring_region %@" = "Testando a rota até %@";
 "result.observed.ready %@" = "Rota estável até %@.";
@@ -1079,10 +1080,14 @@
 "check_mode.quick.title" = "LEITURA RÁPIDA";
 "check_mode.quick.measuring" = "Rápido · 20 s";
 "check_mode.quick.no_data" = "Poucas respostas para medir o ping.";
-"check_mode.quick.typical" = "Ping típico de %d ms";
-"check_mode.quick.peak" = "Maior ping de %d ms";
-"check_mode.quick.limit" = "A rede ocupada não foi testada. Faça o Completo para avaliar a ranked.";
-"check_mode.quick.complete" = "Fazer teste completo";
+"check_mode.quick.observed %@" = "Só uma olhada no ping até %@.";
+"check_mode.quick.metric.typical" = "Ping típico";
+"check_mode.quick.metric.peak" = "Maior ping";
+"check_mode.quick.retry" = "Testar de novo";
+"check_mode.quick.no_data_headline" = "— SEM MEDIÇÃO";
+"check_mode.quick.no_value" = "sem dado";
+"check_mode.quick.limit" = "Jitter, perda e rede ocupada: só no Completo.";
+"check_mode.quick.complete" = "FAZER TESTE COMPLETO";
 "check_mode.quick.wifi" = "Wi‑Fi: variação observada";
 "check_mode.quick.wifi_unavailable" = "Wi-Fi · Não foi possível avaliar";
 "check_mode.quick.cancelled" = "Leitura rápida interrompida.";

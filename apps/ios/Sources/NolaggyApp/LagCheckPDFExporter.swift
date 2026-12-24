@@ -449,9 +449,11 @@ public enum LagCheckPDFExporter {
 /// Compartilhamento padrão nativo do iOS para abrir o PDF gerado.
 public struct ShareSheet: UIViewControllerRepresentable {
     public let items: [Any]
+    private let onFinish: ((ShareStatus, ShareChannelGroup) -> Void)?
 
-    public init(items: [Any]) {
+    public init(items: [Any], onFinish: ((ShareStatus, ShareChannelGroup) -> Void)? = nil) {
         self.items = items
+        self.onFinish = onFinish
     }
 
     public func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -464,6 +466,19 @@ public struct ShareSheet: UIViewControllerRepresentable {
                 .flatMap({ $0.windows })
                 .first(where: { $0.isKeyWindow }) {
                 popover.sourceView = window
+            }
+        }
+        if let onFinish {
+            controller.completionWithItemsHandler = { activityType, completed, _, error in
+                let group = ShareChannelGroup.of(activityType: activityType?.rawValue)
+                if completed {
+                    onFinish(.completed, group)
+                } else if error != nil {
+                    onFinish(.failed, group)
+                } else if activityType == nil {
+                    // Com app escolhido e sem conclusão o menu continua aberto: não é desfecho.
+                    onFinish(.cancelled, group)
+                }
             }
         }
         return controller

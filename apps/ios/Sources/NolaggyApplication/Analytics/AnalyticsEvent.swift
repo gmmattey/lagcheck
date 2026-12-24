@@ -24,9 +24,9 @@ public enum AnalyticsEvent: Equatable, Sendable {
     case widgetCheckStarted(gameID: String, platform: String)
     case mobileDataConsentShown(gameID: String, platform: String)
     case mobileDataConsentAction(gameID: String, platform: String, action: String)
-    case checkSetupInconclusive(gameID: String, platform: String, reason: String)
+    case checkSetupInconclusive(gameID: String, platform: String, reason: String, entryOrigin: String? = nil)
     case platformSelected(platform: String)
-    case lagcheckStarted(gameID: String, platform: String, networkType: String, regionID: String, mode: String = "complete")
+    case lagcheckStarted(gameID: String, platform: String, networkType: String, regionID: String, mode: String = "complete", regionSelection: String? = nil, entryOrigin: String? = nil)
     case lagcheckCompleted(gameID: String, platform: String, networkType: String, regionID: String, resultClass: String, durationSeconds: Double)
     case lagcheckInconclusive(gameID: String, platform: String, networkType: String, regionID: String, reason: String)
     case lagcheckCancelled(gameID: String, platform: String, networkType: String, regionID: String, reason: String, stage: String = "unknown")
@@ -34,7 +34,8 @@ public enum AnalyticsEvent: Equatable, Sendable {
     case retestStarted(gameID: String, platform: String)
     case detailsViewed(gameID: String, platform: String)
     case recommendationsViewed(gameID: String, platform: String, count: Int)
-    case resultShared(gameID: String, platform: String, channel: String)
+    case resultShared(gameID: String, platform: String, channel: String, share: ShareParameters? = nil)
+    case shareFlow(gameID: String?, platform: String?, share: ShareParameters, channel: String?, stage: String, status: ShareStatus)
     case dxCheckStarted(targetKind: String, protocolName: String, networkType: String)
     case dxCheckCompleted(targetKind: String, protocolName: String, networkType: String, outcomeStatus: String)
     case dxTargetSaved(targetKind: String, protocolName: String, networkType: String)
@@ -72,6 +73,7 @@ public enum AnalyticsEvent: Equatable, Sendable {
         case .detailsViewed: "details_viewed"
         case .recommendationsViewed: "recommendations_viewed"
         case .resultShared: "result_shared"
+        case .shareFlow: "share_flow"
         case .dxCheckStarted: "dx_check_started"
         case .dxCheckCompleted: "dx_check_completed"
         case .dxTargetSaved: "dx_target_saved"
@@ -116,17 +118,22 @@ public enum AnalyticsEvent: Equatable, Sendable {
             return ["game_id": gameID, "game_platform": platform]
         case let .mobileDataConsentAction(gameID, platform, action):
             return ["game_id": gameID, "game_platform": platform, "action": action]
-        case let .checkSetupInconclusive(gameID, platform, reason):
-            return ["game_id": gameID, "game_platform": platform, "reason": reason]
+        case let .checkSetupInconclusive(gameID, platform, reason, entryOrigin):
+            var values = ["game_id": gameID, "game_platform": platform, "reason": reason]
+            values["entry_origin"] = entryOrigin
+            return values
         case let .platformSelected(platform):
             return ["platform": platform]
-        case let .lagcheckStarted(gameID, platform, networkType, regionID, _):
-            return [
+        case let .lagcheckStarted(gameID, platform, networkType, regionID, _, regionSelection, entryOrigin):
+            var values = [
                 "game_id": gameID,
                 "platform": platform,
                 "network_type": networkType,
                 "region_id": regionID
             ]
+            values["region_selection"] = regionSelection
+            values["entry_origin"] = entryOrigin
+            return values
         case let .lagcheckCompleted(gameID, platform, networkType, regionID, resultClass, duration):
             return [
                 "game_id": gameID,
@@ -175,12 +182,20 @@ public enum AnalyticsEvent: Equatable, Sendable {
                 "platform": platform,
                 "recommendation_count": String(count)
             ]
-        case let .resultShared(gameID, platform, channel):
+        case let .resultShared(gameID, platform, channel, share):
             return [
                 "game_id": gameID,
                 "platform": platform,
                 "share_channel": channel
-            ]
+            ].merging(share?.dictionary ?? [:]) { current, _ in current }
+        case let .shareFlow(gameID, platform, share, channel, stage, status):
+            var values = share.dictionary
+            values["game_id"] = gameID
+            values["platform"] = platform
+            values["share_channel"] = channel
+            values["share_stage"] = stage
+            values["share_status"] = status.rawValue
+            return values
         case let .dxCheckStarted(targetKind, protocolName, networkType):
             return [
                 "target_kind": targetKind,
@@ -210,13 +225,19 @@ public enum AnalyticsEvent: Equatable, Sendable {
 public final class AnalyticsJourney: @unchecked Sendable {
     public static let shared = AnalyticsJourney()
 
-    private struct Attempt {
+    fileprivate struct Attempt: Sendable {
         let id: String
         let mode: String?
         let startedAt: Date
         var finished = false
         var viewed = false
         var requestedProtocol: String?
+        var regionSelection: String?
+    }
+
+    /// Tentativa guardada pelo resultado na tela, para detalhes e compartilhamento não herdarem outra.
+    public struct AttemptRef: Sendable {
+        fileprivate let attempt: Attempt
     }
 
     private static let idleLimit: TimeInterval = 30 * 60
@@ -225,7 +246,7 @@ public final class AnalyticsJourney: @unchecked Sendable {
     ]
     private static let checkEvents: Set<String> = [
         "lagcheck_started", "lagcheck_completed", "lagcheck_inconclusive", "lagcheck_cancelled",
-        "result_viewed", "details_viewed", "recommendations_viewed", "result_shared", "retest_started"
+        "result_viewed", "details_viewed", "recommendations_viewed", "result_shared", "retest_started", "share_flow"
     ]
 
     private let lock = NSLock()
@@ -270,21 +291,47 @@ public final class AnalyticsJourney: @unchecked Sendable {
         journeyID = newID()
     }
 
+    public func currentCheck() -> AttemptRef? {
+        lock.lock()
+        defer { lock.unlock() }
+        return check.map { AttemptRef(attempt: $0) }
+    }
+
+    /// Volta a correlacionar com a tentativa do resultado exibido (seleção de jogo, Histórico ou pausa longa).
+    public func resume(_ ref: AttemptRef?) {
+        guard let ref else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        let time = now()
+        expireIfIdle(time)
+        lastEventAt = time
+        guard check?.id != ref.attempt.id else { return }
+        var attempt = ref.attempt
+        attempt.finished = true
+        attempt.viewed = true
+        check = attempt
+    }
+
+    private func expireIfIdle(_ time: Date) {
+        guard let last = lastEventAt, time.timeIntervalSince(last) > Self.idleLimit else { return }
+        journeyID = newID()
+        check = nil
+        dx = nil
+    }
+
     /// Devolve os parâmetros com a correlação, ou `nil` para desfecho ou resultado visto repetido.
     public func enrich(name: String, parameters: [String: Any]) -> [String: Any]? {
         lock.lock()
         defer { lock.unlock() }
         let time = now()
-        if let last = lastEventAt, time.timeIntervalSince(last) > Self.idleLimit {
-            journeyID = newID()
-            check = nil
-            dx = nil
-        }
+        expireIfIdle(time)
         lastEventAt = time
 
         switch name {
-        case "game_selected", "history_check_opened": check = nil
-        case "lagcheck_started": check = Attempt(id: newID(), mode: parameters["test_mode"] as? String, startedAt: time)
+        case "game_selected", "history_check_opened", "check_setup_inconclusive": check = nil
+        case "lagcheck_started":
+            check = Attempt(id: newID(), mode: parameters["test_mode"] as? String, startedAt: time,
+                            regionSelection: parameters["region_selection"] as? String)
         case "dx_check_started": dx = Attempt(id: newID(), mode: nil, startedAt: time, requestedProtocol: parameters["protocol"] as? String)
         default: break
         }
@@ -292,7 +339,9 @@ public final class AnalyticsJourney: @unchecked Sendable {
         var enriched = parameters
         enriched["journey_id"] = journeyID
         let isDx = name.hasPrefix("dx_")
-        guard isDx || Self.checkEvents.contains(name), var attempt = isDx ? dx : check else { return enriched }
+        // O PDF do Raio-X não pertence a um teste por jogo.
+        let isDiagnosticsShare = parameters["share_origin"] as? String == ShareOrigin.diagnosticsPDF.rawValue
+        guard isDx || (Self.checkEvents.contains(name) && !isDiagnosticsShare), var attempt = isDx ? dx : check else { return enriched }
         enriched["attempt_id"] = attempt.id
         if let mode = attempt.mode { enriched["test_mode"] = mode }
         if name == "result_viewed" {
@@ -303,6 +352,7 @@ public final class AnalyticsJourney: @unchecked Sendable {
         if Self.terminalEvents.contains(name) {
             if attempt.finished { return nil }
             attempt.finished = true
+            if let selection = attempt.regionSelection { enriched["region_selection"] = selection }
             enriched["duration_ms"] = max(0, Int(time.timeIntervalSince(attempt.startedAt) * 1000))
             enriched["outcome"] = Self.outcome(name: name, parameters: parameters)
             if let requested = attempt.requestedProtocol { enriched["requested_protocol"] = requested }

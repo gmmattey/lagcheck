@@ -237,7 +237,7 @@ fun TechnicalDetailsScreen(
 
             Column {
                 Text(
-                    text = tr("LATÊNCIA DURANTE O CHECK"),
+                    text = tr("LATÊNCIA DURANTE O TESTE"),
                     style = LagCheckTypography.MonoSmall,
                     color = LagCheckColors.TextMuted
                 )

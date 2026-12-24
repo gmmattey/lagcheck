@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import com.lagcheck.android.data.CheckHistoryItem
 import com.lagcheck.android.ui.history.HistoryScreen
+import com.lagcheck.android.ui.verdict.QuickResultScreen
 import com.lagcheck.android.ui.verdict.VerdictScreen
 import androidx.compose.material3.MaterialTheme
 import com.lagcheck.domain.model.GameReadinessEvaluation
@@ -101,6 +102,39 @@ class VerdictAndHistorySmokeTest {
 
         composeRule.onNodeWithText("— INCONCLUSIVO").assertIsDisplayed()
         composeRule.onNodeWithText("TESTAR DE NOVO").assertIsDisplayed()
+    }
+
+    @Test
+    fun quickResultWithoutReadingShowsDashesAndOffersRetryAndCompleteCheck() {
+        var retried = false
+        var complete = false
+        composeRule.setContent {
+            MaterialTheme {
+                QuickResultScreen(
+                    game = OfficialGameCatalog.genericGaming,
+                    platform = "Mobile",
+                    routeRegionId = "sa-east-1",
+                    regionLabel = "São Paulo",
+                    regionIsGameScope = false,
+                    routeReading = null,
+                    wifiReading = null,
+                    isWiFi = false,
+                    onStartCompleteCheck = { complete = true },
+                    onRetry = { retried = true },
+                    onClose = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("— SEM MEDIÇÃO").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("PING TÍPICO, sem dado").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("MAIOR PING, sem dado").assertIsDisplayed()
+        composeRule.onNodeWithText("Testar de novo").performClick()
+        composeRule.onNodeWithText("FAZER TESTE COMPLETO").performClick()
+        composeRule.runOnIdle {
+            assertTrue(retried)
+            assertTrue(complete)
+        }
     }
 
     @Test

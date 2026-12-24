@@ -125,13 +125,17 @@ class UdpDnsGatewayExchange(
     companion object {
         const val DNS_PORT = 53
 
-        /** Query DNS RFC 1035 mínima (A de "local", RD=1). O conteúdo da resposta não importa, só que veio. */
+        /**
+         * Query DNS RFC 1035 mínima (A de "localhost", RD=1). O conteúdo da resposta não importa, só que veio.
+         * "localhost" porque o roteador costuma responder sozinho; "local" era encaminhado à internet e inflava o tempo.
+         */
         fun dnsQuery(txId: Int): ByteArray = byteArrayOf(
             (txId shr 8).toByte(), txId.toByte(),
             0x01, 0x00, // flags: consulta padrão, RD
             0x00, 0x01, // QDCOUNT
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x05, 'l'.code.toByte(), 'o'.code.toByte(), 'c'.code.toByte(), 'a'.code.toByte(), 'l'.code.toByte(), 0x00,
+            0x09, 'l'.code.toByte(), 'o'.code.toByte(), 'c'.code.toByte(), 'a'.code.toByte(), 'l'.code.toByte(),
+            'h'.code.toByte(), 'o'.code.toByte(), 's'.code.toByte(), 't'.code.toByte(), 0x00,
             0x00, 0x01, // QTYPE A
             0x00, 0x01 // QCLASS IN
         )

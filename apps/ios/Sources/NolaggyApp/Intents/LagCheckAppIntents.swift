@@ -72,7 +72,7 @@ public struct LagCheckShortcutsProvider: AppShortcutsProvider {
                 "Testar conexão no \(.applicationName)",
                 "Medir rede no \(.applicationName)",
                 "Iniciar teste no \(.applicationName)",
-                "Checar ranked no \(.applicationName)",
+                "Testar ranked no \(.applicationName)",
                 "Test connection in \(.applicationName)",
                 "Check ping in \(.applicationName)",
                 "Check ranked in \(.applicationName)",

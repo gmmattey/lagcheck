@@ -469,7 +469,11 @@ struct DiagnosticsView: View {
             analyticsTracker.track(.screenViewed(screenName: "diagnostics"))
             await viewModel.onAppear()
         }
+        .onChange(of: viewModel.isMeasuring) { _, isMeasuring in
+            UIApplication.shared.isIdleTimerDisabled = isMeasuring
+        }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             viewModel.cancel()
             isHistoryExpanded = false
         }

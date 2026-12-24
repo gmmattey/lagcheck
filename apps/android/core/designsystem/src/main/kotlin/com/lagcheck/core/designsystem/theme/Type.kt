@@ -98,7 +98,7 @@ object LagCheckTypography {
         letterSpacing = (-0.4).sp
     )
 
-    // Primary CTA Button ("Checar agora", "Testar novamente")
+    // Primary CTA Button ("Testar agora", "Testar novamente")
     val CtaPrimary = TextStyle(
         fontFamily = Barlow,
         fontWeight = FontWeight.SemiBold,
@@ -130,7 +130,7 @@ object LagCheckTypography {
         lineHeight = 18.sp
     )
 
-    // Kickers e Indicadores técnicos ("RESULTADO DO CHECK", "FAVORITOS")
+    // Kickers e Indicadores técnicos ("RESULTADO DO TESTE", "FAVORITOS")
     val MonoKicker = TextStyle(
         fontFamily = ChakraPetch,
         fontFeatureSettings = TABULAR,

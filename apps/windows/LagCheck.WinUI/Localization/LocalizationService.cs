@@ -128,7 +128,7 @@ public sealed class LocalizationService
         Add("Recolher barra lateral", "Collapse sidebar", "Contraer barra lateral");
         Add("Expandir barra lateral", "Expand sidebar", "Expandir barra lateral");
         Add("Biblioteca de jogos instalados", "Installed games library", "Biblioteca de juegos instalados");
-        Add("Diagnóstico de rota de rede", "Network route check", "Diagnóstico de ruta de red");
+        Add("Diagnóstico de rota de rede", "Network route test", "Diagnóstico de ruta de red");
         Add("Histórico de conexões", "Connection history", "Historial de conexiones");
         Add("Ajustes do launcher", "Launcher settings", "Ajustes del launcher");
         Add("REDE ATIVA", "ACTIVE NETWORK", "RED ACTIVA");
@@ -267,7 +267,7 @@ public sealed class LocalizationService
         Add("NÃO INSTALADO", "NOT INSTALLED", "NO INSTALADO");
         Add("Conexão suportada", "Diagnostic supported", "Conexión admitida");
         Add("Conexão geral", "General connection", "Conexión general");
-        Add("Offline / Sem medição", "Offline / No check", "Offline / Sin medición");
+        Add("Offline / Sem medição", "Offline / No test", "Offline / Sin medición");
         Add("Sem diagnóstico", "No diagnostic", "Sin diagnóstico");
 
         // -------------------------------------------------------------
@@ -304,7 +304,7 @@ public sealed class LocalizationService
         Add("● NAT: Aberto ou moderado · Bom para partidas online.",
             "● NAT: Open or moderate · Good for online matches.",
             "● NAT: Abierto o moderado · Bueno para partidas online.");
-        Add("— Medição inconclusiva", "— Inconclusive check", "— Medición inconclusa");
+        Add("— Medição inconclusiva", "— Inconclusive test", "— Medición inconclusa");
         Add("Não foi possível concluir", "Could not complete", "No se pudo completar");
         Add("{0} · Competitivo", "{0} · Competitive", "{0} · Competitivo");
         Add("CARGA", "LOAD", "CARGA");
@@ -315,8 +315,8 @@ public sealed class LocalizationService
         Add("Medindo latência de repouso até os servidores…", "Measuring idle latency to servers…", "Midiendo latencia de reposo a los servidores…");
         Add("Testando estabilidade sob carga de download e upload…", "Testing stability under download and upload load…", "Probando estabilidad bajo carga de descarga y subida…");
         Add("Consolidando veredito e traçado de rota…", "Consolidating verdict and route trace…", "Consolidando veredicto y trazado de ruta…");
-        Add("Medição cancelada.", "Check cancelled.", "Medición cancelada.");
-        Add("Falha ao medir: verifique a conexão com a internet.", "Check failed: verify internet connection.", "Fallo al medir: comprueba tu conexión a internet.");
+        Add("Medição cancelada.", "Test cancelled.", "Medición cancelada.");
+        Add("Falha ao medir: verifique a conexão com a internet.", "Test failed: verify internet connection.", "Fallo al medir: comprueba tu conexión a internet.");
         Add("Abrindo {0}…", "Opening {0}…", "Abriendo {0}…");
         Add("Imagem oficial atualizada a partir do cache local.", "Official artwork updated from the local cache.", "Imagen oficial actualizada desde la caché local.");
         Add("Não foi possível atualizar a imagem agora.", "Could not update the image right now.", "No se pudo actualizar la imagen ahora.");
@@ -332,7 +332,7 @@ public sealed class LocalizationService
         Add("Qua", "Wed", "Mié");
         Add("Sex", "Fri", "Vie");
         Add("Mostra a última atividade registrada pelo launcher neste PC.", "Shows the last activity recorded by the launcher on this PC.", "Muestra la última actividad registrada por el launcher en este PC.");
-        Add("Diagnóstico de Conexão", "Connection Check", "Diagnóstico de conexión");
+        Add("Diagnóstico de Conexão", "Connection Test", "Diagnóstico de conexión");
         Add("LATÊNCIA", "LATENCY", "LATENCIA");
         Add("ANÁLISE", "ANALYSIS", "ANÁLISIS");
         Add("Você", "You", "Tú");
@@ -369,7 +369,7 @@ public sealed class LocalizationService
             "▲ Caution · Route jitter may cause audio dropouts in Discord.",
             "▲ Atención · Oscilación en la ruta puede causar cortes en Discord.");
         Add("▲ Instável · Upload oscilou durante o teste: risco de perda de quadros.",
-            "▲ Unstable · Upload dropped during check: risk of frame drops.",
+            "▲ Unstable · Upload dropped during test: risk of frame drops.",
             "▲ Inestable · Subida osciló durante la prueba: riesgo de pérdida de cuadros.");
         Add("▲ Restrito / Estrito · Pode dificultar entrar em lobbies ou salas de voz.",
             "▲ Strict NAT · May cause trouble joining lobbies or voice parties.",
@@ -472,7 +472,7 @@ public sealed class LocalizationService
 
         // Sobre
         Add("Sobre o Lagcheck", "About Lagcheck", "Acerca de Lagcheck");
-        Add("Lagcheck para Windows — Launcher gamer com pre-flight check de rede integrado. Sem conta obrigatória e sem anúncios.",
+        Add("Lagcheck para Windows — Launcher gamer com teste de rede pre-flight integrado. Sem conta obrigatória e sem anúncios.",
             "Lagcheck for Windows — Gamer launcher with built-in pre-flight network test. No account required, no ads.",
             "Lagcheck para Windows — Launcher gamer con prueba de red pre-flight integrada. Sin cuenta obligatoria y sin anuncios.");
         Add("Versão v0.1.0 · WinUI 3 (x64) · Repositório Oficial",
@@ -539,8 +539,8 @@ public sealed class LocalizationService
             "El catálogo local aún no respondió. Esta pantalla no inventa juegos, endpoints ni compatibilidad.");
         Add("Nenhum jogo no catálogo", "No games in catalog", "Ningún juego en el catálogo");
         Add("O catálogo local não retornou jogos compatíveis.", "Local catalog did not return compatible games.", "El catálogo local no devolvió juegos compatibles.");
-        Add("TESTAR", "CHECK", "PROBAR");
-        Add("Testar contexto do jogo", "Check game context", "Probar contexto del juego");
+        Add("TESTAR", "TEST", "PROBAR");
+        Add("Testar contexto do jogo", "Test game context", "Probar contexto del juego");
 
         // Home Windows: jogos e informações disponíveis neste PC.
         Add("INSTALADOS", "INSTALLED", "INSTALADOS");
@@ -1683,7 +1683,7 @@ public sealed class LocalizationService
             "This game does not have a verified diagnostic mapping.",
             "Este juego no tiene una asignación de diagnóstico homologada.");
         Add("O teste manual não está disponível neste momento.",
-            "Manual check is unavailable right now.",
+            "Manual test is unavailable right now.",
             "La prueba manual no está disponible en este momento.");
 
         // -------------------------------------------------------------

@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import com.lagcheck.android.analytics.ShareAttempt
+import com.lagcheck.android.analytics.ShareOrigin
+import com.lagcheck.android.analytics.ShareSignal
+import com.lagcheck.android.analytics.ShareStatus
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
 import com.lagcheck.android.ui.AppLocale
@@ -84,7 +88,7 @@ internal object ShareCaption {
 fun ShareNetworkBar(
     scene: ShareMediaScene,
     preparedLinkCard: File?,
-    onShare: (String) -> Unit = {},
+    onShare: (ShareAttempt, ShareSignal) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -92,6 +96,7 @@ fun ShareNetworkBar(
     var generating by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var videoAttempt by remember { mutableStateOf<ShareAttempt?>(null) }
     var cachedVideo by remember(scene, AppLocale.language) { mutableStateOf<File?>(null) }
     var failed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
@@ -122,16 +127,20 @@ fun ShareNetworkBar(
         context.startActivity(Intent.createChooser(base, tr("Compartilhar")))
     }
 
+    fun opened(network: SocialNetwork): ShareAttempt =
+        ShareAttempt(ShareOrigin.RESULT_NETWORK, network.name.lowercase()).also { onShare(it, ShareSignal.Opened) }
+
     fun shareCard(network: SocialNetwork) {
         val card = preparedLinkCard ?: return
-        onShare(network.name.lowercase())
+        onShare(opened(network), ShareSignal.Delivered)
         send(card, "image/jpeg", ShareCaption.card(scene.gameName), network)
     }
 
     fun shareVideo(network: SocialNetwork) {
         val caption = ShareCaption.video(scene.gameName)
+        val attempt = opened(network)
         cachedVideo?.takeIf { it.isFile }?.let {
-            onShare(network.name.lowercase())
+            onShare(attempt, ShareSignal.Delivered)
             copyCaption(caption)
             send(it, "video/mp4", caption, network)
             return
@@ -139,6 +148,7 @@ fun ShareNetworkBar(
         failed = false
         progress = 0f
         generating = true
+        videoAttempt = attempt
         job = scope.launch {
             try {
                 val file = withContext(Dispatchers.Default) {
@@ -147,7 +157,7 @@ fun ShareNetworkBar(
                 }
                 cachedVideo = file
                 generating = false
-                onShare(network.name.lowercase())
+                onShare(attempt, ShareSignal.Delivered)
                 copyCaption(caption)
                 send(file, "video/mp4", caption, network)
             } catch (e: CancellationException) {
@@ -156,6 +166,7 @@ fun ShareNetworkBar(
                 // cancelado pela pessoa
             } catch (e: Throwable) {
                 failed = true
+                onShare(attempt, ShareSignal.Finished(ShareStatus.FAILED))
             } finally {
                 generating = false
             }
@@ -204,7 +215,10 @@ fun ShareNetworkBar(
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(LagCheckColors.Background)
-                        .clickable { job?.cancel() },
+                        .clickable {
+                            job?.cancel()
+                            videoAttempt?.let { onShare(it, ShareSignal.Finished(ShareStatus.CANCELLED)) }
+                        },
                     contentAlignment = Alignment.Center
                 ) { Text(tr("Cancelar"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LagCheckColors.TextPrimary) }
             }

@@ -15,6 +15,19 @@ enum UITestFixtures {
         #endif
     }
 
+    /// Resultado do Rápido para revisão visual, com ou sem dado. `nil` fora dessas fixtures.
+    static var quickResultFixture: CheckReadingFixture? {
+        if isEnabled("-ui-fixture-quick-result") {
+            return CheckReadingFixture(reading: CheckReading.evaluate((0..<4).flatMap { _ in [14, 15, 15, 16, 15, 14, 21, 15, 16, 15] }))
+        }
+        if isEnabled("-ui-fixture-quick-no-data") { return CheckReadingFixture(reading: nil) }
+        return nil
+    }
+
+    struct CheckReadingFixture { let reading: CheckReadingResult? }
+
+    static let gatewaySamples: [Double] = [66, 80, 95, 101, 120]
+
     static var validEntry: MeasurementHistoryEntry {
         let context = try! PilotCatalog.pilotBase.resolve(GameContext(gameID: "fortnite", market: "BR", platform: .iphone))
         let metrics = QualityMetrics(

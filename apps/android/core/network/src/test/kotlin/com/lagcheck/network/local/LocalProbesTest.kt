@@ -128,7 +128,8 @@ class LocalProbesTest {
 
     @Test fun responseValidationRules() {
         val q = UdpDnsGatewayExchange.dnsQuery(0x1234)
-        assertThat(q.size).isEqualTo(23)
+        assertThat(q.size).isEqualTo(27)
+        assertThat(String(q, 13, 9, Charsets.US_ASCII)).isEqualTo("localhost")
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, q, q.size)).isFalse() // consulta (QR=0)
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1234, dnsReply(q), q.size)).isTrue()
         assertThat(UdpDnsGatewayExchange.isResponseTo(0x1235, dnsReply(q), q.size)).isFalse()

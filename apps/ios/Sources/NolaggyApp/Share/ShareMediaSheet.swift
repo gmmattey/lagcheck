@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import NolaggyDesign
 import NolaggyDomain
+import NolaggyApplication
 
 /// Redes do compartilhamento no resultado. WhatsApp, Telegram, X e Discord recebem o card horizontal (1200×630);
 /// TikTok e Instagram recebem o vídeo vertical de 14 s (Decisão 104).
@@ -88,8 +89,9 @@ public struct ShareNetworkBar: View {
     public let scene: ShareMediaScene
     public let linkCardURL: URL?
     private let coverData: Data?
-    public let onDeliver: ([Any]) -> Void
-    public let onShare: (String) -> Void
+    public let onDeliver: ([Any], ShareAttempt) -> Void
+    public let onShare: (ShareAttempt) -> Void
+    public let onFinish: (ShareAttempt, ShareStatus) -> Void
 
     @State private var generating = false
     @State private var progress: Float = 0
@@ -98,12 +100,13 @@ public struct ShareNetworkBar: View {
     @State private var errorMessage: String? = nil
     @State private var copiedNotice = false
 
-    public init(scene: ShareMediaScene, linkCardURL: URL?, coverData: Data? = nil, onDeliver: @escaping ([Any]) -> Void, onShare: @escaping (String) -> Void = { _ in }) {
+    public init(scene: ShareMediaScene, linkCardURL: URL?, coverData: Data? = nil, onDeliver: @escaping ([Any], ShareAttempt) -> Void, onShare: @escaping (ShareAttempt) -> Void = { _ in }, onFinish: @escaping (ShareAttempt, ShareStatus) -> Void = { _, _ in }) {
         self.scene = scene
         self.linkCardURL = linkCardURL
         self.coverData = coverData
         self.onDeliver = onDeliver
         self.onShare = onShare
+        self.onFinish = onFinish
     }
 
     public var body: some View {
@@ -139,23 +142,25 @@ public struct ShareNetworkBar: View {
     }
 
     private func tap(_ network: ShareSocialNetwork) {
-        onShare(network.rawValue)
+        let attempt = ShareAttempt(origin: .resultNetwork, channel: network.rawValue)
+        onShare(attempt)
         errorMessage = nil
-        if network.sendsVideo { shareVideo() } else { shareCard() }
+        if network.sendsVideo { shareVideo(attempt) } else { shareCard(attempt) }
     }
 
-    private func shareCard() {
+    private func shareCard(_ attempt: ShareAttempt) {
         guard let linkCardURL, let image = UIImage(contentsOfFile: linkCardURL.path) else {
             errorMessage = AppLocalization.string("share.card.failed", comment: "")
+            onFinish(attempt, .failed)
             return
         }
-        onDeliver([image, ShareCaption.card(gameName: scene.gameName)])
+        onDeliver([image, ShareCaption.card(gameName: scene.gameName)], attempt)
     }
 
-    private func shareVideo() {
+    private func shareVideo(_ attempt: ShareAttempt) {
         let caption = ShareCaption.video(gameName: scene.gameName)
         if let cachedVideoURL, FileManager.default.fileExists(atPath: cachedVideoURL.path) {
-            deliverVideo(cachedVideoURL, caption: caption, delay: false)
+            deliverVideo(cachedVideoURL, caption: caption, delay: false, attempt: attempt)
             return
         }
         progress = 0
@@ -176,11 +181,14 @@ public struct ShareNetworkBar: View {
                     onProgress: { value in Task { @MainActor in progress = value } }
                 )
                 cachedVideoURL = url
-                deliverVideo(url, caption: caption, delay: true)
+                deliverVideo(url, caption: caption, delay: true, attempt: attempt)
             } catch {
                 generating = false
-                if !(error is ShareVideoRenderer.CancelledError) {
+                if error is ShareVideoRenderer.CancelledError {
+                    onFinish(attempt, .cancelled)
+                } else {
                     errorMessage = AppLocalization.string("share.video.failed", comment: "")
+                    onFinish(attempt, .failed)
                 }
             }
         }
@@ -188,14 +196,14 @@ public struct ShareNetworkBar: View {
 
     /// Fecha o pop-up e abre o menu do sistema com o vídeo pronto; a legenda com hashtags já fica copiada.
     @MainActor
-    private func deliverVideo(_ url: URL, caption: String, delay: Bool) {
+    private func deliverVideo(_ url: URL, caption: String, delay: Bool, attempt: ShareAttempt) {
         UIPasteboard.general.string = caption
         copiedNotice = true
         generating = false
         Task {
             // O menu só abre depois que o pop-up termina de sair.
             if delay { try? await Task.sleep(nanoseconds: 450_000_000) }
-            onDeliver([url])
+            onDeliver([url], attempt)
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             copiedNotice = false
         }

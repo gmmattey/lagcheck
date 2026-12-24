@@ -245,7 +245,7 @@ public enum ShareVideoRenderer {
             let dy = CGFloat(-toMeasure * 30)
             ShareCanvas.draw(
                 c: c,
-                text: "CHECK",
+                text: AppLocalization.string("share.video.kicker", comment: ""),
                 x: 64,
                 y: 322 + dy,
                 size: 26,

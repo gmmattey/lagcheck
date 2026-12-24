@@ -126,16 +126,21 @@ private struct FirebaseAnalyticsPayload {
         case let .mobileDataConsentAction(gameID, platform, action):
             name = "mobile_data_consent_action"
             parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform), "action": action]
-        case let .checkSetupInconclusive(gameID, platform, reason):
+        case let .checkSetupInconclusive(gameID, platform, reason, entryOrigin):
             name = "check_setup_inconclusive"
-            parameters = ["game_id": gameID, "game_platform": Self.gamePlatform(platform), "reason": reason]
+            var values: [String: Any] = ["game_id": gameID, "game_platform": Self.gamePlatform(platform), "reason": reason]
+            values["entry_origin"] = entryOrigin
+            parameters = values
         case let .platformSelected(platform):
             name = "platform_selected"
             parameters = ["game_platform": Self.gamePlatform(platform)]
-        case let .lagcheckStarted(gameID, platform, networkType, regionID, mode):
+        case let .lagcheckStarted(gameID, platform, networkType, regionID, mode, regionSelection, entryOrigin):
             name = "lagcheck_started"
-            parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
-                .merging(["test_mode": mode]) { _, new in new }
+            var values = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
+            values["test_mode"] = mode
+            values["region_selection"] = regionSelection
+            values["entry_origin"] = entryOrigin
+            parameters = values
         case let .lagcheckCompleted(gameID, platform, networkType, regionID, resultClass, durationSeconds):
             name = "lagcheck_completed"
             parameters = Self.contextParameters(gameID: gameID, platform: platform, networkType: networkType, regionID: regionID)
@@ -180,13 +185,24 @@ private struct FirebaseAnalyticsPayload {
                 "game_platform": Self.gamePlatform(platform),
                 "recommendation_count": count
             ]
-        case let .resultShared(gameID, platform, channel):
+        case let .resultShared(gameID, platform, channel, share):
             name = "result_shared"
-            parameters = [
+            var values: [String: Any] = [
                 "game_id": gameID,
                 "game_platform": Self.gamePlatform(platform),
                 "share_channel": channel
             ]
+            share?.dictionary.forEach { values[$0.key] = $0.value }
+            parameters = values
+        case let .shareFlow(gameID, platform, share, channel, stage, status):
+            name = "share_flow"
+            var values: [String: Any] = share.dictionary
+            values["game_id"] = gameID
+            values["game_platform"] = platform.map(Self.gamePlatform)
+            values["share_channel"] = channel
+            values["share_stage"] = stage
+            values["share_status"] = status.rawValue
+            parameters = values
         case let .dxCheckStarted(targetKind, protocolName, networkType):
             name = "dx_check_started"
             parameters = [

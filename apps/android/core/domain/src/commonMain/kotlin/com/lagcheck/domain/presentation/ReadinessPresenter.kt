@@ -145,7 +145,7 @@ object ReadinessPresenter {
         add(
             when (language) {
                 ReadinessLanguage.PT_BR -> "Não identifica se uma falha veio do roteador local ou da operadora sem medição local separada."
-                ReadinessLanguage.EN -> "It does not identify whether an issue came from your local router or ISP without a separate local check."
+                ReadinessLanguage.EN -> "It does not identify whether an issue came from your local router or ISP without a separate local test."
                 ReadinessLanguage.ES -> "No identifica si una falla vino del router local o del proveedor sin una medición local aparte."
             }
         )

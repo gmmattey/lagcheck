@@ -44,7 +44,7 @@ internal object ShareMediaRenderer {
         ShareMetricKind.PACKET_LOSS -> tr("Perda")
     }.uppercase(Locale.getDefault())
 
-    fun eyebrow(scene: ShareMediaScene): String = trf("Check · %s", scene.gameName).uppercase(Locale.getDefault())
+    fun eyebrow(scene: ShareMediaScene): String = trf("Teste · %s", scene.gameName).uppercase(Locale.getDefault())
 
     class MetricStyle(val border: Float, val pad: Float, val label: Float, val value: Float, val unit: Float, val gap: Float, val height: Float)
 
@@ -160,7 +160,7 @@ internal object ShareMediaRenderer {
         val side = 64f
         val tone = ShareCanvas.toneColor(scene.tone)
         ShareCanvas.circle(c, side + 13f, top + 15f, 13f, ShareCanvas.withAlpha(tone, alpha), glow = 28f)
-        ShareCanvas.draw(c, "${tr("Check")} · ${scene.gameName}".uppercase(Locale.getDefault()), side + 54f, top + 26f, 30f, 600, tone, kern = 4f, shadow = true, alpha = alpha, mono = true)
+        ShareCanvas.draw(c, "${tr("Teste")} · ${scene.gameName}".uppercase(Locale.getDefault()), side + 54f, top + 26f, 30f, 600, tone, kern = 4f, shadow = true, alpha = alpha, mono = true)
 
         var fontSize = 112f
         var lines = ShareCanvas.wrap(headlineSentence(scene), fontSize, 700, -4f, width - side * 2)

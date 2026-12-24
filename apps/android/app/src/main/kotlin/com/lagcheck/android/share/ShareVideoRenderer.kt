@@ -162,7 +162,7 @@ internal object ShareVideoRenderer {
         if (head > 0.01) {
             val a = all * head.toFloat()
             val dy = (-toMeasure * 30).toFloat()
-            ShareCanvas.draw(c, tr("Check").uppercase(Locale.getDefault()), 64f, 322f + dy, 26f, 600, ShareCanvas.accent, kern = 3f, alpha = a, mono = true)
+            ShareCanvas.draw(c, tr("Teste").uppercase(Locale.getDefault()), 64f, 322f + dy, 26f, 600, ShareCanvas.accent, kern = 3f, alpha = a, mono = true)
             ShareCanvas.draw(c, if (picked) scene.gameName else tr("Escolha seu jogo."), 64f, 404f + dy, 80f, 700, ShareCanvas.text, kern = -3f, alpha = a)
         }
         val scanP = clamp((t - 1.2) / 1.2)

@@ -84,7 +84,7 @@ class LagCheckAppSmokeTest {
     fun generalCheckFromGamesTabEmptySearchStartsAndCancelsCleanly() {
         composeRule.onNodeWithText("Jogos").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("zzzzznonexistent")
-        val general = composeRule.onNodeWithText("Fazer Check Geral", ignoreCase = true)
+        val general = composeRule.onNodeWithText("Fazer Teste Geral", ignoreCase = true)
         composeRule.waitUntil(timeoutMillis = 15_000) { general.isDisplayed() }
         general.assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(300)

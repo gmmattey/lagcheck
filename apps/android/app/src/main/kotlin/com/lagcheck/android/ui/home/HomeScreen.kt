@@ -731,7 +731,7 @@ private fun HeroLastCheckPill(
                 color = LagCheckColors.TextMuted
             )
             Text(
-                text = tr("Nenhum check ainda"),
+                text = tr("Nenhum teste ainda"),
                 style = LagCheckTypography.MonoSmall,
                 color = LagCheckColors.TextMuted,
                 maxLines = 1,

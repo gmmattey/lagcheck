@@ -35,6 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lagcheck.android.analytics.ShareAttempt
+import com.lagcheck.android.analytics.ShareOrigin
+import com.lagcheck.android.analytics.ShareSignal
+import com.lagcheck.android.analytics.ShareStatus
 import com.lagcheck.android.ui.AppLocale
 import com.lagcheck.android.ui.tr
 import com.lagcheck.android.ui.trf
@@ -61,6 +65,7 @@ fun HostDuelVersusScreen(
     opponent: HostDuelPayload,
     gameTitle: String,
     onDismiss: () -> Unit,
+    onShare: (ShareAttempt, ShareSignal) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -85,8 +90,11 @@ fun HostDuelVersusScreen(
             append(challenger.toWebUrl())
         }
 
+        val share = ShareAttempt(ShareOrigin.DUEL_VERSUS, group = "copy")
+        onShare(share, ShareSignal.Opened)
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(tr("Duelo de Host"), text))
+        onShare(share, ShareSignal.Finished(if (clipboard != null) ShareStatus.COMPLETED else ShareStatus.FAILED))
         Toast.makeText(context, tr("Veredito copiado para a call do Discord!"), Toast.LENGTH_SHORT).show()
     }
 
@@ -95,6 +103,7 @@ fun HostDuelVersusScreen(
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, challenger.generateDiscordShareText(gameTitle, language))
         }
+        onShare(ShareAttempt(ShareOrigin.DUEL_VERSUS), ShareSignal.Opened)
         context.startActivity(Intent.createChooser(shareIntent, tr("Compartilhar Duelo de Host")))
     }
 

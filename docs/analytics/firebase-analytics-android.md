@@ -25,18 +25,22 @@ O Firebase mede o funil agregado do LagCheck Android. Ele não participa do Chec
 | `widget_check_started` | Quando o widget inicia um Check para o jogo escolhido. | `game_id`, `game_platform` |
 | `mobile_data_consent_shown` | Quando o Check apresenta o aviso de uso de dados móveis. | `game_id`, `game_platform` |
 | `mobile_data_consent_action` | Ao aceitar ou recusar o aviso de dados móveis. | `game_id`, `game_platform`, `action` |
-| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason` |
-| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `game_platform`, `network_type`, `region_id` |
-| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `duration_seconds` |
-| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `game_platform`, `network_type`, `region_id`, `inconclusive_reason` |
-| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `game_platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage` |
+| `check_setup_inconclusive` | Quando a configuração do Check não permite iniciar uma medição válida. | `game_id`, `game_platform`, `reason`, `entry_origin` |
+| `lagcheck_started` | Quando começa a medição UDP. | `game_id`, `game_platform`, `network_type`, `region_id`, `test_mode`, `entry_origin`, `region_selection` |
+| `lagcheck_completed` | Ao concluir a medição com resultado válido. | `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `duration_seconds`, `region_selection` |
+| `lagcheck_inconclusive` | Ao encerrar sem dados suficientes para um resultado. | `game_id`, `game_platform`, `network_type`, `region_id`, `inconclusive_reason`, `region_selection` |
+| `lagcheck_cancelled` | Ao cancelar uma medição iniciada. | `game_id`, `game_platform`, `network_type`, `region_id`, `cancellation_reason`, `cancellation_stage`, `region_selection` |
 | `result_viewed` | Ao exibir o resultado do Check. | `game_id`, `game_platform`, `result_class` |
 | `details_viewed` | Ao abrir os detalhes técnicos do resultado. | `game_id`, `game_platform`, `result_class` |
 | `recommendations_viewed` | Ao exibir recomendações disponíveis nos detalhes. | `game_id`, `game_platform`, `recommendation_count` |
-| `result_shared` | Ao acionar compartilhamento do resultado; registra a tentativa, pois o seletor do Android não confirma publicação no app de destino. | `game_id`, `game_platform`, `share_channel` |
+| `result_shared` | Ao acionar compartilhamento do resultado; registra a tentativa, pois o seletor do Android não confirma publicação no app de destino. | `game_id`, `game_platform`, `share_channel`, `share_attempt_id`, `share_origin`, `share_channel_group` |
+| `share_flow` | No toque (`opened`) e no desfecho (`finished`) de redes, PDF do resultado, prévia do cartão, duelo (Decisão 198). | `game_id`, `game_platform`, `share_channel`, `share_attempt_id`, `share_origin`, `share_channel_group`, `share_stage`, `share_status` |
 | `retest_started` | Ao iniciar nova tentativa a partir de um resultado. | `game_id`, `game_platform` |
 
 `cancellation_stage` identifica a etapa (`consent`, `preread`, `rest`, `load` ou `unknown`). Valores numéricos são limitados a zero ou mais.
+
+
+No Android, o seletor não informa o desfecho: só há `finished` para cópia, falha e cancelamento do vídeo. Sem `finished`, o desfecho é não observado.
 
 ## Propriedades de usuário
 
@@ -86,7 +90,7 @@ Não há deep link, parâmetro externo ou login capaz de reativar a coleta. Essa
 
 ## Console, privacidade e distribuição
 
-No GA4, registre `environment` como dimensão de usuário e `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `inconclusive_reason`, `cancellation_reason`, `cancellation_stage` e `share_channel` como dimensões personalizadas. Registre `duration_seconds` e `recommendation_count` como métricas. A partir disso, os relatórios do GA4 mostram ativação, repetição e retenção D1/D7/D30 sem dashboard próprio.
+No GA4, registre `environment` como dimensão de usuário e `game_id`, `game_platform`, `network_type`, `region_id`, `result_class`, `inconclusive_reason`, `cancellation_reason`, `cancellation_stage`, `share_channel`, `entry_origin`, `region_selection`, `share_origin`, `share_channel_group`, `share_stage` e `share_status` como dimensões personalizadas. Registre `duration_seconds` e `recommendation_count` como métricas. A partir disso, os relatórios do GA4 mostram ativação, repetição e retenção D1/D7/D30 sem dashboard próprio.
 
 Antes de publicar outro AAB, confira o binário real contra a Segurança de Dados da Play, a política em `~/Projetos/web/landings/sites/lagcheck/` e a declaração do AdMob. Firebase Analytics não habilita personalização de anúncios nesta integração: a coleta de Advertising ID e o sinal padrão de personalização estão desligados. A obrigação de consentimento por região precisa ser revisada com a política publicada e a configuração final do GA4/AdMob; o UMP existente segue sendo o gate dos anúncios, não do Firebase.
 

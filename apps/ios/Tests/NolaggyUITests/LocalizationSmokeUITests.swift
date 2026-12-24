@@ -12,7 +12,7 @@ final class LocalizationSmokeUITests: XCTestCase {
         start.tap()
         let full = app.buttons["quick-reading-complete"].firstMatch
         XCTAssertTrue(full.waitForExistence(timeout: 26))
-        XCTAssertFalse(app.staticTexts["quick-reading-ping"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["quick-reading-ping"].exists)
         XCTAssertFalse(app.staticTexts["check-completo-verdict"].exists)
         full.tap()
         let cancel = app.buttons["cellular-consent-cancel"].firstMatch
@@ -20,6 +20,46 @@ final class LocalizationSmokeUITests: XCTestCase {
         cancel.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["check-completo-back"].exists)
+    }
+
+    @MainActor
+    private func openQuickResult(_ fixture: String) -> XCUIApplication {
+        let app = XCUIApplication.offline()
+        app.launchArguments = ["-app_selected_language", "pt-BR", "-ui-fixture-deep-standalone", fixture]
+        app.launch()
+        XCTAssertTrue(app.buttons["quick-reading-complete"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    @MainActor
+    func testQuickResultShowsOnlyWhatQuickMeasures() {
+        let app = openQuickResult("-ui-fixture-quick-result")
+        let ping = app.descendants(matching: .any)["quick-reading-ping"]
+        XCTAssertTrue(ping.exists)
+        XCTAssertEqual(ping.label, "Ping típico, 15 ms")
+        XCTAssertEqual(app.descendants(matching: .any)["quick-reading-peak"].label, "Maior ping, 21 ms")
+        XCTAssertFalse(app.staticTexts["check-completo-verdict"].exists)
+        XCTAssertFalse(app.buttons["check-completo-details"].exists)
+        XCTAssertFalse(app.buttons["check-completo-send-squad"].exists)
+        XCTAssertTrue(app.buttons["quick-reading-close"].isHittable)
+
+        // Repetir continua no Rápido e não reaproveita o número anterior.
+        app.buttons["quick-reading-retry"].tap()
+        // O identificador da tela de medição rápida é herdado pelo botão de cancelar.
+        XCTAssertTrue(app.buttons["quick-reading-screen"].waitForExistence(timeout: 4))
+        XCTAssertFalse(ping.exists)
+        XCTAssertTrue(app.buttons["quick-reading-complete"].waitForExistence(timeout: 30))
+        XCTAssertFalse(ping.exists)
+    }
+
+    @MainActor
+    func testQuickResultWithoutDataShowsNoNumber() {
+        let app = openQuickResult("-ui-fixture-quick-no-data")
+        XCTAssertFalse(app.descendants(matching: .any)["quick-reading-ping"].exists)
+        XCTAssertFalse(app.staticTexts["check-completo-verdict"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["quick-reading-map"].exists)
+        XCTAssertEqual(app.descendants(matching: .any)["quick-reading-peak"].label, "Maior ping, sem dado")
+        XCTAssertTrue(app.buttons["quick-reading-retry"].exists)
     }
 
     @MainActor

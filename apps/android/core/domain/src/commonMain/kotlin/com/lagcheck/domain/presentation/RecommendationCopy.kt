@@ -24,7 +24,7 @@ internal object RecommendationCopy {
     private val en = mapOf(
         RecommendationKey.APPROACH_ROUTER to Row("Move closer to the router", "Cut the distance or obstacles to stop the local signal from wobbling.", "Local Wi-Fi"),
         RecommendationKey.SWITCH_TO_5GHZ to Row("Switch to 5 GHz Wi-Fi", "Connect on 5 GHz to get away from neighbor-channel interference.", "2.4 GHz detected"),
-        RecommendationKey.AVOID_RANKED to Row("Skip ranked matches", "The route lost packets in this check. That may cause freezes in a match.", "External route"),
+        RecommendationKey.AVOID_RANKED to Row("Skip ranked matches", "The route lost packets in this test. That may cause freezes in a match.", "External route"),
         RecommendationKey.PAUSE_DOWNLOADS to Row("Pause downloads and streaming", "Limit other internet use to stop latency spikes in your match.", "Saturation under load"),
         RecommendationKey.CHECK_LOCAL_INTERFERENCE to Row("Check local interference", "Move wireless devices and electromagnetic interference away from the router.", "Recurring spikes"),
         RecommendationKey.ENABLE_UPNP to Row("Enable UPnP on the router", "Open automatic ports on the router to normalize multiplayer connections.", "Strict NAT"),
