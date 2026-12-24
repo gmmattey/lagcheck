@@ -202,6 +202,11 @@ jobs:
             --out-whatsnew-dir whatsnew \
             --out-github-md "${{ steps.build.outputs.out_dir }}/release-diff.md"
 
+          # Notas revisadas por idioma, quando existirem para a versão, valem sobre o diff automático.
+          if [ -d "shared/distribution/store/google-play/${VERSION_NAME}" ]; then
+            cp "shared/distribution/store/google-play/${VERSION_NAME}"/whatsnew-* whatsnew/
+          fi
+
           {
             echo "### Política de anúncios deste build"
             echo "- Track: \`${TRACK}\` | \`ADS_ENABLED=${ADS_ENABLED}\`"
