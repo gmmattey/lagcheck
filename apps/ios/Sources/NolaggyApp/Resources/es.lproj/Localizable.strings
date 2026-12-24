@@ -1218,3 +1218,11 @@
 "dx.history.collapsed" = "Cerrado";
 "dx.server.error.address_range" = "Eso es un rango de direcciones. Ingresa una sola IP.";
 "dx.server.no_response_hint" = "Esta dirección no respondió como servidor de juego. Revisa la IP y el puerto.";
+
+"dx.server.port_optional" = "Opcional";
+"deep_check.limited_wifi_consent.title" = "Este Wi-Fi está limitado";
+"deep_check.limited_wifi_consent.message" = "El sistema trata este Wi-Fi como una red con cuota: punto de acceso del celular o Modo de datos reducidos.";
+"deep_check.limited_wifi_consent.limit" = "La prueba usa hasta 50 MB.";
+"deep_check.limited_wifi_consent.confirm" = "Continuar";
+"game_detail.scope.other_wifi" = "Estimación en la red Wi-Fi actual";
+"game_detail.scope.other_cable" = "Estimación en la red por cable";

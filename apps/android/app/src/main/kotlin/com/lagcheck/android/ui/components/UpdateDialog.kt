@@ -53,7 +53,9 @@ fun UpdateDialog(
         state is AppUpdateUiState.Downloading ||
         state is AppUpdateUiState.ReadyToInstall ||
         state is AppUpdateUiState.NeedsInstallPermission ||
-        state is AppUpdateUiState.Error
+        state is AppUpdateUiState.Error ||
+        state is AppUpdateUiState.UpToDate ||
+        state is AppUpdateUiState.CheckFailed
 
     if (!isVisible) return
 
@@ -308,6 +310,35 @@ fun UpdateDialog(
                             .clickable(onClick = onDismiss)
                             .padding(8.dp)
                     )
+                }
+
+                is AppUpdateUiState.UpToDate, AppUpdateUiState.CheckFailed -> {
+                    Text(
+                        text = if (state is AppUpdateUiState.UpToDate) {
+                            tr("Você já tem a versão mais recente")
+                        } else {
+                            tr("Não deu para verificar agora")
+                        },
+                        style = LagCheckTypography.SectionHeader.copy(
+                            color = LagCheckColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space2_5))
+
+                    Text(
+                        text = if (state is AppUpdateUiState.UpToDate) "Lagcheck v${state.version}" else tr("Confira a conexão e tente de novo."),
+                        style = LagCheckTypography.BodyMedium.copy(
+                            color = LagCheckColors.TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(LagCheckSpacing.space5))
+
+                    PrimaryButton(text = tr("Voltar"), onClick = onDismiss)
                 }
 
                 else -> Unit

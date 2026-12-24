@@ -1225,3 +1225,11 @@
 "dx.history.collapsed" = "Collapsed";
 "dx.server.error.address_range" = "That is an address range. Enter a single IP.";
 "dx.server.no_response_hint" = "This address did not answer as a game server. Check the IP and port.";
+
+"dx.server.port_optional" = "Optional";
+"deep_check.limited_wifi_consent.title" = "This Wi-Fi is limited";
+"deep_check.limited_wifi_consent.message" = "Your system treats this Wi-Fi as metered: a phone hotspot or Low Data Mode.";
+"deep_check.limited_wifi_consent.limit" = "The test uses up to 50 MB.";
+"deep_check.limited_wifi_consent.confirm" = "Continue";
+"game_detail.scope.other_wifi" = "Estimate on the current Wi-Fi network";
+"game_detail.scope.other_cable" = "Estimate on the wired network";

@@ -36,6 +36,19 @@ public struct NWPathWiFiAvailability: WiFiAvailability {
         })
     }
 
+    /// Wi-Fi que o sistema trata como rede com franquia: o consentimento explica isso em vez de falar em dados móveis.
+    public func isLimitedWiFi() async -> Bool {
+        let monitor = NWPathMonitor()
+        return await withCheckedContinuation { continuation in
+            monitor.pathUpdateHandler = { path in
+                monitor.pathUpdateHandler = nil
+                monitor.cancel()
+                continuation.resume(returning: path.usesInterfaceType(.wifi) && (path.isExpensive || path.isConstrained))
+            }
+            monitor.start(queue: DispatchQueue(label: "com.nolaggy.pilot.limited-wifi"))
+        }
+    }
+
     public func isWiFiAvailable() async -> Bool {
         await currentInterface() == .wifi
     }

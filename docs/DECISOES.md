@@ -2448,3 +2448,16 @@ Aceite: `AGENTS.md`, `.agents/WORKFLOW.md`, as skills e `docs/05` e `docs/07` se
 - **Android.** A telemetria própria (Worker) passa a respeitar a exclusão e fica desligada em Debug. Início pela Home e pelo Histórico registra `game_selected`.
 - **Séries.** `game_selected` e `result_viewed` sobem no Android; `cancellation_reason` muda de distribuição no iOS; os eventos do Worker caem no Android. Comparar a partir do build de corte.
 - **Adiado.** Guardar o `attempt_id` no Histórico.
+
+## Decisão 199
+
+- **Data:** 24 de dezembro de 2026.
+- **Título:** Achados do teste da 2.2.
+- **Autorização:** Luiz (relato do teste no iPhone e no Android).
+- **Porta do servidor (refina a DX-01):** a porta é opcional. Em branco, hostname usa 443 e IP usa 27015.
+- **Tela de resultado:** não mostra a plataforma de nenhum jogo, nas duas plataformas.
+- **Wi-Fi com franquia (Decisão 186):** o consentimento continua, mas diz que o Wi-Fi está limitado em vez de falar só em dados móveis.
+- **Verificar atualização (Android):** a consulta manual sempre responde: há versão nova, já está atualizado ou não deu para verificar.
+- **Plataforma (complemento):** a pessoa não escolhe plataforma, então ela não aparece em nenhum lugar: resultado, detalhes, histórico, filtro de jogos, início, widgets e PDF. Fica só como critério interno de busca e medição.
+- **Anúncio do Raio-X:** o anúncio pedido fica guardado e aparece em qualquer aba com resultado, sem pedidos a mais (um a cada 5 minutos).
+- **VPN no Raio-X (iOS):** o selo só aparece quando há túnel na configuração de rede do sistema; interfaces internas do iOS deixam de contar como VPN.

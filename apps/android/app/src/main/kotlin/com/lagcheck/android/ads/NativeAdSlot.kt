@@ -54,6 +54,7 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         AdPlacement.RESULT -> BuildConfig.ADMOB_NATIVE_RESULT_UNIT_ID
         AdPlacement.XRAY -> BuildConfig.ADMOB_NATIVE_XRAY_UNIT_ID
     }
+    if (placement == AdPlacement.XRAY) return rememberXrayAd(context.applicationContext, unitId)
     var slot by remember(placement, unitId) { mutableStateOf<NativeAdState?>(null) }
     DisposableEffect(placement, unitId) {
         if (!frequency.claim(placement, SystemClock.elapsedRealtime())) {
@@ -61,25 +62,14 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         }
         slot = NativeAdState.Loading
         var active = true
-        val loader = AdLoader.Builder(context, unitId)
-            .forNativeAd { loaded ->
-                if (active && slot === NativeAdState.Loading) {
-                    slot = NativeAdState.Ready(loaded)
-                } else {
-                    loaded.destroy()
-                }
-            }
-            .withAdListener(object : AdListener() {
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    if (active && slot === NativeAdState.Loading) slot = null
-                }
-            })
-            .build()
-        // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
-        val request = AdRequest.Builder()
-        AD_KEYWORDS.forEach(request::addKeyword)
-        request.setContentUrl(AD_CONTENT_URL)
-        loader.loadAd(request.build())
+        requestNativeAd(
+            context = context,
+            unitId = unitId,
+            onLoaded = { loaded ->
+                if (active && slot === NativeAdState.Loading) slot = NativeAdState.Ready(loaded) else loaded.destroy()
+            },
+            onFailed = { if (active && slot === NativeAdState.Loading) slot = null }
+        )
         onDispose {
             active = false
             (slot as? NativeAdState.Ready)?.ad?.destroy()
@@ -87,6 +77,46 @@ internal fun rememberNativeAd(placement: AdPlacement): NativeAdState? {
         }
     }
     return slot
+}
+
+/** Um só no Raio-X: trocar de aba ou medir de novo não joga fora o anúncio já pedido. */
+private var xraySlot by mutableStateOf<NativeAdState?>(null)
+
+@Composable
+private fun rememberXrayAd(context: android.content.Context, unitId: String): NativeAdState? {
+    DisposableEffect(unitId) {
+        if (frequency.claim(AdPlacement.XRAY, SystemClock.elapsedRealtime())) {
+            (xraySlot as? NativeAdState.Ready)?.ad?.destroy()
+            xraySlot = NativeAdState.Loading
+            requestNativeAd(
+                context = context,
+                unitId = unitId,
+                onLoaded = { xraySlot = NativeAdState.Ready(it) },
+                onFailed = { xraySlot = null }
+            )
+        }
+        onDispose {}
+    }
+    return xraySlot
+}
+
+private fun requestNativeAd(
+    context: android.content.Context,
+    unitId: String,
+    onLoaded: (NativeAd) -> Unit,
+    onFailed: () -> Unit
+) {
+    val loader = AdLoader.Builder(context, unitId)
+        .forNativeAd(onLoaded)
+        .withAdListener(object : AdListener() {
+            override fun onAdFailedToLoad(error: LoadAdError) = onFailed()
+        })
+        .build()
+    // Só o tema do app, nunca dado da pessoa nem da medição (Decisão 181).
+    val request = AdRequest.Builder()
+    AD_KEYWORDS.forEach(request::addKeyword)
+    request.setContentUrl(AD_CONTENT_URL)
+    loader.loadAd(request.build())
 }
 
 private const val AD_CONTENT_URL = "https://lagcheck.signallq.com/"

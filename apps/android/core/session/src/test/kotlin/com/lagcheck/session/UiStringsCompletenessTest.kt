@@ -145,7 +145,7 @@ class UiStringsCompletenessTest {
     @Test fun noLeftoverHardcodedPortugueseInUiTextCalls() {
         // Textos de tela ainda soltos (text = "..." com letras) são o que o teste de completude não enxerga.
         val loose = Regex("""\b(?:text|title|label|subtext|detail|status|placeholder|contentDescription) = "([^"$]*[A-Za-zÀ-ú]{3,}[^"$]*)"|\bText\("([^"$]*[A-Za-zÀ-ú]{3,}[^"$]*)"""")
-        val allowedBrand = setOf("Discord", "WhatsApp", "lagcheck", "Wi-Fi", "PS5", "…", "Lagcheck Score", "Jitter", "Mobile", "PlayStation", "Xbox", "Nintendo", "PC", "Ethernet", "IGDB")
+        val allowedBrand = setOf("Discord", "WhatsApp", "lagcheck", "LAGCHECK", "Wi-Fi", "PS5", "…", "Lagcheck Score", "Jitter", "Mobile", "PlayStation", "Xbox", "Nintendo", "PC", "Ethernet", "IGDB")
         val offenders = mutableListOf<String>()
         File(root, "android/app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.forEach { f ->
             val content = f.readText()

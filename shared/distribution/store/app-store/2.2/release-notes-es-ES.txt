@@ -1,0 +1,6 @@
+• Resultado de la prueba rápida más claro, con el mismo formato que la completa.
+• Prueba completa más corta, con la medición de red ocupada corregida.
+• Widgets rediseñados, en más tamaños y en la pantalla bloqueada.
+• La pantalla sigue encendida mientras la prueba mide.
+• La respuesta del router ahora se mide correctamente.
+• “Check” ahora se llama “Prueba”.

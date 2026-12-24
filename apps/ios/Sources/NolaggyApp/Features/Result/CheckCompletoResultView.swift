@@ -191,7 +191,7 @@ public struct CheckCompletoResultView: View {
 
                     Spacer()
 
-                    Text(verbatim: regionFriendlyName.isEmpty ? "\(gameName) · \(Platform.iphone.displayName)" : "\(gameName) · \(Platform.iphone.displayName) · \(regionFriendlyName)")
+                    Text(verbatim: regionFriendlyName.isEmpty ? gameName : "\(gameName) · \(regionFriendlyName)")
                         .font(NLTypography.statusLine)
                         .foregroundStyle(NLColor.textTertiary)
                         .lineLimit(1)
@@ -763,7 +763,6 @@ public struct CheckCompletoResultView: View {
 
         if let pdfURL = LagCheckPDFExporter.generateMeasurementResultPDF(
             gameName: gameName,
-            platformName: Platform.iphone.displayName,
             regionName: effectiveRegionName,
             verdictHeadline: AppLocalization.string(evaluation.headlineKey, comment: ""),
             verdictColor: uiColor,

@@ -39,7 +39,7 @@ public enum HighImpactOptimizationEvaluator {
                 title: "Conectar via Cabo Ethernet (Cat6)",
                 impactBadge: "Maior Impacto",
                 systemImage: "cable.connector",
-                instruction: "Ligue o cabo de rede direto no roteador para eliminar o jitter e oscilações locais em \(targetPlatform.displayName).",
+                instruction: "Ligue o cabo de rede direto no roteador para eliminar o jitter e oscilações locais.",
                 isCritical: true
             )
         }

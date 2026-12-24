@@ -35,3 +35,12 @@ final class NWPathMonitorNetworkPathObserverTests: XCTestCase {
         XCTAssertFalse(detector.register(NetworkPathSnapshot(isConnected: true, primaryInterface: .wifi)))
     }
 }
+
+final class VPNInterfaceDetectorTests: XCTestCase {
+    func testOnlyTunnelInTheSystemConfigurationCountsAsVPN() {
+        XCTAssertFalse(DarwinVPNInterfaceDetector.containsTunnel([]))
+        XCTAssertFalse(DarwinVPNInterfaceDetector.containsTunnel(["en0", "pdp_ip0", "awdl0"]))
+        XCTAssertTrue(DarwinVPNInterfaceDetector.containsTunnel(["en0", "utun4"]))
+        XCTAssertTrue(DarwinVPNInterfaceDetector.containsTunnel(["ipsec0"]))
+    }
+}

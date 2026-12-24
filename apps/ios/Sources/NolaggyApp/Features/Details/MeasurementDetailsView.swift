@@ -37,7 +37,7 @@ struct MeasurementDetailsView: View {
                     inconclusiveHeaderSection
                 }
 
-                Text([regionName, entry.resolvedContext.context.platform.displayName].joined(separator: " · "))
+                Text(regionName)
                     .font(NLTypography.callout)
                     .foregroundStyle(NLColor.textSecondary)
 

@@ -1,0 +1,6 @@
+• Teste Rápido com resultado mais claro, no mesmo formato do Completo.
+• Teste Completo mais curto, com a medição da rede ocupada corrigida.
+• Widgets redesenhados, em mais tamanhos e na tela bloqueada.
+• A tela fica acesa enquanto o teste mede.
+• A resposta do roteador agora é medida do jeito certo.
+• O “Check” agora se chama “Teste”.

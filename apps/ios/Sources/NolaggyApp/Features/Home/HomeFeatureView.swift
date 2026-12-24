@@ -88,7 +88,6 @@ extension QuickCheckFeatureView {
     }
 
     var currentHomeSubtitle: String {
-        let platformName = effectivePlatform?.displayName ?? Platform.iphone.displayName
         let networkName: String
         switch liveNetworkSignal.connection {
         case .offline:
@@ -98,7 +97,7 @@ extension QuickCheckFeatureView {
         case .wifi(let band, _):
             networkName = (band == .fiveGHz) ? "Wi-Fi 5 GHz" : "Wi-Fi"
         }
-        return "\(platformName) · \(networkName)"
+        return networkName
     }
 
     func latestResultSummaryText(_ entry: MeasurementHistoryEntry) -> String {

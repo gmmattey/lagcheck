@@ -1,0 +1,6 @@
+• Clearer Quick Test results, laid out like the Full Test.
+• A shorter Full Test, with the busy-network measurement fixed.
+• Redesigned widgets, in more sizes and on the Lock Screen.
+• The screen stays on while a test is measuring.
+• Router response is now measured correctly.
+• "Check" is now called "Test".
